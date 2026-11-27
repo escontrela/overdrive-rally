@@ -1,0 +1,31 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.davidpe.overdriverally</groupId>
+    <artifactId>overdrive-rally</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>Overdrive Rally</name>
+    <description>Top-down 2D rally racing game</description>
+    <packaging>jar</packaging>
+    <properties>
+        <java.version>22</java.version>
+        <maven.compiler.source>${java.version}</maven.compiler.source>
+        <maven.compiler.target>${java.version}</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <gdx.version>1.12.1</gdx.version>
+    </properties>
+    <dependencies>
+        <dependency><groupId>com.badlogicgames.gdx</groupId><artifactId>gdx</artifactId><version>${gdx.version}</version></dependency>
+        <dependency><groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-backend-lwjgl3</artifactId><version>${gdx.version}</version></dependency>
+        <dependency><groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-platform</artifactId><version>${gdx.version}</version><classifier>natives-desktop</classifier></dependency>
+        <dependency><groupId>com.badlogicgames.gdx-controllers</groupId><artifactId>gdx-controllers-core</artifactId><version>2.2.4</version></dependency>
+        <dependency><groupId>com.badlogicgames.gdx-controllers</groupId><artifactId>gdx-controllers-desktop</artifactId><version>2.2.4</version><scope>runtime</scope></dependency>
+        <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.10.2</version><scope>test</scope></dependency>
+    </dependencies>
+    <build><plugins>
+        <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.11.0</version><configuration><source>${java.version}</source><target>${java.version}</target></configuration></plugin>
+        <plugin><groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.1.0</version><configuration><executable>java</executable><arguments><argument>-XstartOnFirstThread</argument><argument>-classpath</argument><classpath/><argument>com.davidpe.overdriverally.boot.DesktopLauncher</argument></arguments></configuration></plugin>
+        <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.2.5</version></plugin>
+        <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-shade-plugin</artifactId><version>3.5.1</version><executions><execution><phase>package</phase><goals><goal>shade</goal></goals><configuration><transformers><transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer"><mainClass>com.davidpe.overdriverally.boot.DesktopLauncher</mainClass></transformer></transformers></configuration></execution></executions></plugin>
+    </plugins></build>
+</project>

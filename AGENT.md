@@ -1,0 +1,33 @@
+# Overdrive Rally — guía para agentes
+
+## Producto y stack
+
+Overdrive Rally es un juego 2D de rally en circuitos, con cámara cenital y zoom. La imagen aportada es una referencia visual de composición y legibilidad; no se deben copiar sus recursos. La base técnica replica Cosmic Aces: Java 22, LibGDX 1.12.1, LWJGL3, Maven, `FitViewport` y `OrthographicCamera` con resolución virtual de 800 × 600. Las láminas de sprites se incorporarán como assets del proyecto cuando se creen.
+
+## Arquitectura
+
+El código vive bajo `com.davidpe.overdriverally` y se separa en:
+
+```text
+domain/          conceptos y reglas del rally; no depende de infrastructure
+application/     coordinación global del juego y controladores de carrera
+infrastructure/  pantallas LibGDX, input, cámara, assets y adaptadores externos
+boot/            launcher y configuración LWJGL3
+```
+
+- `domain` contiene el modelo del juego y las reglas. Los modelos gráficos propios de entidades pueden usar LibGDX como en Cosmic Aces, pero no dependen de pantallas.
+- `application` coordina estado y casos de uso; no contiene renderizado ni listeners concretos de dispositivos.
+- `infrastructure.gdx` implementa pantallas, cámara/viewport, input y recursos gráficos. Las pantallas son propietarias de los recursos LibGDX que crean y los liberan en `dispose()`.
+- `boot` ensambla y arranca la aplicación; no contiene reglas de carrera.
+- Las dependencias fluyen desde infraestructura hacia aplicación y dominio. `application` puede usar LibGDX para el ciclo de vida raíz (`Game`) y una fábrica de pantallas, igual que Cosmic Aces.
+- No se crean interfaces, clases, paquetes vacíos ni sistemas de juego anticipados sin una necesidad concreta. El esqueleto actual solo contiene los elementos necesarios para arrancar LibGDX y presentar una pantalla base.
+- Todo recurso nativo debe respetar `create/render/resize/dispose`. Mantener cámara del mundo y HUD independientes cuando aparezca interfaz de carrera.
+
+## Ejecución
+
+```bash
+mvn compile
+mvn compile exec:exec
+```
+
+El launcher usa `-XstartOnFirstThread` en macOS mediante `exec-maven-plugin`.
