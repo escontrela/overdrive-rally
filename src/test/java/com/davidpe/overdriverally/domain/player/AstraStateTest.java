@@ -131,4 +131,44 @@ class AstraStateTest {
     assertEquals(SteeringPose.STRAIGHT, astra.steeringPose());
     assertEquals(0f, astra.wheelAngleDegrees(), EPS);
   }
+
+  @Test
+  void setVelocityIsAtomicOnInvalidInput() {
+    Astra astra = new Astra(0f, 0f);
+    astra.setVelocity(12f, -5f);
+    assertThrows(IllegalArgumentException.class, () -> astra.setVelocity(Float.NaN, 0f));
+    assertEquals(12f, astra.velocityX(), EPS);
+    assertEquals(-5f, astra.velocityY(), EPS);
+
+    assertThrows(IllegalArgumentException.class,
+        () -> astra.setVelocity(99f, Float.POSITIVE_INFINITY));
+    assertEquals(12f, astra.velocityX(), EPS);
+    assertEquals(-5f, astra.velocityY(), EPS);
+  }
+
+  @Test
+  void setWheelAnglesIsAtomicOnInvalidInput() {
+    Astra astra = new Astra(0f, 0f);
+    astra.setWheelAngles(10f, -10f);
+    assertThrows(IllegalArgumentException.class, () -> astra.setWheelAngles(Float.NaN, 0f));
+    assertEquals(10f, astra.wheelAngleDegrees(), EPS);
+    assertEquals(-10f, astra.targetWheelAngleDegrees(), EPS);
+
+    assertThrows(IllegalArgumentException.class,
+        () -> astra.setWheelAngles(0f, Float.POSITIVE_INFINITY));
+    assertEquals(10f, astra.wheelAngleDegrees(), EPS);
+    assertEquals(-10f, astra.targetWheelAngleDegrees(), EPS);
+  }
+
+  @Test
+  void setPositionIsAtomicOnInvalidInput() {
+    Astra astra = new Astra(7f, -3f);
+    assertThrows(IllegalArgumentException.class, () -> astra.setPosition(Float.NaN, 0f));
+    assertEquals(7f, astra.x(), EPS);
+    assertEquals(-3f, astra.y(), EPS);
+
+    assertThrows(IllegalArgumentException.class, () -> astra.setPosition(0f, Float.NEGATIVE_INFINITY));
+    assertEquals(7f, astra.x(), EPS);
+    assertEquals(-3f, astra.y(), EPS);
+  }
 }

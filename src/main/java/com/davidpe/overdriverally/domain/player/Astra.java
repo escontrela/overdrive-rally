@@ -89,8 +89,10 @@ public final class Astra {
   public float velocityY() { return velocityY; }
 
   public void setVelocity(float velocityX, float velocityY) {
-    this.velocityX = requireFinite(velocityX, "velocityX");
-    this.velocityY = requireFinite(velocityY, "velocityY");
+    float nextX = requireFinite(velocityX, "velocityX");
+    float nextY = requireFinite(velocityY, "velocityY");
+    this.velocityX = nextX;
+    this.velocityY = nextY;
   }
 
   /** Current front wheel angle in degrees; positive steers right. */
@@ -112,9 +114,10 @@ public final class Astra {
 
   /** Sets current and target front wheel angles at once (both saturated to the steering range). */
   public void setWheelAngles(float wheelAngleDegrees, float targetWheelAngleDegrees) {
-    this.wheelAngleDegrees = clampSteering(requireFinite(wheelAngleDegrees, "wheelAngleDegrees"));
-    this.targetWheelAngleDegrees =
-        clampSteering(requireFinite(targetWheelAngleDegrees, "targetWheelAngleDegrees"));
+    float nextCurrent = clampSteering(requireFinite(wheelAngleDegrees, "wheelAngleDegrees"));
+    float nextTarget = clampSteering(requireFinite(targetWheelAngleDegrees, "targetWheelAngleDegrees"));
+    this.wheelAngleDegrees = nextCurrent;
+    this.targetWheelAngleDegrees = nextTarget;
   }
 
   /** Presentation pose derived from the current wheel angle (see {@link SteeringPose}). */
