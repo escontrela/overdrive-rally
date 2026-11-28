@@ -171,9 +171,10 @@ public final class OvalTerrainRenderer implements Disposable {
         ground.setProjectionMatrix(camera.combined);
         ground.begin();
         try {
-            // Inlined world-space UV (u=x/tile, v=-y/tile); no per-frame allocation.
+            // World-space UV via the shared scalar helpers (u=x/tile, v=-y/tile); no allocation.
             ground.draw(textures.grass(), left, bottom, size, size,
-                    left / tile, -bottom / tile, (left + size) / tile, -(bottom + size) / tile);
+                    worldU(left, tile), worldV(bottom, tile),
+                    worldU(left + size, tile), worldV(bottom + size, tile));
         } finally {
             ground.end();
         }
@@ -208,16 +209,14 @@ public final class OvalTerrainRenderer implements Disposable {
         }
     }
 
-    /**
-     * Writes the grass quad world-space UV corners into {@code out} (no allocation), matching the
-     * asphalt UV convention {@code (x/tile, -y/tile)} so grass and road stay fixed to the same world
-     * when the camera moves. Camera-invariant: the UV is a pure function of world coordinates.
-     */
-    static void grassUv(float left, float bottom, float size, float tile, float[] out) {
-        out[0] = left / tile;
-        out[1] = -bottom / tile;
-        out[2] = (left + size) / tile;
-        out[3] = -(bottom + size) / tile;
+    /** World-space U for the grass (and asphalt) quad: {@code x/tile}. Camera-invariant. */
+    static float worldU(float x, float tile) {
+        return x / tile;
+    }
+
+    /** World-space V for the grass (and asphalt) quad: {@code -y/tile} (decreases as y grows). */
+    static float worldV(float y, float tile) {
+        return -y / tile;
     }
 
     /** Cached asphalt mesh (package-private for inspection/tests). */
