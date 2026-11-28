@@ -169,16 +169,10 @@ class SessionSuspensionTest {
     assertFalse(game.isSuspended());
   }
 
-  /** Simulates the production render loop's driving part (OVE-24 will do the same). */
-  private static void renderFrame(GameInput input, OverdriveRallyGame game, double delta) {
+  /** Polls input then advances via the production {@link OverdriveRallyGame#advanceDriving}. */
+  private static void frame(GameInput input, OverdriveRallyGame game, double delta) {
     input.poll();
-    if (game.discardNextDelta()) {
-      game.clearDiscardNextDelta();
-      delta = 0.0;
-    }
-    if (!game.isSuspended()) {
-      game.session().step(input.drivingActions(), delta);
-    }
+    game.advanceDriving(delta);
   }
 
   @Test
@@ -210,22 +204,22 @@ class SessionSuspensionTest {
     // while suspended, the render loop must not simulate steps
     game.focusLost();
     float before = game.session().astra().y();
-    renderFrame(input, game, 1.0 / 60.0);
+    frame(input, game, 1.0 / 60.0);
     assertEquals(before, game.session().astra().y(), 0f, "no steps while suspended");
 
     // resume: first long frame's delta is discarded, so no time jump
     game.focusGained();
     float beforeResume = game.session().astra().y();
-    renderFrame(input, game, 5.0);
+    frame(input, game, 5.0);
     assertEquals(beforeResume, game.session().astra().y(), 0f, "inactive time not simulated");
 
     // neutral sample then a fresh press -> driving resumes
     keys.release(GameInput.KEY_ACCELERATE_W);
-    renderFrame(input, game, 1.0 / 60.0);
+    frame(input, game, 1.0 / 60.0);
     assertFalse(input.neutralRequired());
     keys.hold(GameInput.KEY_ACCELERATE_W);
     float beforeDrive = game.session().astra().y();
-    renderFrame(input, game, 1.0 / 60.0);
+    frame(input, game, 1.0 / 60.0);
     assertTrue(game.session().astra().y() > beforeDrive, "drives again after neutral rearm");
   }
 }

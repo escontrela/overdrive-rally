@@ -105,6 +105,23 @@ public final class OverdriveRallyGame extends Game {
     suspension.clearDiscardNextDelta();
   }
 
+  /**
+   * Advances the driving session by one frame from the currently-sampled input. Does nothing while
+   * suspended; discards the first delta after a resume (never simulating inactive time). OVE-24
+   * calls this once per frame from Stage1Screen — not from every screen, and never duplicating the
+   * step.
+   */
+  public void advanceDriving(double deltaSeconds) {
+    if (isSuspended()) {
+      return;
+    }
+    if (discardNextDelta()) {
+      clearDiscardNextDelta();
+      return;
+    }
+    session.step(input.drivingActions(), deltaSeconds);
+  }
+
   @Override
   public void render() {
     input.poll();
