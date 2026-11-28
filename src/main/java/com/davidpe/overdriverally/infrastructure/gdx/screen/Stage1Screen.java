@@ -32,7 +32,9 @@ import java.util.function.DoubleConsumer;
  * physics; a single interpolated {@link Astra.Snapshot} is read and shared by the car and the
  * north-fixed {@link FollowCamera}; the screen clears once, applies the world viewport, renders the
  * terrain, draws the OVE-27 smoke trail between the terrain and the car, draws the rotated sprite,
- * then the zoom-1 HUD. No geometry/texture is built per frame.
+ * then the zoom-1 HUD. OVE-29 keeps the HUD in discrete top/bottom margins (title/camera top-left,
+ * zoom/controls top-right, speed bottom-left, exit prompt bottom-right), never stacked over the
+ * playable centre. No geometry/texture is built per frame.
  *
  * <p><b>Camera.</b> North-fixed follow camera (OVE-22) reusing the shared {@link CameraDistanceState}
  * levels; Page Up/Page Down edges change the world zoom and preserve it between Stage 1 visits. The
@@ -43,10 +45,13 @@ public final class Stage1Screen extends ScreenBase {
   public static final String TITLE = "Stage 1";
   public static final String PROMPT = "ESC TO EXIT";
 
-  private static final String CONTROLS = "W/UP GAS  S/DOWN FRENO  A/D DIR  SPACE MANO";
+  private static final String CONTROLS_GAS = "W/UP GAS  S/DOWN FRENO";
+  private static final String CONTROLS_STEER = "A/D DIR  SPACE MANO";
   private static final String ZOOM_HINT = "PGUP / PGDN ZOOM";
 
   private static final Color CLEAR_COLOR = new Color(0.09f, 0.10f, 0.13f, 1f);
+  /** Secondary HUD text: discreet but readable over asphalt, grass and the finish line. */
+  private static final Color HUD_SECONDARY = new Color(0.82f, 0.86f, 0.90f, 1f);
 
   private static final TrackDefinition CIRCUIT = TrackDefinition.FIRST_CIRCUIT;
   private static final Spawn SPAWN = CIRCUIT.spawn();
@@ -70,6 +75,11 @@ public final class Stage1Screen extends ScreenBase {
   private final ShapeRenderer smokeShapes;
   private final AstraSmokeEffect smokeEffect;
 
+  /** OVE-29: reused HUD text buffers, so the layout adds no per-frame String allocation. */
+  private final StringBuilder levelText = new StringBuilder(24);
+  private final StringBuilder speedText = new StringBuilder(24);
+  private int speedTenths = Integer.MIN_VALUE;
+
   /** OVE-6 constructor; a private session and no driving step (not used in production). */
   public Stage1Screen(GameInput input, ScreenTransitionHandler transitions) {
     this(input, transitions, new CameraDistanceState());
@@ -88,6 +98,7 @@ public final class Stage1Screen extends ScreenBase {
     this.cameraDistance = cameraDistance != null ? cameraDistance : new CameraDistanceState();
     this.session = session;
     this.driving = driving != null ? driving : delta -> {};
+    refreshLevelText(); // OVE-29: cache the camera name instead of concatenating every frame
 
     this.worldCamera.setToOrtho(false, WORLD_WIDTH, WORLD_HEIGHT);
     this.worldCamera.zoom = this.cameraDistance.current().zoomFactor();
@@ -199,16 +210,25 @@ public final class Stage1Screen extends ScreenBase {
     snapshot.draw(batch, sprites);
     batch.end();
 
-    // HUD (zoom 1).
+    // HUD (zoom 1, OVE-29): title/camera top-left, zoom/controls top-right, speed bottom-left,
+    // exit prompt bottom-right. The playable centre stays free of text.
     viewport.apply();
     batch.setProjectionMatrix(camera.combined);
     batch.begin();
-    drawCentered(titleFont, TITLE, WORLD_WIDTH / 2f, WORLD_HEIGHT * 0.94f, Color.WHITE);
-    drawCentered(hintFont, levelLabel(), WORLD_WIDTH / 2f, WORLD_HEIGHT * 0.88f, Color.WHITE);
-    drawCentered(hintFont, CONTROLS, WORLD_WIDTH / 2f, WORLD_HEIGHT * 0.82f, Color.WHITE);
-    drawCentered(hintFont, ZOOM_HINT, WORLD_WIDTH / 2f, WORLD_HEIGHT * 0.76f, Color.WHITE);
-    drawCentered(hintFont, speedLabel(snapshot), WORLD_WIDTH / 2f, WORLD_HEIGHT * 0.70f, Color.WHITE);
-    drawCentered(hintFont, PROMPT, WORLD_WIDTH / 2f, WORLD_HEIGHT * 0.06f, Color.WHITE);
+    drawLeft(titleFont, TITLE, Stage1HudLayout.TITLE.x(), Stage1HudLayout.TITLE.baselineY(),
+        Color.WHITE);
+    drawLeft(hintFont, levelText, Stage1HudLayout.CAMERA.x(), Stage1HudLayout.CAMERA.baselineY(),
+        HUD_SECONDARY);
+    drawRight(hintFont, ZOOM_HINT, Stage1HudLayout.ZOOM.x(), Stage1HudLayout.ZOOM.baselineY(),
+        HUD_SECONDARY);
+    drawRight(hintFont, CONTROLS_GAS, Stage1HudLayout.CONTROLS_GAS.x(),
+        Stage1HudLayout.CONTROLS_GAS.baselineY(), HUD_SECONDARY);
+    drawRight(hintFont, CONTROLS_STEER, Stage1HudLayout.CONTROLS_STEER.x(),
+        Stage1HudLayout.CONTROLS_STEER.baselineY(), HUD_SECONDARY);
+    drawLeft(titleFont, speedLabel(snapshot), Stage1HudLayout.SPEED.x(),
+        Stage1HudLayout.SPEED.baselineY(), Color.WHITE);
+    drawRight(hintFont, PROMPT, Stage1HudLayout.PROMPT.x(), Stage1HudLayout.PROMPT.baselineY(),
+        HUD_SECONDARY);
     batch.end();
   }
 
@@ -263,16 +283,29 @@ public final class Stage1Screen extends ScreenBase {
     cameraDistance.applyInput(zoomOut, zoomIn);
     if (cameraDistance.current() != before) {
       worldCamera.zoom = cameraDistance.current().zoomFactor();
+      refreshLevelText();
     }
   }
 
-  /** Discreet level label for the HUD. */
-  private String levelLabel() {
-    return "CAMERA " + cameraDistance.current().name();
+  /** OVE-29: rebuilds the camera indicator only when the level changes (no per-frame allocation). */
+  private void refreshLevelText() {
+    levelText.setLength(0);
+    levelText.append("CAMERA ").append(cameraDistance.current().name());
   }
 
-  /** Speed in world units/second (no km/h conversion without an approved factor). */
-  private static String speedLabel(Astra.Snapshot snapshot) {
-    return String.format("SPEED %.1f U/S", snapshot.speed());
+  /**
+   * OVE-29: speed in world units/second (no km/h conversion without an approved factor). The text
+   * buffer is reused and only rewritten when the displayed tenth changes, so the HUD does not
+   * allocate a String every frame.
+   */
+  private CharSequence speedLabel(Astra.Snapshot snapshot) {
+    int tenths = Math.round(snapshot.speed() * 10f);
+    if (tenths != speedTenths) {
+      speedTenths = tenths;
+      speedText.setLength(0);
+      speedText.append("SPEED ").append(tenths / 10).append('.').append(tenths % 10)
+          .append(" U/S");
+    }
+    return speedText;
   }
 }

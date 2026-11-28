@@ -53,10 +53,29 @@ abstract class ScreenBase extends ScreenAdapter {
   }
 
   /** Centered text with a one-pixel dark shadow so it stays readable over any background. */
-  protected final void drawCentered(BitmapFont font, String text, float centerX, float baselineY,
+  protected final void drawCentered(BitmapFont font, CharSequence text, float centerX, float baselineY,
       Color color) {
     layout.setText(font, text);
     float x = centerX - layout.width / 2f;
+    drawShadowed(font, x, baselineY, color);
+  }
+
+  /** Left-aligned text starting at {@code x}; the same shadow keeps it readable over any surface. */
+  protected final void drawLeft(BitmapFont font, CharSequence text, float x, float baselineY,
+      Color color) {
+    layout.setText(font, text);
+    drawShadowed(font, x, baselineY, color);
+  }
+
+  /** Right-aligned text ending at {@code rightX}; the same shadow keeps it readable. */
+  protected final void drawRight(BitmapFont font, CharSequence text, float rightX, float baselineY,
+      Color color) {
+    layout.setText(font, text);
+    drawShadowed(font, rightX - layout.width, baselineY, color);
+  }
+
+  /** Draws the already-measured {@link #layout} once as a dark shadow and once in {@code color}. */
+  private void drawShadowed(BitmapFont font, float x, float baselineY, Color color) {
     font.setColor(Color.BLACK);
     font.draw(batch, layout, x + SHADOW_OFFSET, baselineY - SHADOW_OFFSET);
     font.setColor(color);
