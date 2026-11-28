@@ -1,0 +1,152 @@
+package com.davidpe.overdriverally.application;
+
+import com.davidpe.overdriverally.domain.player.Astra;
+import com.davidpe.overdriverally.domain.player.DrivingActions;
+import com.davidpe.overdriverally.domain.player.DrivingTuning;
+import com.davidpe.overdriverally.domain.player.Heading;
+import com.davidpe.overdriverally.domain.player.SurfaceSampler;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackSurface;
+import java.util.Objects;
+
+/**
+ * Application-layer Stage 1 driving controller. Owns the authoritative {@link Astra} and a {@link
+ * SurfaceSampler}; coordinates the fixed-step simulation and the shared interpolated visual
+ * snapshot. It never renders and never reads a device: it consumes domain {@link DrivingActions}.
+ *
+ * <p><b>Fixed step.</b> Accumulator in {@code double}; step {@code h = 1/120}s. A frame delta larger
+ * than {@link DrivingTuning#MAX_FRAME_DELTA_SECONDS} (0.10 s) is clamped, discarding the excess
+ * completely — it is never recovered in later frames. At most {@link DrivingTuning#MAX_STEPS_PER_FRAME}
+ * steps run per frame; the remainder ({@code < h}) is kept as the interpolation fraction. Zero,
+ * negative and non-finite deltas do not advance. {@link #reset()} (and {@link #pause()}) empty the
+ * accumulator and re-sync the interpolation state.
+ *
+ * <p><b>Interpolation.</b> Previous/current states are kept; {@link #visualSnapshot()} lerps
+ * position, velocity and wheel angles and interpolates the heading along the short arc, so a
+ * 359&deg;&rarr;0&deg; wrap never jumps the long way. Interpolation is a read-only view and never
+ * mutates the physics state.
+ */
+public final class Stage1Session {
+
+  /** Exact fixed step in double ({@code 1/120}s); the accumulator runs in double precision. */
+  private static final double STEP_SECONDS = 1.0 / 120.0;
+
+  private final Astra astra;
+  private final SurfaceSampler sampler;
+
+  private double accumulator;
+  private float alpha;
+  private Astra.Snapshot previousState;
+  private Astra.Snapshot currentState;
+
+  /** Builds a session at the {@link TrackDefinition} spawn on its authoritative surface. */
+  public Stage1Session(TrackDefinition definition) {
+    Objects.requireNonNull(definition, "definition");
+    this.astra = new Astra(definition.spawn().position().x(), definition.spawn().position().y());
+    this.astra.setHeadingDegrees(definition.spawn().orientationDegrees());
+    this.sampler = new SurfaceSampler(new TrackSurface(definition.track()));
+    this.previousState = astra.snapshot();
+    this.currentState = astra.snapshot();
+  }
+
+  /** Test/integration seam with explicit {@code astra} and {@code sampler}. */
+  public Stage1Session(Astra astra, SurfaceSampler sampler) {
+    this.astra = Objects.requireNonNull(astra, "astra");
+    this.sampler = Objects.requireNonNull(sampler, "sampler");
+    this.previousState = astra.snapshot();
+    this.currentState = astra.snapshot();
+  }
+
+  /** The authoritative physics state (read-only access for tests and integration). */
+  public Astra astra() {
+    return astra;
+  }
+
+  /** The shared interpolated visual snapshot for the car and the camera. */
+  public Astra.Snapshot visualSnapshot() {
+    float x = lerp(previousState.x(), currentState.x(), alpha);
+    float y = lerp(previousState.y(), currentState.y(), alpha);
+    float vx = lerp(previousState.velocityX(), currentState.velocityX(), alpha);
+    float vy = lerp(previousState.velocityY(), currentState.velocityY(), alpha);
+    float wheel = lerp(previousState.wheelAngleDegrees(), currentState.wheelAngleDegrees(), alpha);
+    float targetWheel = lerp(previousState.targetWheelAngleDegrees(),
+        currentState.targetWheelAngleDegrees(), alpha);
+    float heading = interpolateHeadingDegrees(previousState.headingDegrees(),
+        currentState.headingDegrees(), alpha);
+    Astra.SteeringPose pose = Astra.SteeringPose.fromWheelAngle(wheel,
+        DrivingTuning.POSE_DEADZONE_DEGREES);
+    return new Astra.Snapshot(x, y, new Heading(heading), vx, vy, wheel, targetWheel, pose);
+  }
+
+  /**
+   * Advances the session by one frame with the held input snapshot {@code actions}. The same actions
+   * apply to every fixed step of this frame.
+   */
+  public void step(DrivingActions actions, double deltaSeconds) {
+    Objects.requireNonNull(actions, "actions");
+    if (!Double.isFinite(deltaSeconds) || deltaSeconds <= 0.0) {
+      return; // zero, negative and non-finite deltas do not advance
+    }
+    if (deltaSeconds > DrivingTuning.MAX_FRAME_DELTA_SECONDS) {
+      deltaSeconds = DrivingTuning.MAX_FRAME_DELTA_SECONDS; // discard the excess completely
+    }
+
+    accumulator += deltaSeconds;
+    float dt = (float) STEP_SECONDS; // float only at the physics boundary
+
+    int steps = 0;
+    while (accumulator >= STEP_SECONDS && steps < DrivingTuning.MAX_STEPS_PER_FRAME) {
+      previousState = currentState;
+      sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
+      astra.advance(actions, dt, sampler.lateralGrip(), sampler.coastResistance());
+      currentState = astra.snapshot();
+      accumulator -= STEP_SECONDS;
+      steps++;
+    }
+    // Defensive: discard any leftover full step (cannot happen after clamp + cap, but keeps the
+    // fraction strictly < h in every path).
+    if (accumulator >= STEP_SECONDS) {
+      accumulator = 0.0;
+    }
+    alpha = (float) (accumulator / STEP_SECONDS);
+  }
+
+  /** Empties the accumulator and re-syncs interpolation (screen transition / pause). */
+  public void reset() {
+    accumulator = 0.0;
+    alpha = 0f;
+    previousState = astra.snapshot();
+    currentState = astra.snapshot();
+  }
+
+  /** Pause alias of {@link #reset()} (OVE-23 focus loss / pause). */
+  public void pause() {
+    reset();
+  }
+
+  /** Interpolation fraction in {@code [0, 1)}; package-private for tests. */
+  float alpha() {
+    return alpha;
+  }
+
+  /** Interpolates a heading along the shortest arc so a wrap never jumps the long way. */
+  static float interpolateHeadingDegrees(float from, float to, float alpha) {
+    return Heading.normalize(from + shortestArcDegrees(from, to) * alpha);
+  }
+
+  /** Signed shortest angular difference {@code to - from} in {@code (-180, 180]}. */
+  static float shortestArcDegrees(float from, float to) {
+    float delta = (to - from) % 360f;
+    if (delta > 180f) {
+      delta -= 360f;
+    }
+    if (delta <= -180f) {
+      delta += 360f;
+    }
+    return delta;
+  }
+
+  private static float lerp(float a, float b, float alpha) {
+    return a + (b - a) * alpha;
+  }
+}
