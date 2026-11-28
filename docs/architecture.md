@@ -70,6 +70,8 @@ La simulación avanza con paso fijo de 1/120 segundo y un acumulador de doble pr
 
 La vista usa interpolación entre snapshots anteriores y actuales. Posición, velocidad y ángulo de ruedas se interpolan; el rumbo toma el arco angular corto. La interpolación no modifica el estado autoritativo. El mismo snapshot visual del coche se entrega al dibujo y al seguimiento de cámara para que ambos representen la misma posición.
 
+`LapTimer` es un cronómetro reutilizable del dominio: recibe tiempo de simulación y cruces validados, conserva vuelta actual, última y mejor. `OvalLapTracker` valida meta en sentido norte y tres sectores direccionales ordenados (arriba, izquierda, abajo), también cuando el coche se sale del asfalto; el primer cruce inicia el cronómetro. `Stage1Session` lo avanza por paso fijo, por lo que las pausas no cuentan. `LapTimerHud` presenta los tiempos en `m:ss.SSS` en una placa superior izquierda, muestra CURRENT, LAST y BEST desde el inicio con `--` para marcas aún ausentes, añade indicadores verticales de color y hace parpadear brevemente los registros nuevos. Usa recursos prestados y restaura el estado de la fuente. Los tiempos se reinician al crear otra sesión.
+
 ### Dominio del coche y la transmisión
 
 `Astra` conserva posición, rumbo, velocidades longitudinal y lateral, ángulo de volante y estado de `EngineTransmission`. `DrivingActions` es la entrada normalizada (acelerador, freno, dirección y freno de mano); `DrivingTuning` concentra los parámetros de conducción.
@@ -95,7 +97,7 @@ Stage 1 tiene dos cámaras y dos viewports independientes:
 
 `CameraDistance` define niveles ordenados de `CERCANA` a `ULTRA_LEJANA`, con factores 1.0, 1.125, 1.25 y 1.375. Page Up aleja un nivel y Page Down acerca un nivel; los límites no hacen wrap. `CameraDistanceState` es el único estado mutable compartido entre entradas de Stage 1. El valor seleccionado en Settings se persiste como preferencia por defecto y se aplica al entrar en una carrera; el zoom de carrera no reescribe esa preferencia. Al mostrar etiquetas, usar `displayName()` para convertir el identificador técnico a texto legible.
 
-`Stage1HudLayout` concentra anclas de HUD para los bordes superior e inferior. El indicador de distancia, controles, velocidad, marcha/RPM y prompt se dibujan fuera del centro de conducción. `EngineHudMeter` dibuja el medidor de RPM usando el snapshot de transmisión. Evita crear fuentes, geometría o cadenas innecesarias cada frame; usa buffers reutilizables cuando el valor se actualiza con frecuencia.
+`Stage1HudLayout` concentra la geometría de una banda compacta en la esquina inferior izquierda: velocidad con cifra dominante y unidad debajo, marcha dentro de un marco con el modo de transmisión debajo, RPM numéricas y un medidor lineal con escala continua cian/ámbar/rojo siempre visible y marcador móvil de RPM. El panel de esquinas redondeadas y el medidor usan alfa para mantener visible la pista; no se dibujan el nombre de la etapa, el nivel de cámara, los atajos ni la indicación de salida. `Stage1HudReadout` convierte la velocidad interna en unidades de mundo por segundo a una escala arcade de km/h únicamente para presentación; no altera la simulación ni su tuning. `EngineHudMeter` conserva el rango de RPM de la transmisión y marca la zona de redline. Evita crear fuentes, geometría o cadenas innecesarias cada frame; usa buffers reutilizables cuando el valor se actualiza con frecuencia.
 
 ## Pantallas y ajustes
 
