@@ -12,19 +12,21 @@ import org.junit.jupiter.api.Test;
  */
 class CameraDistanceStateTest {
 
-  // ---- sequence: cercana -> media -> lejana -> lejana ; back -> cercana -> cercana ----
+  // ---- sequence: cercana -> media -> lejana -> ultra lejana ; back -> cercana ----
 
   @Test
-  void sequenceCercanaMediaLejanaLejanaAndBackCercanaCercana() {
+  void sequenceCercanaMediaLejanaUltraLejanaAndBackCercana() {
     CameraDistanceState state = new CameraDistanceState();
 
-    // forward (Page Up / zoomOut), no wrap at Lejana
+    // forward (Page Up / zoomOut), no wrap at Ultra lejana
     assertSame(CameraDistance.CERCANA, state.current(), "default Cercana");
     assertSame(CameraDistance.MEDIA, state.zoomOut(), "cercana -> media");
     assertSame(CameraDistance.LEJANA, state.zoomOut(), "media -> lejana");
-    assertSame(CameraDistance.LEJANA, state.zoomOut(), "lejana -> lejana (no wrap)");
+    assertSame(CameraDistance.ULTRA_LEJANA, state.zoomOut(), "lejana -> ultra lejana");
+    assertSame(CameraDistance.ULTRA_LEJANA, state.zoomOut(), "ultra lejana -> ultra lejana (no wrap)");
 
     // back (Page Down / zoomIn), no wrap at Cercana
+    assertSame(CameraDistance.LEJANA, state.zoomIn(), "ultra lejana -> lejana");
     assertSame(CameraDistance.MEDIA, state.zoomIn(), "lejana -> media");
     assertSame(CameraDistance.CERCANA, state.zoomIn(), "media -> cercana");
     assertSame(CameraDistance.CERCANA, state.zoomIn(), "cercana -> cercana (no wrap)");
@@ -38,6 +40,8 @@ class CameraDistanceStateTest {
     assertEquals(1.125f, state.current().zoomFactor(), 0.0f);
     state.zoomOut();
     assertEquals(1.25f, state.current().zoomFactor(), 0.0f);
+    state.zoomOut();
+    assertEquals(1.375f, state.current().zoomFactor(), 0.0f);
   }
 
   @Test

@@ -98,7 +98,7 @@ public final class VideoSettingsMenuState {
     if (entry < modes.size()) return modes.get(entry).label();
     if (isCameraEntry(entry)) {
       CameraDistance level = CAMERA_LEVELS[entry - modes.size()];
-      return level.name()
+      return level.displayName()
           + (level == selectedCameraDistance ? " [ACTUAL]" : "");
     }
     return switch (entry - modes.size() - cameraEntryCount()) {
