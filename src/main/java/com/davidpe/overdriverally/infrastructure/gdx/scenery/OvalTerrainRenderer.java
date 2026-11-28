@@ -171,8 +171,8 @@ public final class OvalTerrainRenderer implements Disposable {
         ground.setProjectionMatrix(camera.combined);
         ground.begin();
         try {
-            ground.draw(textures.grass(), left, bottom, size, size,
-                    left / tile, -(bottom + size) / tile, (left + size) / tile, -bottom / tile);
+            float[] uv = grassUv(left, bottom, size, tile);
+            ground.draw(textures.grass(), left, bottom, size, size, uv[0], uv[1], uv[2], uv[3]);
         } finally {
             ground.end();
         }
@@ -205,6 +205,19 @@ public final class OvalTerrainRenderer implements Disposable {
         } finally {
             solid.end();
         }
+    }
+
+    /**
+     * Grass quad world-space UV corners, matching the asphalt UV convention {@code (x/tile, -y/tile)}
+     * so grass and road stay fixed to the same world when the camera moves. Camera-invariant: the UV
+     * is a pure function of world coordinates.
+     */
+    static float[] grassUv(float left, float bottom, float size, float tile) {
+        float u = left / tile;
+        float v = -bottom / tile;
+        float u2 = (left + size) / tile;
+        float v2 = -(bottom + size) / tile;
+        return new float[] {u, v, u2, v2};
     }
 
     /** Cached asphalt mesh (package-private for inspection/tests). */
