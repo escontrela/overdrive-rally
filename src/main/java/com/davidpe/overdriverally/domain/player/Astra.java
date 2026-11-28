@@ -199,10 +199,21 @@ public final class Astra {
     // The lateral component is deliberately preserved: engine ceiling and braking never truncate it.
     float nextVx = fx * nextVLong + rx * vLat;
     float nextVy = fy * nextVLong + ry * vLat;
-    setVelocity(nextVx, nextVy);
 
     // Semi-implicit Euler: advance position with the already-updated velocity.
-    setPosition(x + nextVx * dtSeconds, y + nextVy * dtSeconds);
+    float nextX = x + nextVx * dtSeconds;
+    float nextY = y + nextVy * dtSeconds;
+
+    // Validate the complete next state before mutating anything, so a failed step is atomic.
+    if (!Float.isFinite(nextVx) || !Float.isFinite(nextVy)
+        || !Float.isFinite(nextX) || !Float.isFinite(nextY)) {
+      throw new IllegalArgumentException("Astra advance must yield a finite state");
+    }
+
+    this.velocityX = nextVx;
+    this.velocityY = nextVy;
+    this.x = nextX;
+    this.y = nextY;
   }
 
   /** Immutable read view of the current state, for simulation and presentation. */

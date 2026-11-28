@@ -158,4 +158,23 @@ class AstraAdvanceTest {
     assertEquals(0f, astra.velocityX(), EPS);
     assertEquals(0f, astra.velocityY(), EPS);
   }
+
+  @Test
+  void overflowInPositionLeavesStateUntouched() {
+    Astra astra = new Astra(0f, 0f);
+    astra.setVelocity(0f, DrivingTuning.MAX_ENGINE_SPEED); // forward at the motor ceiling
+    float originalX = astra.x();
+    float originalY = astra.y();
+    float originalVx = astra.velocityX();
+    float originalVy = astra.velocityY();
+
+    // A large finite dt makes the position integral overflow to +Infinity.
+    assertThrows(IllegalArgumentException.class, () -> astra.advance(throttle(), 1.0e36f));
+
+    // The step must be atomic: position and velocity remain exactly as before the failure.
+    assertEquals(originalX, astra.x(), 0f);
+    assertEquals(originalY, astra.y(), 0f);
+    assertEquals(originalVx, astra.velocityX(), 0f);
+    assertEquals(originalVy, astra.velocityY(), 0f);
+  }
 }
