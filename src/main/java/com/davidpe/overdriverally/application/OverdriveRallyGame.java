@@ -3,6 +3,7 @@ package com.davidpe.overdriverally.application;
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionRequest;
@@ -28,6 +29,7 @@ public final class OverdriveRallyGame extends Game {
   private final GameInput input;
   private final ScreenFactory screenFactory;
   private final AttractCycle attractCycle = new AttractCycle();
+  private final Stage1Session session;
   private final SessionSuspension suspension;
   private ScreenTransitionRequest pendingTransition;
   /** Current rest page, or {@code null} while Stage 1 is shown; the timer only advances in rest. */
@@ -47,7 +49,11 @@ public final class OverdriveRallyGame extends Game {
     this.input = input;
     this.screenFactory =
         screenFactory != null ? screenFactory : new ScreenFactory(input, this::requestTransition);
-    this.suspension = new SessionSuspension(input::suspend);
+    this.session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    this.suspension = new SessionSuspension(() -> {
+      input.suspend();
+      session.pause();
+    });
   }
 
   @Override
@@ -82,6 +88,21 @@ public final class OverdriveRallyGame extends Game {
   /** True while the driving session is suspended (focus lost or paused). */
   public boolean isSuspended() {
     return suspension.isSuspended();
+  }
+
+  /** The Stage 1 driving session (owned here so suspension can pause it; OVE-24 renders it). */
+  public Stage1Session session() {
+    return session;
+  }
+
+  /** True once right after a resume; the render loop must discard that frame's delta. */
+  public boolean discardNextDelta() {
+    return suspension.discardNextDelta();
+  }
+
+  /** Consumes the discard flag (call after discarding the delta). */
+  public void clearDiscardNextDelta() {
+    suspension.clearDiscardNextDelta();
   }
 
   @Override

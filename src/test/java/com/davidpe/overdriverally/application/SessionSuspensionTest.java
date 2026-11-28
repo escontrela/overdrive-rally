@@ -168,4 +168,64 @@ class SessionSuspensionTest {
     game.resume();
     assertFalse(game.isSuspended());
   }
+
+  /** Simulates the production render loop's driving part (OVE-24 will do the same). */
+  private static void renderFrame(GameInput input, OverdriveRallyGame game, double delta) {
+    input.poll();
+    if (game.discardNextDelta()) {
+      game.clearDiscardNextDelta();
+      delta = 0.0;
+    }
+    if (!game.isSuspended()) {
+      game.session().step(input.drivingActions(), delta);
+    }
+  }
+
+  @Test
+  void productionPathNeutralizesAndEmptiesAccumulatorOnFocusLost() {
+    GameInput input = new GameInput(new FakeKeys());
+    OverdriveRallyGame game = new OverdriveRallyGame(input);
+
+    game.session().step(THROTTLE, 1.0 / 240.0); // partial step -> leftover accumulator
+    assertTrue(game.session().alpha() > 0f);
+
+    game.focusLost();
+    assertTrue(game.isSuspended());
+    assertTrue(input.neutralRequired(), "controls neutralized on focus loss");
+    assertEquals(0f, game.session().alpha(), 0f, "accumulator emptied on focus loss");
+  }
+
+  @Test
+  void productionPathDiscardsFirstDeltaAndSkipsStepsWhileSuspended() {
+    FakeKeys keys = new FakeKeys();
+    GameInput input = new GameInput(keys);
+    OverdriveRallyGame game = new OverdriveRallyGame(input);
+    keys.hold(GameInput.KEY_ACCELERATE_W);
+
+    game.focusLost();
+    game.focusGained();
+    assertTrue(game.discardNextDelta(), "resume flags delta discard");
+    assertTrue(input.neutralRequired(), "W still held -> not neutral");
+
+    // while suspended, the render loop must not simulate steps
+    game.focusLost();
+    float before = game.session().astra().y();
+    renderFrame(input, game, 1.0 / 60.0);
+    assertEquals(before, game.session().astra().y(), 0f, "no steps while suspended");
+
+    // resume: first long frame's delta is discarded, so no time jump
+    game.focusGained();
+    float beforeResume = game.session().astra().y();
+    renderFrame(input, game, 5.0);
+    assertEquals(beforeResume, game.session().astra().y(), 0f, "inactive time not simulated");
+
+    // neutral sample then a fresh press -> driving resumes
+    keys.release(GameInput.KEY_ACCELERATE_W);
+    renderFrame(input, game, 1.0 / 60.0);
+    assertFalse(input.neutralRequired());
+    keys.hold(GameInput.KEY_ACCELERATE_W);
+    float beforeDrive = game.session().astra().y();
+    renderFrame(input, game, 1.0 / 60.0);
+    assertTrue(game.session().astra().y() > beforeDrive, "drives again after neutral rearm");
+  }
 }
