@@ -2,11 +2,12 @@ package com.davidpe.overdriverally.infrastructure.gdx.input;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
+import com.davidpe.overdriverally.domain.player.DrivingActions;
 import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Shared per-frame keyboard edge detector for every screen.
+ * Shared per-frame keyboard edge detector and driving translator for every screen.
  *
  * <p>OVE-6 tracks {@link Input.Keys#Y} (start) and {@link Input.Keys#ESCAPE} (exit); OVE-12 adds
  * {@link Input.Keys#PAGE_UP} (camera zoom out, aleja) and {@link Input.Keys#PAGE_DOWN} (camera
@@ -19,6 +20,15 @@ import java.util.Set;
  * any pending edge and marks every currently held tracked key as blocked until it is released, so
  * a key held across a transition cannot leak into the replacement screen, while a genuinely new
  * press on the replacement screen still counts.
+ *
+ * <p><b>OVE-16: driving actions.</b> The held driving keys (W/UP accelerate, S/DOWN brake, A/LEFT
+ * and D/RIGHT steer, SPACE handbrake) are translated once per frame into an immutable
+ * {@link DrivingActions} snapshot ({@link #drivingActions()}), separate from any physics effect.
+ * Alias keys combine by OR without doubling intensity; simultaneous left+right is neutral;
+ * throttle+brake removes engine thrust and keeps the brake; handbrake and brake combine. Screens
+ * read the snapshot and never read hardware or key codes. Driving keys are held-only (no edge), and
+ * a neutralization gate suppresses both the held state ({@link #isDown(int)}) and the actions after
+ * {@link #reset()} or {@link #suspend()} until a neutral sample is observed.
  */
 public final class GameInput {
 
@@ -41,12 +51,38 @@ public final class GameInput {
   /** OVE-12: Page Down acerca un nivel de cámara; sólo Stage 1 consume la acción. */
   public static final int KEY_CAMERA_ZOOM_IN = Input.Keys.PAGE_DOWN;
 
+  /** OVE-16: accelerate (held) — W or arrow up. */
+  public static final int KEY_ACCELERATE_W = Input.Keys.W;
+  public static final int KEY_ACCELERATE_UP = Input.Keys.UP;
+  /** OVE-16: brake (held) — S or arrow down. */
+  public static final int KEY_BRAKE_S = Input.Keys.S;
+  public static final int KEY_BRAKE_DOWN = Input.Keys.DOWN;
+  /** OVE-16: steer left (held) — A or arrow left. */
+  public static final int KEY_STEER_LEFT_A = Input.Keys.A;
+  public static final int KEY_STEER_LEFT_ARROW = Input.Keys.LEFT;
+  /** OVE-16: steer right (held) — D or arrow right. */
+  public static final int KEY_STEER_RIGHT_D = Input.Keys.D;
+  public static final int KEY_STEER_RIGHT_ARROW = Input.Keys.RIGHT;
+  /** OVE-16: handbrake (held). */
+  public static final int KEY_HANDBRAKE = Input.Keys.SPACE;
+
   private static final int[] TRACKED_KEYS = {KEY_START, KEY_EXIT, KEY_CAMERA_ZOOM_OUT, KEY_CAMERA_ZOOM_IN};
+
+  private static final int[] DRIVING_KEYS = {
+      KEY_ACCELERATE_W, KEY_ACCELERATE_UP,
+      KEY_BRAKE_S, KEY_BRAKE_DOWN,
+      KEY_STEER_LEFT_A, KEY_STEER_LEFT_ARROW,
+      KEY_STEER_RIGHT_D, KEY_STEER_RIGHT_ARROW,
+      KEY_HANDBRAKE,
+  };
 
   private final KeyState keys;
   private final Set<Integer> down = new HashSet<>();
   private final Set<Integer> justPressed = new HashSet<>();
   private final Set<Integer> blockedUntilReleased = new HashSet<>();
+  private final Set<Integer> drivingDown = new HashSet<>();
+  private DrivingActions drivingActions = DrivingActions.neutral();
+  private boolean drivingNeutralRequired;
 
   /** Real keyboard backed by LibGDX; {@link #poll()} must run only after the context exists. */
   public GameInput() {
@@ -58,7 +94,7 @@ public final class GameInput {
     this.keys = keys;
   }
 
-  /** Reads keyboard state once and recomputes this frame's edges. */
+  /** Reads keyboard state once and recomputes this frame's edges and driving actions. */
   public void poll() {
     Set<Integer> nowDown = new HashSet<>();
     for (int key : TRACKED_KEYS) {
@@ -75,6 +111,21 @@ public final class GameInput {
     blockedUntilReleased.removeIf(key -> !nowDown.contains(key));
     down.clear();
     down.addAll(nowDown);
+
+    drivingDown.clear();
+    if (drivingNeutralRequired) {
+      if (!anyDrivingKeyPressed()) {
+        drivingNeutralRequired = false;
+      }
+      drivingActions = DrivingActions.neutral();
+    } else {
+      for (int key : DRIVING_KEYS) {
+        if (keys.pressed(key)) {
+          drivingDown.add(key);
+        }
+      }
+      drivingActions = translate(drivingDown);
+    }
   }
 
   /** True exactly once per press, on the first frame the key is seen down. */
@@ -82,15 +133,66 @@ public final class GameInput {
     return justPressed.contains(key);
   }
 
-  /** True while the key is held this frame. */
+  /** True while the key is held this frame (edge keys and driving keys). */
   public boolean isDown(int key) {
-    return down.contains(key);
+    return down.contains(key) || drivingDown.contains(key);
+  }
+
+  /**
+   * OVE-16: the immutable driving snapshot for this frame, translated from the held keys. Neutral
+   * while a {@link #reset()}/{@link #suspend()} neutralization is awaiting a neutral sample.
+   */
+  public DrivingActions drivingActions() {
+    return drivingActions;
   }
 
   /** Clears edges and blocks currently held keys until released; called on screen replacement. */
   public void reset() {
     justPressed.clear();
     blockedUntilReleased.addAll(down);
+    neutralizeDriving();
+  }
+
+  /**
+   * OVE-16/OVE-23: explicit suspension (focus loss / pause). Releases driving actions and requires
+   * a neutral sample before held controls rearm, exactly like {@link #reset()}.
+   */
+  public void suspend() {
+    reset();
+  }
+
+  /** True while driving input is neutralized and awaiting a neutral sample. */
+  public boolean neutralRequired() {
+    return drivingNeutralRequired;
+  }
+
+  private void neutralizeDriving() {
+    drivingNeutralRequired = true;
+    drivingDown.clear();
+    drivingActions = DrivingActions.neutral();
+  }
+
+  private boolean anyDrivingKeyPressed() {
+    for (int key : DRIVING_KEYS) {
+      if (keys.pressed(key)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Translates the held driving keys into an immutable {@link DrivingActions} sample. */
+  private static DrivingActions translate(Set<Integer> held) {
+    boolean throttle = held.contains(KEY_ACCELERATE_W) || held.contains(KEY_ACCELERATE_UP);
+    boolean brake = held.contains(KEY_BRAKE_S) || held.contains(KEY_BRAKE_DOWN);
+    boolean left = held.contains(KEY_STEER_LEFT_A) || held.contains(KEY_STEER_LEFT_ARROW);
+    boolean right = held.contains(KEY_STEER_RIGHT_D) || held.contains(KEY_STEER_RIGHT_ARROW);
+    boolean handbrake = held.contains(KEY_HANDBRAKE);
+    if (brake) {
+      throttle = false; // brake priority: no engine thrust while braking
+    }
+    float steering = (right ? 1f : 0f) - (left ? 1f : 0f);
+    return new DrivingActions(throttle ? 1f : 0f, brake ? 1f : 0f, steering, handbrake);
   }
 
   /** The only adapter touching {@link Gdx}. */
