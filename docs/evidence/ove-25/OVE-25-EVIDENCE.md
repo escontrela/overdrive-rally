@@ -9,19 +9,20 @@ Estado: **In Progress** (revisión TL/PO pendiente). No se cierra la raíz.
 | `mvn clean compile` | BUILD SUCCESS |
 | `mvn test` | **251 tests, 0 fallos, 0 errores** |
 | `mvn package` | BUILD SUCCESS (uber-jar sombreado) |
-| `mvn compile exec:exec` | proceso Java de `DesktopLauncher` corrió ~23 s (terminado por SIGTERM al limpiar; log `exec-exec-2.log` con `Exit value: 143`) |
+| `mvn compile exec:exec` | proceso Java de `DesktopLauncher` **vivo ~23 s**, sin excepción en log (`exec-exec.log`; `exec-exec-2.log` terminó con `Exit value: 143` = SIGTERM al limpiar) |
 
-## Acceso a la UI de escritorio
+## Acceso a la UI de escritorio (sin resultado positivo)
 
-- **La ventana del juego renderiza**: se capturó la pantalla con `screencapture` (`desktop-welcome-1600.png`)
-  y, frente al baseline sin juego, **~99.6% de los píxeles muestreados cambió** (2880×1800), consistente con
-  la ventana maximizada mostrando la pantalla Welcome.
+- **`screencapture` capturó el escritorio sin ventana del juego**: la captura mostró el fondo de
+  escritorio (paisaje), **no** la ventana Welcome ni el juego. (La comparación de píxeles frente al baseline
+  no es prueba de render: el fondo pudo cambiar por el wallpaper.)
+- **La UI no fue observable**: el proceso Java estuvo vivo ~23 s, pero no se observó ventana del juego.
 - **No hay inyección de teclado**: `osascript` (System Events `keystroke`) **cuelga** por falta de permiso de
-  accesibilidad; no se puede enviar Y/W/Esc al proceso.
-- **No hay visión**: el agente captura y compara píxeles pero **no inspecciona** el contenido visual.
+  Accessibility.
+- **No hay visión**: el agente no inspecciona contenido visual.
 
-**Consecuencia:** no es posible ejecutar Y→conducir→Esc→Hall→Y con teclado real ni comprobar el foco físico
-desde este entorno. Esos puntos quedan pendientes para TL/PO con acceso de escritorio.
+**Consecuencia:** **no hay smoke real ni visual QA** desde este entorno. El smoke Y→conducir→Esc→Hall→Y con
+teclado real, el foco físico y la inspección visual quedan pendientes para TL/PO con acceso de escritorio.
 
 ## Secuencia determinista (harness temporal fuera de src, seam SIN GL)
 
@@ -55,10 +56,9 @@ Log en `ove25-sequence.log`:
 
 ## Pendientes que requieren TL/PO (no fabricados)
 
-- **Smoke real con teclado/foco físicos** (Y→conducir→Esc→Hall→Y ×3): bloqueado por la falta de inyección de
-  teclado y de foco desde este entorno.
-- **Inspección visual** del contenido (arte/pivote, norte fijo, coche visible, terreno sin huecos, HUD legible):
-  hay captura (`desktop-welcome-1600.png`) pero el agente no puede revisarla visualmente.
+- **Smoke real con teclado/foco físicos** (Y→conducir→Esc→Hall→Y ×3): no ejecutable desde este entorno.
+- **Inspección visual** (arte/pivote, norte fijo, coche visible, terreno sin huecos, HUD legible): sin captura
+  válida de la ventana del juego.
 - **Vídeo/secuencia temporal** con timestamps y estados.
 - **Evaluación de sensación/legibilidad del PO** — bloquea el cierre de la raíz.
 
