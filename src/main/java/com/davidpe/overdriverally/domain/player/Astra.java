@@ -5,24 +5,60 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import java.util.Objects;
 
 /**
- * Player rally car state and sprite presentation.
+ * Player rally car: authoritative world state and sprite presentation.
  *
- * <p>Astra's model position is the visible center of the car, not the center of transparent
- * sprite margins. The car faces up-screen (north, +Y) with no art inversion; pose
- * ({@link SteeringPose}) does not move the anchor. Drawing uses one shared uniform scale and one
- * shared pivot for all poses (see {@link AstraSpriteLayout}); world units are separate from PNG
- * pixels. {@link #draw(SpriteBatch, AstraSpriteSheet, float)} may rotate around that same pivot;
- * it creates no steering/turning system. STRAIGHT is the initial pose.
+ * <p>Astra's model position is the visible center of the car, not the center of transparent sprite
+ * margins. The car faces up-screen (north, +Y) with no art inversion; pose ({@link SteeringPose})
+ * does not move the anchor. Drawing uses one shared uniform scale and one shared pivot for all
+ * poses (see {@link AstraSpriteLayout}); world units are separate from PNG pixels. {@link
+ * #draw(SpriteBatch, AstraSpriteSheet, float)} may rotate around that same pivot.
+ *
+ * <p><b>OVE-15: authoritative driving state.</b> In addition to the presentational pose, Astra owns
+ * the authoritative world state: position, nose {@link #heading()} (clockwise from {@code +Y}, see
+ * {@link Heading}), world velocity ({@code velocityX}/{@code velocityY}) and the current/target
+ * front wheel angle in degrees (positive steers right). {@link #snapshot()} returns an immutable
+ * read view for simulation and presentation; no second mutable entity is introduced. Velocity is
+ * kept separate from the chassis heading so a slide can be expressed later. No movement integration
+ * happens here: {@link #steerLeft()}, {@link #steerRight()} and {@link #straightenWheels()} are
+ * discrete compatibility setters (progressive steering belongs to a later issue).
  */
 public final class Astra {
-  public enum SteeringPose { STRAIGHT, LEFT, RIGHT }
+
+  /** Discrete presentation pose selected from the real wheel angle. */
+  public enum SteeringPose {
+    STRAIGHT, LEFT, RIGHT;
+
+    /**
+     * Selects the pose from the current wheel angle with a central dead zone: {@code |angle| <=
+     * deadzone} is STRAIGHT, negative is LEFT, positive is RIGHT.
+     */
+    public static SteeringPose fromWheelAngle(float wheelAngleDegrees, float deadzoneDegrees) {
+      if (!Float.isFinite(wheelAngleDegrees)) {
+        throw new IllegalArgumentException("Wheel angle must be finite");
+      }
+      if (!Float.isFinite(deadzoneDegrees) || deadzoneDegrees < 0f) {
+        throw new IllegalArgumentException("Pose dead zone must be finite and non-negative");
+      }
+      if (wheelAngleDegrees < -deadzoneDegrees) {
+        return LEFT;
+      }
+      if (wheelAngleDegrees > deadzoneDegrees) {
+        return RIGHT;
+      }
+      return STRAIGHT;
+    }
+  }
 
   /** Straight orientation in degrees; no inversion. Rotation, if any, is around the shared pivot. */
   public static final float ORIENTATION_UP_SCREEN_DEGREES = AstraSpriteLayout.ORIENTATION_UP_SCREEN_DEGREES;
 
   private float x;
   private float y;
-  private SteeringPose steeringPose = SteeringPose.STRAIGHT;
+  private Heading heading = Heading.NORTH;
+  private float velocityX;
+  private float velocityY;
+  private float wheelAngleDegrees;
+  private float targetWheelAngleDegrees;
 
   public Astra(float x, float y) {
     setPosition(x, y);
@@ -30,7 +66,6 @@ public final class Astra {
 
   public float x() { return x; }
   public float y() { return y; }
-  public SteeringPose steeringPose() { return steeringPose; }
 
   public void setPosition(float x, float y) {
     if (!Float.isFinite(x) || !Float.isFinite(y)) {
@@ -40,9 +75,82 @@ public final class Astra {
     this.y = y;
   }
 
-  public void steerLeft() { steeringPose = SteeringPose.LEFT; }
-  public void steerRight() { steeringPose = SteeringPose.RIGHT; }
-  public void straightenWheels() { steeringPose = SteeringPose.STRAIGHT; }
+  /** Nose heading in degrees, clockwise from {@code +Y}, normalized to {@code [0, 360)}. */
+  public float headingDegrees() { return heading.degrees(); }
+
+  /** Nose heading as an immutable {@link Heading} value (normalized on set). */
+  public Heading heading() { return heading; }
+
+  public void setHeadingDegrees(float headingDegrees) {
+    this.heading = new Heading(headingDegrees);
+  }
+
+  public float velocityX() { return velocityX; }
+  public float velocityY() { return velocityY; }
+
+  public void setVelocity(float velocityX, float velocityY) {
+    this.velocityX = requireFinite(velocityX, "velocityX");
+    this.velocityY = requireFinite(velocityY, "velocityY");
+  }
+
+  /** Current front wheel angle in degrees; positive steers right. */
+  public float wheelAngleDegrees() { return wheelAngleDegrees; }
+
+  /** Target front wheel angle in degrees; positive steers right. */
+  public float targetWheelAngleDegrees() { return targetWheelAngleDegrees; }
+
+  /** Sets the current front wheel angle, saturating to {@link DrivingTuning#MAX_STEERING_DEGREES}. */
+  public void setWheelAngleDegrees(float wheelAngleDegrees) {
+    this.wheelAngleDegrees = clampSteering(requireFinite(wheelAngleDegrees, "wheelAngleDegrees"));
+  }
+
+  /** Sets the target front wheel angle, saturating to {@link DrivingTuning#MAX_STEERING_DEGREES}. */
+  public void setTargetWheelAngleDegrees(float targetWheelAngleDegrees) {
+    this.targetWheelAngleDegrees =
+        clampSteering(requireFinite(targetWheelAngleDegrees, "targetWheelAngleDegrees"));
+  }
+
+  /** Sets current and target front wheel angles at once (both saturated to the steering range). */
+  public void setWheelAngles(float wheelAngleDegrees, float targetWheelAngleDegrees) {
+    this.wheelAngleDegrees = clampSteering(requireFinite(wheelAngleDegrees, "wheelAngleDegrees"));
+    this.targetWheelAngleDegrees =
+        clampSteering(requireFinite(targetWheelAngleDegrees, "targetWheelAngleDegrees"));
+  }
+
+  /** Presentation pose derived from the current wheel angle (see {@link SteeringPose}). */
+  public SteeringPose steeringPose() {
+    return SteeringPose.fromWheelAngle(wheelAngleDegrees, DrivingTuning.POSE_DEADZONE_DEGREES);
+  }
+
+  /** Compatibility setter: discrete full-left steering (positive = right, so left is negative). */
+  public void steerLeft() {
+    setWheelAngles(-DrivingTuning.MAX_STEERING_DEGREES, -DrivingTuning.MAX_STEERING_DEGREES);
+  }
+
+  /** Compatibility setter: discrete full-right steering. */
+  public void steerRight() {
+    setWheelAngles(DrivingTuning.MAX_STEERING_DEGREES, DrivingTuning.MAX_STEERING_DEGREES);
+  }
+
+  /** Compatibility setter: discrete straight wheels. */
+  public void straightenWheels() {
+    setWheelAngles(0f, 0f);
+  }
+
+  /** Forward unit vector X component for the current heading: {@code sin(heading)}. */
+  public float forwardX() { return heading.forwardX(); }
+  public float forwardY() { return heading.forwardY(); }
+  public float rightX() { return heading.rightX(); }
+  public float rightY() { return heading.rightY(); }
+
+  /** LibGDX {@code SpriteBatch} rotation for the current heading ({@code -heading}). */
+  public float spriteRotationDegrees() { return heading.spriteRotationDegrees(); }
+
+  /** Immutable read view of the current state, for simulation and presentation. */
+  public Snapshot snapshot() {
+    return new Snapshot(x, y, heading, velocityX, velocityY,
+        wheelAngleDegrees, targetWheelAngleDegrees, steeringPose());
+  }
 
   /** Draws the selected pose anchored so the visible center sits on Astra's world position. */
   public void draw(SpriteBatch batch, AstraSpriteSheet sprites) {
@@ -60,7 +168,7 @@ public final class Astra {
     if (!Float.isFinite(orientationDegrees)) {
       throw new IllegalArgumentException("orientationDegrees must be finite");
     }
-    TextureRegion region = sprites.region(steeringPose);
+    TextureRegion region = sprites.region(steeringPose());
     AstraSpriteLayout layout = sprites.layout();
     float width = layout.drawnCellWidthWorld();
     float height = layout.drawnCellHeightWorld();
@@ -69,5 +177,52 @@ public final class Astra {
     batch.draw(region, originX, originY,
         layout.pivotWorldX(), layout.pivotWorldY(),
         width, height, 1f, 1f, orientationDegrees);
+  }
+
+  /** Immutable snapshot of Astra's world state, for simulation and presentation. */
+  public record Snapshot(
+      float x,
+      float y,
+      Heading heading,
+      float velocityX,
+      float velocityY,
+      float wheelAngleDegrees,
+      float targetWheelAngleDegrees,
+      SteeringPose steeringPose) {
+
+    public Snapshot {
+      if (!Float.isFinite(x) || !Float.isFinite(y)
+          || !Float.isFinite(velocityX) || !Float.isFinite(velocityY)
+          || !Float.isFinite(wheelAngleDegrees) || !Float.isFinite(targetWheelAngleDegrees)) {
+        throw new IllegalArgumentException("Snapshot values must be finite");
+      }
+      Objects.requireNonNull(heading, "heading");
+      Objects.requireNonNull(steeringPose, "steeringPose");
+    }
+
+    public float headingDegrees() { return heading.degrees(); }
+
+    /** Speed magnitude, in world units per second. */
+    public float speed() { return (float) Math.hypot(velocityX, velocityY); }
+
+    public float forwardX() { return heading.forwardX(); }
+    public float forwardY() { return heading.forwardY(); }
+    public float rightX() { return heading.rightX(); }
+    public float rightY() { return heading.rightY(); }
+
+    /** LibGDX {@code SpriteBatch} rotation for the snapshotted heading. */
+    public float spriteRotationDegrees() { return heading.spriteRotationDegrees(); }
+  }
+
+  private static float requireFinite(float value, String name) {
+    if (!Float.isFinite(value)) {
+      throw new IllegalArgumentException(name + " must be finite");
+    }
+    return value;
+  }
+
+  private static float clampSteering(float value) {
+    return Math.max(-DrivingTuning.MAX_STEERING_DEGREES,
+        Math.min(DrivingTuning.MAX_STEERING_DEGREES, value));
   }
 }
