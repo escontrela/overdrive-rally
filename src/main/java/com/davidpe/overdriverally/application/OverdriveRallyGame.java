@@ -82,7 +82,13 @@ public final class OverdriveRallyGame extends Game {
 
   /** Window focus lost (LWJGL3): suspends driving while navigation keys keep priority. */
   public void focusLost() {
+    boolean wasSuspended = suspension.isSuspended();
     suspension.focusLost();
+    if (!wasSuspended && suspension.isSuspended() && getScreen() != null) {
+      // LibGDX lifecycle pause is not guaranteed on desktop focus changes; notify the active
+      // screen so screen-owned one-shot audio stops immediately while input is neutralized.
+      getScreen().pause();
+    }
   }
 
   /** Window focus gained (LWJGL3): resumes only when not also paused. */
