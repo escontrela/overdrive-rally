@@ -158,6 +158,16 @@ public final class Stage1Screen extends ScreenBase {
     return smokeEffect.isEmitting();
   }
 
+  /** OVE-28 harness seam: live persistent grass marks, without exposing the renderer/resource. */
+  int grassMoteCount() {
+    return grassEffect.moteCount();
+  }
+
+  /** OVE-28 harness seam: live volatile grass particles. */
+  int grassParticleCount() {
+    return grassEffect.particleCount();
+  }
+
   /** Framed world camera; north up, top-down, no yaw. */
   public OrthographicCamera worldCamera() {
     return worldCamera;

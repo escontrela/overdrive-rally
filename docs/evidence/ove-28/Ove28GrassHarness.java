@@ -1,3 +1,5 @@
+package com.davidpe.overdriverally.infrastructure.gdx.screen;
+
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
@@ -8,10 +10,10 @@ import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
 import java.io.File;
 import java.util.HashSet;
 import java.util.Set;
@@ -55,24 +57,37 @@ public final class Ove28GrassHarness {
   }
 
   private static void run() {
+    for (int fps : new int[] {30, 60, 120}) {
+      runAtFps(fps);
+    }
+  }
+
+  private static void runAtFps(int fps) {
     keys = new Keys();
     input = new GameInput(keys);
     session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
     screen = new Stage1Screen(input, request -> {}, new CameraDistanceState(), session,
         delta -> session.step(input.drivingActions(), delta));
     keys.held.add(GameInput.KEY_ACCELERATE_W);
+    try {
+      place(520f, -80f);
+      frames(2 * fps, fps);
+      report(fps, "grass-partial");
+      if (fps == 60) capture("grass-partial");
 
-    place(520f, -80f);
-    frames(120);
-    capture("grass-partial");
+      place(800f, -80f);
+      frames(2 * fps, fps);
+      report(fps, "grass-full");
+      if (fps == 60) capture("grass-full");
 
-    place(800f, -80f);
-    frames(120);
-    capture("grass-full");
-
-    place(520f, -80f);
-    frames(120);
-    capture("grass-return-partial");
+      place(520f, -80f);
+      frames(2 * fps, fps);
+      report(fps, "grass-return-partial");
+      if (fps == 60) capture("grass-return-partial");
+    } finally {
+      screen.dispose();
+      screen = null;
+    }
   }
 
   private static void place(float x, float y) {
@@ -84,11 +99,21 @@ public final class Ove28GrassHarness {
         + " asphaltFraction=" + session.asphaltFraction());
   }
 
-  private static void frames(int count) {
+  private static void frames(int count, int fps) {
     for (int i = 0; i < count; i++) {
       input.poll();
-      screen.render(1f / 60f);
+      screen.render(1f / fps);
     }
+  }
+
+  private static void report(int fps, String phase) {
+    Astra.Snapshot snapshot = session.visualSnapshot();
+    System.out.println("fps=" + fps + " phase=" + phase
+        + " x=" + snapshot.x() + " y=" + snapshot.y()
+        + " speed=" + snapshot.speed() + " mask=" + session.grassMask()
+        + " asphaltFraction=" + session.asphaltFraction()
+        + " motes=" + screen.grassMoteCount()
+        + " particles=" + screen.grassParticleCount());
   }
 
   private static void capture(String name) {
