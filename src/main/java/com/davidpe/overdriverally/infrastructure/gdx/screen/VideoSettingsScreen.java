@@ -1,6 +1,7 @@
 package com.davidpe.overdriverally.infrastructure.gdx.screen;
 
 import com.badlogic.gdx.graphics.Color;
+import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings;
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings.ApplyResult;
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings.DisplayCatalog;
@@ -8,6 +9,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings.VideoM
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings.VideoState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Video-only Settings screen; all screen replacement is requested through the composition root. */
 public final class VideoSettingsScreen extends ScreenBase {
@@ -23,7 +25,9 @@ public final class VideoSettingsScreen extends ScreenBase {
   private final ScreenTransitionHandler transitions;
   private final VideoDisplaySettings videoSettings;
   private final ApplyResult startupRestore;
+  private final Consumer<CameraDistance> cameraDistanceSaver;
   private final VideoSettingsMenuState menu = new VideoSettingsMenuState();
+  private CameraDistance selectedCameraDistance;
   private String monitorName = "Monitor actual";
   private VideoState currentState;
   private String feedback = "";
@@ -36,10 +40,19 @@ public final class VideoSettingsScreen extends ScreenBase {
 
   public VideoSettingsScreen(GameInput input, ScreenTransitionHandler transitions,
       VideoDisplaySettings videoSettings, ApplyResult startupRestore) {
+    this(input, transitions, videoSettings, startupRestore, CameraDistance.DEFAULT, distance -> {});
+  }
+
+  public VideoSettingsScreen(GameInput input, ScreenTransitionHandler transitions,
+      VideoDisplaySettings videoSettings, ApplyResult startupRestore,
+      CameraDistance selectedCameraDistance, Consumer<CameraDistance> cameraDistanceSaver) {
     this.input = input;
     this.transitions = transitions;
     this.videoSettings = videoSettings;
     this.startupRestore = startupRestore;
+    this.selectedCameraDistance = selectedCameraDistance != null
+        ? selectedCameraDistance : CameraDistance.DEFAULT;
+    this.cameraDistanceSaver = cameraDistanceSaver != null ? cameraDistanceSaver : distance -> {};
   }
 
   @Override
@@ -77,6 +90,11 @@ public final class VideoSettingsScreen extends ScreenBase {
   private void activateSelection() {
     switch (menu.activate()) {
       case SELECT_MODE -> feedback = "Modo seleccionado. Pulsa ENTER en Aplicar.";
+      case SELECT_CAMERA -> {
+        selectedCameraDistance = menu.selectedCameraDistance();
+        cameraDistanceSaver.accept(selectedCameraDistance);
+        feedback = "Distancia inicial " + selectedCameraDistance.name() + " guardada.";
+      }
       case WINDOWED, FULLSCREEN -> feedback = menu.targetFullscreen()
           ? "Fullscreen seleccionado. Pulsa ENTER en Aplicar."
           : "Windowed seleccionado. Pulsa ENTER en Aplicar.";
@@ -105,7 +123,8 @@ public final class VideoSettingsScreen extends ScreenBase {
       DisplayCatalog catalog = videoSettings.catalog();
       currentState = videoSettings.currentState();
       monitorName = catalog.monitorName();
-      menu.replaceCatalog(catalog.modes(), currentState.fullscreen(), currentState.displayMode());
+       menu.replaceCatalog(catalog.modes(), currentState.fullscreen(), currentState.displayMode(),
+           selectedCameraDistance);
       feedback = catalog.modes().isEmpty() ? EMPTY_CATALOG : "Lista actualizada.";
     } catch (RuntimeException failure) {
       currentState = null;
@@ -130,17 +149,10 @@ public final class VideoSettingsScreen extends ScreenBase {
     } else {
       for (int index = start; index < end; index++) {
         boolean selected = menu.selectedEntry() == index;
-        drawRow(displayLabel(menu.modes().get(index)), index - start, selected);
+        drawRow(menu.entryLabel(index).replace(" × ", " x "), index - start, selected);
       }
       hintFont.draw(batch, "Página " + menu.pageNumber() + "/" + menu.pageCount(), 650f, 190f);
     }
-
-    float controlsStart = Math.max(LIST_TOP - (end - start) * ROW_HEIGHT - 20f, 155f);
-    drawControl("Windowed", menu.modes().size(), controlsStart);
-    drawControl("Fullscreen", menu.modes().size() + 1, controlsStart - ROW_HEIGHT);
-    drawControl("Aplicar", menu.modes().size() + 2, controlsStart - 2 * ROW_HEIGHT);
-    drawControl("Refresh", menu.modes().size() + 3, controlsStart - 3 * ROW_HEIGHT);
-    drawControl("Volver", menu.modes().size() + 4, controlsStart - 4 * ROW_HEIGHT);
     if (!feedback.isBlank()) {
       hintFont.setColor(Color.YELLOW);
       hintFont.draw(batch, feedback, 32f, 82f);
@@ -152,12 +164,6 @@ public final class VideoSettingsScreen extends ScreenBase {
   private void drawRow(String text, int row, boolean selected) {
     hintFont.setColor(selected ? Color.YELLOW : Color.WHITE);
     hintFont.draw(batch, (selected ? "> " : "  ") + text, 52f, LIST_TOP - row * ROW_HEIGHT);
-  }
-
-  private void drawControl(String text, int entry, float baseline) {
-    boolean selected = menu.selectedEntry() == entry;
-    hintFont.setColor(selected ? Color.YELLOW : Color.WHITE);
-    hintFont.draw(batch, (selected ? "> " : "  ") + text, 52f, baseline);
   }
 
   private String currentModeText() {

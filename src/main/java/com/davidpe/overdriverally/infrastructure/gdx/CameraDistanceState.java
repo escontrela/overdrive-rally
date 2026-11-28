@@ -4,10 +4,9 @@ package com.davidpe.overdriverally.infrastructure.gdx;
  * OVE-12 single mutable in-memory session state for the world-camera {@link CameraDistance}.
  *
  * <p>Exactly one instance is owned by the composition root ({@code ScreenFactory}) and injected
- * into every {@code Stage1Screen} created during the session, so the chosen level is preserved
- * when Stage 1 is recreated. It is <b>not</b> static/global, <b>not</b> in the race domain, and
- * <b>not</b> persisted to disk; restarting the application restores {@link CameraDistance#DEFAULT}.
- * No settings screen is added.
+ * into every {@code Stage1Screen} created during the session. Settings supplies its initial value
+ * when a new Stage 1 entry is created; Page Up/Page Down then mutate only this session state.
+ * Persistence belongs to the Settings boundary, never to this mutable state object.
  *
  * <p>Not thread-safe; LibGDX drives it from the render thread.
  */
@@ -28,6 +27,11 @@ public final class CameraDistanceState {
   /** Current level this session; never {@code null}. */
   public CameraDistance current() {
     return current;
+  }
+
+  /** Starts a new Stage 1 session at {@code level}; null safely falls back to the default. */
+  public void resetTo(CameraDistance level) {
+    current = level != null ? level : CameraDistance.DEFAULT;
   }
 
   /** Page Up: aleja un nivel; sin wrap; returns the new current level. */

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings.VideoMode;
+import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -16,7 +17,8 @@ class VideoSettingsMenuStateTest {
     VideoSettingsMenuState state = new VideoSettingsMenuState();
     state.replaceCatalog(List.of(), true, null);
 
-    assertEquals(5, state.entryCount());
+    assertEquals(8, state.entryCount());
+    state.move(3);
     assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
     state.move(3);
     assertEquals(VideoSettingsMenuState.Action.REFRESH, state.activate());
@@ -34,17 +36,20 @@ class VideoSettingsMenuStateTest {
     assertEquals(1, state.selectedEntry(), "current mode is highlighted first");
     assertEquals(VideoSettingsMenuState.Action.SELECT_MODE, state.activate());
     assertEquals(1, state.selectedModeIndex());
-    state.move(1);
+    state.move(4);
     assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
     assertFalse(state.targetFullscreen());
     state.move(-1);
-    assertEquals(VideoSettingsMenuState.Action.SELECT_MODE, state.activate());
+    assertEquals(VideoSettingsMenuState.Action.SELECT_CAMERA, state.activate());
+    assertEquals(CameraDistance.LEJANA, state.selectedCameraDistance());
+    state.move(-1);
+    assertEquals(VideoSettingsMenuState.Action.SELECT_CAMERA, state.activate());
+    state.move(-1);
+    assertEquals(VideoSettingsMenuState.Action.SELECT_CAMERA, state.activate());
     state.move(-1);
     assertEquals(VideoSettingsMenuState.Action.SELECT_MODE, state.activate());
-    state.move(-1);
+    state.move(-2);
     assertEquals(VideoSettingsMenuState.Action.BACK, state.activate());
-    state.move(-1);
-    assertEquals(VideoSettingsMenuState.Action.REFRESH, state.activate());
     assertTrue(state.entryCount() > 0);
   }
 
@@ -59,7 +64,7 @@ class VideoSettingsMenuStateTest {
 
     assertEquals(2, state.pageNumber());
     assertEquals(10, state.pageEnd() - state.pageStart());
-    for (int i = 0; i < 13; i++) state.move(1);
+    for (int i = 0; i < 16; i++) state.move(1);
     assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
     assertEquals(3, state.pageNumber(), "controls stay on the final page");
     assertEquals(3, state.pageCount());
