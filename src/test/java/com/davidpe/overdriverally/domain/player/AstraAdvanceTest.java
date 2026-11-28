@@ -93,17 +93,16 @@ class AstraAdvanceTest {
   }
 
   @Test
-  void lateralVelocityIsNotErasedByEngineCeiling() {
+  void lateralVelocityIsDampedByGripNotCappedByEngineCeiling() {
     Astra astra = new Astra(0f, 0f);
     astra.setVelocity(500f, 0f); // lateral (right = +X at heading 0)
     for (int i = 0; i < 400; i++) {
       astra.advance(throttle(), DT);
     }
-    assertEquals(500f, astra.velocityX(), EPS, "lateral component preserved");
-    assertEquals(DrivingTuning.MAX_ENGINE_SPEED, astra.velocityY(), EPS);
-    assertEquals(500f, astra.lateralSpeed(), EPS);
-    assertTrue(astra.snapshot().speed() > DrivingTuning.MAX_ENGINE_SPEED,
-        "global speed may exceed the longitudinal ceiling");
+    assertEquals(DrivingTuning.MAX_ENGINE_SPEED, astra.velocityY(), EPS, "longitudinal ceiling");
+    // Lateral decays by grip (OVE-20): never clamped to a hard ceiling, never inverted.
+    assertTrue(astra.lateralSpeed() >= 0f, "lateral never inverts");
+    assertTrue(astra.lateralSpeed() < 500f, "lateral damped by grip, not preserved");
   }
 
   @Test

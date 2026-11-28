@@ -34,6 +34,14 @@ import java.util.Objects;
  * the heading, so a slide is preserved. The pose derives from the real wheel angle with a ±2° dead
  * zone. {@link #steerLeft()}, {@link #steerRight()} and {@link #straightenWheels()} remain discrete
  * compatibility setters.
+ *
+ * <p><b>OVE-20: lateral grip, handbrake and drift.</b> The single advance route also damps the
+ * lateral component exponentially ({@code exp(-grip*dt)}) using the blended surface grip, so the car
+ * recovers grip progressively on asphalt and slower on grass. The handbrake adds longitudinal
+ * braking and reduces the grip by a smoothed {@link DrivingTuning#HANDBRAKE_GRIP_MULTIPLIER} factor
+ * (no jump on activate/release). Order: wheels &rarr; decompose &rarr; longitudinal &rarr; handbrake
+ * factor &rarr; lateral damping &rarr; reconstruct &rarr; yaw &rarr; position (once). Velocity is
+ * never rotated with the heading, and the rest epsilon only touches the longitudinal component.
  */
 public final class Astra {
 
@@ -72,6 +80,7 @@ public final class Astra {
   private float velocityY;
   private float wheelAngleDegrees;
   private float targetWheelAngleDegrees;
+  private float handbrakeGripFactor = 1f;
 
   public Astra(float x, float y) {
     setPosition(x, y);
@@ -172,23 +181,52 @@ public final class Astra {
     return velocityX * rightX() + velocityY * rightY();
   }
 
+  /** Speed magnitude, in world units per second. */
+  public float speed() {
+    return (float) Math.hypot(velocityX, velocityY);
+  }
+
   /**
-   * Advances Astra by one fixed simulation step of {@code dtSeconds} using {@code actions}.
-   *
-   * <p>Only the longitudinal dynamics are applied: the world velocity is decomposed into
-   * chassis-forward and chassis-right axes, the forward component is driven by the engine/brake/
-   * coast rules (see {@link #stepLongitudinal}), and the lateral component is preserved untouched
-   * for the later grip issue. The chassis heading is unchanged (already normalized by
-   * {@link Heading}). Position is then integrated with the updated world velocity (semi-implicit
-   * Euler), so this is the single integration point for the future turning and surface rules.
+   * Slip angle in degrees: angle of the velocity vector relative to the chassis forward axis,
+   * {@code atan2(vLat, vLong)}; positive when the car slides to the right, 0 at rest.
    */
+  public float slipAngle() {
+    return (float) Math.toDegrees(Math.atan2(lateralSpeed(), longitudinalSpeed()));
+  }
+
+  /** Current smoothed handbrake grip factor (1 = released, {@code 0.25} = fully held). */
+  public float handbrakeGripFactor() {
+    return handbrakeGripFactor;
+  }
+
+  /** Advances Astra using asphalt-default surface coefficients (convenience). */
   public void advance(DrivingActions actions, float dtSeconds) {
+    advance(actions, dtSeconds, DrivingTuning.ASPHALT_LATERAL_GRIP, DrivingTuning.COAST_RESISTANCE);
+  }
+
+  /**
+   * Advances Astra by one fixed simulation step of {@code dtSeconds} using {@code actions} and the
+   * blended surface coefficients {@code lateralGrip}/{@code coastResistance} (from {@link
+   * SurfaceSampler}).
+   *
+   * <p><b>Single documented order.</b> (1) progress the wheels toward the steering target; (2)
+   * decompose the world velocity into chassis-forward/right axes; (3) apply the longitudinal
+   * engine/brake/coast rules exactly once using {@code coastResistance}; (4) smooth the handbrake
+   * grip factor toward its target; (5) damp the lateral component {@code exp(-grip*factor*dt)}; (6)
+   * reconstruct the world velocity with the <em>old</em> heading (never rotated with the yaw); (7)
+   * apply the bicycle yaw; (8) integrate position once (semi-implicit Euler). No double braking, no
+   * double integration.
+   */
+  public void advance(DrivingActions actions, float dtSeconds, float lateralGrip, float coastResistance) {
     Objects.requireNonNull(actions, "actions");
-    if (!Float.isFinite(dtSeconds)) {
-      throw new IllegalArgumentException("dtSeconds must be finite");
+    if (!Float.isFinite(dtSeconds) || !Float.isFinite(lateralGrip) || !Float.isFinite(coastResistance)) {
+      throw new IllegalArgumentException("advance inputs must be finite");
     }
     if (dtSeconds < 0f) {
       throw new IllegalArgumentException("dtSeconds must be non-negative");
+    }
+    if (lateralGrip < 0f || coastResistance < 0f) {
+      throw new IllegalArgumentException("lateralGrip and coastResistance must be non-negative");
     }
     if (dtSeconds == 0f) {
       return;
@@ -204,19 +242,29 @@ public final class Astra {
     float fy = forwardY();
     float rx = rightX();
     float ry = rightY();
-
     float vLong = velocityX * fx + velocityY * fy;
     float vLat = velocityX * rx + velocityY * ry;
 
-    // 3. Longitudinal dynamics (OVE-17); the lateral component is preserved untouched.
-    float nextVLong = stepLongitudinal(vLong, actions, dtSeconds);
-    float nextVx = fx * nextVLong + rx * vLat;
-    float nextVy = fy * nextVLong + ry * vLat;
+    // 3. Longitudinal dynamics once (OVE-17), using the surface coast resistance.
+    float nextVLong = stepLongitudinal(vLong, actions, dtSeconds, coastResistance);
 
-    // 4. Bicycle yaw: the chassis turns with speed and effective steering; velocity is not rotated.
+    // 4. Smooth the handbrake grip factor toward its target (no jump on activate/release).
+    float handbrakeTarget = actions.handbrake() ? DrivingTuning.HANDBRAKE_GRIP_MULTIPLIER : 1f;
+    float alpha = 1f - (float) Math.exp(-dtSeconds / DrivingTuning.GRIP_TRANSITION_TAU);
+    float nextHandbrakeFactor = handbrakeGripFactor + (handbrakeTarget - handbrakeGripFactor) * alpha;
+
+    // 5. Lateral damping: exponential grip recovery in the chassis frame.
+    float effectiveGrip = lateralGrip * nextHandbrakeFactor;
+    float nextVLat = vLat * (float) Math.exp(-effectiveGrip * dtSeconds);
+
+    // 6. Reconstruct world velocity with the OLD heading (velocity not rotated with the yaw).
+    float nextVx = fx * nextVLong + rx * nextVLat;
+    float nextVy = fy * nextVLong + ry * nextVLat;
+
+    // 7. Bicycle yaw: the chassis turns with speed and effective steering.
     float nextHeading = headingDegrees() + yawDeltaDegrees(nextVLong, nextWheel, dtSeconds);
 
-    // 5. Semi-implicit Euler: advance position with the already-updated velocity.
+    // 8. Semi-implicit Euler: advance position once with the already-updated velocity.
     float nextX = x + nextVx * dtSeconds;
     float nextY = y + nextVy * dtSeconds;
 
@@ -229,6 +277,7 @@ public final class Astra {
 
     this.wheelAngleDegrees = nextWheel;
     this.targetWheelAngleDegrees = targetWheel;
+    this.handbrakeGripFactor = nextHandbrakeFactor;
     this.velocityX = nextVx;
     this.velocityY = nextVy;
     this.x = nextX;
@@ -312,6 +361,11 @@ public final class Astra {
     /** Lateral speed component (positive = right). */
     public float lateralSpeed() { return velocityX * rightX() + velocityY * rightY(); }
 
+    /** Slip angle in degrees (0 at rest; positive = sliding right). */
+    public float slipAngle() {
+      return (float) Math.toDegrees(Math.atan2(lateralSpeed(), longitudinalSpeed()));
+    }
+
     public float forwardX() { return heading.forwardX(); }
     public float forwardY() { return heading.forwardY(); }
     public float rightX() { return heading.rightX(); }
@@ -354,11 +408,13 @@ public final class Astra {
 
   /**
    * Advances the chassis-forward speed {@code vLong} by {@code dtSeconds} for one step, using only
-   * the longitudinal rules. Engine thrust is forward-only and capped at the motor ceiling; brake and
-   * coast dissipate energy toward zero without inverting sign; a residual negative component (from
-   * drift) dissipates without inverse thrust; near-zero speed snaps to rest.
+   * the longitudinal rules and the surface {@code coastResistance}. Engine thrust is forward-only and
+   * capped at the motor ceiling; brake and coast dissipate energy toward zero without inverting sign;
+   * a residual negative component (from drift) dissipates without inverse thrust; near-zero speed
+   * snaps to rest. The lateral component is never touched here.
    */
-  private float stepLongitudinal(float vLong, DrivingActions actions, float dtSeconds) {
+  private float stepLongitudinal(float vLong, DrivingActions actions, float dtSeconds,
+      float coastResistance) {
     boolean throttle = actions.throttle() > 0f;
     boolean brake = actions.brake() > 0f;
     boolean handbrake = actions.handbrake();
@@ -384,12 +440,12 @@ public final class Astra {
       // toward zero, a residual negative component from drift dissipates without inverse thrust.
       next = vLong > 0f
           ? Math.max(0f, vLong - deceleration * dtSeconds)
-          : Math.min(0f, vLong + DrivingTuning.COAST_RESISTANCE * dtSeconds);
+          : Math.min(0f, vLong + coastResistance * dtSeconds);
     } else {
-      // Coast: drag reduces |vLong| toward zero.
+      // Coast: drag reduces |vLong| toward zero (surface-dependent).
       next = vLong > 0f
-          ? Math.max(0f, vLong - DrivingTuning.COAST_RESISTANCE * dtSeconds)
-          : Math.min(0f, vLong + DrivingTuning.COAST_RESISTANCE * dtSeconds);
+          ? Math.max(0f, vLong - coastResistance * dtSeconds)
+          : Math.min(0f, vLong + coastResistance * dtSeconds);
     }
 
     // Stable rest: snap near-zero longitudinal speed to exactly zero when not under engine thrust.
