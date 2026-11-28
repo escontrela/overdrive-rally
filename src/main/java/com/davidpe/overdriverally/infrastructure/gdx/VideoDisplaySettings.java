@@ -216,10 +216,12 @@ public final class VideoDisplaySettings {
   private void restore(VideoState before) {
     try {
       if (before.fullscreen() && before.displayMode() != null
-          && backend.setFullscreen(before.displayMode())) {
+          && backend.setFullscreen(before.displayMode())
+          && matchesFullscreen(observedState(), before.displayMode())) {
         return;
       }
-      if (!before.fullscreen() && backend.setWindowed(before.windowWidth(), before.windowHeight())) {
+      if (!before.fullscreen() && backend.setWindowed(before.windowWidth(), before.windowHeight())
+          && matchesWindowed(observedState(), before.windowWidth(), before.windowHeight())) {
         backend.setResizable(true);
         return;
       }
@@ -227,13 +229,23 @@ public final class VideoDisplaySettings {
       int width = desktop == null ? before.framebufferWidth() : desktop.width();
       int height = desktop == null ? before.framebufferHeight() : desktop.height();
       WindowSize safe = restoredWindowSize(width, height, rememberedWindowWidth, rememberedWindowHeight);
-      if (backend.setWindowed(safe.width(), safe.height())) {
+      if (backend.setWindowed(safe.width(), safe.height())
+          && matchesWindowed(observedState(), safe.width(), safe.height())) {
         backend.setResizable(true);
         rememberWindowSize(safe.width(), safe.height());
       }
     } catch (RuntimeException ignored) {
       // The observed state is returned even when the backend cannot recover further.
     }
+  }
+
+  private static boolean matchesFullscreen(VideoState observed, VideoMode expectedMode) {
+    return observed.fullscreen() && expectedMode.equals(observed.displayMode());
+  }
+
+  private static boolean matchesWindowed(VideoState observed, int expectedWidth, int expectedHeight) {
+    return !observed.fullscreen() && observed.windowWidth() == expectedWidth
+        && observed.windowHeight() == expectedHeight;
   }
 
   private VideoState observedState() {

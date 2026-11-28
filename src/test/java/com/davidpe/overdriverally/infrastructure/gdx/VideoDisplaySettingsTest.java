@@ -101,14 +101,17 @@ class VideoDisplaySettingsTest {
   }
 
   @Test
-  void trueWindowedResultThatLeavesFullscreenIsRejectedAndRolledBack() {
+  void rollbackTrueWithoutFullscreenChangeFallsBackToSafeWindow() {
     FakeDisplayBackend backend = fullscreenBackend();
-    backend.windowedOutcome = WindowedOutcome.TRUE_WITHOUT_APPLY;
+    backend.windowedOutcome = WindowedOutcome.TRUE_WITH_WRONG_SIZE_ONCE;
+    backend.fullscreenOutcome = FullscreenOutcome.TRUE_WITHOUT_APPLY_ONCE;
 
     VideoDisplaySettings.ApplyResult result = new VideoDisplaySettings(backend).applyWindowed();
 
     assertFalse(result.success());
-    assertTrue(result.state().fullscreen());
+    assertFalse(result.state().fullscreen());
+    assertEquals(800, result.state().windowWidth());
+    assertEquals(600, result.state().windowHeight());
     assertEquals(1, backend.fullscreenCalls, "rollback must restore fullscreen");
     assertTrue(result.message().contains("No se pudo restaurar"));
   }
@@ -128,6 +131,22 @@ class VideoDisplaySettingsTest {
   }
 
   @Test
+  void rollbackTrueWindowedWithoutChangeContinuesToSafeFallback() {
+    FakeDisplayBackend backend = new FakeDisplayBackend();
+    backend.advertised = List.of(new VideoDisplaySettings.VideoMode(1920, 1080, 60));
+    backend.setFullscreenFailure = Failure.APPLIED_FALSE;
+    backend.windowedOutcome = WindowedOutcome.TRUE_WITHOUT_APPLY_ONCE;
+
+    VideoDisplaySettings.ApplyResult result = new VideoDisplaySettings(backend)
+        .applyFullscreen(backend.advertised.getFirst());
+
+    assertFalse(result.success());
+    assertFalse(result.state().fullscreen());
+    assertEquals(800, result.state().windowWidth());
+    assertEquals(600, result.state().windowHeight());
+  }
+
+  @Test
   void windowSizeHonorsMarginsMinimumAndSavedSize() {
     assertEquals(new VideoDisplaySettings.WindowSize(900, 700),
         VideoDisplaySettings.restoredWindowSize(1440, 900, 900, 700));
@@ -137,8 +156,11 @@ class VideoDisplaySettingsTest {
         VideoDisplaySettings.restoredWindowSize(300, 200, 0, 0));
   }
 
-  private enum Failure { FALSE, EXCEPTION }
-  private enum WindowedOutcome { APPLIED, TRUE_WITHOUT_APPLY, TRUE_WITH_WRONG_SIZE }
+  private enum Failure { FALSE, EXCEPTION, APPLIED_FALSE }
+  private enum FullscreenOutcome { APPLIED, TRUE_WITHOUT_APPLY_ONCE }
+  private enum WindowedOutcome {
+    APPLIED, TRUE_WITHOUT_APPLY_ONCE, TRUE_WITH_WRONG_SIZE, TRUE_WITH_WRONG_SIZE_ONCE
+  }
 
   private static FakeDisplayBackend fullscreenBackend() {
     FakeDisplayBackend backend = new FakeDisplayBackend();
@@ -157,6 +179,7 @@ class VideoDisplaySettingsTest {
     private boolean fullscreen;
     private boolean supportsChange = true;
     private Failure setFullscreenFailure;
+    private FullscreenOutcome fullscreenOutcome = FullscreenOutcome.APPLIED;
     private WindowedOutcome windowedOutcome = WindowedOutcome.APPLIED;
     private int logicalWidth = 800;
     private int logicalHeight = 600;
@@ -177,25 +200,34 @@ class VideoDisplaySettingsTest {
       fullscreenCalls++;
       if (setFullscreenFailure == Failure.EXCEPTION) throw new IllegalStateException("rejected");
       if (setFullscreenFailure == Failure.FALSE) return false;
+      if (fullscreenOutcome == FullscreenOutcome.TRUE_WITHOUT_APPLY_ONCE
+          && fullscreenCalls == 1) {
+        return true;
+      }
       fullscreen = true;
       currentMode = mode;
       logicalWidth = mode.width();
       logicalHeight = mode.height();
       framebufferWidth = mode.width();
       framebufferHeight = mode.height();
-      return true;
+      return setFullscreenFailure != Failure.APPLIED_FALSE;
     }
     public boolean setWindowed(int width, int height) {
-      if (windowedOutcome == WindowedOutcome.TRUE_WITHOUT_APPLY) {
+      int callNumber = windowedCalls++;
+      if (windowedOutcome == WindowedOutcome.TRUE_WITHOUT_APPLY_ONCE && callNumber == 0) {
         return true;
       }
       fullscreen = false;
-      logicalWidth = windowedOutcome == WindowedOutcome.TRUE_WITH_WRONG_SIZE ? 640 : width;
-      logicalHeight = windowedOutcome == WindowedOutcome.TRUE_WITH_WRONG_SIZE ? 480 : height;
+      boolean wrongSize = windowedOutcome == WindowedOutcome.TRUE_WITH_WRONG_SIZE
+          || (windowedOutcome == WindowedOutcome.TRUE_WITH_WRONG_SIZE_ONCE && callNumber == 0);
+      logicalWidth = wrongSize ? 640 : width;
+      logicalHeight = wrongSize ? 480 : height;
       framebufferWidth = logicalWidth;
       framebufferHeight = logicalHeight;
       return true;
     }
     public void setResizable(boolean resizable) {}
+
+    private int windowedCalls;
   }
 }
