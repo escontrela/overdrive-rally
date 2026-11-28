@@ -46,6 +46,9 @@ public final class VideoSettingsMenuState {
   public int selectedEntry() { return selectedEntry; }
   public int selectedModeIndex() { return selectedModeIndex; }
   public CameraDistance selectedCameraDistance() { return selectedCameraDistance; }
+  void restoreSelectedCameraDistance(CameraDistance cameraDistance) {
+    selectedCameraDistance = cameraDistance != null ? cameraDistance : CameraDistance.DEFAULT;
+  }
   public boolean targetFullscreen() { return targetFullscreen; }
   public int controlCount() { return 5; }
   public int cameraEntryCount() { return CAMERA_LEVELS.length; }
@@ -95,7 +98,7 @@ public final class VideoSettingsMenuState {
     if (entry < modes.size()) return modes.get(entry).label();
     if (isCameraEntry(entry)) {
       CameraDistance level = CAMERA_LEVELS[entry - modes.size()];
-      return "CAMERA INICIAL: " + level.name()
+      return level.name()
           + (level == selectedCameraDistance ? " [ACTUAL]" : "");
     }
     return switch (entry - modes.size() - cameraEntryCount()) {

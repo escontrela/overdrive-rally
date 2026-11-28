@@ -85,6 +85,24 @@ class ScreenFactoryTest {
     assertSame(CameraDistance.LEJANA, session.current(), "new entry uses saved default");
   }
 
+  @Test
+  void failedCameraDefaultSaveDoesNotChangeTheInMemoryDefault() {
+    GameInput input = new GameInput(new GameInput.KeyState() {
+      @Override public boolean pressed(int key) { return false; }
+      @Override public boolean justPressed(int key) { return false; }
+    });
+    CameraDistanceSettingsStore unavailableStore = new CameraDistanceSettingsStore() {
+      @Override public Optional<CameraDistance> load() { return Optional.of(CameraDistance.MEDIA); }
+      @Override public void save(CameraDistance distance) { throw new IllegalStateException("unavailable"); }
+    };
+    ScreenFactory factory = new ScreenFactory(input, request -> {}, new CameraDistanceState(), unavailableStore);
+
+    factory.restoreCameraDistance();
+    org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+        () -> factory.saveCameraDistanceDefault(CameraDistance.LEJANA));
+    assertSame(CameraDistance.MEDIA, factory.defaultCameraDistance());
+  }
+
   private static final class MemoryCameraStore implements CameraDistanceSettingsStore {
     private CameraDistance value;
     MemoryCameraStore(CameraDistance value) { this.value = value; }

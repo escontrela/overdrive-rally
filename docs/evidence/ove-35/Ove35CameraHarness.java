@@ -1,3 +1,5 @@
+package com.davidpe.overdriverally.infrastructure.gdx.screen;
+
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
@@ -9,9 +11,10 @@ import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
-import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceSettingsStore;
+import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
+import java.util.List;
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionHandler;
@@ -19,7 +22,6 @@ import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.VideoSettingsScreen;
 import java.io.File;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 /** TEMPORARY OVE-35 GL offscreen harness; not compiled by Maven, not a desktop capture. */
@@ -30,6 +32,9 @@ public final class Ove35CameraHarness {
     final Set<Integer> just = new HashSet<>();
     @Override public boolean pressed(int key) { return held.contains(key); }
     @Override public boolean justPressed(int key) { return just.contains(key); }
+    void press(int key) { held.add(key); just.add(key); }
+    void release(int key) { held.remove(key); just.remove(key); }
+    void clearEdges() { just.clear(); }
   }
 
   public static void main(String[] args) {
@@ -54,16 +59,22 @@ public final class Ove35CameraHarness {
     GameInput input = new GameInput(keys);
     VideoDisplaySettings simulated = new VideoDisplaySettings(new SimulatedBackend());
     ScreenFactory factory = new ScreenFactory(input, request -> {}, new CameraDistanceState(),
-        new MemoryCameraStore(CameraDistance.LEJANA));
+        delta -> {}, simulated, new MemoryCameraStore(CameraDistance.CERCANA));
     factory.restoreCameraDistance();
 
+    // Settings: navigate to each camera row and select it, capturing the screen after Enter.
     VideoSettingsScreen settings = (VideoSettingsScreen) factory.createVideoSettingsScreen();
     settings.show();
-    for (CameraDistance level : CameraDistance.values()) {
-      captureSettings(settings, "settings-camera-" + level.name().toLowerCase(), 800, 600);
+    // camera rows are at indices modes.size()..modes.size()+2 (2 modes -> 2,3,4)
+    int firstCameraIndex = settings.menuState().modes().size();
+    for (int i = 0; i < CameraDistance.values().length; i++) {
+      navigateTo(settings, input, keys, firstCameraIndex + i);
+      press(settings, input, keys, GameInput.KEY_CONFIRM);
+      captureSettings(settings, "settings-camera-" + CameraDistance.values()[i].name().toLowerCase(), 800, 600);
     }
     settings.dispose();
 
+    // Stage 1 at each default level, 4:3 and 16:9.
     for (CameraDistance level : CameraDistance.values()) {
       CameraDistanceState state = new CameraDistanceState(level);
       Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
@@ -76,6 +87,21 @@ public final class Ove35CameraHarness {
       }
       stage1.dispose();
     }
+  }
+
+  private static void navigateTo(VideoSettingsScreen screen, GameInput input, Keys keys, int target) {
+    while (screen.menuState().selectedEntry() != target) {
+      int dir = screen.menuState().selectedEntry() < target ? 1 : -1;
+      press(screen, input, keys, dir > 0 ? GameInput.KEY_DOWN : GameInput.KEY_UP);
+    }
+  }
+
+  private static void press(VideoSettingsScreen screen, GameInput input, Keys keys, int key) {
+    keys.press(key);
+    input.poll();
+    screen.render(1f / 60f);
+    keys.release(key);
+    input.poll();
   }
 
   private static void captureSettings(VideoSettingsScreen screen, String name, int width, int height) {
@@ -142,9 +168,16 @@ public final class Ove35CameraHarness {
   }
 
   private static final class SimulatedBackend implements VideoDisplaySettings.DisplayBackend {
-    private static final List<VideoDisplaySettings.VideoMode> MODES = List.of(
-        new VideoDisplaySettings.VideoMode(1280, 720, 60),
-        new VideoDisplaySettings.VideoMode(1920, 1080, 144));
+    private static final List<VideoDisplaySettings.VideoMode> MODES = modes();
+
+    private static List<VideoDisplaySettings.VideoMode> modes() {
+      java.util.ArrayList<VideoDisplaySettings.VideoMode> modes = new java.util.ArrayList<>();
+      for (int index = 0; index < 23; index++) {
+        modes.add(new VideoDisplaySettings.VideoMode(800 + index * 20, 600, 60));
+      }
+      return List.copyOf(modes);
+    }
+
     public String monitorName() { return "Simulated monitor (OVE-35 evidence)"; }
     public List<VideoDisplaySettings.VideoMode> advertisedModes() { return MODES; }
     public VideoDisplaySettings.VideoMode currentDisplayMode() { return MODES.get(0); }

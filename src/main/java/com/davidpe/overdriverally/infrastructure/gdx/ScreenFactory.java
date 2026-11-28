@@ -14,11 +14,9 @@ import java.util.function.DoubleConsumer;
  * Creates application screens, wiring each to the shared input, transition handler and (for Stage 1)
  * the driving step and the per-entry {@link Stage1Session}.
  *
- * <p>OVE-12: owns <b>one</b> mutable in-memory {@link CameraDistanceState} for the whole session
- * and injects that <b>single instance</b> into every {@link Stage1Screen} it creates, so the chosen
- * {@link CameraDistance} is preserved when Stage 1 is recreated. Not static/global, not in the race
- * domain, not persisted to disk; this factory itself survives screen changes. Welcome and Hall of
- * Fame are not given camera state, a session or a driving step and never change the selection.
+ * <p>OVE-12/35: owns <b>one</b> mutable in-memory {@link CameraDistanceState} for the active session
+ * and injects it into each {@link Stage1Screen}. A separately persisted Settings default is applied
+ * when a new Stage 1 session starts; Welcome and Hall of Fame do not receive or change camera state.
  */
 public class ScreenFactory {
 
@@ -126,8 +124,8 @@ public class ScreenFactory {
   /** Persists only a valid Settings selection; race controls never call this method. */
   public void saveCameraDistanceDefault(CameraDistance distance) {
     if (distance == null) return;
-    defaultCameraDistance = distance;
     cameraDistanceSettings.save(distance);
+    defaultCameraDistance = distance;
   }
 
   /** Current persisted/default value presented by Settings. */

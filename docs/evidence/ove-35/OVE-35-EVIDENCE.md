@@ -8,9 +8,11 @@ mediante `CameraDistanceSettingsStore`/`LibGdxCameraDistanceSettingsStore` (name
 `resetTo(...)` al crear una sesión nueva de Stage 1. Page Up/Page Down siguen mutando solo el estado
 de sesión y no persisten.
 
-Settings muestra los tres niveles como filas seleccionables (`CAMERA INICIAL: ... [ACTUAL]`) junto a
-las resoluciones; al activar una fila se persiste inmediatamente. Valores ausentes/corruptos resuelven
-a `CERCANA`.
+Settings muestra los tres niveles como filas seleccionables bajo `DISTANCIA INICIAL`, en una columna
+fija a la derecha de la lista de resoluciones paginada. El cursor `>` marca la fila navegada y
+`[ACTUAL]` identifica el default persistido; al activar una fila se guarda inmediatamente. Las
+cinco acciones de pantalla también permanecen visibles en esa columna aunque el catálogo tenga más
+de diez modos o esté vacío. Valores ausentes/corruptos resuelven a `CERCANA`.
 
 ## Pruebas
 
@@ -27,7 +29,9 @@ Resultados:
 
 ## Evidencia visual (GL offscreen, no captura real de escritorio)
 
-Arnés: `Ove35CameraHarness.java`, FBO, sin ventana visible. Capturas:
+Arnés: `Ove35CameraHarness.java`, FBO, sin ventana visible. Usa un catálogo simulado de 23 modos,
+navega por teclado simulado hasta cada nivel y confirma con Enter antes de capturar; las capturas de
+Settings muestran el cursor sobre cada nivel y el mensaje de guardado. Stage 1 se captura en:
 - `screens/settings-camera-cercana.png`
 - `screens/settings-camera-media.png`
 - `screens/settings-camera-lejana.png`
@@ -49,4 +53,4 @@ captured stage1-lejana-1280x720 1280x720 cameraZoom=1.25
 OVE35_CAMERA_QA_DONE docs/evidence/ove-35/screens
 ```
 
-No se afirma validación manual de teclado/foco ni smoke físico de escritorio. La revisión visual final queda para TL/PO.
+Las capturas son GL offscreen, no ventana real. No acreditan teclado físico/foco ni smoke de escritorio.

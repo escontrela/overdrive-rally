@@ -22,13 +22,10 @@ public final class LibGdxCameraDistanceSettingsStore implements CameraDistanceSe
 
   @Override
   public void save(CameraDistance distance) {
-    if (distance == null || Gdx.app == null) return;
-    try {
-      Preferences preferences = Gdx.app.getPreferences(NAMESPACE);
-      preferences.putString(DEFAULT_DISTANCE, distance.name());
-      preferences.flush();
-    } catch (RuntimeException ignored) {
-      // Settings remains usable if the platform preference backend is unavailable.
-    }
+    if (distance == null) return;
+    if (Gdx.app == null) throw new IllegalStateException("LibGDX preferences are unavailable");
+    Preferences preferences = Gdx.app.getPreferences(NAMESPACE);
+    preferences.putString(DEFAULT_DISTANCE, distance.name());
+    preferences.flush();
   }
 }

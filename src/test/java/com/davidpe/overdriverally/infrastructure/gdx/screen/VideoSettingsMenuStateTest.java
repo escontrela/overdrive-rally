@@ -20,7 +20,10 @@ class VideoSettingsMenuStateTest {
     assertEquals(8, state.entryCount());
     state.move(3);
     assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
-    state.move(3);
+    state.move(-3);
+    assertTrue(state.isCameraEntry(state.selectedEntry()), "camera rows stay available without display modes");
+    assertEquals(VideoSettingsMenuState.Action.SELECT_CAMERA, state.activate());
+    state.move(6);
     assertEquals(VideoSettingsMenuState.Action.REFRESH, state.activate());
     state.move(1);
     assertEquals(VideoSettingsMenuState.Action.BACK, state.back());
@@ -68,5 +71,11 @@ class VideoSettingsMenuStateTest {
     assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
     assertEquals(3, state.pageNumber(), "controls stay on the final page");
     assertEquals(3, state.pageCount());
+    state.move(-3);
+    assertEquals(23, state.selectedEntry(), "camera entries follow the paginated mode catalog");
+    assertEquals(3, state.pageNumber(), "camera rows remain available on the final resolution page");
+    assertEquals("CERCANA [ACTUAL]", state.entryLabel(state.selectedEntry()));
+    assertEquals(VideoSettingsMenuState.Action.SELECT_CAMERA, state.activate());
+    assertEquals(CameraDistance.CERCANA, state.selectedCameraDistance());
   }
 }
