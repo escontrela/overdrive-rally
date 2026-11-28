@@ -11,7 +11,7 @@ import java.util.Set;
  *
  * <p>OVE-6 tracks {@link Input.Keys#Y} (start) and {@link Input.Keys#ESCAPE} (exit); OVE-12 adds
  * {@link Input.Keys#PAGE_UP} (camera zoom out, aleja) and {@link Input.Keys#PAGE_DOWN} (camera
- * zoom in, acerca). {@link #poll()} runs once per frame from the composition root; screens only
+ * zoom in, acerca). OVE-32 adds the Settings navigation keys. {@link #poll()} runs once per frame from the composition root; screens only
  * read the snapshot and never touch a physical device. Only Stage 1 consumes the camera keys;
  * Welcome and Hall of Fame never change camera selection.
  *
@@ -50,6 +50,11 @@ public final class GameInput {
   public static final int KEY_CAMERA_ZOOM_OUT = Input.Keys.PAGE_UP;
   /** OVE-12: Page Down acerca un nivel de cámara; sólo Stage 1 consume la acción. */
   public static final int KEY_CAMERA_ZOOM_IN = Input.Keys.PAGE_DOWN;
+  /** OVE-32: opens Settings from Welcome without changing Y's start action. */
+  public static final int KEY_SETTINGS = Input.Keys.F1;
+  public static final int KEY_UP = Input.Keys.UP;
+  public static final int KEY_DOWN = Input.Keys.DOWN;
+  public static final int KEY_CONFIRM = Input.Keys.ENTER;
 
   /** OVE-16: accelerate (held) — W or arrow up. */
   public static final int KEY_ACCELERATE_W = Input.Keys.W;
@@ -66,7 +71,10 @@ public final class GameInput {
   /** OVE-16: handbrake (held). */
   public static final int KEY_HANDBRAKE = Input.Keys.SPACE;
 
-  private static final int[] TRACKED_KEYS = {KEY_START, KEY_EXIT, KEY_CAMERA_ZOOM_OUT, KEY_CAMERA_ZOOM_IN};
+  private static final int[] TRACKED_KEYS = {
+      KEY_START, KEY_EXIT, KEY_CAMERA_ZOOM_OUT, KEY_CAMERA_ZOOM_IN,
+      KEY_SETTINGS, KEY_UP, KEY_DOWN, KEY_CONFIRM
+  };
 
   private static final int[] DRIVING_KEYS = {
       KEY_ACCELERATE_W, KEY_ACCELERATE_UP,
