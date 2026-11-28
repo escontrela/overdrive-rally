@@ -1,7 +1,9 @@
 package com.davidpe.overdriverally.infrastructure.gdx.screen;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.davidpe.overdriverally.application.Stage1Session;
@@ -29,7 +31,8 @@ import java.util.function.DoubleConsumer;
  * the exit transition and skips the simulation this frame; otherwise the driving step advances the
  * physics; a single interpolated {@link Astra.Snapshot} is read and shared by the car and the
  * north-fixed {@link FollowCamera}; the screen clears once, applies the world viewport, renders the
- * terrain, draws the rotated sprite, then the zoom-1 HUD. No geometry/texture is built per frame.
+ * terrain, draws the OVE-27 smoke trail between the terrain and the car, draws the rotated sprite,
+ * then the zoom-1 HUD. No geometry/texture is built per frame.
  *
  * <p><b>Camera.</b> North-fixed follow camera (OVE-22) reusing the shared {@link CameraDistanceState}
  * levels; Page Up/Page Down edges change the world zoom and preserve it between Stage 1 visits. The
@@ -63,6 +66,10 @@ public final class Stage1Screen extends ScreenBase {
   private final AstraSpriteSheet sprites;
   private final OvalTerrainRenderer renderer;
 
+  /** OVE-27: one owned {@link ShapeRenderer} for the smoke pass and the bounded trail adapter. */
+  private final ShapeRenderer smokeShapes;
+  private final AstraSmokeEffect smokeEffect;
+
   /** OVE-6 constructor; a private session and no driving step (not used in production). */
   public Stage1Screen(GameInput input, ScreenTransitionHandler transitions) {
     this(input, transitions, new CameraDistanceState());
@@ -88,13 +95,20 @@ public final class Stage1Screen extends ScreenBase {
     this.followCamera = new FollowCamera(worldCamera, SPAWN.position().x(), SPAWN.position().y(),
         FollowCamera.spriteHalfExtent(AstraSpriteLayout.measured()));
 
-    // Astra is pure; the sprite sheet and renderer need a GL context. Build them once, safely.
+    // Astra is pure; the sprite sheet, renderer and smoke pass need a GL context. Build once, safely.
     AstraSpriteSheet createdSprites = null;
     OvalTerrainRenderer createdRenderer = null;
+    ShapeRenderer createdSmokeShapes = null;
+    AstraSmokeEffect createdSmokeEffect = null;
     try {
       createdSprites = new AstraSpriteSheet();
       createdRenderer = new OvalTerrainRenderer(CIRCUIT);
+      createdSmokeShapes = new ShapeRenderer();
+      createdSmokeEffect = new AstraSmokeEffect(createdSprites.layout());
     } catch (RuntimeException | Error failure) {
+      if (createdSmokeShapes != null) {
+        try { createdSmokeShapes.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
       if (createdRenderer != null) {
         try { createdRenderer.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
@@ -105,6 +119,8 @@ public final class Stage1Screen extends ScreenBase {
     }
     this.sprites = createdSprites;
     this.renderer = createdRenderer;
+    this.smokeShapes = createdSmokeShapes;
+    this.smokeEffect = createdSmokeEffect;
   }
 
   /** The single shared in-memory camera-distance state. */
@@ -115,6 +131,16 @@ public final class Stage1Screen extends ScreenBase {
   /** Current world-camera zoom level. */
   public CameraDistance cameraDistance() {
     return cameraDistance.current();
+  }
+
+  /** OVE-27: number of live smoke puffs (diagnostics/tests; no GL pass). */
+  int smokeSampleCount() {
+    return smokeEffect.sampleCount();
+  }
+
+  /** OVE-27: true while the smoke trail is currently emitting. */
+  boolean smokeEmitting() {
+    return smokeEffect.isEmitting();
   }
 
   /** Framed world camera; north up, top-down, no yaw. */
@@ -132,13 +158,20 @@ public final class Stage1Screen extends ScreenBase {
     // FollowCamera is already framed at the spawn; nothing to re-apply.
   }
 
+  /** OVE-27: leaving Stage 1 drops the smoke trail so no puff survives into another screen. */
+  @Override
+  public void hide() {
+    smokeEffect.reset();
+  }
+
   @Override
   public void render(float delta) {
     // Camera level input (Page Up/Down edge); updates the world zoom only.
     handleCameraInput();
 
     // Esc first: request the exit and skip the simulation this frame.
-    if (input.justPressed(GameInput.KEY_EXIT)) {
+    boolean exitRequested = input.justPressed(GameInput.KEY_EXIT);
+    if (exitRequested) {
       transitions.onTransitionRequested(ScreenTransitionRequest.EXIT_STAGE_ONE);
     } else {
       driving.accept(delta); // physics steps (suspended-aware), once
@@ -149,11 +182,18 @@ public final class Stage1Screen extends ScreenBase {
 
     // North-fixed camera follow, then clear once.
     followCamera.update(snapshot, delta);
+
+    // OVE-27: emit only on effective acceleration with real motion; existing puffs keep fading.
+    boolean smokeEmitting = !exitRequested
+        && AstraSmokeEffect.isEmitting(input.drivingActions(), snapshot.speed());
+    smokeEffect.update(delta, smokeEmitting, snapshot);
+
     ScreenUtils.clear(CLEAR_COLOR);
 
-    // World viewport + terrain + rotated sprite.
+    // World viewport + terrain + smoke (under the car) + rotated sprite.
     worldViewport.apply();
     renderer.render(worldCamera);
+    smokeEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     batch.setProjectionMatrix(worldCamera.combined);
     batch.begin();
     snapshot.draw(batch, sprites);
@@ -182,11 +222,23 @@ public final class Stage1Screen extends ScreenBase {
   @Override
   protected void disposeExtra() {
     RuntimeException first = null;
+    if (smokeEffect != null) {
+      smokeEffect.reset(); // no puff survives into another session
+    }
+    if (smokeShapes != null) {
+      try {
+        smokeShapes.dispose();
+      } catch (RuntimeException e) {
+        first = e;
+      }
+    }
     if (renderer != null) {
       try {
         renderer.dispose();
       } catch (RuntimeException e) {
-        first = e;
+        if (first == null) {
+          first = e;
+        }
       }
     }
     if (sprites != null) {
