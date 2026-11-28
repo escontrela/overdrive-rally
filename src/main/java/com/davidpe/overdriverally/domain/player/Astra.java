@@ -18,9 +18,15 @@ import java.util.Objects;
  * {@link Heading}), world velocity ({@code velocityX}/{@code velocityY}) and the current/target
  * front wheel angle in degrees (positive steers right). {@link #snapshot()} returns an immutable
  * read view for simulation and presentation; no second mutable entity is introduced. Velocity is
- * kept separate from the chassis heading so a slide can be expressed later. No movement integration
- * happens here: {@link #steerLeft()}, {@link #steerRight()} and {@link #straightenWheels()} are
- * discrete compatibility setters (progressive steering belongs to a later issue).
+ * kept separate from the chassis heading so a slide can be expressed later.
+ *
+ * <p><b>OVE-17: longitudinal advance.</b> {@link #advance(DrivingActions, float)} integrates one
+ * fixed simulation step: the world velocity is decomposed into chassis-forward and chassis-right
+ * axes, only the forward component is driven by the engine/brake/coast rules, the lateral component
+ * is preserved for the later grip issue, and position is advanced from the updated world velocity
+ * (semi-implicit Euler). The chassis heading is unchanged here. {@link #steerLeft()},
+ * {@link #steerRight()} and {@link #straightenWheels()} remain discrete compatibility setters
+ * (progressive steering belongs to a later issue).
  */
 public final class Astra {
 
@@ -149,6 +155,56 @@ public final class Astra {
   /** LibGDX {@code SpriteBatch} rotation for the current heading ({@code -heading}). */
   public float spriteRotationDegrees() { return heading.spriteRotationDegrees(); }
 
+  /** Forward (longitudinal) speed: world velocity projected onto the chassis forward axis. */
+  public float longitudinalSpeed() {
+    return velocityX * forwardX() + velocityY * forwardY();
+  }
+
+  /** Lateral speed: world velocity projected onto the chassis right axis (positive = right). */
+  public float lateralSpeed() {
+    return velocityX * rightX() + velocityY * rightY();
+  }
+
+  /**
+   * Advances Astra by one fixed simulation step of {@code dtSeconds} using {@code actions}.
+   *
+   * <p>Only the longitudinal dynamics are applied: the world velocity is decomposed into
+   * chassis-forward and chassis-right axes, the forward component is driven by the engine/brake/
+   * coast rules (see {@link #stepLongitudinal}), and the lateral component is preserved untouched
+   * for the later grip issue. The chassis heading is unchanged (already normalized by
+   * {@link Heading}). Position is then integrated with the updated world velocity (semi-implicit
+   * Euler), so this is the single integration point for the future turning and surface rules.
+   */
+  public void advance(DrivingActions actions, float dtSeconds) {
+    Objects.requireNonNull(actions, "actions");
+    if (!Float.isFinite(dtSeconds)) {
+      throw new IllegalArgumentException("dtSeconds must be finite");
+    }
+    if (dtSeconds < 0f) {
+      throw new IllegalArgumentException("dtSeconds must be non-negative");
+    }
+    if (dtSeconds == 0f) {
+      return;
+    }
+
+    float fx = forwardX();
+    float fy = forwardY();
+    float rx = rightX();
+    float ry = rightY();
+
+    float vLong = velocityX * fx + velocityY * fy;
+    float vLat = velocityX * rx + velocityY * ry;
+
+    float nextVLong = stepLongitudinal(vLong, actions, dtSeconds);
+    // The lateral component is deliberately preserved: engine ceiling and braking never truncate it.
+    float nextVx = fx * nextVLong + rx * vLat;
+    float nextVy = fy * nextVLong + ry * vLat;
+    setVelocity(nextVx, nextVy);
+
+    // Semi-implicit Euler: advance position with the already-updated velocity.
+    setPosition(x + nextVx * dtSeconds, y + nextVy * dtSeconds);
+  }
+
   /** Immutable read view of the current state, for simulation and presentation. */
   public Snapshot snapshot() {
     return new Snapshot(x, y, heading, velocityX, velocityY,
@@ -208,6 +264,12 @@ public final class Astra {
     /** Speed magnitude, in world units per second. */
     public float speed() { return (float) Math.hypot(velocityX, velocityY); }
 
+    /** Forward (longitudinal) speed component. */
+    public float longitudinalSpeed() { return velocityX * forwardX() + velocityY * forwardY(); }
+
+    /** Lateral speed component (positive = right). */
+    public float lateralSpeed() { return velocityX * rightX() + velocityY * rightY(); }
+
     public float forwardX() { return heading.forwardX(); }
     public float forwardY() { return heading.forwardY(); }
     public float rightX() { return heading.rightX(); }
@@ -215,6 +277,53 @@ public final class Astra {
 
     /** LibGDX {@code SpriteBatch} rotation for the snapshotted heading. */
     public float spriteRotationDegrees() { return heading.spriteRotationDegrees(); }
+  }
+
+  /**
+   * Advances the chassis-forward speed {@code vLong} by {@code dtSeconds} for one step, using only
+   * the longitudinal rules. Engine thrust is forward-only and capped at the motor ceiling; brake and
+   * coast dissipate energy toward zero without inverting sign; a residual negative component (from
+   * drift) dissipates without inverse thrust; near-zero speed snaps to rest.
+   */
+  private float stepLongitudinal(float vLong, DrivingActions actions, float dtSeconds) {
+    boolean throttle = actions.throttle() > 0f;
+    boolean brake = actions.brake() > 0f;
+    boolean handbrake = actions.handbrake();
+
+    if (throttle && !brake && !handbrake) {
+      if (vLong < DrivingTuning.MAX_ENGINE_SPEED) {
+        return Math.min(DrivingTuning.MAX_ENGINE_SPEED, vLong + DrivingTuning.ACCELERATION * dtSeconds);
+      }
+      return vLong; // already at/above the ceiling; never truncate existing speed
+    }
+
+    float deceleration = 0f;
+    if (brake) {
+      deceleration += DrivingTuning.SERVICE_BRAKE;
+    }
+    if (handbrake) {
+      deceleration += DrivingTuning.HANDBRAKE_EXTRA_BRAKE;
+    }
+
+    float next;
+    if (deceleration > 0f) {
+      // Brake (and handbrake) dissipate toward zero without inverting sign: positive decreases
+      // toward zero, a residual negative component from drift dissipates without inverse thrust.
+      next = vLong > 0f
+          ? Math.max(0f, vLong - deceleration * dtSeconds)
+          : Math.min(0f, vLong + DrivingTuning.COAST_RESISTANCE * dtSeconds);
+    } else {
+      // Coast: drag reduces |vLong| toward zero.
+      next = vLong > 0f
+          ? Math.max(0f, vLong - DrivingTuning.COAST_RESISTANCE * dtSeconds)
+          : Math.min(0f, vLong + DrivingTuning.COAST_RESISTANCE * dtSeconds);
+    }
+
+    // Stable rest: snap near-zero longitudinal speed to exactly zero when not under engine thrust.
+    if (Math.abs(next) < DrivingTuning.REST_EPSILON) {
+      next = 0f;
+    }
+    return next;
   }
 
   private static float requireFinite(float value, String name) {
