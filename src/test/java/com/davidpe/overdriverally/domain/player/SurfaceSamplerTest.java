@@ -88,6 +88,10 @@ class SurfaceSamplerTest {
     assertEquals(DrivingTuning.COAST_RESISTANCE * 0.75f
         + DrivingTuning.GRASS_COAST_RESISTANCE * 0.25f,
         SurfaceSampler.blendResistance(0.75f), 1e-6f);
+    assertEquals(DrivingTuning.GRASS_ENGINE_SPEED_LIMIT,
+        SurfaceSampler.blendEngineSpeedLimit(0f), 1e-6f);
+    assertEquals((DrivingTuning.MAX_ENGINE_SPEED + DrivingTuning.GRASS_ENGINE_SPEED_LIMIT) / 2f,
+        SurfaceSampler.blendEngineSpeedLimit(0.5f), 1e-6f);
   }
 
   @Test
@@ -105,7 +109,16 @@ class SurfaceSamplerTest {
     }
     assertEquals(DrivingTuning.GRASS_LATERAL_GRIP, s.lateralGrip(), 0.01f);
     assertEquals(DrivingTuning.GRASS_COAST_RESISTANCE, s.coastResistance(), 0.01f);
+    assertEquals(DrivingTuning.GRASS_ENGINE_SPEED_LIMIT, s.engineSpeedLimit(), 0.01f);
     assertEquals(0f, s.asphaltFraction(), 1e-6f);
+  }
+
+  @Test
+  void grassMaskIdentifiesPartialAndFullWheelContactsWithoutAllocatingContactArrays() {
+    SurfaceSampler s = new SurfaceSampler(SURFACE);
+    assertEquals(0, s.grassMaskAt(450f, 0f, 0f));
+    assertEquals(0b1010, s.grassMaskAt(520f, 0f, 0f), "right wheels cross the outer edge");
+    assertEquals(0b1111, s.grassMaskAt(800f, 0f, 0f));
   }
 
   @Test

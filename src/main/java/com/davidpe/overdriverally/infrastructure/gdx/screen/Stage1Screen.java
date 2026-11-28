@@ -31,7 +31,7 @@ import java.util.function.DoubleConsumer;
  * the exit transition and skips the simulation this frame; otherwise the driving step advances the
  * physics; a single interpolated {@link Astra.Snapshot} is read and shared by the car and the
  * north-fixed {@link FollowCamera}; the screen clears once, applies the world viewport, renders the
- * terrain, draws the OVE-27 smoke trail between the terrain and the car, draws the rotated sprite,
+ * terrain, draws the OVE-28 grass disturbance and OVE-27 smoke trail between the terrain and the car,
  * then the zoom-1 HUD. OVE-29 keeps the HUD in discrete top/bottom margins (title/camera top-left,
  * zoom/controls top-right, speed bottom-left, exit prompt bottom-right), never stacked over the
  * playable centre. No geometry/texture is built per frame.
@@ -74,6 +74,7 @@ public final class Stage1Screen extends ScreenBase {
   /** OVE-27: one owned {@link ShapeRenderer} for the smoke pass and the bounded trail adapter. */
   private final ShapeRenderer smokeShapes;
   private final AstraSmokeEffect smokeEffect;
+  private final AstraGrassEffect grassEffect;
 
   /** OVE-29: reused HUD text buffers, so the layout adds no per-frame String allocation. */
   private final StringBuilder levelText = new StringBuilder(24);
@@ -111,11 +112,13 @@ public final class Stage1Screen extends ScreenBase {
     OvalTerrainRenderer createdRenderer = null;
     ShapeRenderer createdSmokeShapes = null;
     AstraSmokeEffect createdSmokeEffect = null;
+    AstraGrassEffect createdGrassEffect = null;
     try {
       createdSprites = new AstraSpriteSheet();
       createdRenderer = new OvalTerrainRenderer(CIRCUIT);
       createdSmokeShapes = new ShapeRenderer();
       createdSmokeEffect = new AstraSmokeEffect(createdSprites.layout());
+      createdGrassEffect = new AstraGrassEffect();
     } catch (RuntimeException | Error failure) {
       if (createdSmokeShapes != null) {
         try { createdSmokeShapes.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
@@ -132,6 +135,7 @@ public final class Stage1Screen extends ScreenBase {
     this.renderer = createdRenderer;
     this.smokeShapes = createdSmokeShapes;
     this.smokeEffect = createdSmokeEffect;
+    this.grassEffect = createdGrassEffect;
   }
 
   /** The single shared in-memory camera-distance state. */
@@ -194,6 +198,9 @@ public final class Stage1Screen extends ScreenBase {
     // North-fixed camera follow, then clear once.
     followCamera.update(snapshot, delta);
 
+    // OVE-28: actual wheel grass contacts create persistent motes and volatile particles.
+    grassEffect.update(delta, session.grassMask(), snapshot);
+
     // OVE-27: emit only on effective acceleration with real motion; existing puffs keep fading.
     boolean smokeEmitting = !exitRequested
         && AstraSmokeEffect.isEmitting(input.drivingActions(), snapshot.speed());
@@ -204,6 +211,7 @@ public final class Stage1Screen extends ScreenBase {
     // World viewport + terrain + smoke (under the car) + rotated sprite.
     worldViewport.apply();
     renderer.render(worldCamera);
+    grassEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     smokeEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     batch.setProjectionMatrix(worldCamera.combined);
     batch.begin();
@@ -242,6 +250,9 @@ public final class Stage1Screen extends ScreenBase {
   @Override
   protected void disposeExtra() {
     RuntimeException first = null;
+    if (grassEffect != null) {
+      grassEffect.reset();
+    }
     if (smokeEffect != null) {
       smokeEffect.reset(); // no puff survives into another session
     }

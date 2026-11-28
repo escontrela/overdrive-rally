@@ -57,11 +57,13 @@ public final class DrivingTuning {
   public static final float GRASS_LATERAL_GRIP = 2f;
 
   /**
-   * Coast resistance on grass, world units/second². Unchanged in OVE-26 so grass behavior is
-   * preserved; it stays higher than {@link #COAST_RESISTANCE}, so leaving the asphalt still slows
-   * the car more.
+   * Coast resistance on grass, world units/second². OVE-28 makes the penalty perceptible while the
+   * sampler still transitions to it progressively by wheel fraction.
    */
-  public static final float GRASS_COAST_RESISTANCE = 130f;
+  public static final float GRASS_COAST_RESISTANCE = 240f;
+
+  /** Maximum motor speed on full grass, world units/second; blended by wheel asphalt fraction. */
+  public static final float GRASS_ENGINE_SPEED_LIMIT = 420f;
 
   /** Additional handbrake deceleration, world units/second². */
   public static final float HANDBRAKE_EXTRA_BRAKE = 180f;

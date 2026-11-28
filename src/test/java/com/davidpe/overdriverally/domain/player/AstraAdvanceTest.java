@@ -131,6 +131,19 @@ class AstraAdvanceTest {
   }
 
   @Test
+  void throttleHeldOnGrassDissipatesTowardTheSurfaceSpeedLimit() {
+    Astra astra = new Astra(0f, 0f);
+    astra.setVelocity(0f, DrivingTuning.MAX_ENGINE_SPEED);
+    for (int i = 0; i < 120; i++) {
+      astra.advance(throttle(), DT, DrivingTuning.GRASS_LATERAL_GRIP,
+          DrivingTuning.GRASS_COAST_RESISTANCE, DrivingTuning.GRASS_ENGINE_SPEED_LIMIT);
+    }
+    assertEquals(DrivingTuning.GRASS_ENGINE_SPEED_LIMIT, astra.longitudinalSpeed(), 0.5f);
+    assertTrue(astra.longitudinalSpeed() < DrivingTuning.MAX_ENGINE_SPEED,
+        "grass penalty applies even while W remains held");
+  }
+
+  @Test
   void longitudinalAndLateralSpeedDecomposeVelocity() {
     Astra astra = new Astra(0f, 0f);
     astra.setVelocity(3f, 4f);
