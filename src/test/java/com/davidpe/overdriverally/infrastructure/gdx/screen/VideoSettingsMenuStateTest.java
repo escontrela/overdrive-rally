@@ -1,0 +1,67 @@
+package com.davidpe.overdriverally.infrastructure.gdx.screen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings.VideoMode;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class VideoSettingsMenuStateTest {
+
+  @Test
+  void emptyCatalogKeepsWindowedAndBackControlsAvailable() {
+    VideoSettingsMenuState state = new VideoSettingsMenuState();
+    state.replaceCatalog(List.of(), true, null);
+
+    assertEquals(5, state.entryCount());
+    assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
+    state.move(3);
+    assertEquals(VideoSettingsMenuState.Action.REFRESH, state.activate());
+    state.move(1);
+    assertEquals(VideoSettingsMenuState.Action.BACK, state.back());
+    assertEquals(VideoSettingsMenuState.Action.BACK, state.activate());
+  }
+
+  @Test
+  void arrowsWrapSelectionAndEnterHasPriorityOverModeRows() {
+    VideoSettingsMenuState state = new VideoSettingsMenuState();
+    List<VideoMode> modes = List.of(new VideoMode(1280, 720, 60), new VideoMode(1920, 1080, 144));
+    state.replaceCatalog(modes, false, modes.get(1));
+
+    assertEquals(1, state.selectedEntry(), "current mode is highlighted first");
+    assertEquals(VideoSettingsMenuState.Action.SELECT_MODE, state.activate());
+    assertEquals(1, state.selectedModeIndex());
+    state.move(1);
+    assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
+    assertFalse(state.targetFullscreen());
+    state.move(-1);
+    assertEquals(VideoSettingsMenuState.Action.SELECT_MODE, state.activate());
+    state.move(-1);
+    assertEquals(VideoSettingsMenuState.Action.SELECT_MODE, state.activate());
+    state.move(-1);
+    assertEquals(VideoSettingsMenuState.Action.BACK, state.activate());
+    state.move(-1);
+    assertEquals(VideoSettingsMenuState.Action.REFRESH, state.activate());
+    assertTrue(state.entryCount() > 0);
+  }
+
+  @Test
+  void tenModePagesKeepControlsReachableAndPageFollowsSelection() {
+    List<VideoMode> modes = new ArrayList<>();
+    for (int i = 0; i < 23; i++) {
+      modes.add(new VideoMode(800 + i * 10, 600, 60));
+    }
+    VideoSettingsMenuState state = new VideoSettingsMenuState();
+    state.replaceCatalog(modes, true, modes.get(10));
+
+    assertEquals(2, state.pageNumber());
+    assertEquals(10, state.pageEnd() - state.pageStart());
+    for (int i = 0; i < 13; i++) state.move(1);
+    assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
+    assertEquals(3, state.pageNumber(), "controls stay on the final page");
+    assertEquals(3, state.pageCount());
+  }
+}

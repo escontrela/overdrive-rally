@@ -5,6 +5,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.HallOfFameScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionHandler;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.VideoSettingsScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.WelcomeScreen;
 
 /**
@@ -21,17 +22,25 @@ public class ScreenFactory {
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
   private final CameraDistanceState cameraDistance;
+  private final VideoDisplaySettings videoSettings;
 
   /** Two-arg constructor: owns a fresh single {@link CameraDistanceState} (Cercana default). */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions) {
-    this(input, transitions, new CameraDistanceState());
+    this(input, transitions, new CameraDistanceState(), new VideoDisplaySettings());
   }
 
   /** Test seam / explicit wiring: inject the single shared session camera-distance state. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance) {
+    this(input, transitions, cameraDistance, new VideoDisplaySettings());
+  }
+
+  /** Test seam for the simulated video backend used by Settings tests. */
+  public ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
+      CameraDistanceState cameraDistance, VideoDisplaySettings videoSettings) {
     this.input = input;
     this.transitions = transitions;
     this.cameraDistance = cameraDistance != null ? cameraDistance : new CameraDistanceState();
+    this.videoSettings = videoSettings != null ? videoSettings : new VideoDisplaySettings();
   }
 
   /** Startup and attract rest screen. */
@@ -42,6 +51,10 @@ public class ScreenFactory {
   /** Stage 1; shares this factory's single in-memory camera-distance state. */
   public Screen createStage1Screen() {
     return new Stage1Screen(input, transitions, cameraDistance);
+  }
+
+  public Screen createVideoSettingsScreen() {
+    return new VideoSettingsScreen(input, transitions, videoSettings);
   }
 
   /** Empty Hall of Fame. */
