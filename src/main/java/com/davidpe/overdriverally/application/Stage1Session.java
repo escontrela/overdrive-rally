@@ -3,6 +3,7 @@ package com.davidpe.overdriverally.application;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.DrivingTuning;
+import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.player.Heading;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
@@ -38,6 +39,8 @@ public final class Stage1Session {
   private float alpha;
   private Astra.Snapshot previousState;
   private Astra.Snapshot currentState;
+  private EngineTransmission.Snapshot previousEngineState;
+  private EngineTransmission.Snapshot currentEngineState;
 
   /** Builds a session at the {@link TrackDefinition} spawn on its authoritative surface. */
   public Stage1Session(TrackDefinition definition) {
@@ -48,6 +51,8 @@ public final class Stage1Session {
     this.sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
     this.previousState = astra.snapshot();
     this.currentState = astra.snapshot();
+    this.previousEngineState = astra.engineSnapshot();
+    this.currentEngineState = astra.engineSnapshot();
   }
 
   /** Test/integration seam with explicit {@code astra} and {@code sampler}. */
@@ -57,6 +62,8 @@ public final class Stage1Session {
     this.sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
     this.previousState = astra.snapshot();
     this.currentState = astra.snapshot();
+    this.previousEngineState = astra.engineSnapshot();
+    this.currentEngineState = astra.engineSnapshot();
   }
 
   /** The authoritative physics state (read-only access for tests and integration). */
@@ -91,6 +98,50 @@ public final class Stage1Session {
   }
 
   /**
+   * The single interpolated engine/transmission snapshot shared by the HUD and audio adapters.
+   * Continuous quantities follow the same fixed-step alpha as Astra. Gear and shift endpoints are
+   * discrete; a render frame crossing a completed shift keeps its source gear until alpha reaches
+   * one, while interpolating the RPM and shift progress to the completed target.
+   */
+  public EngineTransmission.Snapshot engineSnapshot() {
+    EngineTransmission.Snapshot before = previousEngineState;
+    EngineTransmission.Snapshot after = currentEngineState;
+    float rpm = lerp(before.rpm(), after.rpm(), alpha);
+    float throttle = lerp(before.throttle(), after.throttle(), alpha);
+    float load = lerp(before.load(), after.load(), alpha);
+    float cooldown = lerp(before.cooldownRemainingSeconds(), after.cooldownRemainingSeconds(), alpha);
+
+    boolean shifting;
+    int gear;
+    int from;
+    int to;
+    float progress;
+    if (before.shifting() && !after.shifting()) {
+      shifting = alpha < 1f;
+      from = before.shiftFromGear();
+      to = before.shiftToGear();
+      progress = lerp(before.shiftProgress(), 1f, alpha);
+      gear = shifting ? from : after.gear();
+    } else if (after.shifting()) {
+      shifting = true;
+      from = after.shiftFromGear();
+      to = after.shiftToGear();
+      progress = before.shifting()
+          ? lerp(before.shiftProgress(), after.shiftProgress(), alpha)
+          : lerp(0f, after.shiftProgress(), alpha);
+      gear = from;
+    } else {
+      shifting = false;
+      gear = after.gear();
+      from = gear;
+      to = gear;
+      progress = 0f;
+    }
+    return new EngineTransmission.Snapshot(gear, rpm, throttle, load, shifting,
+        from, to, progress, cooldown, after.limiterActive());
+  }
+
+  /**
    * Advances the session by one frame with the held input snapshot {@code actions}. The same actions
    * apply to every fixed step of this frame.
    */
@@ -109,10 +160,12 @@ public final class Stage1Session {
     int steps = 0;
     while (accumulator >= STEP_SECONDS && steps < DrivingTuning.MAX_STEPS_PER_FRAME) {
       previousState = currentState;
+      previousEngineState = currentEngineState;
       sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
       astra.advance(actions, dt, sampler.lateralGrip(), sampler.coastResistance(),
           sampler.engineSpeedLimit());
       currentState = astra.snapshot();
+      currentEngineState = astra.engineSnapshot();
       accumulator -= STEP_SECONDS;
       steps++;
     }
@@ -130,6 +183,8 @@ public final class Stage1Session {
     alpha = 0f;
     previousState = astra.snapshot();
     currentState = astra.snapshot();
+    previousEngineState = astra.engineSnapshot();
+    currentEngineState = astra.engineSnapshot();
   }
 
   /** Pause alias of {@link #reset()} (OVE-23 focus loss / pause). */

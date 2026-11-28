@@ -45,7 +45,16 @@ final class Stage1HudLayout {
   static final float TOP_LINE_3 = TOP_LINE_2 - 22f;
 
   /** Bottom-left speed readout, large enough to read while driving. */
-  static final float BOTTOM_SPEED_BASELINE = 60f;
+  static final float BOTTOM_SPEED_BASELINE = 92f;
+
+  /** Motor readout shares the bottom-left margin with speed, below it. */
+  static final float BOTTOM_ENGINE_BASELINE = 58f;
+
+  /** Compact RPM meter stays in the lower margin, clear of the car and exit prompt. */
+  static final float ENGINE_METER_X = MARGIN_X;
+  static final float ENGINE_METER_Y = 20f;
+  static final float ENGINE_METER_WIDTH = 250f;
+  static final float ENGINE_METER_HEIGHT = 6f;
 
   /** Bottom-right exit prompt, on the lower edge. */
   static final float BOTTOM_PROMPT_BASELINE = 32f;
@@ -59,6 +68,7 @@ final class Stage1HudLayout {
   static final Anchor CONTROLS_GAS = new Anchor(RIGHT_X, TOP_LINE_2, Align.RIGHT);
   static final Anchor CONTROLS_STEER = new Anchor(RIGHT_X, TOP_LINE_3, Align.RIGHT);
   static final Anchor SPEED = new Anchor(LEFT_X, BOTTOM_SPEED_BASELINE, Align.LEFT);
+  static final Anchor ENGINE = new Anchor(LEFT_X, BOTTOM_ENGINE_BASELINE, Align.LEFT);
   static final Anchor PROMPT = new Anchor(RIGHT_X, BOTTOM_PROMPT_BASELINE, Align.RIGHT);
 
   private Stage1HudLayout() {}

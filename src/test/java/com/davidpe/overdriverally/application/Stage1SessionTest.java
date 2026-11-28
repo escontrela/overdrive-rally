@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.DrivingTuning;
+import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.track.OvalTrack;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
@@ -100,6 +101,20 @@ class Stage1SessionTest {
     assertEquals(reference.astra().x(), hitch.astra().x(), 1e-3f);
     assertEquals(reference.astra().y(), hitch.astra().y(), 1e-3f);
     assertEquals(reference.astra().velocityY(), hitch.astra().velocityY(), 1e-3f);
+    assertEquals(reference.astra().engineSnapshot().gear(), hitch.astra().engineSnapshot().gear());
+    assertEquals(reference.astra().engineSnapshot().rpm(), hitch.astra().engineSnapshot().rpm(), 1e-3f);
+  }
+
+  @Test
+  void aLongFrameCannotSkipSeveralTransmissionChanges() {
+    Stage1Session session = newSession();
+    session.astra().setVelocity(0f, 500f);
+    session.reset();
+    session.step(THROTTLE, 0.5); // clamped to 0.10 s and exactly twelve fixed steps
+    EngineTransmission.Snapshot motor = session.astra().engineSnapshot();
+    assertEquals(1, motor.gear());
+    assertTrue(motor.shifting());
+    assertEquals(2, motor.shiftToGear());
   }
 
   @Test
@@ -190,5 +205,43 @@ class Stage1SessionTest {
     assertEquals(beforeX, session.astra().x(), 0f);
     assertEquals(beforeY, session.astra().y(), 0f);
     assertEquals(beforeV, session.astra().velocityY(), 0f);
+  }
+
+  @Test
+  void newSessionStartsInFirstAtIdleAndPauseKeepsTheAuthoritativeGear() {
+    Stage1Session session = newSession();
+    assertEquals(1, session.engineSnapshot().gear());
+    assertEquals(EngineTransmission.IDLE_RPM, session.engineSnapshot().rpm());
+    assertEquals(0f, session.engineSnapshot().load());
+
+    for (int i = 0; i < 600; i++) session.step(THROTTLE, H);
+    EngineTransmission.Snapshot beforePause = session.astra().engineSnapshot();
+    assertTrue(beforePause.gear() > 1, "the actual session fixed step advances transmission");
+    session.pause();
+    assertEquals(beforePause.gear(), session.engineSnapshot().gear());
+    assertEquals(beforePause.rpm(), session.engineSnapshot().rpm(), 0f);
+  }
+
+  @Test
+  void engineSnapshotIsDeterministicAtThirtySixtyAndOneHundredTwentyFps() {
+    EngineTransmission.Snapshot at30 = engineSnapshotAtFps(30, 6.0);
+    EngineTransmission.Snapshot at60 = engineSnapshotAtFps(60, 6.0);
+    EngineTransmission.Snapshot at120 = engineSnapshotAtFps(120, 6.0);
+    assertEquals(at30.gear(), at60.gear());
+    assertEquals(at30.gear(), at120.gear());
+    assertEquals(at30.rpm(), at60.rpm(), 0.1f);
+    assertEquals(at30.rpm(), at120.rpm(), 0.1f);
+    assertEquals(at30.shiftToGear(), at60.shiftToGear());
+    assertEquals(at30.shiftToGear(), at120.shiftToGear());
+    assertEquals(at30.shiftProgress(), at60.shiftProgress(), 1e-4f);
+    assertEquals(at30.shiftProgress(), at120.shiftProgress(), 1e-4f);
+  }
+
+  private static EngineTransmission.Snapshot engineSnapshotAtFps(int fps, double seconds) {
+    Stage1Session session = newSession();
+    double dt = 1.0 / fps;
+    int frames = (int) Math.round(seconds * fps);
+    for (int i = 0; i < frames; i++) session.step(THROTTLE, dt);
+    return session.engineSnapshot();
   }
 }
