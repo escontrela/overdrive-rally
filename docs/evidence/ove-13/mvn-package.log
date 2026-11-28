@@ -1,0 +1,224 @@
+[INFO] Scanning for projects...
+[INFO]
+[INFO] -------------< com.davidpe.overdriverally:overdrive-rally >-------------
+[INFO] Building Overdrive Rally 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- resources:3.3.1:resources (default-resources) @ overdrive-rally ---
+[INFO] Copying 9 resources from src/main/resources to target/classes
+[INFO]
+[INFO] --- compiler:3.11.0:compile (default-compile) @ overdrive-rally ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO]
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ overdrive-rally ---
+[INFO] skip non existing resourceDirectory /private/var/folders/8s/lv__glf50b9_kr3ypsny_r2m0000gp/T/opencode/ove-13/src/test/resources
+[INFO]
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ overdrive-rally ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO]
+[INFO] --- surefire:3.2.5:test (default-test) @ overdrive-rally ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO]
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.davidpe.overdriverally.application.AttractCycleTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.064 s -- in com.davidpe.overdriverally.application.AttractCycleTest
+[INFO] Running com.davidpe.overdriverally.application.AttractFlowTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in com.davidpe.overdriverally.application.AttractFlowTest
+[INFO] Running com.davidpe.overdriverally.infrastructure.gdx.scenery.OvalTrackGeometryTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.056 s -- in com.davidpe.overdriverally.infrastructure.gdx.scenery.OvalTrackGeometryTest
+[INFO] Running com.davidpe.overdriverally.infrastructure.gdx.scenery.TrackMeshTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.davidpe.overdriverally.infrastructure.gdx.scenery.TrackMeshTest
+[INFO] Running com.davidpe.overdriverally.infrastructure.gdx.input.GameInputTest
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.davidpe.overdriverally.infrastructure.gdx.input.GameInputTest
+[INFO] Running com.davidpe.overdriverally.infrastructure.gdx.CameraFramingTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.024 s -- in com.davidpe.overdriverally.infrastructure.gdx.CameraFramingTest
+[INFO] Running com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceStateTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceStateTest
+[INFO] Running com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceTest
+[INFO] Running com.davidpe.overdriverally.infrastructure.gdx.ScreenFactoryTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.davidpe.overdriverally.infrastructure.gdx.ScreenFactoryTest
+[INFO] Running com.davidpe.overdriverally.domain.track.OvalTrackTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.davidpe.overdriverally.domain.track.OvalTrackTest
+[INFO] Running com.davidpe.overdriverally.domain.track.TrackDefinitionTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in com.davidpe.overdriverally.domain.track.TrackDefinitionTest
+[INFO] Running com.davidpe.overdriverally.domain.player.AstraTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.domain.player.AstraTest
+[INFO] Running com.davidpe.overdriverally.domain.player.AstraSpriteLayoutTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.davidpe.overdriverally.domain.player.AstraSpriteLayoutTest
+[INFO]
+[INFO] Results:
+[INFO]
+[INFO] Tests run: 136, Failures: 0, Errors: 0, Skipped: 0
+[INFO]
+[INFO]
+[INFO] --- jar:3.4.1:jar (default-jar) @ overdrive-rally ---
+[INFO] Building jar: /private/var/folders/8s/lv__glf50b9_kr3ypsny_r2m0000gp/T/opencode/ove-13/target/overdrive-rally-0.0.1-SNAPSHOT.jar
+[INFO]
+[INFO] --- shade:3.5.1:shade (default) @ overdrive-rally ---
+[INFO] Including com.badlogicgames.gdx:gdx:jar:1.12.1 in the shaded jar.
+[INFO] Including com.badlogicgames.gdx:gdx-jnigen-loader:jar:2.3.1 in the shaded jar.
+[INFO] Including com.badlogicgames.gdx:gdx-backend-lwjgl3:jar:1.12.1 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl:jar:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl:jar:natives-linux:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl:jar:natives-linux-arm32:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl:jar:natives-linux-arm64:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl:jar:natives-macos:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl:jar:natives-macos-arm64:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl:jar:natives-windows:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl:jar:natives-windows-x86:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-glfw:jar:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-glfw:jar:natives-linux:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-glfw:jar:natives-linux-arm32:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-glfw:jar:natives-linux-arm64:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-glfw:jar:natives-macos:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-glfw:jar:natives-macos-arm64:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-glfw:jar:natives-windows:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-glfw:jar:natives-windows-x86:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-jemalloc:jar:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-jemalloc:jar:natives-linux:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-jemalloc:jar:natives-linux-arm32:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-jemalloc:jar:natives-linux-arm64:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-jemalloc:jar:natives-macos:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-jemalloc:jar:natives-macos-arm64:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-jemalloc:jar:natives-windows:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-jemalloc:jar:natives-windows-x86:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-openal:jar:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-openal:jar:natives-linux:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-openal:jar:natives-linux-arm32:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-openal:jar:natives-linux-arm64:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-openal:jar:natives-macos:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-openal:jar:natives-macos-arm64:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-openal:jar:natives-windows:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-openal:jar:natives-windows-x86:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-opengl:jar:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-opengl:jar:natives-linux:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-opengl:jar:natives-linux-arm32:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-opengl:jar:natives-linux-arm64:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-opengl:jar:natives-macos:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-opengl:jar:natives-macos-arm64:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-opengl:jar:natives-windows:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-opengl:jar:natives-windows-x86:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-stb:jar:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-stb:jar:natives-linux:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-stb:jar:natives-linux-arm32:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-stb:jar:natives-linux-arm64:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-stb:jar:natives-macos:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-stb:jar:natives-macos-arm64:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-stb:jar:natives-windows:3.3.3 in the shaded jar.
+[INFO] Including org.lwjgl:lwjgl-stb:jar:natives-windows-x86:3.3.3 in the shaded jar.
+[INFO] Including com.badlogicgames.jlayer:jlayer:jar:1.0.1-gdx in the shaded jar.
+[INFO] Including org.jcraft:jorbis:jar:0.0.17 in the shaded jar.
+[INFO] Including com.badlogicgames.gdx:gdx-platform:jar:natives-desktop:1.12.1 in the shaded jar.
+[INFO] Including com.badlogicgames.gdx-controllers:gdx-controllers-core:jar:2.2.4 in the shaded jar.
+[INFO] Including com.badlogicgames.gdx-controllers:gdx-controllers-desktop:jar:2.2.4 in the shaded jar.
+[INFO] Including com.badlogicgames.jamepad:jamepad:jar:2.26.5.0 in the shaded jar.
+[INFO] Dependency-reduced POM written at: /private/var/folders/8s/lv__glf50b9_kr3ypsny_r2m0000gp/T/opencode/ove-13/dependency-reduced-pom.xml
+[WARNING] lwjgl-opengl-3.3.3-natives-linux-arm64.jar, lwjgl-opengl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/arm64/org/lwjgl/opengl/liblwjgl_opengl.so.sha1
+[WARNING] lwjgl-opengl-3.3.3-natives-linux.jar, lwjgl-opengl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/x64/org/lwjgl/opengl/liblwjgl_opengl.so.sha1
+[WARNING] lwjgl-stb-3.3.3-natives-linux-arm64.jar, lwjgl-stb-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/arm64/org/lwjgl/stb/liblwjgl_stb.so.sha1
+[WARNING] lwjgl-opengl-3.3.3-natives-linux-arm32.jar, lwjgl-opengl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/arm32/org/lwjgl/opengl/liblwjgl_opengl.so.sha1
+[WARNING] lwjgl-3.3.3-natives-windows.jar, lwjgl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/windows/x64/org/lwjgl/lwjgl.dll.sha1
+[WARNING] lwjgl-openal-3.3.3-natives-windows-x86.jar, lwjgl-openal-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/windows/x86/org/lwjgl/openal/OpenAL.dll.sha1
+[WARNING] lwjgl-stb-3.3.3-natives-windows.jar, lwjgl-stb-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/windows/x64/org/lwjgl/stb/lwjgl_stb.dll.sha1
+[WARNING] lwjgl-openal-3.3.3-natives-linux-arm64.jar, lwjgl-openal-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/arm64/org/lwjgl/openal/libopenal.so.sha1
+[WARNING] lwjgl-openal-3.3.3-natives-macos-arm64.jar, lwjgl-openal-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/macos/arm64/org/lwjgl/openal/libopenal.dylib.sha1
+[WARNING] lwjgl-stb-3.3.3-natives-linux-arm32.jar, lwjgl-stb-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/arm32/org/lwjgl/stb/liblwjgl_stb.so.sha1
+[WARNING] lwjgl-3.3.3-natives-linux.jar, lwjgl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/x64/org/lwjgl/liblwjgl.so.sha1
+[WARNING] lwjgl-stb-3.3.3-natives-macos-arm64.jar, lwjgl-stb-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/macos/arm64/org/lwjgl/stb/liblwjgl_stb.dylib.sha1
+[WARNING] lwjgl-jemalloc-3.3.3-natives-windows.jar, lwjgl-jemalloc-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/windows/x64/org/lwjgl/jemalloc/jemalloc.dll.sha1
+[WARNING] lwjgl-glfw-3.3.3-natives-macos.jar, lwjgl-glfw-3.3.3.jar define 2 overlapping resources:
+[WARNING]   - META-INF/macos/x64/org/lwjgl/glfw/libglfw.dylib.sha1
+[WARNING]   - META-INF/macos/x64/org/lwjgl/glfw/libglfw_async.dylib.sha1
+[WARNING] lwjgl-opengl-3.3.3-natives-windows.jar, lwjgl-opengl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/windows/x64/org/lwjgl/opengl/lwjgl_opengl.dll.sha1
+[WARNING] lwjgl-jemalloc-3.3.3-natives-macos.jar, lwjgl-jemalloc-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/macos/x64/org/lwjgl/jemalloc/libjemalloc.dylib.sha1
+[WARNING] lwjgl-opengl-3.3.3-natives-windows-x86.jar, lwjgl-opengl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/windows/x86/org/lwjgl/opengl/lwjgl_opengl.dll.sha1
+[WARNING] lwjgl-opengl-3.3.3-natives-macos.jar, lwjgl-opengl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/macos/x64/org/lwjgl/opengl/liblwjgl_opengl.dylib.sha1
+[WARNING] lwjgl-glfw-3.3.3-natives-windows-x86.jar, lwjgl-glfw-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/windows/x86/org/lwjgl/glfw/glfw.dll.sha1
+[WARNING] lwjgl-glfw-3.3.3-natives-linux-arm64.jar, lwjgl-glfw-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/arm64/org/lwjgl/glfw/libglfw.so.sha1
+[WARNING] lwjgl-3.3.3-natives-linux-arm32.jar, lwjgl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/arm32/org/lwjgl/liblwjgl.so.sha1
+[WARNING] lwjgl-3.3.3-natives-macos.jar, lwjgl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/macos/x64/org/lwjgl/liblwjgl.dylib.sha1
+[WARNING] lwjgl-jemalloc-3.3.3-natives-linux.jar, lwjgl-jemalloc-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/x64/org/lwjgl/jemalloc/libjemalloc.so.sha1
+[WARNING] lwjgl-jemalloc-3.3.3-natives-macos-arm64.jar, lwjgl-jemalloc-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/macos/arm64/org/lwjgl/jemalloc/libjemalloc.dylib.sha1
+[WARNING] lwjgl-openal-3.3.3-natives-linux.jar, lwjgl-openal-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/x64/org/lwjgl/openal/libopenal.so.sha1
+[WARNING] lwjgl-3.3.3-natives-windows-x86.jar, lwjgl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/windows/x86/org/lwjgl/lwjgl.dll.sha1
+[WARNING] lwjgl-jemalloc-3.3.3-natives-windows-x86.jar, lwjgl-jemalloc-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/windows/x86/org/lwjgl/jemalloc/jemalloc.dll.sha1
+[WARNING] lwjgl-jemalloc-3.3.3-natives-linux-arm32.jar, lwjgl-jemalloc-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/arm32/org/lwjgl/jemalloc/libjemalloc.so.sha1
+[WARNING] lwjgl-stb-3.3.3-natives-macos.jar, lwjgl-stb-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/macos/x64/org/lwjgl/stb/liblwjgl_stb.dylib.sha1
+[WARNING] lwjgl-openal-3.3.3-natives-macos.jar, lwjgl-openal-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/macos/x64/org/lwjgl/openal/libopenal.dylib.sha1
+[WARNING] lwjgl-glfw-3.3.3-natives-linux.jar, lwjgl-glfw-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/x64/org/lwjgl/glfw/libglfw.so.sha1
+[WARNING] lwjgl-stb-3.3.3-natives-windows-x86.jar, lwjgl-stb-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/windows/x86/org/lwjgl/stb/lwjgl_stb.dll.sha1
+[WARNING] lwjgl-openal-3.3.3-natives-linux-arm32.jar, lwjgl-openal-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/arm32/org/lwjgl/openal/libopenal.so.sha1
+[WARNING] lwjgl-jemalloc-3.3.3-natives-linux-arm64.jar, lwjgl-jemalloc-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/arm64/org/lwjgl/jemalloc/libjemalloc.so.sha1
+[WARNING] lwjgl-glfw-3.3.3-natives-macos-arm64.jar, lwjgl-glfw-3.3.3.jar define 2 overlapping resources:
+[WARNING]   - META-INF/macos/arm64/org/lwjgl/glfw/libglfw.dylib.sha1
+[WARNING]   - META-INF/macos/arm64/org/lwjgl/glfw/libglfw_async.dylib.sha1
+[WARNING] lwjgl-3.3.3-natives-linux-arm64.jar, lwjgl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/arm64/org/lwjgl/liblwjgl.so.sha1
+[WARNING] lwjgl-glfw-3.3.3-natives-windows.jar, lwjgl-glfw-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/windows/x64/org/lwjgl/glfw/glfw.dll.sha1
+[WARNING] lwjgl-opengl-3.3.3-natives-macos-arm64.jar, lwjgl-opengl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/macos/arm64/org/lwjgl/opengl/liblwjgl_opengl.dylib.sha1
+[WARNING] lwjgl-stb-3.3.3-natives-linux.jar, lwjgl-stb-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/x64/org/lwjgl/stb/liblwjgl_stb.so.sha1
+[WARNING] lwjgl-glfw-3.3.3-natives-linux-arm32.jar, lwjgl-glfw-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/linux/arm32/org/lwjgl/glfw/libglfw.so.sha1
+[WARNING] lwjgl-openal-3.3.3-natives-windows.jar, lwjgl-openal-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/windows/x64/org/lwjgl/openal/OpenAL.dll.sha1
+[WARNING] lwjgl-3.3.3-natives-macos-arm64.jar, lwjgl-3.3.3.jar define 1 overlapping resource:
+[WARNING]   - META-INF/macos/arm64/org/lwjgl/liblwjgl.dylib.sha1
+[WARNING] lwjgl-3.3.3-natives-linux-arm32.jar, lwjgl-3.3.3-natives-linux-arm64.jar, lwjgl-3.3.3-natives-linux.jar, lwjgl-3.3.3-natives-macos-arm64.jar, lwjgl-3.3.3-natives-macos.jar, lwjgl-3.3.3-natives-windows-x86.jar, lwjgl-3.3.3-natives-windows.jar, lwjgl-3.3.3.jar, lwjgl-glfw-3.3.3-natives-linux-arm32.jar, lwjgl-glfw-3.3.3-natives-linux-arm64.jar, lwjgl-glfw-3.3.3-natives-linux.jar, lwjgl-glfw-3.3.3-natives-macos-arm64.jar, lwjgl-glfw-3.3.3-natives-macos.jar, lwjgl-glfw-3.3.3-natives-windows-x86.jar, lwjgl-glfw-3.3.3-natives-windows.jar, lwjgl-glfw-3.3.3.jar, lwjgl-jemalloc-3.3.3-natives-linux-arm32.jar, lwjgl-jemalloc-3.3.3-natives-linux-arm64.jar, lwjgl-jemalloc-3.3.3-natives-linux.jar, lwjgl-jemalloc-3.3.3-natives-macos-arm64.jar, lwjgl-jemalloc-3.3.3-natives-macos.jar, lwjgl-jemalloc-3.3.3-natives-windows-x86.jar, lwjgl-jemalloc-3.3.3-natives-windows.jar, lwjgl-jemalloc-3.3.3.jar, lwjgl-openal-3.3.3-natives-linux-arm32.jar, lwjgl-openal-3.3.3-natives-linux-arm64.jar, lwjgl-openal-3.3.3-natives-linux.jar, lwjgl-openal-3.3.3-natives-macos-arm64.jar, lwjgl-openal-3.3.3-natives-macos.jar, lwjgl-openal-3.3.3-natives-windows-x86.jar, lwjgl-openal-3.3.3-natives-windows.jar, lwjgl-openal-3.3.3.jar, lwjgl-opengl-3.3.3-natives-linux-arm32.jar, lwjgl-opengl-3.3.3-natives-linux-arm64.jar, lwjgl-opengl-3.3.3-natives-linux.jar, lwjgl-opengl-3.3.3-natives-macos-arm64.jar, lwjgl-opengl-3.3.3-natives-macos.jar, lwjgl-opengl-3.3.3-natives-windows-x86.jar, lwjgl-opengl-3.3.3-natives-windows.jar, lwjgl-opengl-3.3.3.jar, lwjgl-stb-3.3.3-natives-linux-arm32.jar, lwjgl-stb-3.3.3-natives-linux-arm64.jar, lwjgl-stb-3.3.3-natives-linux.jar, lwjgl-stb-3.3.3-natives-macos-arm64.jar, lwjgl-stb-3.3.3-natives-macos.jar, lwjgl-stb-3.3.3-natives-windows-x86.jar, lwjgl-stb-3.3.3-natives-windows.jar, lwjgl-stb-3.3.3.jar define 1 overlapping classes:
+[WARNING]   - META-INF.versions.9.module-info
+[WARNING] gdx-1.12.1.jar, gdx-backend-lwjgl3-1.12.1.jar, gdx-controllers-core-2.2.4.jar, gdx-controllers-desktop-2.2.4.jar, gdx-jnigen-loader-2.3.1.jar, gdx-platform-1.12.1-natives-desktop.jar, jamepad-2.26.5.0.jar, jlayer-1.0.1-gdx.jar, jorbis-0.0.17.jar, lwjgl-3.3.3-natives-linux-arm32.jar, lwjgl-3.3.3-natives-linux-arm64.jar, lwjgl-3.3.3-natives-linux.jar, lwjgl-3.3.3-natives-macos-arm64.jar, lwjgl-3.3.3-natives-macos.jar, lwjgl-3.3.3-natives-windows-x86.jar, lwjgl-3.3.3-natives-windows.jar, lwjgl-3.3.3.jar, lwjgl-glfw-3.3.3-natives-linux-arm32.jar, lwjgl-glfw-3.3.3-natives-linux-arm64.jar, lwjgl-glfw-3.3.3-natives-linux.jar, lwjgl-glfw-3.3.3-natives-macos-arm64.jar, lwjgl-glfw-3.3.3-natives-macos.jar, lwjgl-glfw-3.3.3-natives-windows-x86.jar, lwjgl-glfw-3.3.3-natives-windows.jar, lwjgl-glfw-3.3.3.jar, lwjgl-jemalloc-3.3.3-natives-linux-arm32.jar, lwjgl-jemalloc-3.3.3-natives-linux-arm64.jar, lwjgl-jemalloc-3.3.3-natives-linux.jar, lwjgl-jemalloc-3.3.3-natives-macos-arm64.jar, lwjgl-jemalloc-3.3.3-natives-macos.jar, lwjgl-jemalloc-3.3.3-natives-windows-x86.jar, lwjgl-jemalloc-3.3.3-natives-windows.jar, lwjgl-jemalloc-3.3.3.jar, lwjgl-openal-3.3.3-natives-linux-arm32.jar, lwjgl-openal-3.3.3-natives-linux-arm64.jar, lwjgl-openal-3.3.3-natives-linux.jar, lwjgl-openal-3.3.3-natives-macos-arm64.jar, lwjgl-openal-3.3.3-natives-macos.jar, lwjgl-openal-3.3.3-natives-windows-x86.jar, lwjgl-openal-3.3.3-natives-windows.jar, lwjgl-openal-3.3.3.jar, lwjgl-opengl-3.3.3-natives-linux-arm32.jar, lwjgl-opengl-3.3.3-natives-linux-arm64.jar, lwjgl-opengl-3.3.3-natives-linux.jar, lwjgl-opengl-3.3.3-natives-macos-arm64.jar, lwjgl-opengl-3.3.3-natives-macos.jar, lwjgl-opengl-3.3.3-natives-windows-x86.jar, lwjgl-opengl-3.3.3-natives-windows.jar, lwjgl-opengl-3.3.3.jar, lwjgl-stb-3.3.3-natives-linux-arm32.jar, lwjgl-stb-3.3.3-natives-linux-arm64.jar, lwjgl-stb-3.3.3-natives-linux.jar, lwjgl-stb-3.3.3-natives-macos-arm64.jar, lwjgl-stb-3.3.3-natives-macos.jar, lwjgl-stb-3.3.3-natives-windows-x86.jar, lwjgl-stb-3.3.3-natives-windows.jar, lwjgl-stb-3.3.3.jar, overdrive-rally-0.0.1-SNAPSHOT.jar define 1 overlapping resource:
+[WARNING]   - META-INF/MANIFEST.MF
+[WARNING] maven-shade-plugin has detected that some files are
+[WARNING] present in two or more JARs. When this happens, only one
+[WARNING] single version of the file is copied to the uber jar.
+[WARNING] Usually this is not harmful and you can skip these warnings,
+[WARNING] otherwise try to manually exclude artifacts based on
+[WARNING] mvn dependency:tree -Ddetail=true and the above output.
+[WARNING] See https://maven.apache.org/plugins/maven-shade-plugin/
+[INFO] Replacing original artifact with shaded artifact.
+[INFO] Replacing /private/var/folders/8s/lv__glf50b9_kr3ypsny_r2m0000gp/T/opencode/ove-13/target/overdrive-rally-0.0.1-SNAPSHOT.jar with /private/var/folders/8s/lv__glf50b9_kr3ypsny_r2m0000gp/T/opencode/ove-13/target/overdrive-rally-0.0.1-SNAPSHOT-shaded.jar
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  3.648 s
+[INFO] Finished at: 2026-11-28T08:31:27+01:00
+[INFO] ------------------------------------------------------------------------

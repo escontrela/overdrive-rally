@@ -1,0 +1,56 @@
+OVE-11 QA measurements (temporary harness; generated evidence)
+base: OVE-9 @ 97c4f02; branch escontrela/ove-11-completar-renderer-del-ovalo-con-pianos
+
+=== rendered screenshot pixel verification (numeric proxy; model has no image input) ===
+finish cell grid (row0 top y=+4..8, row1 bottom):
+    DLDLDLDLDL
+    LDLDLDLDLD
+checkered parity ok=True dark=10 light=10 total=20
+row1 pattern != row0 shifted: True
+kerb-inner: kerbRed=12117 kerbWhite=12117
+kerb-outer: kerbRed=12047 kerbWhite=12047
+kerb-curve: kerbRed=8220 kerbWhite=8196
+junction-top-right: kerbRed=11433 kerbWhite=8417
+junction-top-left: kerbRed=8417 kerbWhite=11433
+junction-bottom-left: kerbRed=11433 kerbWhite=8417
+junction-bottom-right: kerbRed=8417 kerbWhite=11433
+qa-full-oval: 1000x1000 red=3300 kerbW=3426 black=134 grass=846839 asphalt=77200
+qa-junction-top-right: 600x600 red=11433 kerbW=8423 black=10 grass=124556 asphalt=202435
+qa-junction-top-left: 600x600 red=8417 kerbW=11443 black=18 grass=124975 asphalt=202105
+qa-junction-bottom-left: 600x600 red=11433 kerbW=8428 black=19 grass=125451 asphalt=202594
+qa-junction-bottom-right: 600x600 red=8417 kerbW=11443 black=12 grass=124450 asphalt=202961
+qa-kerb-inner-detail: 600x600 red=12117 kerbW=12120 black=17 grass=181721 asphalt=134988
+qa-kerb-outer-detail: 600x600 red=12047 kerbW=12052 black=9 grass=196629 asphalt=124332
+qa-finish-detail: 720x720 red=0 kerbW=11522 black=11524 grass=223407 asphalt=248915
+qa-asphalt-tiling-in-game: 150x1536 red=0 kerbW=3 black=9 grass=47109 asphalt=177403
+qa-asphalt-curve: 300x300 red=4 kerbW=6 black=2 grass=18463 asphalt=69167
+qa-kerb-curve: 800x800 red=8220 kerbW=8202 black=8 grass=434685 asphalt=152603
+
+=== in-game asphalt tiling seam (rendered left straight, 512-world tile boundaries) ===
+in-game asphalt (left straight) 150x1536; interior row-diff baseline=14.806
+  512-tile boundary k=-1 row=1280: seam=14.071 vs base 14.806
+  512-tile boundary k=0 row=768: seam=14.056 vs base 14.806
+  512-tile boundary k=1 row=256: seam=14.071 vs base 14.806
+
+=== raw asset seam analysis (asphalt-01.png) ===
+/private/var/folders/8s/lv__glf50b9_kr3ypsny_r2m0000gp/T/opencode/ove-11/src/main/resources/assets/images/terrain/asphalt-01.png 1254x1254
+  seam L/R (edge0 vs edgeN-1): n=1254 mean=14.034 p50=11.000 p90=28.667 max=144.667
+  seam T/B (edge0 vs edgeN-1): n=1254 mean=11.640 p50=8.667 p90=24.333 max=86.000
+  interior horiz neighbor: n=32220 mean=9.954 p50=7.333 p90=20.667 max=124.667
+  interior vert neighbor: n=32220 mean=11.171 p50=8.000 p90=23.667 max=120.333
+
+=== raw asset seam analysis (grass-02.png) ===
+/private/var/folders/8s/lv__glf50b9_kr3ypsny_r2m0000gp/T/opencode/ove-11/src/main/resources/assets/images/terrain/grass-02.png 1254x1254
+  seam L/R (edge0 vs edgeN-1): n=1254 mean=18.120 p50=14.667 p90=37.667 max=87.333
+  seam T/B (edge0 vs edgeN-1): n=1254 mean=19.322 p50=15.667 p90=40.333 max=86.000
+  interior horiz neighbor: n=32220 mean=16.374 p50=12.667 p90=35.000 max=116.333
+  interior vert neighbor: n=32220 mean=14.865 p50=11.667 p90=32.000 max=111.000
+
+=== geometry (Stage 1 FIRST_CIRCUIT 1800x450x160; derived, no duplicated coords) ===
+asphalt inner/outer radius 370/530; width 160; centerline 450; straights x=+-450 y=+-900; bounds 1060x2860; centerline length 6427.4334
+asphalt ARC_SEGMENTS=128; world UV (x/512,-y/512); TILE_SIZE=512; texture 1254x1254 scaled to 512
+kerb inner: radial [358,370]; edge r=370; N=36; deltaTheta=0.087266; span=180deg; block@mid=31.7650; block@inner=31.2414; block@outer=32.2886; alternating red/white
+kerb outer: radial [530,542]; edge r=530; N=52; deltaTheta=0.060415; span=180deg; block@mid=32.3826; block@inner=32.0201; block@outer=32.7451; alternating red/white
+kerb order grass->asphalt->kerbs->finish; kerb on both edges of both semicircles; none on straights; tangent ends
+finish: 10 cols x 2 rows = 20 cells; cell 16x8; total width=FinishLine.length=160; depth=16; centered on FinishLine.center (450,0); y=-8..8; checkered dark/light; from domain FinishLine (no independent coords)
+four junctions: (450,900),(-450,900),(-450,-900),(450,-900); continuous asphalt closure; kerb tangent at arc ends; winding consistent with asphalt

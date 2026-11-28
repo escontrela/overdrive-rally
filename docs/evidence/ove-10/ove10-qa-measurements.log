@@ -1,0 +1,111 @@
+OVE-10 QA evidence — Astra visible scale + shared pivot (three poses, pivot cross, track-width-160 reference)
+=====================================================================================================
+Branch: escontrela/ove-10-normalizar-escala-visible-y-pivote-de (from main c1a6d1f)
+Renderer evidence: real LibGDX 1.12.1 SpriteBatch + SpriteBatch.draw + real AstraSpriteSheet,
+  rendered to an offscreen FrameBuffer by a TEMPORARY harness (not committed, no game mode).
+Artifact image: docs/evidence/ove-10/ove10-gl-qa-three-poses-pivot-track160.png (2464x712)
+  Layout per panel: car pose + cyan shared pivot cross at model + yellow track-width-160 band + centerline.
+  Also produced (temporary, not committed): car-STRAIGHT/LEFT/RIGHT.png car-only renders, and an
+  independent pure-Python composition ove10-qa-three-poses-pivot-track160.png.
+
+--------------------------------------------------------------------------------
+SOURCE PNG (unchanged)
+--------------------------------------------------------------------------------
+assets/images/vehicles/astra-sprite-sheet-v1.png
+PNG 2172x724, 8-bit RGBA non-interlaced, three 724x724 cells [STRAIGHT=0, LEFT=1, RIGHT=2]
+PNG sha256: 4faf7a6d6937cbe408857f796a3d2553409091c7b34faaaa0685b421fb65f4b1
+NOT resampled/resized; no per-frame pixel scan; PNG bytes unchanged vs HEAD.
+Cross-validation: my offline decoder == LibGDX Pixmap RGBA8888 reading, pixel-for-pixel, per cell.
+
+--------------------------------------------------------------------------------
+ALPHA VISIBILITY THRESHOLD (documented)
+--------------------------------------------------------------------------------
+ALPHA_VISIBLE_THRESHOLD = 8  => pixel counts as visible car iff alpha >= 8 (PNG 8-bit RGBA).
+Rationale / noise + shadow handling (documented; art not altered):
+  * Sparse transparent noise: pixels with alpha 1..7 (alpha==1 alone ~9k/cell; total ~9.1k/7.9k/7.8k
+    noise px/cell for STRAIGHT/LEFT/RIGHT). alpha<8 specks sit in transparent margins; excluding
+    them is required. At alpha>=1 STRAIGHT bbox wrongly spans the full cell width (x[0,723]).
+  * No stray pixels at alpha>=8 outside the car region in any cell.
+  * Car body core ~alpha 253 (alpha==253 dominates; ~alpha 252-254), alpha==255 rare (~0.1%);
+    kept. Anti-aliased edge pixels alpha 8..252 kept. ~0.8% faint edge px; threshold>=8 vs >=128
+    shifts bbox <=2px; result is stable. No drop-shadow region counted separately; we do NOT ignore
+    any alpha>=8 car pixel; we only drop alpha<8 noise. No art recoloring.
+Measured OFFLINE once; baked as documented constants in AstraSpriteLayout.measured(); never scanned per frame.
+
+--------------------------------------------------------------------------------
+PER-POSE MEASUREMENTS (independent re-measure; PNG px, inclusive; cell 724x724; PNG space y-down)
+--------------------------------------------------------------------------------
+pose      cell  visible bbox x[min,max] y[min,max]  w   h   margins L/R/T/B      visible-center-px   visible world WxL (scale=64/621)
+STRAIGHT  0     x[200,523]   y[48,668]              324 621 200/200/48/55      (362.0,358.5)       33.391304 x 64.000000
+LEFT      1     x[187,533]   y[48,668]              347 621 187/190/48/55      (360.5,358.5)       35.761677 x 64.000000
+RIGHT     2     x[191,535]   y[48,668]              345 621 191/188/48/55      (363.5,358.5)       35.555557 x 64.000000
+(cell center for reference = (362,362); all three poses share top=48/bottom=55; all lengths identical h=621.)
+
+--------------------------------------------------------------------------------
+SCALE (uniform; PNG px separated from world units)
+--------------------------------------------------------------------------------
+TARGET_VISIBLE_LENGTH_WORLD = 64.0  (STRAIGHT)
+scaleWorldPerPixel = 64 / 621 = 0.103059581   (world units per PNG px; SAME factor X & Y; shared all poses)
+drawn full cell world = 724 * scale = 74.615135 x 74.615135 (full cell drawn; NOT cropped; NOT separate X/Y scale)
+STRAIGHT visible length world = 621 * scale = 64.000000   (target 64.0)
+STRAIGHT visible width  world = 324 * scale = 33.391304   (APPROX_TARGET 34.0; proportion preserved, NOT forced)
+
+DISCREPANCY DOCUMENTED (before altering art; art NOT altered):
+  Approximation "64x34" vs real proportion. Real STRAIGHT visible aspect w/h = 324/621 = 0.52174;
+  34/64 = 0.53125. Scaling uniformly to length 64 yields width 33.391304, i.e. ~0.608696 SHORT of
+  the "~34" approximation (-1.79%). Target 64x34 is approximate; proportion wins; no separate X/Y
+  scale; no art change. LEFT/RIGHT have inherent turned-wheel width (347/345 px -> 35.76/35.56 world)
+  with identical length 64; shared pivot => no pose jump.
+
+--------------------------------------------------------------------------------
+PIVOT (shared; stable; NOT transparent-margin center; NOT cell center)
+--------------------------------------------------------------------------------
+Shared pivot = visible center of STRAIGHT reference pose.
+  pivotPx (cell, PNG y-down) = (362.0, 358.5)        [cell center is (362,362); NOT cell center]
+  pivotWorld (offset from cell bottom-left, world y-up) = (37.307568, 37.668278)
+  cell bottom-left origin offset relative to Astra model = originOffset = (-37.307568, -37.668278)  [SAME all poses]
+  => cellBottomLeft + pivotWorld == Astra model position; STRAIGHT visible center == model exactly;
+     transparent margins respected (pivot compensates them); NOT recentering each crop independently;
+     per-pose residual art offset sub-pixel-scale (LEFT -0.154589 X; RIGHT +0.154589 X; Y=0).
+  Pivot is rotation-stable: draw(...,orientationDegrees) rotates around the SAME pivot; no steering/turning system.
+Orientation: STRAIGHT on entry; car faces up-screen north +Y; NO art inversion (scaleX=scaleY=+1; region
+  unflipped; no flipX/flipY); orientation=0 deg; "recta sin invertir arte".
+
+--------------------------------------------------------------------------------
+RENDERED (real LibGDX) VALIDATION  — numeric; NOT a substitute for human visual QA
+--------------------------------------------------------------------------------
+* Cyan pivot cross renders at expected model canvas px for all 3 panels (centroid within 0.5px; 39px cross each).
+* Car-only render (512 canvas, K=4, model centered 256,256):
+    STRAIGHT rendered visible 133x256 (src 324x621 * ~0.4122 => ~133.6x256); visible center (255.5,256) vs model 256 => -0.5/0
+    LEFT     rendered visible 143x256; visible center (255.5,256); RIGHT rendered visible 141x256; center (256.5,256)
+* No inversion (rendered vs source STRAIGHT, mean RGB within ~1):
+    top-half   source(130.3,82.2,55.2)  rendered(129.0,81.5,54.8)
+    bottom-half source(145.3,101.0,78.9) rendered(144.4,100.5,78.6)
+    left source(138.5,92.1,67.2) rendered(137.3,91.2,66.5); right source(137.2,91.3,67.1) rendered(136.2,90.9,67.0)
+* Track-width reference = 160.0 world (OVE-8 OvalTrack width 160; band + sides + centerline rendered).
+* Source orientation inspection (offline ASCII + pixel compare): car front points up-screen; no flip; art unchanged.
+* LibGDX resources: AstraSpriteSheet owns Texture; validates 2172x724; disposes on size-mismatch;
+  dispose() disposes Texture once; NO texture load in draw; no per-frame scan; no PNG resolution change;
+  harness disposes batch/shapes/fbo + sheet. NOTE: this environment cannot display images to the AI;
+  visual inspection of the PNG artifact is left to human Tech Lead; claims above rest on real rendering
+  + numeric checks + pure tests, not numeric-only "visual QA".
+
+--------------------------------------------------------------------------------
+PURE JUNIT (no GL)  — scale/offset/pivot + three-pose stability; NOT numeric-only visual QA
+--------------------------------------------------------------------------------
+AstraSpriteLayoutTest (12) + AstraTest (4). Verifies: scale=64/621; STRAIGHT len=64; width=324*64/621
+  not forced 34; uniform X&Y shared scale; pivot shared + == model + not transparent-margin center;
+  margins; STRAIGHT visible center==model; LEFT/RIGHT no recenter + bounded; three poses share
+  scale/anchor/length; no inversion; measured bounds == offline measurement @thr8; reference=STRAIGHT.
+AstraTest: STRAIGHT on entry; pose doesn't move position; finite; orientation constant.
+mvn test => Tests run: 50, Failures: 0, Errors: 0, Skipped: 0  (incl. 16 new; existing untouched).
+
+--------------------------------------------------------------------------------
+COMMANDS / RESULTS (real)
+--------------------------------------------------------------------------------
+mvn compile            => BUILD SUCCESS
+mvn clean compile      => BUILD SUCCESS
+mvn test               => Tests run: 50, Failures: 0, Errors: 0, Skipped: 0 ; BUILD SUCCESS
+Offline PNG measure     => pure-Python decoder; cross-checked vs LibGDX Pixmap RGBA8888 (identical)
+QA render (temporary)   => LWJGL3 offscreen FBO; real AstraSpriteSheet + Astra.draw; PNG written; disposed
+No push, no merge, no PR; OVE-10 left In Progress for Tech Lead review; OVE-11 not started.
