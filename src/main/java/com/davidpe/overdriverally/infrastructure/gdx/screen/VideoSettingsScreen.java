@@ -98,7 +98,7 @@ public final class VideoSettingsScreen extends ScreenBase {
         try {
           cameraDistanceSaver.accept(requestedDistance);
           selectedCameraDistance = requestedDistance;
-          feedback = "Distancia inicial " + selectedCameraDistance.name() + " guardada.";
+          feedback = "Distancia inicial " + selectedCameraDistance.displayName() + " guardada.";
         } catch (RuntimeException failure) {
           menu.restoreSelectedCameraDistance(selectedCameraDistance);
           feedback = "No se pudo guardar la distancia inicial.";

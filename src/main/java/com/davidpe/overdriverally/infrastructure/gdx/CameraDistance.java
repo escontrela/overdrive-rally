@@ -3,8 +3,8 @@ package com.davidpe.overdriverally.infrastructure.gdx;
 /**
  * OVE-12 in-memory world-camera zoom levels for Stage 1.
  *
- * <p>Three bounded levels ordered from closest to farthest: {@link #CERCANA} (1.0),
- * {@link #MEDIA} (1.125) and {@link #LEJANA} (1.25). The {@link #zoomFactor()} multiplies the
+ * <p>Four bounded levels ordered from closest to farthest: {@link #CERCANA} (1.0),
+ * {@link #MEDIA} (1.125), {@link #LEJANA} (1.25) and {@link #ULTRA_LEJANA} (1.375). The {@link #zoomFactor()} multiplies the
  * world camera's view; it never modifies the world, the car position or any model.
  *
  * <p>This is a small presentation enum. It is <b>not</b> a race-domain concept, <b>not</b> a
@@ -12,7 +12,7 @@ package com.davidpe.overdriverally.infrastructure.gdx;
  * global instance; session selection lives in a single {@link CameraDistanceState} owned by the
  * composition root ({@code ScreenFactory}). The default level is {@link #CERCANA}.
  *
- * <p>{@link #zoomOut()} (Page Up) moves one level towards {@link #LEJANA}; {@link #zoomIn()}
+ * <p>{@link #zoomOut()} (Page Up) moves one level towards {@link #ULTRA_LEJANA}; {@link #zoomIn()}
  * (Page Down) moves one level towards {@link #CERCANA}. Neither wraps around at the bounds.
  */
 public enum CameraDistance {
@@ -24,7 +24,10 @@ public enum CameraDistance {
   MEDIA(1.125f),
 
   /** Lejana (nivel 1.25): zoom factor exactly {@code 1.25}. */
-  LEJANA(1.25f);
+  LEJANA(1.25f),
+
+  /** Ultra lejana (nivel 1.375): zoom factor exactly {@code 1.375}. */
+  ULTRA_LEJANA(1.375f);
 
   /** Default level when nothing has been selected this session. */
   public static final CameraDistance DEFAULT = CERCANA;
@@ -33,6 +36,11 @@ public enum CameraDistance {
 
   CameraDistance(float zoomFactor) {
     this.zoomFactor = zoomFactor;
+  }
+
+  /** Human-readable uppercase label for HUD and Settings. */
+  public String displayName() {
+    return name().replace('_', ' ');
   }
 
   /** World-camera zoom factor; {@code 1.0} is closest, larger sees more world. Never mutates. */

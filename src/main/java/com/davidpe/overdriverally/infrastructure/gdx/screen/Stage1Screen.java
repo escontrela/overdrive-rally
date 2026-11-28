@@ -396,7 +396,7 @@ public final class Stage1Screen extends ScreenBase {
   /** OVE-29: rebuilds the camera indicator only when the level changes (no per-frame allocation). */
   private void refreshLevelText() {
     levelText.setLength(0);
-    levelText.append("CAMERA ").append(cameraDistance.current().name());
+    levelText.append("CAMERA ").append(cameraDistance.current().displayName());
   }
 
   private void resetBrakingFeedback() {
