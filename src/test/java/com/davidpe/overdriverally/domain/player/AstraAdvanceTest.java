@@ -27,12 +27,13 @@ class AstraAdvanceTest {
   void acceleratesProgressivelyTowardCeiling() {
     Astra astra = new Astra(0f, 0f); // heading 0: forward = +Y, right = +X
     astra.advance(throttle(), DT);
-    assertEquals(DrivingTuning.ACCELERATION * DT, astra.velocityY(), EPS);
+    float launchAcceleration = DrivingTuning.ACCELERATION;
+    assertEquals(launchAcceleration * DT, astra.velocityY(), EPS);
     assertEquals(0f, astra.velocityX(), EPS);
     // semi-implicit Euler: position advances with the updated velocity
-    assertEquals(DrivingTuning.ACCELERATION * DT * DT, astra.y(), EPS);
+    assertEquals(launchAcceleration * DT * DT, astra.y(), EPS);
 
-    for (int i = 0; i < 400; i++) {
+    for (int i = 0; i < 4_000; i++) {
       astra.advance(throttle(), DT);
     }
     assertEquals(DrivingTuning.MAX_ENGINE_SPEED, astra.longitudinalSpeed(), EPS);
@@ -96,7 +97,7 @@ class AstraAdvanceTest {
   void lateralVelocityIsDampedByGripNotCappedByEngineCeiling() {
     Astra astra = new Astra(0f, 0f);
     astra.setVelocity(500f, 0f); // lateral (right = +X at heading 0)
-    for (int i = 0; i < 400; i++) {
+    for (int i = 0; i < 4_000; i++) {
       astra.advance(throttle(), DT);
     }
     assertEquals(DrivingTuning.MAX_ENGINE_SPEED, astra.velocityY(), EPS, "longitudinal ceiling");

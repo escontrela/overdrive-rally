@@ -81,6 +81,7 @@ public final class Astra {
   private float wheelAngleDegrees;
   private float targetWheelAngleDegrees;
   private float handbrakeGripFactor = 1f;
+  private final EngineTransmission engine = new EngineTransmission();
 
   public Astra(float x, float y) {
     setPosition(x, y);
@@ -199,6 +200,11 @@ public final class Astra {
     return handbrakeGripFactor;
   }
 
+  /** Shared authoritative engine/transmission state for the Stage 1 snapshot. */
+  public EngineTransmission.Snapshot engineSnapshot() {
+    return engine.snapshot();
+  }
+
   /** Advances Astra using asphalt-default surface coefficients (convenience). */
   public void advance(DrivingActions actions, float dtSeconds) {
     advance(actions, dtSeconds, DrivingTuning.ASPHALT_LATERAL_GRIP, DrivingTuning.COAST_RESISTANCE);
@@ -257,8 +263,10 @@ public final class Astra {
     float vLong = velocityX * fx + velocityY * fy;
     float vLat = velocityX * rx + velocityY * ry;
 
-    // 3. Longitudinal dynamics once (OVE-17), using the surface coast resistance.
-    float nextVLong = stepLongitudinal(vLong, actions, dtSeconds, coastResistance, engineSpeedLimit);
+    // 3. Longitudinal dynamics once (OVE-17/34), using transmission force and surface drag.
+    float effectiveThrottle = actions.brake() > 0f || actions.handbrake() ? 0f : actions.throttle();
+    float nextVLong = stepLongitudinal(vLong, actions, dtSeconds, coastResistance, engineSpeedLimit,
+        engine.driveForceMultiplier());
 
     // 4. Smooth the handbrake grip factor toward its target (no jump on activate/release).
     float handbrakeTarget = actions.handbrake() ? DrivingTuning.HANDBRAKE_GRIP_MULTIPLIER : 1f;
@@ -295,6 +303,7 @@ public final class Astra {
     this.x = nextX;
     this.y = nextY;
     this.heading = new Heading(nextHeading);
+    engine.advance(nextVLong, effectiveThrottle, dtSeconds);
   }
 
   /** Immutable read view of the current state, for simulation and presentation. */
@@ -426,14 +435,15 @@ public final class Astra {
    * snaps to rest. The lateral component is never touched here.
    */
   private float stepLongitudinal(float vLong, DrivingActions actions, float dtSeconds,
-      float coastResistance, float engineSpeedLimit) {
+      float coastResistance, float engineSpeedLimit, float driveForceMultiplier) {
     boolean throttle = actions.throttle() > 0f;
     boolean brake = actions.brake() > 0f;
     boolean handbrake = actions.handbrake();
 
     if (throttle && !brake && !handbrake) {
       if (vLong < engineSpeedLimit) {
-        return Math.min(engineSpeedLimit, vLong + DrivingTuning.ACCELERATION * dtSeconds);
+        float driveAcceleration = DrivingTuning.ACCELERATION * actions.throttle() * driveForceMultiplier;
+        return Math.min(engineSpeedLimit, vLong + driveAcceleration * dtSeconds);
       }
       if (vLong > engineSpeedLimit) {
         return approach(vLong, engineSpeedLimit, coastResistance * dtSeconds);

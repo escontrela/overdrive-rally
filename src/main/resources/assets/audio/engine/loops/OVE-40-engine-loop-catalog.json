@@ -1,0 +1,84 @@
+{
+  "source": "src/main/resources/assets/audio/engine/source/gears-progression-engine-noise-original.wav",
+  "sourceSha256": "be810e7f359afe88804bc8a3530d775fb351124575e065223f1ba0d2bbec2c05",
+  "sourceFormat": {
+    "channels": 2,
+    "sampleRateHz": 48000,
+    "sampleWidthBits": 2
+  },
+  "loopFadeMilliseconds": 20.0,
+  "samples": [
+    {
+      "file": "src/main/resources/assets/audio/engine/loops/astra-engine-low-loop-v1.wav",
+      "sha256": "b4199cff438ffed61104c37df78802c09e30901f07b7f8846cff05fb8156d29a",
+      "sourceIntervalSeconds": [
+        0.5,
+        1.0
+      ],
+      "sourceFramesHalfOpen": [
+        24000,
+        48000
+      ],
+      "loopFrames": 23040,
+      "durationSeconds": 0.48,
+      "referenceRpm": 1200,
+      "calibratedRpmRange": [
+        1000,
+        3000
+      ],
+      "pitchRange": [
+        0.82,
+        1.25
+      ],
+      "loopSeamCrossfadeMilliseconds": 20.0
+    },
+    {
+      "file": "src/main/resources/assets/audio/engine/loops/astra-engine-mid-loop-v1.wav",
+      "sha256": "546386316b735f7fc9358d98feb4ea0e4bf034e5e8f60ff007e324846ba9df0e",
+      "sourceIntervalSeconds": [
+        6.5,
+        7.0
+      ],
+      "sourceFramesHalfOpen": [
+        312000,
+        336000
+      ],
+      "loopFrames": 23040,
+      "durationSeconds": 0.48,
+      "referenceRpm": 4000,
+      "calibratedRpmRange": [
+        2800,
+        6000
+      ],
+      "pitchRange": [
+        0.75,
+        1.25
+      ],
+      "loopSeamCrossfadeMilliseconds": 20.0
+    },
+    {
+      "file": "src/main/resources/assets/audio/engine/loops/astra-engine-high-loop-v1.wav",
+      "sha256": "43bd29961ae665fa580ef94a1c8137548e9714c8ba2d74120e387d6f55c8b635",
+      "sourceIntervalSeconds": [
+        12.5,
+        13.0
+      ],
+      "sourceFramesHalfOpen": [
+        600000,
+        624000
+      ],
+      "loopFrames": 23040,
+      "durationSeconds": 0.48,
+      "referenceRpm": 6500,
+      "calibratedRpmRange": [
+        5000,
+        7500
+      ],
+      "pitchRange": [
+        0.77,
+        1.15
+      ],
+      "loopSeamCrossfadeMilliseconds": 20.0
+    }
+  ]
+}

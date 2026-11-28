@@ -36,6 +36,10 @@ class GrassTrailFrameRateTest {
     Run at60 = run(60);
     Run at120 = run(120);
 
+    printRun(30, at30);
+    printRun(60, at60);
+    printRun(120, at120);
+
     assertTrue(at30.sawAsphalt && at30.sawPartialGrass && at30.sawFullGrass && at30.returnedToAsphalt,
         "30 FPS route must cross asphalt, partial grass, full grass and return");
     assertTrue(at60.sawAsphalt && at60.sawPartialGrass && at60.sawFullGrass && at60.returnedToAsphalt,
@@ -59,9 +63,6 @@ class GrassTrailFrameRateTest {
     assertEquals(at60.moteCount, at60.motesAfterExpiry, "persistent motes survive expiry");
     assertEquals(at120.moteCount, at120.motesAfterExpiry, "persistent motes survive expiry");
 
-    printRun(30, at30);
-    printRun(60, at60);
-    printRun(120, at120);
   }
 
   private static void assertCarClose(Run expected, Run actual, String label) {
@@ -113,6 +114,11 @@ class GrassTrailFrameRateTest {
       sawFullGrass |= mask == 0b1111;
       if (elapsed >= 4.5f && mask == 0) returnedToAsphalt = true;
       trail.update(dt, mask, snapshot.x(), snapshot.y(), snapshot.headingDegrees(), snapshot.speed());
+      if (frame == Math.round(3f * fps) - 1 || frame == Math.round(4f * fps) - 1) {
+        System.out.printf("OVE28_TRACE fps=%d t=%.2f x=%.2f y=%.2f speed=%.2f heading=%.2f gear=%d rpm=%.0f mask=%d%n",
+            fps, (frame + 1) * dt, snapshot.x(), snapshot.y(), snapshot.speed(),
+            snapshot.headingDegrees(), session.engineSnapshot().gear(), session.engineSnapshot().rpm(), mask);
+      }
     }
 
     Astra.Snapshot finalCar = session.astra().snapshot();

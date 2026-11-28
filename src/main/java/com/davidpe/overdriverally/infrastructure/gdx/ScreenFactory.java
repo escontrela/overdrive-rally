@@ -9,6 +9,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.VideoSettingsScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.WelcomeScreen;
 import java.util.function.DoubleConsumer;
+import java.util.function.BooleanSupplier;
 
 /**
  * Creates application screens, wiring each to the shared input, transition handler and (for Stage 1)
@@ -26,52 +27,61 @@ public class ScreenFactory {
   private final DoubleConsumer driving;
   private final VideoDisplaySettings videoSettings;
   private final CameraDistanceSettingsStore cameraDistanceSettings;
+  private final BooleanSupplier sessionSuspended;
   private CameraDistance defaultCameraDistance = CameraDistance.DEFAULT;
   private VideoDisplaySettings.ApplyResult pendingStartupRestore;
 
   /** Two-arg constructor: fresh {@link CameraDistanceState}, no driving step. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions) {
-    this(input, transitions, new CameraDistanceState(), delta -> {}, null, null);
+    this(input, transitions, new CameraDistanceState(), delta -> {}, null, null, () -> false, true);
   }
 
   /** Test seam / explicit wiring: inject the single shared session camera-distance state. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance) {
-    this(input, transitions, cameraDistance, delta -> {}, null, null);
+    this(input, transitions, cameraDistance, delta -> {}, null, null, () -> false, true);
   }
 
   /** Wires the single driving step used by every Stage 1 entry. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions, DoubleConsumer driving) {
-    this(input, transitions, new CameraDistanceState(), driving, null, null);
+    this(input, transitions, new CameraDistanceState(), driving, null, null, () -> false, true);
+  }
+
+  /** Production wiring: also supplies the real focus/pause suspension state to the Stage 1 audio. */
+  public ScreenFactory(GameInput input, ScreenTransitionHandler transitions, DoubleConsumer driving,
+      BooleanSupplier sessionSuspended) {
+    this(input, transitions, new CameraDistanceState(), driving, null, null, sessionSuspended, true);
   }
 
   /** Full wiring: shared camera-distance state plus the driving step. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
       DoubleConsumer driving) {
-    this(input, transitions, cameraDistance, driving, null, null);
+    this(input, transitions, cameraDistance, driving, null, null, () -> false, true);
   }
 
   /** Test seam for the simulated video backend used by Settings tests. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
       CameraDistanceState cameraDistance, VideoDisplaySettings videoSettings) {
-    this(input, transitions, cameraDistance, delta -> {}, videoSettings, null);
+    this(input, transitions, cameraDistance, delta -> {}, videoSettings, null, () -> false, true);
   }
 
   /** Test seam for the persisted Stage 1 camera default without constructing video resources. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
       CameraDistanceState cameraDistance, CameraDistanceSettingsStore cameraDistanceSettings) {
-    this(input, transitions, cameraDistance, delta -> {}, null, cameraDistanceSettings);
+    this(input, transitions, cameraDistance, delta -> {}, null, cameraDistanceSettings, () -> false, true);
   }
 
   /** Test seam for both video and camera-default persistence boundaries. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
       CameraDistanceState cameraDistance, DoubleConsumer driving,
       VideoDisplaySettings videoSettings, CameraDistanceSettingsStore cameraDistanceSettings) {
-    this(input, transitions, cameraDistance, driving, videoSettings, cameraDistanceSettings, true);
+    this(input, transitions, cameraDistance, driving, videoSettings, cameraDistanceSettings,
+        () -> false, true);
   }
 
   private ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
       CameraDistanceState cameraDistance, DoubleConsumer driving,
       VideoDisplaySettings videoSettings, CameraDistanceSettingsStore cameraDistanceSettings,
+      BooleanSupplier sessionSuspended,
       boolean ignored) {
     this.input = input;
     this.transitions = transitions;
@@ -81,6 +91,7 @@ public class ScreenFactory {
         : new VideoDisplaySettings().withSettingsStore(new LibGdxVideoSettingsStore());
     this.cameraDistanceSettings = cameraDistanceSettings != null ? cameraDistanceSettings
         : new LibGdxCameraDistanceSettingsStore();
+    this.sessionSuspended = sessionSuspended != null ? sessionSuspended : () -> false;
   }
 
   /** Startup and attract rest screen. */
@@ -91,7 +102,7 @@ public class ScreenFactory {
   /** Stage 1; injects the per-entry session plus the shared camera state and driving step. */
   public Screen createStage1Screen(Stage1Session session) {
     prepareStage1CameraDistance();
-    return new Stage1Screen(input, transitions, cameraDistance, session, driving);
+    return new Stage1Screen(input, transitions, cameraDistance, session, driving, sessionSuspended);
   }
 
   /** Resets the shared session camera to the Settings default before a new Stage 1 entry. */

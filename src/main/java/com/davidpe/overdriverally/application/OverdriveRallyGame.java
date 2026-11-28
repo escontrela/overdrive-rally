@@ -8,6 +8,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionRequest;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
 
 /**
  * LibGDX composition root; owns the active screen lifecycle.
@@ -50,7 +51,7 @@ public final class OverdriveRallyGame extends Game {
   public OverdriveRallyGame(GameInput input, ScreenFactory screenFactory) {
     this.input = input;
     this.screenFactory = screenFactory != null ? screenFactory
-        : new ScreenFactory(input, this::requestTransition, this::advanceDriving);
+        : new ScreenFactory(input, this::requestTransition, this::advanceDriving, this::isSuspended);
     this.suspension = new SessionSuspension(() -> {
       input.suspend();
       if (session != null) {
@@ -71,6 +72,7 @@ public final class OverdriveRallyGame extends Game {
   public void pause() {
     super.pause();
     suspension.pause();
+    synchronizeStageAudioSuspension();
   }
 
   /** Lifecycle resume (LWJGL3): resumes only when not also focus-lost. */
@@ -78,21 +80,30 @@ public final class OverdriveRallyGame extends Game {
   public void resume() {
     super.resume();
     suspension.resume();
+    synchronizeStageAudioSuspension();
   }
 
   /** Window focus lost (LWJGL3): suspends driving while navigation keys keep priority. */
   public void focusLost() {
     suspension.focusLost();
+    synchronizeStageAudioSuspension();
   }
 
   /** Window focus gained (LWJGL3): resumes only when not also paused. */
   public void focusGained() {
     suspension.focusGained();
+    synchronizeStageAudioSuspension();
   }
 
   /** True while the driving session is suspended (focus lost or paused). */
   public boolean isSuspended() {
     return suspension.isSuspended();
+  }
+
+  private void synchronizeStageAudioSuspension() {
+    if (getScreen() instanceof Stage1Screen stage) {
+      stage.setSessionAudioSuspended(suspension.isSuspended());
+    }
   }
 
   /** The Stage 1 driving session (owned here so suspension can pause it; OVE-24 renders it). */

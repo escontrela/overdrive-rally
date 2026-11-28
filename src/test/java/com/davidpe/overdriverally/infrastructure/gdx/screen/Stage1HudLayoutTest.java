@@ -52,10 +52,16 @@ class Stage1HudLayoutTest {
 
   @Test
   void speedAndExitLiveInTheBottomMargin() {
-    assertTrue(Stage1HudLayout.SPEED.baselineY() <= VirtualScreenSize.HEIGHT * 0.15f,
+    assertTrue(Stage1HudLayout.SPEED.baselineY() <= VirtualScreenSize.HEIGHT * 0.16f,
         "speed in the bottom margin");
     assertTrue(Stage1HudLayout.PROMPT.baselineY() <= VirtualScreenSize.HEIGHT * 0.08f,
         "exit prompt on the lower edge");
+    assertTrue(Stage1HudLayout.ENGINE.baselineY() < Stage1HudLayout.SPEED.baselineY(),
+        "motor readout sits below speed");
+    assertTrue(Stage1HudLayout.ENGINE_METER_Y + Stage1HudLayout.ENGINE_METER_HEIGHT
+        < Stage1HudLayout.ENGINE.baselineY(), "meter remains below its text");
+    assertTrue(Stage1HudLayout.ENGINE_METER_X + Stage1HudLayout.ENGINE_METER_WIDTH
+        < Stage1HudLayout.RIGHT_X - 100f, "meter stays clear of the exit prompt");
     assertTrue(Stage1HudLayout.SPEED.baselineY() > Stage1HudLayout.PROMPT.baselineY(),
         "speed sits above the exit prompt");
   }
@@ -65,9 +71,11 @@ class Stage1HudLayoutTest {
     assertEquals(Stage1HudLayout.LEFT_X, Stage1HudLayout.TITLE.x(), 0f);
     assertEquals(Stage1HudLayout.LEFT_X, Stage1HudLayout.CAMERA.x(), 0f);
     assertEquals(Stage1HudLayout.LEFT_X, Stage1HudLayout.SPEED.x(), 0f);
+    assertEquals(Stage1HudLayout.LEFT_X, Stage1HudLayout.ENGINE.x(), 0f);
     assertEquals(Stage1HudLayout.Align.LEFT, Stage1HudLayout.TITLE.align());
     assertEquals(Stage1HudLayout.Align.LEFT, Stage1HudLayout.CAMERA.align());
     assertEquals(Stage1HudLayout.Align.LEFT, Stage1HudLayout.SPEED.align());
+    assertEquals(Stage1HudLayout.Align.LEFT, Stage1HudLayout.ENGINE.align());
 
     assertEquals(Stage1HudLayout.RIGHT_X, Stage1HudLayout.ZOOM.x(), 0f);
     assertEquals(Stage1HudLayout.RIGHT_X, Stage1HudLayout.CONTROLS_GAS.x(), 0f);
@@ -162,6 +170,6 @@ class Stage1HudLayoutTest {
     return List.of(
         Stage1HudLayout.TITLE, Stage1HudLayout.CAMERA, Stage1HudLayout.ZOOM,
         Stage1HudLayout.CONTROLS_GAS, Stage1HudLayout.CONTROLS_STEER,
-        Stage1HudLayout.SPEED, Stage1HudLayout.PROMPT);
+        Stage1HudLayout.SPEED, Stage1HudLayout.ENGINE, Stage1HudLayout.PROMPT);
   }
 }

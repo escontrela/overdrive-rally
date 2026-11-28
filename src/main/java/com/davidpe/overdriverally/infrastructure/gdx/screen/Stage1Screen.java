@@ -10,13 +10,16 @@ import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
+import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.track.Spawn;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.FollowCamera;
+import com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.OvalTerrainRenderer;
+import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
 
 /**
@@ -52,6 +55,10 @@ public final class Stage1Screen extends ScreenBase {
   private static final Color CLEAR_COLOR = new Color(0.09f, 0.10f, 0.13f, 1f);
   /** Secondary HUD text: discreet but readable over asphalt, grass and the finish line. */
   private static final Color HUD_SECONDARY = new Color(0.82f, 0.86f, 0.90f, 1f);
+  private static final Color ENGINE_METER_TRACK = new Color(0.04f, 0.05f, 0.07f, 0.78f);
+  private static final Color ENGINE_METER_NORMAL = new Color(0.35f, 0.86f, 0.58f, 0.95f);
+  private static final Color ENGINE_METER_REDLINE = new Color(0.94f, 0.29f, 0.24f, 0.95f);
+  private static final Color ENGINE_METER_MARKER = new Color(1f, 1f, 1f, 1f);
 
   private static final TrackDefinition CIRCUIT = TrackDefinition.FIRST_CIRCUIT;
   private static final Spawn SPAWN = CIRCUIT.spawn();
@@ -61,6 +68,8 @@ public final class Stage1Screen extends ScreenBase {
   private final CameraDistanceState cameraDistance;
   private final Stage1Session session;
   private final DoubleConsumer driving;
+  private final BooleanSupplier sessionSuspended;
+  private final EngineAudio engineAudio;
 
   /** World camera (north up, top-down); separate from the untouched text/HUD camera. */
   private final OrthographicCamera worldCamera = new OrthographicCamera();
@@ -79,7 +88,10 @@ public final class Stage1Screen extends ScreenBase {
   /** OVE-29: reused HUD text buffers, so the layout adds no per-frame String allocation. */
   private final StringBuilder levelText = new StringBuilder(24);
   private final StringBuilder speedText = new StringBuilder(24);
+  private final StringBuilder engineText = new StringBuilder(32);
   private int speedTenths = Integer.MIN_VALUE;
+  private int displayedGear = Integer.MIN_VALUE;
+  private int displayedRpm = Integer.MIN_VALUE;
 
   /** OVE-6 constructor; a private session and no driving step (not used in production). */
   public Stage1Screen(GameInput input, ScreenTransitionHandler transitions) {
@@ -94,11 +106,18 @@ public final class Stage1Screen extends ScreenBase {
   /** OVE-24 constructor: injects the per-entry session and the driving step. */
   public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
       Stage1Session session, DoubleConsumer driving) {
+    this(input, transitions, cameraDistance, session, driving, () -> false);
+  }
+
+  /** OVE-45 production wiring; the suspension supplier is the game's real pause/focus coordinator. */
+  public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
+      Stage1Session session, DoubleConsumer driving, BooleanSupplier sessionSuspended) {
     this.input = input;
     this.transitions = transitions;
     this.cameraDistance = cameraDistance != null ? cameraDistance : new CameraDistanceState();
     this.session = session;
     this.driving = driving != null ? driving : delta -> {};
+    this.sessionSuspended = sessionSuspended != null ? sessionSuspended : () -> false;
     refreshLevelText(); // OVE-29: cache the camera name instead of concatenating every frame
 
     this.worldCamera.setToOrtho(false, WORLD_WIDTH, WORLD_HEIGHT);
@@ -113,13 +132,17 @@ public final class Stage1Screen extends ScreenBase {
     ShapeRenderer createdSmokeShapes = null;
     AstraSmokeEffect createdSmokeEffect = null;
     AstraGrassEffect createdGrassEffect = null;
+    EngineAudio createdEngineAudio = null;
     try {
       createdSprites = new AstraSpriteSheet();
       createdRenderer = new OvalTerrainRenderer(CIRCUIT);
       createdSmokeShapes = new ShapeRenderer();
       createdSmokeEffect = new AstraSmokeEffect(createdSprites.layout());
       createdGrassEffect = new AstraGrassEffect();
+      createdEngineAudio = new EngineAudio();
     } catch (RuntimeException | Error failure) {
+      if (createdEngineAudio != null) createdEngineAudio.dispose();
+      if (createdGrassEffect != null) createdGrassEffect.reset();
       if (createdSmokeShapes != null) {
         try { createdSmokeShapes.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
@@ -136,6 +159,7 @@ public final class Stage1Screen extends ScreenBase {
     this.smokeShapes = createdSmokeShapes;
     this.smokeEffect = createdSmokeEffect;
     this.grassEffect = createdGrassEffect;
+    this.engineAudio = createdEngineAudio;
   }
 
   /** The single shared in-memory camera-distance state. */
@@ -183,10 +207,16 @@ public final class Stage1Screen extends ScreenBase {
     // FollowCamera is already framed at the spawn; nothing to re-apply.
   }
 
+  /** Immediate lifecycle bridge; avoids waiting for another render when a window loses focus. */
+  public void setSessionAudioSuspended(boolean suspended) {
+    engineAudio.update(session.engineSnapshot(), 0f, !suspended);
+  }
+
   /** OVE-27: leaving Stage 1 drops the smoke trail so no puff survives into another screen. */
   @Override
   public void hide() {
     smokeEffect.reset();
+    engineAudio.stop();
   }
 
   @Override
@@ -204,6 +234,12 @@ public final class Stage1Screen extends ScreenBase {
 
     // Single interpolated snapshot shared by the car and the camera.
     Astra.Snapshot snapshot = session.visualSnapshot();
+    EngineTransmission.Snapshot engineSnapshot = session.engineSnapshot();
+    if (exitRequested) {
+      engineAudio.stop();
+    } else {
+      engineAudio.update(engineSnapshot, delta, !sessionSuspended.getAsBoolean());
+    }
 
     // North-fixed camera follow, then clear once.
     followCamera.update(snapshot, delta);
@@ -245,9 +281,12 @@ public final class Stage1Screen extends ScreenBase {
         Stage1HudLayout.CONTROLS_STEER.baselineY(), HUD_SECONDARY);
     drawLeft(titleFont, speedLabel(snapshot), Stage1HudLayout.SPEED.x(),
         Stage1HudLayout.SPEED.baselineY(), Color.WHITE);
+    drawLeft(hintFont, engineLabel(engineSnapshot), Stage1HudLayout.ENGINE.x(),
+        Stage1HudLayout.ENGINE.baselineY(), HUD_SECONDARY);
     drawRight(hintFont, PROMPT, Stage1HudLayout.PROMPT.x(), Stage1HudLayout.PROMPT.baselineY(),
         HUD_SECONDARY);
     batch.end();
+    drawEngineMeter(engineSnapshot.rpm());
   }
 
   @Override
@@ -265,6 +304,9 @@ public final class Stage1Screen extends ScreenBase {
     }
     if (smokeEffect != null) {
       smokeEffect.reset(); // no puff survives into another session
+    }
+    if (engineAudio != null) {
+      engineAudio.dispose();
     }
     if (smokeShapes != null) {
       try {
@@ -328,5 +370,45 @@ public final class Stage1Screen extends ScreenBase {
           .append(" U/S");
     }
     return speedText;
+  }
+
+  /**
+   * Gear and RPM are taken from the same interpolated snapshot sent to audio. The reusable text
+   * buffer changes only when the integer values shown to the player change.
+   */
+  private CharSequence engineLabel(EngineTransmission.Snapshot snapshot) {
+    int gear = snapshot.shifting() ? snapshot.shiftToGear() : snapshot.gear();
+    int rpm = Math.round(snapshot.rpm());
+    if (gear != displayedGear || rpm != displayedRpm) {
+      displayedGear = gear;
+      displayedRpm = rpm;
+      engineText.setLength(0);
+      engineText.append("GEAR ").append(gear).append("   RPM ").append(rpm);
+    }
+    return engineText;
+  }
+
+  /** Compact, zoom-independent RPM meter in the lower HUD margin; the number remains primary. */
+  private void drawEngineMeter(float rpm) {
+    float x = Stage1HudLayout.ENGINE_METER_X;
+    float y = Stage1HudLayout.ENGINE_METER_Y;
+    float width = Stage1HudLayout.ENGINE_METER_WIDTH;
+    float height = Stage1HudLayout.ENGINE_METER_HEIGHT;
+    float redlineX = x + width * EngineHudMeter.redlineStart();
+    float markerX = x + width * EngineHudMeter.progress(rpm);
+
+    smokeShapes.setProjectionMatrix(camera.combined);
+    smokeShapes.begin(ShapeRenderer.ShapeType.Filled);
+    smokeShapes.setColor(ENGINE_METER_TRACK);
+    smokeShapes.rect(x, y, width, height);
+    smokeShapes.setColor(ENGINE_METER_NORMAL);
+    smokeShapes.rect(x, y, Math.max(0f, Math.min(markerX, redlineX) - x), height);
+    if (markerX > redlineX) {
+      smokeShapes.setColor(ENGINE_METER_REDLINE);
+      smokeShapes.rect(redlineX, y, markerX - redlineX, height);
+    }
+    smokeShapes.setColor(ENGINE_METER_MARKER);
+    smokeShapes.rect(markerX - 1f, y - 2f, 2f, height + 4f);
+    smokeShapes.end();
   }
 }
