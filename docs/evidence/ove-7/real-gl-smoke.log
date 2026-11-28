@@ -1,0 +1,14 @@
+SMOKE-LOG start=WelcomeScreen
+SMOKE-LOG screenshot /Users/davidpe/dev/projects/overdrive-rally/docs/evidence/ove-7/welcome-800x600.png 800x600 varied=true
+SMOKE-LOG hall->welcome seconds=10,08
+SMOKE-LOG welcome->hall seconds=9,93
+SMOKE-LOG screenshot /Users/davidpe/dev/projects/overdrive-rally/docs/evidence/ove-7/hall-of-fame-800x600.png 800x600 varied=true
+SMOKE-LOG Y->stage1
+SMOKE-LOG stage1 stays >10s
+SMOKE-LOG screenshot /Users/davidpe/dev/projects/overdrive-rally/docs/evidence/ove-7/stage1-800x600.png 800x600 varied=true
+SMOKE-LOG esc->hall fresh ->welcome seconds=9,86
+SMOKE-LOG Y/Esc x3 with held keys ok; current=HallOfFameScreen
+SMOKE-LOG screenshot /Users/davidpe/dev/projects/overdrive-rally/docs/evidence/ove-7/hall-of-fame-resized-1024x768.png 1024x768 varied=true
+SMOKE-LOG resize ok current=HallOfFameScreen
+SMOKE-RESULT PASS
+JAVA-EXIT=0
