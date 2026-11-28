@@ -26,12 +26,14 @@ The final code verification run produced:
 
 ```text
 mvn clean compile: BUILD SUCCESS (55 source files)
-mvn test: BUILD SUCCESS (338 tests, 0 failures, 0 errors, 0 skipped)
+mvn test: BUILD SUCCESS (339 tests, 0 failures, 0 errors, 0 skipped)
 git diff --check: clean
 python3 -m unittest scripts/test_prepare_ove40_engine_loops.py: 1 test, OK
 ```
 
 `GrassTrailFrameRateTest` still runs its original real-driving route assertions unchanged. The measured traces match at 30/60/120 render FPS; the car crosses asphalt, grass and returns to asphalt with the persistent motes intact. The trace output includes the motor gear/RPM at 3 s and 4 s.
+
+Audio fake-backend regressions additionally verify reverse high→low layer crossfades and repeated suspension requests without duplicate pause calls. Physical output and focus acceptance remain open below.
 
 ## Renderer captures and visual review
 

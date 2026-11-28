@@ -25,6 +25,7 @@ class EngineAudioTest {
     for (FakeSound sound : sounds) assertEquals(1, sound.loopCount);
 
     audio.update(snapshot(4_000f, 0f), 1f / 60f, false);
+    audio.update(snapshot(4_000f, 0f), 1f / 60f, false);
     for (FakeSound sound : sounds) assertEquals(1, sound.pauseCount);
     audio.update(snapshot(4_000f, 0f), 1f / 60f, true);
     for (FakeSound sound : sounds) {

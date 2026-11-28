@@ -49,6 +49,25 @@ class EngineAudioMixerTest {
     assertTrue(mixer.highVolume() > 0f && mixer.highVolume() <= 0.7f);
   }
 
+  @Test
+  void crossfadesBackDownAcrossBandsWithoutAOneWayLayerLatch() {
+    EngineAudioMixer mixer = new EngineAudioMixer();
+    for (int i = 0; i < 30; i++) mixer.update(snapshot(7_500f, 1f), 1f / 60f);
+    assertTrue(mixer.highVolume() > 0f);
+
+    float highBeforeDrop = mixer.highVolume();
+    mixer.update(snapshot(1_000f, 0f), 1f / 60f);
+    assertTrue(mixer.highVolume() < highBeforeDrop, "high layer fades when RPM falls");
+    assertTrue(mixer.highVolume() > 0f, "the reverse transition remains smoothed");
+    assertTrue(mixer.lowVolume() > 0f, "low layer fades in during a downshift");
+
+    for (int i = 0; i < 30; i++) mixer.update(snapshot(1_000f, 0f), 1f / 60f);
+    assertEquals(EngineAudioMixer.MIN_GAIN, mixer.lowVolume(), 1e-3f);
+    assertEquals(0f, mixer.midVolume(), 1e-3f);
+    assertEquals(0f, mixer.highVolume(), 1e-3f);
+    assertEquals(1_000f / 1_200f, mixer.lowPitch(), 1e-3f);
+  }
+
   private static EngineTransmission.Snapshot snapshot(float rpm, float load) {
     return new EngineTransmission.Snapshot(1, rpm, load, load, false, 1, 1, 0f, 0f, false);
   }
