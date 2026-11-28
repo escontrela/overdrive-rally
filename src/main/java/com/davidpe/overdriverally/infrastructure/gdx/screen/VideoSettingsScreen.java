@@ -117,7 +117,7 @@ public final class VideoSettingsScreen extends ScreenBase {
     } else {
       for (int index = start; index < end; index++) {
         boolean selected = menu.selectedEntry() == index;
-        drawRow(menu.modes().get(index).label(), index - start, selected);
+        drawRow(displayLabel(menu.modes().get(index)), index - start, selected);
       }
       hintFont.draw(batch, "Página " + menu.pageNumber() + "/" + menu.pageCount(), 650f, 190f);
     }
@@ -150,10 +150,15 @@ public final class VideoSettingsScreen extends ScreenBase {
   private String currentModeText() {
     if (currentState == null) return "Modo actual: no disponible";
     if (currentState.fullscreen() && currentState.displayMode() != null) {
-      return "Modo actual: Fullscreen " + currentState.displayMode().label();
+      return "Modo actual: Fullscreen " + displayLabel(currentState.displayMode());
     }
-    return "Modo actual: Windowed " + currentState.windowWidth() + " × "
+    return "Modo actual: Windowed " + currentState.windowWidth() + " x "
         + currentState.windowHeight() + " (lógico; framebuffer "
-        + currentState.framebufferWidth() + " × " + currentState.framebufferHeight() + ")";
+        + currentState.framebufferWidth() + " x " + currentState.framebufferHeight() + ")";
+  }
+
+  /** The default BitmapFont does not contain the multiplication glyph; keep labels readable. */
+  private static String displayLabel(VideoMode mode) {
+    return mode.label().replace(" × ", " x ");
   }
 }

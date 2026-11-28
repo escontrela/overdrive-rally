@@ -13,6 +13,9 @@ y escribe el `Pixmap` con `PixmapIO`.
 - Viewport: `FitViewport` real de `ScreenBase`, mundo virtual 800×600.
 - Estado mostrado: monitor simulado, catálogo de cuatro modos, modo actual,
   selección resaltada, controles y feedback `Lista actualizada.`.
+- Presentación: la fuente BitmapFont usa `x` ASCII (`1920 x 1080`) para evitar
+  que el glifo `×` aparezca como un cuadrado; el catálogo de dominio conserva
+  sus etiquetas originales.
 - El harness de referencia solicitado `docs/evidence/ove-29/Ove29HudHarness.java`
   no está presente en este checkout; se siguió el patrón FBO/`PixmapIO` de
   `docs/evidence/ove-13/Ove13Stage1QaHarness.temporary.java`.
