@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -57,5 +58,55 @@ class ScreenFactoryTest {
 
     assertNotNull(factory.consumeStartupRestore());
     assertNull(factory.consumeStartupRestore(), "reopening Settings cannot replay stale startup feedback");
+  }
+
+  @Test
+  void cameraDefaultLoadsPersistsAndIsReappliedToNewSessionsOnly() {
+    MemoryCameraStore store = new MemoryCameraStore(CameraDistance.MEDIA);
+    GameInput input = new GameInput(new GameInput.KeyState() {
+      @Override public boolean pressed(int key) { return false; }
+      @Override public boolean justPressed(int key) { return false; }
+    });
+    CameraDistanceState session = new CameraDistanceState();
+    ScreenFactory factory = new ScreenFactory(input, request -> {}, session, store);
+
+    assertSame(CameraDistance.MEDIA, factory.restoreCameraDistance());
+    factory.prepareStage1CameraDistance();
+    assertSame(CameraDistance.MEDIA, session.current());
+
+    session.zoomOut(); // Page Up changes only the live session.
+    assertSame(CameraDistance.LEJANA, session.current());
+    assertSame(CameraDistance.MEDIA, store.load().orElseThrow(), "race zoom is not persisted");
+
+    factory.saveCameraDistanceDefault(CameraDistance.LEJANA);
+    assertSame(CameraDistance.LEJANA, store.load().orElseThrow());
+    session.zoomIn();
+    factory.prepareStage1CameraDistance();
+    assertSame(CameraDistance.LEJANA, session.current(), "new entry uses saved default");
+  }
+
+  @Test
+  void failedCameraDefaultSaveDoesNotChangeTheInMemoryDefault() {
+    GameInput input = new GameInput(new GameInput.KeyState() {
+      @Override public boolean pressed(int key) { return false; }
+      @Override public boolean justPressed(int key) { return false; }
+    });
+    CameraDistanceSettingsStore unavailableStore = new CameraDistanceSettingsStore() {
+      @Override public Optional<CameraDistance> load() { return Optional.of(CameraDistance.MEDIA); }
+      @Override public void save(CameraDistance distance) { throw new IllegalStateException("unavailable"); }
+    };
+    ScreenFactory factory = new ScreenFactory(input, request -> {}, new CameraDistanceState(), unavailableStore);
+
+    factory.restoreCameraDistance();
+    org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+        () -> factory.saveCameraDistanceDefault(CameraDistance.LEJANA));
+    assertSame(CameraDistance.MEDIA, factory.defaultCameraDistance());
+  }
+
+  private static final class MemoryCameraStore implements CameraDistanceSettingsStore {
+    private CameraDistance value;
+    MemoryCameraStore(CameraDistance value) { this.value = value; }
+    @Override public Optional<CameraDistance> load() { return Optional.ofNullable(value); }
+    @Override public void save(CameraDistance distance) { value = distance; }
   }
 }
