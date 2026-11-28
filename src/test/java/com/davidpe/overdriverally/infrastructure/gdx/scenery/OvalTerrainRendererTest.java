@@ -10,32 +10,38 @@ class OvalTerrainRendererTest {
   private static final float TILE = TerrainTextures.TILE_SIZE;
 
   @Test
-  void grassUvMatchesAsphaltConventionAndIsCameraInvariant() {
-    // Grass UV must equal the asphalt convention u = x/tile, v = -y/tile. For a quad spanning
-    // [left, left+size] x [bottom, bottom+size], the bottom-left corner is (left, bottom) and the
-    // top-right corner is (left+size, bottom+size).
-    float left = -600f, bottom = -400f, size = 1600f;
-    float[] uv = OvalTerrainRenderer.grassUv(left, bottom, size, TILE);
+  void grassUvSameWorldPointInTwoOverlappingFramings() {
+    // Two OVERLAPPING framings whose quads both contain a shared world point.
+    // A: left=-100, bottom=-100, size=800 -> [-100,700] x [-100,700]
+    float[] a = new float[4];
+    OvalTerrainRenderer.grassUv(-100f, -100f, 800f, TILE, a);
+    // B: left=200, bottom=-300, size=800 -> [200,1000] x [-300,500]
+    float[] b = new float[4];
+    OvalTerrainRenderer.grassUv(200f, -300f, 800f, TILE, b);
 
-    // bottom-left corner -> (left/tile, -bottom/tile)
-    assertEquals(left / TILE, uv[0], 1e-6f);
-    assertEquals(-bottom / TILE, uv[1], 1e-6f);
-    // top-right corner -> ((left+size)/tile, -(bottom+size)/tile)
-    assertEquals((left + size) / TILE, uv[2], 1e-6f);
-    assertEquals(-(bottom + size) / TILE, uv[3], 1e-6f);
+    // The same world point (400, 0) lies inside both quads.
+    float x = 400f, y = 0f;
+    float ua = interpolateU(a, -100f, 800f, x);
+    float va = interpolateV(a, -100f, 800f, y);
+    float ub = interpolateU(b, 200f, 800f, x);
+    float vb = interpolateV(b, -300f, 800f, y);
 
-    // The vertical slope of v vs world y must be -1/tile (decreasing v as y grows), not flipped.
-    assertEquals(-size / TILE, uv[3] - uv[1], 1e-6f);
-    // The horizontal slope of u vs world x is +1/tile.
-    assertEquals(size / TILE, uv[2] - uv[0], 1e-6f);
+    // Same world point -> same UV in both framings (camera-invariant), equal to (x/tile, -y/tile).
+    assertEquals(x / TILE, ua, 1e-4f);
+    assertEquals(-y / TILE, va, 1e-4f);
+    assertEquals(ua, ub, 1e-4f, "u invariant across overlapping framings");
+    assertEquals(va, vb, 1e-4f, "v invariant across overlapping framings");
 
-    // Camera invariance: a different camera framing (different left/bottom/size) keeps the same
-    // slope, so the same world point maps to the same UV in both framings.
-    float left2 = 100f, bottom2 = 900f, size2 = 1200f;
-    float[] uv2 = OvalTerrainRenderer.grassUv(left2, bottom2, size2, TILE);
-    assertEquals(-size2 / TILE, uv2[3] - uv2[1], 1e-6f, "vertical slope unchanged");
-    assertEquals(size2 / TILE, uv2[2] - uv2[0], 1e-6f, "horizontal slope unchanged");
-    assertEquals(left2 / TILE, uv2[0], 1e-6f);
-    assertEquals(-bottom2 / TILE, uv2[1], 1e-6f);
+    // The vertical slope is -1/tile (v decreases as world y grows), i.e. not vertically flipped.
+    assertEquals(-800f / TILE, a[3] - a[1], 1e-6f);
+    assertEquals(800f / TILE, a[2] - a[0], 1e-6f);
+  }
+
+  private static float interpolateU(float[] uv, float left, float size, float x) {
+    return uv[0] + (x - left) / size * (uv[2] - uv[0]);
+  }
+
+  private static float interpolateV(float[] uv, float bottom, float size, float y) {
+    return uv[1] + (y - bottom) / size * (uv[3] - uv[1]);
   }
 }

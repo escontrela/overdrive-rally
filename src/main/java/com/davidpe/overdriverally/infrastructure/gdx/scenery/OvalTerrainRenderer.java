@@ -171,8 +171,9 @@ public final class OvalTerrainRenderer implements Disposable {
         ground.setProjectionMatrix(camera.combined);
         ground.begin();
         try {
-            float[] uv = grassUv(left, bottom, size, tile);
-            ground.draw(textures.grass(), left, bottom, size, size, uv[0], uv[1], uv[2], uv[3]);
+            // Inlined world-space UV (u=x/tile, v=-y/tile); no per-frame allocation.
+            ground.draw(textures.grass(), left, bottom, size, size,
+                    left / tile, -bottom / tile, (left + size) / tile, -(bottom + size) / tile);
         } finally {
             ground.end();
         }
@@ -208,16 +209,15 @@ public final class OvalTerrainRenderer implements Disposable {
     }
 
     /**
-     * Grass quad world-space UV corners, matching the asphalt UV convention {@code (x/tile, -y/tile)}
-     * so grass and road stay fixed to the same world when the camera moves. Camera-invariant: the UV
-     * is a pure function of world coordinates.
+     * Writes the grass quad world-space UV corners into {@code out} (no allocation), matching the
+     * asphalt UV convention {@code (x/tile, -y/tile)} so grass and road stay fixed to the same world
+     * when the camera moves. Camera-invariant: the UV is a pure function of world coordinates.
      */
-    static float[] grassUv(float left, float bottom, float size, float tile) {
-        float u = left / tile;
-        float v = -bottom / tile;
-        float u2 = (left + size) / tile;
-        float v2 = -(bottom + size) / tile;
-        return new float[] {u, v, u2, v2};
+    static void grassUv(float left, float bottom, float size, float tile, float[] out) {
+        out[0] = left / tile;
+        out[1] = -bottom / tile;
+        out[2] = (left + size) / tile;
+        out[3] = -(bottom + size) / tile;
     }
 
     /** Cached asphalt mesh (package-private for inspection/tests). */
