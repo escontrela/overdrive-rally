@@ -1,0 +1,31 @@
+OVE25_SEQUENCE_BEGIN (seam: scripted keyboard + fake screens; no GL)
+CYCLE 1 START
+START session=1099983479 pos=(450,000,-80,000) v=(0,000,0,000) heading=0,000 wheel=0,000
+ACCEL maxVLong=650,000 (ceiling=650)
+COAST vLong 650,000 -> 585,881
+BRAKE vLong=0,000 (must be 0, no reverse)
+TURN heading 0,000 -> 235,166 slip=-38,916 pos=(800,178,2223,319)
+EXIT -> Hall of Fame
+CYCLE 1 END
+CYCLE 2 START
+START session=458209687 pos=(450,000,-80,000) v=(0,000,0,000) heading=0,000 wheel=0,000
+ACCEL maxVLong=650,000 (ceiling=650)
+COAST vLong 650,000 -> 585,881
+BRAKE vLong=0,000 (must be 0, no reverse)
+TURN heading 0,000 -> 235,166 slip=-38,916 pos=(800,178,2223,319)
+EXIT -> Hall of Fame
+CYCLE 2 END
+CYCLE 3 START
+START session=233530418 pos=(450,000,-80,000) v=(0,000,0,000) heading=0,000 wheel=0,000
+ACCEL maxVLong=650,000 (ceiling=650)
+COAST vLong 650,000 -> 585,881
+BRAKE vLong=0,000 (must be 0, no reverse)
+TURN heading 0,000 -> 235,166 slip=-38,916 pos=(800,178,2223,319)
+EXIT -> Hall of Fame
+CYCLE 3 END
+START session=683287027 pos=(450,000,-80,000) v=(0,000,0,000) heading=0,000 wheel=0,000
+EXIT -> Hall of Fame
+START session=1766822961 pos=(450,000,-80,000) v=(0,000,0,000) heading=0,000 wheel=0,000
+EXIT -> Hall of Fame
+REPEATABILITY(120Hz) same=true finalHeading=150,913 pos=(751,664,23,542) (30/60/120 FPS determinism is covered by Stage1SessionTest)
+OVE25_SEQUENCE_END

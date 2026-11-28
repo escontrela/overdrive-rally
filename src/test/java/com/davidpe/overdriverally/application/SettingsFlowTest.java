@@ -79,7 +79,7 @@ class SettingsFlowTest {
     private FakeScreen add(String name) { FakeScreen screen = new FakeScreen(name); created.add(screen); return screen; }
     public Screen createWelcomeScreen() { return add("Welcome"); }
     public Screen createHallOfFameScreen() { return add("HallOfFame"); }
-    public Screen createStage1Screen() { return add("Stage1"); }
+    public Screen createStage1Screen(Stage1Session session) { return add("Stage1"); }
     public Screen createVideoSettingsScreen() { return add("Settings"); }
   }
 

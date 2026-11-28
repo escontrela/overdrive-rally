@@ -1,46 +1,69 @@
 package com.davidpe.overdriverally.infrastructure.gdx;
 
 import com.badlogic.gdx.Screen;
+import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.HallOfFameScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionHandler;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.VideoSettingsScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.WelcomeScreen;
+import java.util.function.DoubleConsumer;
 
 /**
- * Creates application screens, wiring each to the shared input and transition handler.
+ * Creates application screens, wiring each to the shared input, transition handler and (for Stage 1)
+ * the driving step and the per-entry {@link Stage1Session}.
  *
  * <p>OVE-12: owns <b>one</b> mutable in-memory {@link CameraDistanceState} for the whole session
- * and injects that <b>single instance</b> into every {@link Stage1Screen} it creates, so the
- * chosen {@link CameraDistance} is preserved when Stage 1 is recreated. Not static/global, not in
- * the race domain, not persisted to disk; this factory itself survives screen changes. Welcome and
- * Hall of Fame are not given camera state and never change the selection.
+ * and injects that <b>single instance</b> into every {@link Stage1Screen} it creates, so the chosen
+ * {@link CameraDistance} is preserved when Stage 1 is recreated. Not static/global, not in the race
+ * domain, not persisted to disk; this factory itself survives screen changes. Welcome and Hall of
+ * Fame are not given camera state, a session or a driving step and never change the selection.
  */
 public class ScreenFactory {
 
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
   private final CameraDistanceState cameraDistance;
+  private final DoubleConsumer driving;
   private final VideoDisplaySettings videoSettings;
   private VideoDisplaySettings.ApplyResult pendingStartupRestore;
 
-  /** Two-arg constructor: owns a fresh single {@link CameraDistanceState} (Cercana default). */
+  /** Two-arg constructor: fresh {@link CameraDistanceState}, no driving step. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions) {
-    this(input, transitions, new CameraDistanceState(), null);
+    this(input, transitions, new CameraDistanceState(), delta -> {}, null);
   }
 
   /** Test seam / explicit wiring: inject the single shared session camera-distance state. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance) {
-    this(input, transitions, cameraDistance, null);
+    this(input, transitions, cameraDistance, delta -> {}, null);
+  }
+
+  /** Wires the single driving step used by every Stage 1 entry. */
+  public ScreenFactory(GameInput input, ScreenTransitionHandler transitions, DoubleConsumer driving) {
+    this(input, transitions, new CameraDistanceState(), driving, null);
+  }
+
+  /** Full wiring: shared camera-distance state plus the driving step. */
+  public ScreenFactory(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
+      DoubleConsumer driving) {
+    this(input, transitions, cameraDistance, driving, null);
   }
 
   /** Test seam for the simulated video backend used by Settings tests. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
       CameraDistanceState cameraDistance, VideoDisplaySettings videoSettings) {
+    this(input, transitions, cameraDistance, delta -> {}, videoSettings);
+  }
+
+  /** Full wiring for the driving flow and the Settings/video flow. */
+  private ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
+      CameraDistanceState cameraDistance, DoubleConsumer driving,
+      VideoDisplaySettings videoSettings) {
     this.input = input;
     this.transitions = transitions;
     this.cameraDistance = cameraDistance != null ? cameraDistance : new CameraDistanceState();
+    this.driving = driving != null ? driving : delta -> {};
     this.videoSettings = videoSettings != null ? videoSettings
         : new VideoDisplaySettings().withSettingsStore(new LibGdxVideoSettingsStore());
   }
@@ -50,9 +73,9 @@ public class ScreenFactory {
     return new WelcomeScreen(input, transitions);
   }
 
-  /** Stage 1; shares this factory's single in-memory camera-distance state. */
-  public Screen createStage1Screen() {
-    return new Stage1Screen(input, transitions, cameraDistance);
+  /** Stage 1; injects the per-entry session plus the shared camera state and driving step. */
+  public Screen createStage1Screen(Stage1Session session) {
+    return new Stage1Screen(input, transitions, cameraDistance, session, driving);
   }
 
   public Screen createVideoSettingsScreen() {

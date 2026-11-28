@@ -10,6 +10,7 @@ import com.badlogic.gdx.utils.Disposable;
 import com.davidpe.overdriverally.domain.track.FinishLine;
 import com.davidpe.overdriverally.domain.track.OvalTrack;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackSurface;
 import java.util.List;
 import java.util.Objects;
 
@@ -56,8 +57,8 @@ public final class OvalTerrainRenderer implements Disposable {
 
     /** Segments per semicircle for the asphalt and kerb arcs. */
     public static final int ARC_SEGMENTS = 128;
-    /** Kerb radial width outside the asphalt edge. */
-    public static final float KERB_RADIAL_WIDTH = 12f;
+    /** Kerb radial width outside the asphalt edge (shared with {@link TrackSurface}, OVE-19). */
+    public static final float KERB_RADIAL_WIDTH = TrackSurface.KERB_WIDTH;
     /** Approximate kerb block size along the arc; exact closure via {@code deltaTheta = PI / N}. */
     public static final float KERB_BLOCK_SIZE = 32f;
     /** Total checkered finish-line depth (along crossing), centered on {@link FinishLine#center()}. */
@@ -170,8 +171,10 @@ public final class OvalTerrainRenderer implements Disposable {
         ground.setProjectionMatrix(camera.combined);
         ground.begin();
         try {
+            // World-space UV via the shared scalar helpers (u=x/tile, v=-y/tile); no allocation.
             ground.draw(textures.grass(), left, bottom, size, size,
-                    left / tile, -(bottom + size) / tile, (left + size) / tile, -bottom / tile);
+                    worldU(left, tile), worldV(bottom, tile),
+                    worldU(left + size, tile), worldV(bottom + size, tile));
         } finally {
             ground.end();
         }
@@ -204,6 +207,16 @@ public final class OvalTerrainRenderer implements Disposable {
         } finally {
             solid.end();
         }
+    }
+
+    /** World-space U for the grass (and asphalt) quad: {@code x/tile}. Camera-invariant. */
+    static float worldU(float x, float tile) {
+        return x / tile;
+    }
+
+    /** World-space V for the grass (and asphalt) quad: {@code -y/tile} (decreases as y grows). */
+    static float worldV(float y, float tile) {
+        return -y / tile;
     }
 
     /** Cached asphalt mesh (package-private for inspection/tests). */

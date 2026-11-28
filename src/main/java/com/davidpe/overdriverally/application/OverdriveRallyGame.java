@@ -3,6 +3,7 @@ package com.davidpe.overdriverally.application;
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
@@ -29,6 +30,8 @@ public final class OverdriveRallyGame extends Game {
   private final GameInput input;
   private final ScreenFactory screenFactory;
   private final AttractCycle attractCycle = new AttractCycle();
+  private Stage1Session session;
+  private final SessionSuspension suspension;
   private ScreenTransitionRequest pendingTransition;
   private VideoDisplaySettings.ApplyResult startupVideoRestoreResult;
   /** Current rest page, or {@code null} while Stage 1 is shown; the timer only advances in rest. */
@@ -46,14 +49,81 @@ public final class OverdriveRallyGame extends Game {
   /** Test seam with a supplied input source and screen factory. */
   public OverdriveRallyGame(GameInput input, ScreenFactory screenFactory) {
     this.input = input;
-    this.screenFactory =
-        screenFactory != null ? screenFactory : new ScreenFactory(input, this::requestTransition);
+    this.screenFactory = screenFactory != null ? screenFactory
+        : new ScreenFactory(input, this::requestTransition, this::advanceDriving);
+    this.suspension = new SessionSuspension(() -> {
+      input.suspend();
+      if (session != null) {
+        session.pause();
+      }
+    });
   }
 
   @Override
   public void create() {
     startupVideoRestoreResult = screenFactory.restoreVideoSettings();
     showWelcomeScreen();
+  }
+
+  /** Lifecycle pause (LWJGL3): suspends driving. Focus loss and pause are separate reasons. */
+  @Override
+  public void pause() {
+    super.pause();
+    suspension.pause();
+  }
+
+  /** Lifecycle resume (LWJGL3): resumes only when not also focus-lost. */
+  @Override
+  public void resume() {
+    super.resume();
+    suspension.resume();
+  }
+
+  /** Window focus lost (LWJGL3): suspends driving while navigation keys keep priority. */
+  public void focusLost() {
+    suspension.focusLost();
+  }
+
+  /** Window focus gained (LWJGL3): resumes only when not also paused. */
+  public void focusGained() {
+    suspension.focusGained();
+  }
+
+  /** True while the driving session is suspended (focus lost or paused). */
+  public boolean isSuspended() {
+    return suspension.isSuspended();
+  }
+
+  /** The Stage 1 driving session (owned here so suspension can pause it; OVE-24 renders it). */
+  public Stage1Session session() {
+    return session;
+  }
+
+  /** True once right after a resume; the render loop must discard that frame's delta. */
+  public boolean discardNextDelta() {
+    return suspension.discardNextDelta();
+  }
+
+  /** Consumes the discard flag (call after discarding the delta). */
+  public void clearDiscardNextDelta() {
+    suspension.clearDiscardNextDelta();
+  }
+
+  /**
+   * Advances the driving session by one frame from the currently-sampled input. Does nothing while
+   * suspended; discards the first delta after a resume (never simulating inactive time). OVE-24
+   * calls this once per frame from Stage1Screen — not from every screen, and never duplicating the
+   * step.
+   */
+  public void advanceDriving(double deltaSeconds) {
+    if (session == null || isSuspended()) {
+      return;
+    }
+    if (discardNextDelta()) {
+      clearDiscardNextDelta();
+      return;
+    }
+    session.step(input.drivingActions(), deltaSeconds);
   }
 
   @Override
@@ -145,10 +215,11 @@ public final class OverdriveRallyGame extends Game {
     showScreen(screenFactory.createHallOfFameScreen());
   }
 
-  /** Shows Stage 1; the rest timer neither counts nor rotates until Esc returns. */
+  /** Shows Stage 1 with a fresh session; the rest timer neither counts nor rotates until Esc. */
   private void showStage1Screen() {
     restPage = null;
-    showScreen(screenFactory.createStage1Screen());
+    session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    showScreen(screenFactory.createStage1Screen(session));
   }
 
   /** Shows Settings without entering a race and pauses the rest timer while it is open. */

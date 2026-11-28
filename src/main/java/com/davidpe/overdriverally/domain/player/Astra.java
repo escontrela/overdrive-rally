@@ -5,24 +5,82 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import java.util.Objects;
 
 /**
- * Player rally car state and sprite presentation.
+ * Player rally car: authoritative world state and sprite presentation.
  *
- * <p>Astra's model position is the visible center of the car, not the center of transparent
- * sprite margins. The car faces up-screen (north, +Y) with no art inversion; pose
- * ({@link SteeringPose}) does not move the anchor. Drawing uses one shared uniform scale and one
- * shared pivot for all poses (see {@link AstraSpriteLayout}); world units are separate from PNG
- * pixels. {@link #draw(SpriteBatch, AstraSpriteSheet, float)} may rotate around that same pivot;
- * it creates no steering/turning system. STRAIGHT is the initial pose.
+ * <p>Astra's model position is the visible center of the car, not the center of transparent sprite
+ * margins. The car faces up-screen (north, +Y) with no art inversion; pose ({@link SteeringPose})
+ * does not move the anchor. Drawing uses one shared uniform scale and one shared pivot for all
+ * poses (see {@link AstraSpriteLayout}); world units are separate from PNG pixels. {@link
+ * #draw(SpriteBatch, AstraSpriteSheet, float)} may rotate around that same pivot.
+ *
+ * <p><b>OVE-15: authoritative driving state.</b> In addition to the presentational pose, Astra owns
+ * the authoritative world state: position, nose {@link #heading()} (clockwise from {@code +Y}, see
+ * {@link Heading}), world velocity ({@code velocityX}/{@code velocityY}) and the current/target
+ * front wheel angle in degrees (positive steers right). {@link #snapshot()} returns an immutable
+ * read view for simulation and presentation; no second mutable entity is introduced. Velocity is
+ * kept separate from the chassis heading so a slide can be expressed later.
+ *
+ * <p><b>OVE-17: longitudinal advance.</b> {@link #advance(DrivingActions, float)} integrates one
+ * fixed simulation step: the world velocity is decomposed into chassis-forward and chassis-right
+ * axes, only the forward component is driven by the engine/brake/coast rules, the lateral component
+ * is preserved for the later grip issue, and position is advanced from the updated world velocity
+ * (semi-implicit Euler).
+ *
+ * <p><b>OVE-18: steering, heading and poses.</b> Within the same step the wheels move progressively
+ * toward their target at {@link DrivingTuning#STEERING_RESPONSE_DEGREES_PER_SECOND} (and return to
+ * straight when released), and the chassis heading is updated by the bicycle model
+ * {@code (vLong / wheelbase) * tan(effectiveWheelAngle)} with a continuous high-speed reduction. At
+ * rest only wheels and pose change; the heading does not. The world velocity is never rotated with
+ * the heading, so a slide is preserved. The pose derives from the real wheel angle with a ±2° dead
+ * zone. {@link #steerLeft()}, {@link #steerRight()} and {@link #straightenWheels()} remain discrete
+ * compatibility setters.
+ *
+ * <p><b>OVE-20: lateral grip, handbrake and drift.</b> The single advance route also damps the
+ * lateral component exponentially ({@code exp(-grip*dt)}) using the blended surface grip, so the car
+ * recovers grip progressively on asphalt and slower on grass. The handbrake adds longitudinal
+ * braking and reduces the grip by a smoothed {@link DrivingTuning#HANDBRAKE_GRIP_MULTIPLIER} factor
+ * (no jump on activate/release). Order: wheels &rarr; decompose &rarr; longitudinal &rarr; handbrake
+ * factor &rarr; lateral damping &rarr; reconstruct &rarr; yaw &rarr; position (once). Velocity is
+ * never rotated with the heading, and the rest epsilon only touches the longitudinal component.
  */
 public final class Astra {
-  public enum SteeringPose { STRAIGHT, LEFT, RIGHT }
+
+  /** Discrete presentation pose selected from the real wheel angle. */
+  public enum SteeringPose {
+    STRAIGHT, LEFT, RIGHT;
+
+    /**
+     * Selects the pose from the current wheel angle with a central dead zone: {@code |angle| <=
+     * deadzone} is STRAIGHT, negative is LEFT, positive is RIGHT.
+     */
+    public static SteeringPose fromWheelAngle(float wheelAngleDegrees, float deadzoneDegrees) {
+      if (!Float.isFinite(wheelAngleDegrees)) {
+        throw new IllegalArgumentException("Wheel angle must be finite");
+      }
+      if (!Float.isFinite(deadzoneDegrees) || deadzoneDegrees < 0f) {
+        throw new IllegalArgumentException("Pose dead zone must be finite and non-negative");
+      }
+      if (wheelAngleDegrees < -deadzoneDegrees) {
+        return LEFT;
+      }
+      if (wheelAngleDegrees > deadzoneDegrees) {
+        return RIGHT;
+      }
+      return STRAIGHT;
+    }
+  }
 
   /** Straight orientation in degrees; no inversion. Rotation, if any, is around the shared pivot. */
   public static final float ORIENTATION_UP_SCREEN_DEGREES = AstraSpriteLayout.ORIENTATION_UP_SCREEN_DEGREES;
 
   private float x;
   private float y;
-  private SteeringPose steeringPose = SteeringPose.STRAIGHT;
+  private Heading heading = Heading.NORTH;
+  private float velocityX;
+  private float velocityY;
+  private float wheelAngleDegrees;
+  private float targetWheelAngleDegrees;
+  private float handbrakeGripFactor = 1f;
 
   public Astra(float x, float y) {
     setPosition(x, y);
@@ -30,7 +88,6 @@ public final class Astra {
 
   public float x() { return x; }
   public float y() { return y; }
-  public SteeringPose steeringPose() { return steeringPose; }
 
   public void setPosition(float x, float y) {
     if (!Float.isFinite(x) || !Float.isFinite(y)) {
@@ -40,9 +97,199 @@ public final class Astra {
     this.y = y;
   }
 
-  public void steerLeft() { steeringPose = SteeringPose.LEFT; }
-  public void steerRight() { steeringPose = SteeringPose.RIGHT; }
-  public void straightenWheels() { steeringPose = SteeringPose.STRAIGHT; }
+  /** Nose heading in degrees, clockwise from {@code +Y}, normalized to {@code [0, 360)}. */
+  public float headingDegrees() { return heading.degrees(); }
+
+  /** Nose heading as an immutable {@link Heading} value (normalized on set). */
+  public Heading heading() { return heading; }
+
+  public void setHeadingDegrees(float headingDegrees) {
+    this.heading = new Heading(headingDegrees);
+  }
+
+  public float velocityX() { return velocityX; }
+  public float velocityY() { return velocityY; }
+
+  public void setVelocity(float velocityX, float velocityY) {
+    float nextX = requireFinite(velocityX, "velocityX");
+    float nextY = requireFinite(velocityY, "velocityY");
+    this.velocityX = nextX;
+    this.velocityY = nextY;
+  }
+
+  /** Current front wheel angle in degrees; positive steers right. */
+  public float wheelAngleDegrees() { return wheelAngleDegrees; }
+
+  /** Target front wheel angle in degrees; positive steers right. */
+  public float targetWheelAngleDegrees() { return targetWheelAngleDegrees; }
+
+  /** Sets the current front wheel angle, saturating to {@link DrivingTuning#MAX_STEERING_DEGREES}. */
+  public void setWheelAngleDegrees(float wheelAngleDegrees) {
+    this.wheelAngleDegrees = clampSteering(requireFinite(wheelAngleDegrees, "wheelAngleDegrees"));
+  }
+
+  /** Sets the target front wheel angle, saturating to {@link DrivingTuning#MAX_STEERING_DEGREES}. */
+  public void setTargetWheelAngleDegrees(float targetWheelAngleDegrees) {
+    this.targetWheelAngleDegrees =
+        clampSteering(requireFinite(targetWheelAngleDegrees, "targetWheelAngleDegrees"));
+  }
+
+  /** Sets current and target front wheel angles at once (both saturated to the steering range). */
+  public void setWheelAngles(float wheelAngleDegrees, float targetWheelAngleDegrees) {
+    float nextCurrent = clampSteering(requireFinite(wheelAngleDegrees, "wheelAngleDegrees"));
+    float nextTarget = clampSteering(requireFinite(targetWheelAngleDegrees, "targetWheelAngleDegrees"));
+    this.wheelAngleDegrees = nextCurrent;
+    this.targetWheelAngleDegrees = nextTarget;
+  }
+
+  /** Presentation pose derived from the current wheel angle (see {@link SteeringPose}). */
+  public SteeringPose steeringPose() {
+    return SteeringPose.fromWheelAngle(wheelAngleDegrees, DrivingTuning.POSE_DEADZONE_DEGREES);
+  }
+
+  /** Compatibility setter: discrete full-left steering (positive = right, so left is negative). */
+  public void steerLeft() {
+    setWheelAngles(-DrivingTuning.MAX_STEERING_DEGREES, -DrivingTuning.MAX_STEERING_DEGREES);
+  }
+
+  /** Compatibility setter: discrete full-right steering. */
+  public void steerRight() {
+    setWheelAngles(DrivingTuning.MAX_STEERING_DEGREES, DrivingTuning.MAX_STEERING_DEGREES);
+  }
+
+  /** Compatibility setter: discrete straight wheels. */
+  public void straightenWheels() {
+    setWheelAngles(0f, 0f);
+  }
+
+  /** Forward unit vector X component for the current heading: {@code sin(heading)}. */
+  public float forwardX() { return heading.forwardX(); }
+  public float forwardY() { return heading.forwardY(); }
+  public float rightX() { return heading.rightX(); }
+  public float rightY() { return heading.rightY(); }
+
+  /** LibGDX {@code SpriteBatch} rotation for the current heading ({@code -heading}). */
+  public float spriteRotationDegrees() { return heading.spriteRotationDegrees(); }
+
+  /** Forward (longitudinal) speed: world velocity projected onto the chassis forward axis. */
+  public float longitudinalSpeed() {
+    return velocityX * forwardX() + velocityY * forwardY();
+  }
+
+  /** Lateral speed: world velocity projected onto the chassis right axis (positive = right). */
+  public float lateralSpeed() {
+    return velocityX * rightX() + velocityY * rightY();
+  }
+
+  /** Speed magnitude, in world units per second. */
+  public float speed() {
+    return (float) Math.hypot(velocityX, velocityY);
+  }
+
+  /**
+   * Slip angle in degrees: angle of the velocity vector relative to the chassis forward axis,
+   * {@code atan2(vLat, vLong)}; positive when the car slides to the right, 0 at rest.
+   */
+  public float slipAngle() {
+    return (float) Math.toDegrees(Math.atan2(lateralSpeed(), longitudinalSpeed()));
+  }
+
+  /** Current smoothed handbrake grip factor (1 = released, {@code 0.25} = fully held). */
+  public float handbrakeGripFactor() {
+    return handbrakeGripFactor;
+  }
+
+  /** Advances Astra using asphalt-default surface coefficients (convenience). */
+  public void advance(DrivingActions actions, float dtSeconds) {
+    advance(actions, dtSeconds, DrivingTuning.ASPHALT_LATERAL_GRIP, DrivingTuning.COAST_RESISTANCE);
+  }
+
+  /**
+   * Advances Astra by one fixed simulation step of {@code dtSeconds} using {@code actions} and the
+   * blended surface coefficients {@code lateralGrip}/{@code coastResistance} (from {@link
+   * SurfaceSampler}).
+   *
+   * <p><b>Single documented order.</b> (1) progress the wheels toward the steering target; (2)
+   * decompose the world velocity into chassis-forward/right axes; (3) apply the longitudinal
+   * engine/brake/coast rules exactly once using {@code coastResistance}; (4) smooth the handbrake
+   * grip factor toward its target; (5) damp the lateral component {@code exp(-grip*factor*dt)}; (6)
+   * reconstruct the world velocity with the <em>old</em> heading (never rotated with the yaw); (7)
+   * apply the bicycle yaw; (8) integrate position once (semi-implicit Euler). No double braking, no
+   * double integration.
+   */
+  public void advance(DrivingActions actions, float dtSeconds, float lateralGrip, float coastResistance) {
+    Objects.requireNonNull(actions, "actions");
+    if (!Float.isFinite(dtSeconds) || !Float.isFinite(lateralGrip) || !Float.isFinite(coastResistance)) {
+      throw new IllegalArgumentException("advance inputs must be finite");
+    }
+    if (dtSeconds < 0f) {
+      throw new IllegalArgumentException("dtSeconds must be non-negative");
+    }
+    if (lateralGrip < 0f || coastResistance < 0f) {
+      throw new IllegalArgumentException("lateralGrip and coastResistance must be non-negative");
+    }
+    if (dtSeconds == 0f) {
+      return;
+    }
+
+    // 1. Progress the wheels toward the steering target (approach and return share the rate).
+    float targetWheel = actions.steering() * DrivingTuning.MAX_STEERING_DEGREES;
+    float nextWheel = approach(wheelAngleDegrees, targetWheel,
+        DrivingTuning.STEERING_RESPONSE_DEGREES_PER_SECOND * dtSeconds);
+
+    // 2. Decompose velocity in the current chassis frame (before any heading change).
+    float fx = forwardX();
+    float fy = forwardY();
+    float rx = rightX();
+    float ry = rightY();
+    float vLong = velocityX * fx + velocityY * fy;
+    float vLat = velocityX * rx + velocityY * ry;
+
+    // 3. Longitudinal dynamics once (OVE-17), using the surface coast resistance.
+    float nextVLong = stepLongitudinal(vLong, actions, dtSeconds, coastResistance);
+
+    // 4. Smooth the handbrake grip factor toward its target (no jump on activate/release).
+    float handbrakeTarget = actions.handbrake() ? DrivingTuning.HANDBRAKE_GRIP_MULTIPLIER : 1f;
+    float alpha = 1f - (float) Math.exp(-dtSeconds / DrivingTuning.GRIP_TRANSITION_TAU);
+    float nextHandbrakeFactor = handbrakeGripFactor + (handbrakeTarget - handbrakeGripFactor) * alpha;
+
+    // 5. Lateral damping: exponential grip recovery in the chassis frame.
+    float effectiveGrip = lateralGrip * nextHandbrakeFactor;
+    float nextVLat = vLat * (float) Math.exp(-effectiveGrip * dtSeconds);
+
+    // 6. Reconstruct world velocity with the OLD heading (velocity not rotated with the yaw).
+    float nextVx = fx * nextVLong + rx * nextVLat;
+    float nextVy = fy * nextVLong + ry * nextVLat;
+
+    // 7. Bicycle yaw: the chassis turns with speed and effective steering.
+    float nextHeading = headingDegrees() + yawDeltaDegrees(nextVLong, nextWheel, dtSeconds);
+
+    // 8. Semi-implicit Euler: advance position once with the already-updated velocity.
+    float nextX = x + nextVx * dtSeconds;
+    float nextY = y + nextVy * dtSeconds;
+
+    // Validate the complete next state before mutating anything, so a failed step is atomic.
+    if (!Float.isFinite(nextVx) || !Float.isFinite(nextVy)
+        || !Float.isFinite(nextX) || !Float.isFinite(nextY)
+        || !Float.isFinite(nextWheel) || !Float.isFinite(nextHeading)) {
+      throw new IllegalArgumentException("Astra advance must yield a finite state");
+    }
+
+    this.wheelAngleDegrees = nextWheel;
+    this.targetWheelAngleDegrees = targetWheel;
+    this.handbrakeGripFactor = nextHandbrakeFactor;
+    this.velocityX = nextVx;
+    this.velocityY = nextVy;
+    this.x = nextX;
+    this.y = nextY;
+    this.heading = new Heading(nextHeading);
+  }
+
+  /** Immutable read view of the current state, for simulation and presentation. */
+  public Snapshot snapshot() {
+    return new Snapshot(x, y, heading, velocityX, velocityY,
+        wheelAngleDegrees, targetWheelAngleDegrees, steeringPose());
+  }
 
   /** Draws the selected pose anchored so the visible center sits on Astra's world position. */
   public void draw(SpriteBatch batch, AstraSpriteSheet sprites) {
@@ -55,12 +302,23 @@ public final class Astra {
    * loaded here.
    */
   public void draw(SpriteBatch batch, AstraSpriteSheet sprites, float orientationDegrees) {
+    drawPose(batch, sprites, steeringPose(), x, y, orientationDegrees);
+  }
+
+  /**
+   * Draws a pose anchored so the visible center sits on the given world position, rotated by
+   * {@code orientationDegrees} around the shared pivot. Static so a {@link Snapshot} (possibly
+   * interpolated) can be drawn without mutating the live Astra or creating a second one.
+   */
+  public static void drawPose(SpriteBatch batch, AstraSpriteSheet sprites, SteeringPose pose,
+      float x, float y, float orientationDegrees) {
     Objects.requireNonNull(batch, "batch");
     Objects.requireNonNull(sprites, "sprites");
-    if (!Float.isFinite(orientationDegrees)) {
-      throw new IllegalArgumentException("orientationDegrees must be finite");
+    Objects.requireNonNull(pose, "pose");
+    if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(orientationDegrees)) {
+      throw new IllegalArgumentException("Draw parameters must be finite");
     }
-    TextureRegion region = sprites.region(steeringPose);
+    TextureRegion region = sprites.region(pose);
     AstraSpriteLayout layout = sprites.layout();
     float width = layout.drawnCellWidthWorld();
     float height = layout.drawnCellHeightWorld();
@@ -69,5 +327,143 @@ public final class Astra {
     batch.draw(region, originX, originY,
         layout.pivotWorldX(), layout.pivotWorldY(),
         width, height, 1f, 1f, orientationDegrees);
+  }
+
+  /** Immutable snapshot of Astra's world state, for simulation and presentation. */
+  public record Snapshot(
+      float x,
+      float y,
+      Heading heading,
+      float velocityX,
+      float velocityY,
+      float wheelAngleDegrees,
+      float targetWheelAngleDegrees,
+      SteeringPose steeringPose) {
+
+    public Snapshot {
+      if (!Float.isFinite(x) || !Float.isFinite(y)
+          || !Float.isFinite(velocityX) || !Float.isFinite(velocityY)
+          || !Float.isFinite(wheelAngleDegrees) || !Float.isFinite(targetWheelAngleDegrees)) {
+        throw new IllegalArgumentException("Snapshot values must be finite");
+      }
+      Objects.requireNonNull(heading, "heading");
+      Objects.requireNonNull(steeringPose, "steeringPose");
+    }
+
+    public float headingDegrees() { return heading.degrees(); }
+
+    /** Speed magnitude, in world units per second. */
+    public float speed() { return (float) Math.hypot(velocityX, velocityY); }
+
+    /** Forward (longitudinal) speed component. */
+    public float longitudinalSpeed() { return velocityX * forwardX() + velocityY * forwardY(); }
+
+    /** Lateral speed component (positive = right). */
+    public float lateralSpeed() { return velocityX * rightX() + velocityY * rightY(); }
+
+    /** Slip angle in degrees (0 at rest; positive = sliding right). */
+    public float slipAngle() {
+      return (float) Math.toDegrees(Math.atan2(lateralSpeed(), longitudinalSpeed()));
+    }
+
+    public float forwardX() { return heading.forwardX(); }
+    public float forwardY() { return heading.forwardY(); }
+    public float rightX() { return heading.rightX(); }
+    public float rightY() { return heading.rightY(); }
+
+    /** LibGDX {@code SpriteBatch} rotation for the snapshotted heading. */
+    public float spriteRotationDegrees() { return heading.spriteRotationDegrees(); }
+
+    /** Draws this snapshot's pose at its position, rotated by its heading (LibGDX rotation). */
+    public void draw(SpriteBatch batch, AstraSpriteSheet sprites) {
+      drawPose(batch, sprites, steeringPose, x, y, spriteRotationDegrees());
+    }
+  }
+
+  /** Moves {@code current} toward {@code target} by at most {@code maxStep} (approach/return). */
+  static float approach(float current, float target, float maxStep) {
+    float delta = target - current;
+    if (delta > maxStep) {
+      return current + maxStep;
+    }
+    if (delta < -maxStep) {
+      return current - maxStep;
+    }
+    return target;
+  }
+
+  /**
+   * Heading change (degrees) for one step from the bicycle model. Positive steering (right)
+   * increases the heading (clockwise convention); the effective wheel angle is reduced continuously
+   * at high speed by {@code 1/(1+(|vLong|/reference)²)}, and zero longitudinal speed yields zero
+   * yaw so the chassis does not turn at rest.
+   */
+  static float yawDeltaDegrees(float vLong, float wheelAngleDegrees, float dtSeconds) {
+    float ratio = Math.abs(vLong) / DrivingTuning.STEERING_REDUCTION_REFERENCE_SPEED;
+    float effectiveWheel = wheelAngleDegrees / (1f + ratio * ratio);
+    float yawRateRad = (vLong / DrivingTuning.WHEELBASE)
+        * (float) Math.tan(Math.toRadians(effectiveWheel));
+    return (float) Math.toDegrees(yawRateRad) * dtSeconds;
+  }
+
+  /**
+   * Advances the chassis-forward speed {@code vLong} by {@code dtSeconds} for one step, using only
+   * the longitudinal rules and the surface {@code coastResistance}. Engine thrust is forward-only and
+   * capped at the motor ceiling; brake and coast dissipate energy toward zero without inverting sign;
+   * a residual negative component (from drift) dissipates without inverse thrust; near-zero speed
+   * snaps to rest. The lateral component is never touched here.
+   */
+  private float stepLongitudinal(float vLong, DrivingActions actions, float dtSeconds,
+      float coastResistance) {
+    boolean throttle = actions.throttle() > 0f;
+    boolean brake = actions.brake() > 0f;
+    boolean handbrake = actions.handbrake();
+
+    if (throttle && !brake && !handbrake) {
+      if (vLong < DrivingTuning.MAX_ENGINE_SPEED) {
+        return Math.min(DrivingTuning.MAX_ENGINE_SPEED, vLong + DrivingTuning.ACCELERATION * dtSeconds);
+      }
+      return vLong; // already at/above the ceiling; never truncate existing speed
+    }
+
+    float deceleration = 0f;
+    if (brake) {
+      deceleration += DrivingTuning.SERVICE_BRAKE;
+    }
+    if (handbrake) {
+      deceleration += DrivingTuning.HANDBRAKE_EXTRA_BRAKE;
+    }
+
+    float next;
+    if (deceleration > 0f) {
+      // Brake (and handbrake) dissipate toward zero without inverting sign: positive decreases
+      // toward zero, a residual negative component from drift dissipates without inverse thrust.
+      next = vLong > 0f
+          ? Math.max(0f, vLong - deceleration * dtSeconds)
+          : Math.min(0f, vLong + coastResistance * dtSeconds);
+    } else {
+      // Coast: drag reduces |vLong| toward zero (surface-dependent).
+      next = vLong > 0f
+          ? Math.max(0f, vLong - coastResistance * dtSeconds)
+          : Math.min(0f, vLong + coastResistance * dtSeconds);
+    }
+
+    // Stable rest: snap near-zero longitudinal speed to exactly zero when not under engine thrust.
+    if (Math.abs(next) < DrivingTuning.REST_EPSILON) {
+      next = 0f;
+    }
+    return next;
+  }
+
+  private static float requireFinite(float value, String name) {
+    if (!Float.isFinite(value)) {
+      throw new IllegalArgumentException(name + " must be finite");
+    }
+    return value;
+  }
+
+  private static float clampSteering(float value) {
+    return Math.max(-DrivingTuning.MAX_STEERING_DEGREES,
+        Math.min(DrivingTuning.MAX_STEERING_DEGREES, value));
   }
 }
