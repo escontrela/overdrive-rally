@@ -68,6 +68,31 @@ class EngineAudioMixerTest {
     assertEquals(1_000f / 1_200f, mixer.lowPitch(), 1e-3f);
   }
 
+  @Test
+  void highLoopClearsByTheEndOfAnUpshiftInsteadOfLingeringUnderTheNewBand() {
+    EngineAudioMixer mixer = new EngineAudioMixer();
+    for (int i = 0; i < 20; i++) mixer.update(snapshot(6_500f, 1f), 0.1f);
+    assertTrue(mixer.highVolume() > 0.69f);
+
+    float dt = 1f / 60f;
+    float fromRpm = 6_500f;
+    float toRpm = 4_977f;
+    for (int frame = 1; frame <= 15; frame++) {
+      float elapsed = frame * dt;
+      float progress = Math.min(1f, elapsed / 0.16f);
+      float rpm = fromRpm + (toRpm - fromRpm) * progress;
+      boolean shifting = elapsed < 0.16f;
+      float cooldown = Math.max(0f, 0.25f - elapsed);
+      EngineTransmission.Snapshot shift = new EngineTransmission.Snapshot(4, rpm, 1f, 1f,
+          shifting, 3, 4, shifting ? progress : 0f, cooldown, false);
+      mixer.update(shift, dt);
+    }
+
+    assertTrue(mixer.highVolume() < 0.03f,
+        "the previous high layer should be inaudible by the end of the shift cooldown");
+    assertTrue(mixer.midVolume() > 0.65f, "the new mid band should carry the engine sound");
+  }
+
   private static EngineTransmission.Snapshot snapshot(float rpm, float load) {
     return new EngineTransmission.Snapshot(1, rpm, load, load, false, 1, 1, 0f, 0f, false);
   }
