@@ -36,7 +36,13 @@ public final class TrackSurface {
     return track.isAsphalt(x, y) || isKerb(x, y);
   }
 
-  /** True if the point lies on a kerb band (strictly outside the asphalt edges, on the curves). */
+  /**
+   * True if the point lies on a kerb band (strictly outside the asphalt edges, on the curves).
+   *
+   * <p>The kerb bands cover the closed semicircle angle intervals ({@code [0, PI]} and {@code [PI,
+   * 2*PI]}), so their endpoints sit exactly on the straights' junction line {@code y ==
+   * ±halfStraight} and are included.
+   */
   public boolean isKerb(float x, float y) {
     if (!Float.isFinite(x) || !Float.isFinite(y)) {
       throw new IllegalArgumentException("surface coordinates must be finite");
@@ -44,10 +50,10 @@ public final class TrackSurface {
     float halfStraight = track.straightHalfLength();
     float inner = track.innerRadius();
     float outer = track.outerRadius();
-    if (y > halfStraight) {
+    if (y >= halfStraight) {
       return onKerbRing(x, y - halfStraight, inner, outer);
     }
-    if (y < -halfStraight) {
+    if (y <= -halfStraight) {
       return onKerbRing(x, y + halfStraight, inner, outer);
     }
     return false; // straights have no kerb

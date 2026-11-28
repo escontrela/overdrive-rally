@@ -58,4 +58,31 @@ class TrackSurfaceTest {
     assertFalse(SURFACE.isKerb(530f, 895f));
     assertTrue(SURFACE.isAsphaltLike(530f, 895f));
   }
+
+  @Test
+  void kerbEndpointsAtAllFourJunctions() {
+    // Outer kerb endpoints (radial just beyond outerRadius = 530) at the four junctions.
+    assertTrue(SURFACE.isKerb(536f, 900f), "top-right outer kerb");
+    assertTrue(SURFACE.isKerb(-536f, 900f), "top-left outer kerb");
+    assertTrue(SURFACE.isKerb(536f, -900f), "bottom-right outer kerb");
+    assertTrue(SURFACE.isKerb(-536f, -900f), "bottom-left outer kerb");
+    // Inner kerb endpoints (radial just inside innerRadius = 370) at the four junctions.
+    assertTrue(SURFACE.isKerb(364f, 900f), "top-right inner kerb");
+    assertTrue(SURFACE.isKerb(-364f, 900f), "top-left inner kerb");
+    assertTrue(SURFACE.isKerb(364f, -900f), "bottom-right inner kerb");
+    assertTrue(SURFACE.isKerb(-364f, -900f), "bottom-left inner kerb");
+    // All endpoints are asphalt-like.
+    for (float x : new float[] {536f, -536f, 364f, -364f}) {
+      assertTrue(SURFACE.isAsphaltLike(x, 900f), "top junction x=" + x);
+      assertTrue(SURFACE.isAsphaltLike(x, -900f), "bottom junction x=" + x);
+    }
+    // The kerb must not leak into the straight section (just inside the junction line).
+    assertFalse(SURFACE.isKerb(536f, 899f));
+    assertFalse(SURFACE.isKerb(364f, 899f));
+    assertFalse(SURFACE.isKerb(536f, -899f));
+    assertFalse(SURFACE.isKerb(364f, -899f));
+    // The straight's own asphalt edge stays drivable right at the junction.
+    assertTrue(SURFACE.isAsphaltLike(530f, 899f));
+    assertTrue(SURFACE.isAsphaltLike(370f, 899f));
+  }
 }
