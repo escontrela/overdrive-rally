@@ -14,6 +14,7 @@ public final class AstraSpriteSheet implements Disposable {
 
   private final Texture texture;
   private final TextureRegion[] poses;
+  private final AstraSpriteLayout layout;
 
   public AstraSpriteSheet() {
     texture = new Texture(INTERNAL_PATH);
@@ -24,10 +25,17 @@ public final class AstraSpriteSheet implements Disposable {
     TextureRegion[][] cells = TextureRegion.split(texture, CELL_WIDTH, CELL_HEIGHT);
     poses = cells[0];
     Objects.requireNonNull(poses);
+    // Offline-measured visible bounds; no per-frame pixel scan, no PNG resolution change.
+    layout = AstraSpriteLayout.measured();
   }
 
   public TextureRegion region(Astra.SteeringPose pose) {
     return poses[Objects.requireNonNull(pose, "pose").ordinal()];
+  }
+
+  /** Shared world-unit scale/pivot layout; PNG pixels stay separate from world units. */
+  public AstraSpriteLayout layout() {
+    return layout;
   }
 
   @Override
