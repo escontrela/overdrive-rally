@@ -6,6 +6,8 @@ Overdrive Rally es un juego 2D de rally en circuitos, con cámara cenital y zoom
 
 ## Arquitectura
 
+La guía de arquitectura detallada y actualizada es [docs/architecture.md](docs/architecture.md). Consultarla antes de añadir o mover sistemas, pantallas, recursos o lógica de Stage 1; actualizarla cuando cambien responsabilidades o flujos importantes.
+
 El código vive bajo `com.davidpe.overdriverally` y se separa en:
 
 ```text
@@ -15,12 +17,12 @@ infrastructure/  pantallas LibGDX, input, cámara, assets y adaptadores externos
 boot/            launcher y configuración LWJGL3
 ```
 
-- `domain` contiene el modelo del juego y las reglas. Los modelos gráficos propios de entidades pueden usar LibGDX como en Cosmic Aces, pero no dependen de pantallas.
+- `domain` contiene el modelo del juego y las reglas. Algunas entidades gráficas existentes usan tipos de dibujo LibGDX; mantener esa dependencia acotada y no incorporar dependencias en pantallas, cámara o stores.
 - `application` coordina estado y casos de uso; no contiene renderizado ni listeners concretos de dispositivos.
 - `infrastructure.gdx` implementa pantallas, cámara/viewport, input y recursos gráficos. Las pantallas son propietarias de los recursos LibGDX que crean y los liberan en `dispose()`.
 - `boot` ensambla y arranca la aplicación; no contiene reglas de carrera.
 - Las dependencias fluyen desde infraestructura hacia aplicación y dominio. `application` puede usar LibGDX para el ciclo de vida raíz (`Game`) y una fábrica de pantallas, igual que Cosmic Aces.
-- No se crean interfaces, clases, paquetes vacíos ni sistemas de juego anticipados sin una necesidad concreta. El esqueleto actual solo contiene los elementos necesarios para arrancar LibGDX y presentar una pantalla base.
+- No se crean interfaces, clases, paquetes vacíos ni sistemas anticipados sin una necesidad concreta. Documentar como existente solo lo que esté implementado en el código.
 - Todo recurso nativo debe respetar `create/render/resize/dispose`. Mantener cámara del mundo y HUD independientes cuando aparezca interfaz de carrera.
 
 ## Ejecución

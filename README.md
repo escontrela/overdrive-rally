@@ -1,6 +1,8 @@
 # Overdrive Rally
 
-Base de un juego de rally 2D cenital para escritorio, construido con la misma tecnología que Cosmic Aces.
+Juego de rally 2D cenital para escritorio, construido con Java 22, LibGDX 1.12.1, LWJGL3 y Maven. Incluye una sesión de conducción de Stage 1 con pista ovalada, cámara con varios niveles de zoom, ajustes de vídeo, HUD, efectos de superficie y audio de motor/frenada.
+
+La [guía de arquitectura](docs/architecture.md) describe las capas, el ciclo de juego, la conducción, la cámara, los ajustes, los recursos LibGDX y las reglas para ampliar el proyecto. Las instrucciones de trabajo para agentes están en [AGENT.md](AGENT.md).
 
 ## Requisitos
 
@@ -13,4 +15,14 @@ Base de un juego de rally 2D cenital para escritorio, construido con la misma te
 mvn compile exec:exec
 ```
 
-La estructura de capas y las reglas para agentes están en [AGENT.md](AGENT.md). Los directorios de recursos reservan espacio para spritesheets, escenarios, interfaz y audio; aún no contienen assets de juego.
+## Verificar
+
+```bash
+mvn test
+```
+
+El launcher aplica `-XstartOnFirstThread` en macOS mediante `exec-maven-plugin`.
+
+## Recursos
+
+Los recursos de juego están en `src/main/resources/assets/`: sprites de vehículos, fondos, texturas de pista y césped, loops de motor y efectos de audio. Las notas e inventarios se mantienen en los README de cada categoría de recursos.
