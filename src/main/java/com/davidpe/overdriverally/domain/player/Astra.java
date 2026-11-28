@@ -218,11 +218,23 @@ public final class Astra {
    * double integration.
    */
   public void advance(DrivingActions actions, float dtSeconds, float lateralGrip, float coastResistance) {
+    advance(actions, dtSeconds, lateralGrip, coastResistance, DrivingTuning.MAX_ENGINE_SPEED);
+  }
+
+  /**
+   * Advances with a surface-adjusted motor ceiling. Full asphalt uses the normal 650 u/s ceiling;
+   * SurfaceSampler supplies a smoothed lower ceiling when grass contacts are present. Braking and
+   * coast rules remain unchanged, and a throttle-held car above the grass ceiling dissipates toward
+   * that ceiling instead of gaining speed.
+   */
+  public void advance(DrivingActions actions, float dtSeconds, float lateralGrip, float coastResistance,
+      float engineSpeedLimit) {
     Objects.requireNonNull(actions, "actions");
-    if (!Float.isFinite(dtSeconds) || !Float.isFinite(lateralGrip) || !Float.isFinite(coastResistance)) {
+    if (!Float.isFinite(dtSeconds) || !Float.isFinite(lateralGrip) || !Float.isFinite(coastResistance)
+        || !Float.isFinite(engineSpeedLimit)) {
       throw new IllegalArgumentException("advance inputs must be finite");
     }
-    if (dtSeconds < 0f) {
+    if (dtSeconds < 0f || engineSpeedLimit <= 0f || engineSpeedLimit > DrivingTuning.MAX_ENGINE_SPEED) {
       throw new IllegalArgumentException("dtSeconds must be non-negative");
     }
     if (lateralGrip < 0f || coastResistance < 0f) {
@@ -246,7 +258,7 @@ public final class Astra {
     float vLat = velocityX * rx + velocityY * ry;
 
     // 3. Longitudinal dynamics once (OVE-17), using the surface coast resistance.
-    float nextVLong = stepLongitudinal(vLong, actions, dtSeconds, coastResistance);
+    float nextVLong = stepLongitudinal(vLong, actions, dtSeconds, coastResistance, engineSpeedLimit);
 
     // 4. Smooth the handbrake grip factor toward its target (no jump on activate/release).
     float handbrakeTarget = actions.handbrake() ? DrivingTuning.HANDBRAKE_GRIP_MULTIPLIER : 1f;
@@ -414,16 +426,19 @@ public final class Astra {
    * snaps to rest. The lateral component is never touched here.
    */
   private float stepLongitudinal(float vLong, DrivingActions actions, float dtSeconds,
-      float coastResistance) {
+      float coastResistance, float engineSpeedLimit) {
     boolean throttle = actions.throttle() > 0f;
     boolean brake = actions.brake() > 0f;
     boolean handbrake = actions.handbrake();
 
     if (throttle && !brake && !handbrake) {
-      if (vLong < DrivingTuning.MAX_ENGINE_SPEED) {
-        return Math.min(DrivingTuning.MAX_ENGINE_SPEED, vLong + DrivingTuning.ACCELERATION * dtSeconds);
+      if (vLong < engineSpeedLimit) {
+        return Math.min(engineSpeedLimit, vLong + DrivingTuning.ACCELERATION * dtSeconds);
       }
-      return vLong; // already at/above the ceiling; never truncate existing speed
+      if (vLong > engineSpeedLimit) {
+        return approach(vLong, engineSpeedLimit, coastResistance * dtSeconds);
+      }
+      return vLong; // at the surface ceiling
     }
 
     float deceleration = 0f;

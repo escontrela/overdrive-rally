@@ -33,7 +33,8 @@ class DrivingTuningTest {
   void surfaceAndGripParametersMatchApprovedValues() {
     assertEquals(8f, DrivingTuning.ASPHALT_LATERAL_GRIP, EPS);
     assertEquals(2f, DrivingTuning.GRASS_LATERAL_GRIP, EPS);
-    assertEquals(130f, DrivingTuning.GRASS_COAST_RESISTANCE, EPS);
+    assertEquals(240f, DrivingTuning.GRASS_COAST_RESISTANCE, EPS);
+    assertEquals(420f, DrivingTuning.GRASS_ENGINE_SPEED_LIMIT, EPS);
     assertEquals(180f, DrivingTuning.HANDBRAKE_EXTRA_BRAKE, EPS);
     assertEquals(0.25f, DrivingTuning.HANDBRAKE_GRIP_MULTIPLIER, EPS);
     assertEquals(0.20f, DrivingTuning.GRIP_TRANSITION_TAU, EPS);
@@ -55,7 +56,8 @@ class DrivingTuningTest {
       DrivingTuning.TRACK_WIDTH, DrivingTuning.STEERING_RESPONSE_DEGREES_PER_SECOND,
       DrivingTuning.STEERING_REDUCTION_REFERENCE_SPEED, DrivingTuning.POSE_DEADZONE_DEGREES,
       DrivingTuning.ASPHALT_LATERAL_GRIP, DrivingTuning.GRASS_LATERAL_GRIP,
-      DrivingTuning.GRASS_COAST_RESISTANCE, DrivingTuning.HANDBRAKE_EXTRA_BRAKE,
+      DrivingTuning.GRASS_COAST_RESISTANCE, DrivingTuning.GRASS_ENGINE_SPEED_LIMIT,
+      DrivingTuning.HANDBRAKE_EXTRA_BRAKE,
       DrivingTuning.HANDBRAKE_GRIP_MULTIPLIER, DrivingTuning.GRIP_TRANSITION_TAU,
       DrivingTuning.REST_EPSILON, DrivingTuning.SIMULATION_STEP_SECONDS,
       DrivingTuning.MAX_FRAME_DELTA_SECONDS,

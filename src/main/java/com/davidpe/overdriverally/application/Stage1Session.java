@@ -45,6 +45,7 @@ public final class Stage1Session {
     this.astra = new Astra(definition.spawn().position().x(), definition.spawn().position().y());
     this.astra.setHeadingDegrees(definition.spawn().orientationDegrees());
     this.sampler = new SurfaceSampler(new TrackSurface(definition.track()));
+    this.sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
     this.previousState = astra.snapshot();
     this.currentState = astra.snapshot();
   }
@@ -53,6 +54,7 @@ public final class Stage1Session {
   public Stage1Session(Astra astra, SurfaceSampler sampler) {
     this.astra = Objects.requireNonNull(astra, "astra");
     this.sampler = Objects.requireNonNull(sampler, "sampler");
+    this.sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
     this.previousState = astra.snapshot();
     this.currentState = astra.snapshot();
   }
@@ -60,6 +62,16 @@ public final class Stage1Session {
   /** The authoritative physics state (read-only access for tests and integration). */
   public Astra astra() {
     return astra;
+  }
+
+  /** Last fixed-step wheel grass mask; bit 0 is front-left, bit 3 rear-right. */
+  public int grassMask() {
+    return sampler.grassMask();
+  }
+
+  /** Last fixed-step asphalt wheel fraction, used by diagnostics and surface effects. */
+  public float asphaltFraction() {
+    return sampler.asphaltFraction();
   }
 
   /** The shared interpolated visual snapshot for the car and the camera. */
@@ -98,7 +110,8 @@ public final class Stage1Session {
     while (accumulator >= STEP_SECONDS && steps < DrivingTuning.MAX_STEPS_PER_FRAME) {
       previousState = currentState;
       sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
-      astra.advance(actions, dt, sampler.lateralGrip(), sampler.coastResistance());
+      astra.advance(actions, dt, sampler.lateralGrip(), sampler.coastResistance(),
+          sampler.engineSpeedLimit());
       currentState = astra.snapshot();
       accumulator -= STEP_SECONDS;
       steps++;
