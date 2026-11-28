@@ -4,6 +4,7 @@ import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
+import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionRequest;
 
@@ -29,6 +30,7 @@ public final class OverdriveRallyGame extends Game {
   private final ScreenFactory screenFactory;
   private final AttractCycle attractCycle = new AttractCycle();
   private ScreenTransitionRequest pendingTransition;
+  private VideoDisplaySettings.ApplyResult startupVideoRestoreResult;
   /** Current rest page, or {@code null} while Stage 1 is shown; the timer only advances in rest. */
   private AttractCycle.Page restPage;
 
@@ -50,6 +52,7 @@ public final class OverdriveRallyGame extends Game {
 
   @Override
   public void create() {
+    startupVideoRestoreResult = screenFactory.restoreVideoSettings();
     showWelcomeScreen();
   }
 
@@ -101,6 +104,8 @@ public final class OverdriveRallyGame extends Game {
     switch (request) {
       // Welcome / Hall of Fame start key -> Stage 1; timer stops counting.
       case START_STAGE_ONE -> showStage1Screen();
+      case OPEN_SETTINGS -> showVideoSettingsScreen();
+      case EXIT_SETTINGS -> showWelcomeScreen();
       // Leaving Stage 1 -> Hall of Fame with a fresh full interval; nothing recorded.
       case EXIT_STAGE_ONE -> showHallOfFameScreen();
     }
@@ -144,6 +149,12 @@ public final class OverdriveRallyGame extends Game {
   private void showStage1Screen() {
     restPage = null;
     showScreen(screenFactory.createStage1Screen());
+  }
+
+  /** Shows Settings without entering a race and pauses the rest timer while it is open. */
+  private void showVideoSettingsScreen() {
+    restPage = null;
+    showScreen(screenFactory.createVideoSettingsScreen());
   }
 
   /** Sets the new screen, disposes the outgoing one exactly once, resets input. */

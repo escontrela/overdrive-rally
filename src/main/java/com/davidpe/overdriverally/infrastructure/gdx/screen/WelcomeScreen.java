@@ -19,6 +19,7 @@ public final class WelcomeScreen extends ScreenBase {
   public static final String BACKGROUND_PATH = "assets/images/screens/welcome-background-v1.png";
   public static final String TITLE = "Overdrive Rally";
   public static final String PROMPT = "PRESS Y TO START";
+  public static final String SETTINGS_PROMPT = "F1 SETTINGS";
 
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
@@ -32,7 +33,9 @@ public final class WelcomeScreen extends ScreenBase {
 
   @Override
   public void render(float delta) {
-    if (input.justPressed(GameInput.KEY_START)) {
+    if (input.justPressed(GameInput.KEY_SETTINGS)) {
+      transitions.onTransitionRequested(ScreenTransitionRequest.OPEN_SETTINGS);
+    } else if (input.justPressed(GameInput.KEY_START)) {
       transitions.onTransitionRequested(ScreenTransitionRequest.START_STAGE_ONE);
     }
 
@@ -43,6 +46,7 @@ public final class WelcomeScreen extends ScreenBase {
     }
     drawCentered(titleFont, TITLE, WORLD_WIDTH / 2f, WORLD_HEIGHT * 0.72f, Color.WHITE);
     drawCentered(hintFont, PROMPT, WORLD_WIDTH / 2f, WORLD_HEIGHT * 0.18f, Color.WHITE);
+    drawCentered(hintFont, SETTINGS_PROMPT, WORLD_WIDTH / 2f, WORLD_HEIGHT * 0.11f, Color.CYAN);
     endFrame();
   }
 

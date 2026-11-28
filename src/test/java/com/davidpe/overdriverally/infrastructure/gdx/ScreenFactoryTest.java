@@ -1,5 +1,7 @@
 package com.davidpe.overdriverally.infrastructure.gdx;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
@@ -45,5 +47,15 @@ class ScreenFactoryTest {
     ScreenFactory factory = new ScreenFactory(input, request -> {}, shared);
     assertSame(shared, factory.cameraDistanceState());
     assertSame(CameraDistance.LEJANA, factory.cameraDistanceState().current());
+  }
+
+  @Test
+  void startupRestoreResultIsConsumedOnceForTheFirstSettingsScreen() {
+    ScreenFactory factory = factory();
+
+    factory.restoreVideoSettings();
+
+    assertNotNull(factory.consumeStartupRestore());
+    assertNull(factory.consumeStartupRestore(), "reopening Settings cannot replay stale startup feedback");
   }
 }
