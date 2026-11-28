@@ -21,10 +21,14 @@
 `GrassTrailTest` cubre emisión por contacto/movimiento, cese, expiración volátil, persistencia,
 límite, saltos sin puente, reset y entradas no finitas. `SurfaceSamplerTest` cubre máscara parcial,
 límite de motor y mezcla. `AstraAdvanceTest` verifica que W mantenido en hierba disipa hacia 420 U/S.
-`GrassTrailFrameRateTest` ejecuta la misma secuencia temporal a 30/60/120 FPS: asfalto, contacto
-parcial, hierba completa, retorno parcial, asfalto y reposo. Compara posición/velocidad del coche,
-empareja motas por proximidad y verifica que las partículas desaparecen tras más de 0,55 s reales
-mientras las motas persistentes sobreviven.
+`GrassTrailFrameRateTest` ejecuta la misma secuencia temporal sobre un `Stage1Session` real a
+30/60/120 FPS: 3 s de aceleración por asfalto, 1 s de frenada+giro hacia hierba y 1 s de
+aceleración+giro de retorno. Usa el `Astra` inicial en el straight derecho de
+`OvalTrack.FIRST_CIRCUIT`; después no inyecta posición, velocidad, rumbo ni máscara. `GrassTrail`
+recibe únicamente el `visualSnapshot()` y `grassMask()` observados desde la sesión y el
+`SurfaceSampler`/`TrackSurface` autoritativos. Compara posición/velocidad del coche, empareja motas
+por proximidad y verifica que las partículas desaparecen tras más de 0,55 s reales mientras las
+motas persistentes sobreviven.
 
 Resultados finales:
 
@@ -35,10 +39,12 @@ mvn test: 321 tests, 0 failures, 0 errors — BUILD SUCCESS
 
 ### Comprobación reproducible 30/60/120 FPS
 
-La prueba usa una duración común de **2,5 s**, las mismas fases/acciones y una trayectoria de contacto
-determinista. Tolerancias documentadas en el test:
+La prueba usa una duración común de **5 s** y las mismas acciones temporales. La ruta observada cruza
+las máscaras asfalto `0`, parcial y hierba completa `15`, y vuelve a máscara asfalto antes del final.
+Tolerancias documentadas en el test:
 
-- posición y velocidad final: `1e-4` U/U/S;
+- posición final del coche: `3 U` por eje;
+- velocidad final: `3 U/S`;
 - conteo de motas: máximo **8** de diferencia por fase de muestreo;
 - posición de cada mota, emparejada por cercanía: máximo **12,5 U** (`MOTE_SPACING + 0,5`);
 - expiración: vida `0,55 s` más `0,2 s`, con partículas `0` y motas persistentes intactas.
@@ -46,9 +52,9 @@ determinista. Tolerancias documentadas en el test:
 Salida de `mvn -Dtest=GrassTrailFrameRateTest -Dsurefire.useFile=false test`:
 
 ```text
-OVE28_FPS fps=30 car=(450.00,0.00) speed=140.00 motes=143 particlesAfterExpiry=0 motesAfterExpiry=143
-OVE28_FPS fps=60 car=(450.00,0.00) speed=140.00 motes=147 particlesAfterExpiry=0 motesAfterExpiry=147
-OVE28_FPS fps=120 car=(450.00,0.00) speed=140.00 motes=150 particlesAfterExpiry=0 motesAfterExpiry=150
+OVE28_FPS fps=30 car=(197.07,1346.29) speed=219.05 motes=81 particlesAfterExpiry=0 motesAfterExpiry=81
+OVE28_FPS fps=60 car=(197.07,1346.29) speed=219.05 motes=83 particlesAfterExpiry=0 motesAfterExpiry=83
+OVE28_FPS fps=120 car=(197.07,1346.29) speed=219.05 motes=83 particlesAfterExpiry=0 motesAfterExpiry=83
 BUILD SUCCESS
 ```
 
@@ -93,6 +99,7 @@ Las capturas PNG versionadas en `captures/` siguen correspondiendo a la ejecuci�
 la ejecución multi-FPS se conserva como salida numérica del harness y no se presenta como captura
 física ni como evaluación PO.
 
-La diferencia entre la lectura HUD redondeada y el log bruto se debe al momento de captura del frame.
-La revisión visual final de legibilidad y sensación queda para TL/PO; no se declara smoke físico de
-teclado/foco.
+La diferencia entre las capturas GL controladas y la prueba dinámica es intencional: el arnés visual
+coloca el coche en contactos concretos para mostrar marcas y legibilidad, mientras que la prueba
+anterior es la que acredita la transición física real con acciones y paso fijo. Ninguna sustituye el
+smoke físico de teclado/foco ni la revisión final de sensación TL/PO.

@@ -3,38 +3,48 @@ package com.davidpe.overdriverally.domain.effect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.domain.player.Astra;
+import com.davidpe.overdriverally.domain.player.DrivingActions;
+import com.davidpe.overdriverally.domain.player.SurfaceSampler;
+import com.davidpe.overdriverally.domain.track.OvalTrack;
+import com.davidpe.overdriverally.domain.track.TrackSurface;
 import org.junit.jupiter.api.Test;
 
 /**
- * OVE-28: one equal-duration/action-sequence fixture at 30/60/120 render FPS.
+ * OVE-28: real Stage1Session fixed-step dynamics at 30/60/120 render FPS.
  *
- * <p>The route is a deterministic presentation seam: the same car samples (position, velocity,
- * heading and wheel-contact mask) are supplied at equal wall-clock times. It deliberately crosses
- * asphalt (mask 0), partial grass (mask 10), full grass (mask 15), returns through partial grass and
- * finishes on asphalt. This isolates the effect's distance/time contract from window input and GL.
+ * <p>Every run starts with the same Astra fixture on the authoritative FIRST_CIRCUIT geometry and
+ * applies the same wall-clock action timeline: 3 s throttle straight, 1 s brake+left steering to
+ * leave the outer edge, then 1 s throttle+left steering to return. Each frame calls
+ * {@link Stage1Session#step(DrivingActions, double)} with that frame's delta; no Astra position,
+ * velocity, heading or mask is injected during the run. GrassTrail consumes the observed visual
+ * snapshot and {@link Stage1Session#grassMask()} from the real {@link SurfaceSampler}.
  */
 class GrassTrailFrameRateTest {
 
-  private static final float TOTAL_SECONDS = 2.5f;
-  /** Count phase tolerance: at most one render-frame's distance per contact span, summed over phases. */
+  private static final float TOTAL_SECONDS = 5f;
   private static final int MOTE_COUNT_TOLERANCE = 8;
-  /** One distance sample is the maximum phase difference at a contact transition. */
+  /** One distance sample plus a small numeric margin at contact transitions. */
   private static final float MOTE_POSITION_TOLERANCE = GrassTrail.MOTE_SPACING + 0.5f;
+  private static final float CAR_POSITION_TOLERANCE = 3f;
+  private static final float CAR_SPEED_TOLERANCE = 3f;
 
   @Test
-  void equalActionDurationIsStableAt30_60_120Fps() {
+  void realDrivingTimelineIsStableAt30_60_120Fps() {
     Run at30 = run(30);
     Run at60 = run(60);
     Run at120 = run(120);
 
-    assertEquals(at30.car.x(), at60.car.x(), 1e-4f, "car X 30/60");
-    assertEquals(at30.car.x(), at120.car.x(), 1e-4f, "car X 30/120");
-    assertEquals(at30.car.y(), at60.car.y(), 1e-4f, "car Y 30/60");
-    assertEquals(at30.car.y(), at120.car.y(), 1e-4f, "car Y 30/120");
-    assertEquals(at30.car.speed(), at60.car.speed(), 1e-4f, "car speed 30/60");
-    assertEquals(at30.car.speed(), at120.car.speed(), 1e-4f, "car speed 30/120");
+    assertTrue(at30.sawAsphalt && at30.sawPartialGrass && at30.sawFullGrass && at30.returnedToAsphalt,
+        "30 FPS route must cross asphalt, partial grass, full grass and return");
+    assertTrue(at60.sawAsphalt && at60.sawPartialGrass && at60.sawFullGrass && at60.returnedToAsphalt,
+        "60 FPS route must cross asphalt, partial grass, full grass and return");
+    assertTrue(at120.sawAsphalt && at120.sawPartialGrass && at120.sawFullGrass && at120.returnedToAsphalt,
+        "120 FPS route must cross asphalt, partial grass, full grass and return");
 
+    assertCarClose(at30, at60, "30/60");
+    assertCarClose(at30, at120, "30/120");
     assertTrue(Math.abs(at30.moteCount - at60.moteCount) <= MOTE_COUNT_TOLERANCE,
         "mote count 30/60: " + at30.moteCount + " vs " + at60.moteCount);
     assertTrue(Math.abs(at30.moteCount - at120.moteCount) <= MOTE_COUNT_TOLERANCE,
@@ -42,21 +52,22 @@ class GrassTrailFrameRateTest {
     assertMotePositionsClose(at30, at60);
     assertMotePositionsClose(at30, at120);
 
-    assertEquals(at30.particlesAfterExpiry, 0, "30 FPS particles expire by elapsed time");
-    assertEquals(at60.particlesAfterExpiry, 0, "60 FPS particles expire by elapsed time");
-    assertEquals(at120.particlesAfterExpiry, 0, "120 FPS particles expire by elapsed time");
+    assertEquals(0, at30.particlesAfterExpiry, "30 FPS particles expire by elapsed time");
+    assertEquals(0, at60.particlesAfterExpiry, "60 FPS particles expire by elapsed time");
+    assertEquals(0, at120.particlesAfterExpiry, "120 FPS particles expire by elapsed time");
     assertEquals(at30.moteCount, at30.motesAfterExpiry, "persistent motes survive expiry");
     assertEquals(at60.moteCount, at60.motesAfterExpiry, "persistent motes survive expiry");
     assertEquals(at120.moteCount, at120.motesAfterExpiry, "persistent motes survive expiry");
+
     printRun(30, at30);
     printRun(60, at60);
     printRun(120, at120);
   }
 
-  private static void printRun(int fps, Run run) {
-    System.out.printf("OVE28_FPS fps=%d car=(%.2f,%.2f) speed=%.2f motes=%d particlesAfterExpiry=%d motesAfterExpiry=%d%n",
-        fps, run.car.x(), run.car.y(), run.car.speed(), run.moteCount,
-        run.particlesAfterExpiry, run.motesAfterExpiry);
+  private static void assertCarClose(Run expected, Run actual, String label) {
+    assertEquals(expected.car.x(), actual.car.x(), CAR_POSITION_TOLERANCE, "car X " + label);
+    assertEquals(expected.car.y(), actual.car.y(), CAR_POSITION_TOLERANCE, "car Y " + label);
+    assertEquals(expected.car.speed(), actual.car.speed(), CAR_SPEED_TOLERANCE, "car speed " + label);
   }
 
   private static void assertMotePositionsClose(Run expected, Run actual) {
@@ -81,19 +92,30 @@ class GrassTrailFrameRateTest {
   }
 
   private static Run run(int fps) {
-    GrassTrail trail = new GrassTrail();
     Astra car = new Astra(450f, 0f);
+    car.setHeadingDegrees(0f); // right straight, northbound
+    Stage1Session session = new Stage1Session(car,
+        new SurfaceSampler(new TrackSurface(OvalTrack.FIRST_CIRCUIT)));
+    GrassTrail trail = new GrassTrail();
     float dt = 1f / fps;
     int frames = Math.round(TOTAL_SECONDS * fps);
+    boolean sawAsphalt = false;
+    boolean sawPartialGrass = false;
+    boolean sawFullGrass = false;
+    boolean returnedToAsphalt = false;
     for (int frame = 0; frame < frames; frame++) {
-      float time = Math.min(TOTAL_SECONDS, (frame + 1) * dt);
-      Sample sample = sampleAt(time);
-      car.setPosition(sample.x, sample.y);
-      car.setHeadingDegrees(sample.heading);
-      car.setVelocity(sample.vx, sample.vy);
-      trail.update(dt, sample.grassMask, sample.x, sample.y, sample.heading, sample.speed);
+      float elapsed = frame * dt;
+      session.step(actionsAt(elapsed), dt);
+      Astra.Snapshot snapshot = session.visualSnapshot();
+      int mask = session.grassMask();
+      sawAsphalt |= mask == 0;
+      sawPartialGrass |= mask != 0 && mask != 0b1111;
+      sawFullGrass |= mask == 0b1111;
+      if (elapsed >= 4.5f && mask == 0) returnedToAsphalt = true;
+      trail.update(dt, mask, snapshot.x(), snapshot.y(), snapshot.headingDegrees(), snapshot.speed());
     }
 
+    Astra.Snapshot finalCar = session.astra().snapshot();
     int moteCount = trail.moteCount();
     float[] xs = new float[moteCount];
     float[] ys = new float[moteCount];
@@ -102,33 +124,28 @@ class GrassTrailFrameRateTest {
       ys[i] = trail.mote(i).y();
     }
 
-    int expiryFrames = Math.max(1, (int) Math.ceil((GrassTrail.PARTICLE_LIFETIME_SECONDS + 0.2f) * fps));
+    int expiryFrames = Math.max(1,
+        (int) Math.ceil((GrassTrail.PARTICLE_LIFETIME_SECONDS + 0.2f) * fps));
     for (int i = 0; i < expiryFrames; i++) {
-      trail.update(dt, 0, TOTAL_SECONDS == 0f ? 0f : 450f, 0f, 90f, 0f);
+      trail.update(dt, 0, finalCar.x(), finalCar.y(), finalCar.headingDegrees(), 0f);
     }
-    return new Run(car, moteCount, xs, ys, trail.moteCount(), trail.particleCount());
+    return new Run(finalCar, moteCount, xs, ys, trail.moteCount(), trail.particleCount(),
+        sawAsphalt, sawPartialGrass, sawFullGrass, returnedToAsphalt);
   }
 
-  private static Sample sampleAt(float time) {
-    if (time <= 0.5f) return segment(time, 0f, 0.5f, 450f, 500f, 0, 100f);
-    if (time <= 1.0f) return segment(time, 0.5f, 1.0f, 500f, 520f, 10, 40f);
-    if (time <= 1.5f) return segment(time, 1.0f, 1.5f, 520f, 800f, 15, 560f);
-    if (time <= 2.0f) return segment(time, 1.5f, 2.0f, 800f, 520f, 10, 560f);
-    return segment(time, 2.0f, 2.5f, 520f, 450f, 0, 140f);
+  private static DrivingActions actionsAt(float time) {
+    if (time < 3f) return new DrivingActions(1f, 0f, 0f, false);
+    if (time < 4f) return new DrivingActions(0f, 1f, -1f, false);
+    return new DrivingActions(1f, 0f, -1f, false);
   }
 
-  private static Sample segment(float time, float start, float end, float x0, float x1,
-      int mask, float speed) {
-    float fraction = (time - start) / (end - start);
-    float x = x0 + (x1 - x0) * fraction;
-    float direction = x1 >= x0 ? 90f : 270f;
-    float signedSpeed = x1 >= x0 ? speed : -speed;
-    return new Sample(x, 0f, direction, signedSpeed, 0f, speed, mask);
+  private static void printRun(int fps, Run run) {
+    System.out.printf("OVE28_FPS fps=%d car=(%.2f,%.2f) speed=%.2f motes=%d particlesAfterExpiry=%d motesAfterExpiry=%d%n",
+        fps, run.car.x(), run.car.y(), run.car.speed(), run.moteCount,
+        run.particlesAfterExpiry, run.motesAfterExpiry);
   }
 
-  private record Sample(float x, float y, float heading, float vx, float vy, float speed,
-      int grassMask) {}
-
-  private record Run(Astra car, int moteCount, float[] moteXs, float[] moteYs,
-      int motesAfterExpiry, int particlesAfterExpiry) {}
+  private record Run(Astra.Snapshot car, int moteCount, float[] moteXs, float[] moteYs,
+      int motesAfterExpiry, int particlesAfterExpiry, boolean sawAsphalt,
+      boolean sawPartialGrass, boolean sawFullGrass, boolean returnedToAsphalt) {}
 }
