@@ -19,8 +19,9 @@ Changed:
 Added (evidence, temporary harness sources are NOT in `src`, no permanent QA mode):
 - `docs/evidence/ove-13/Ove13Stage1QaHarness.temporary.java` (Stage 1 captures + oval QA + numeric checks).
 - `docs/evidence/ove-13/Ove13FlowSmokeHarness.temporary.java` (full composition-root flow smoke).
-- `docs/evidence/ove-13/*.png` (real offscreen GL captures), `stage1-qa.log`, `flow-smoke.log`,
-  `mvn-clean-compile.log`, `mvn-test.log`, `mvn-package.log`.
+- `docs/evidence/ove-13/*.png` (real offscreen GL captures).
+- 5 log files: `stage1-qa.log`, `flow-smoke.log`, `mvn-clean-compile.log`, `mvn-test.log`,
+  `mvn-package.log`.
 
 ## Tech Lead decision implemented (as decided in Linear)
 
@@ -48,12 +49,15 @@ Added (evidence, temporary harness sources are NOT in `src`, no permanent QA mod
 
 ## Desktop smoke — real rendering, scripted keyboard
 
-`mvn compile exec:exec` launches the real LWJGL3 desktop app. In this SSH/headless macOS session the
-**display was asleep**: `glfwGetPrimaryMonitor()` returned 0 and window creation failed with
-`NullPointerException` in `GLFW.glfwGetMonitorPos`. After `caffeinate -u` (wake display),
-`glfwGetPrimaryMonitor()` returned a real monitor and rendering worked. Because OS-level key
-injection is not possible from this session, the interactive smoke is driven through the documented
-`GameInput.KeyState` test seam (the same seam the unit tests use) while the **rendering is real GL**.
+`mvn compile exec:exec` (the real LWJGL3 desktop app) was attempted and **failed** in this SSH/headless
+macOS session while the display was asleep: `glfwGetPrimaryMonitor()` returned 0 and window creation
+threw `NullPointerException` in `GLFW.glfwGetMonitorPos`. **No successful `mvn compile exec:exec` is
+claimed.** After waking the display with `caffeinate -u`, `glfwGetPrimaryMonitor()` returned a real
+monitor, and the two temporary GL smoke harnesses below (run directly with `java -XstartOnFirstThread`,
+not through Maven) rendered through the real composition root and produced the captures. Because
+OS-level key injection is not possible from this session, interactive keys are driven through the
+documented `GameInput.KeyState` test seam (the same seam the unit tests use) while the rendering is
+real GL.
 
 `Ove13FlowSmokeHarness` drives the REAL `OverdriveRallyGame` + `ScreenFactory` + `Stage1Screen`
 through the real render loop (`flow-smoke.log`):
@@ -82,6 +86,9 @@ Numeric pixel checks (real, in `stage1-qa.log`):
   OVE-12 framing. 1 world unit = 1 px at Cercana zoom 1.
 - **LETTERBOX** wide 1280×720: left/right 160 px side bars are the clear color (28800/28800 sampled),
   center 960 px contains content (86386/86400 sampled). Letterbox confirmed.
+
+**Visual review (Tech Lead):** `stage1-cercana-800x600.png`, `stage1-resize-wide-1280x720.png` and
+`qa-full-oval.png` were visually inspected and confirmed.
 
 ## Ownership / dispose / per-frame allocation (code review)
 
@@ -114,15 +121,12 @@ Numeric pixel checks (real, in `stage1-qa.log`):
 
 ## Limitations (documented, not simulated as real)
 
-- This environment is a headless macOS SSH session: the display was asleep, so the first `exec:exec`
-  and harness runs failed with `glfwGetMonitorPos` NPE until `caffeinate -u` woke the display. Real
-  GL rendering then worked and produced the PNGs above.
+- This environment is a headless macOS SSH session: the display was asleep, so the initial desktop
+  launch and harness runs failed with `glfwGetMonitorPos` NPE until `caffeinate -u` woke the display.
+  Real GL rendering then worked and produced the PNGs above.
 - OS-level keyboard injection is not possible here; interactive keys are driven through the documented
   `GameInput.KeyState` seam (same seam as the unit tests), while rendering and the full
   composition-root loop are real. Real held/release/repress semantics are also covered by
   `GameInputTest` (15 tests).
-- This model has no image input, so the saved PNGs require **human/Tech-Lead visual review** to
-  confirm legibility/subtle artifacts (consistent with OVE-11's noted limitation). Numeric pixel
-  checks (car bbox/centering, letterbox bars, level assertions) are the objective proxy.
 - No permanent QA mode was added; the two harnesses are temporary, saved under `docs/evidence/ove-13`
   only, and are not compiled into `src`.
