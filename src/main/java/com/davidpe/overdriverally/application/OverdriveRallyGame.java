@@ -4,6 +4,7 @@ import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
+import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionRequest;
 
@@ -29,6 +30,7 @@ public final class OverdriveRallyGame extends Game {
   private final ScreenFactory screenFactory;
   private final AttractCycle attractCycle = new AttractCycle();
   private ScreenTransitionRequest pendingTransition;
+  private VideoDisplaySettings.ApplyResult startupVideoRestoreResult;
   /** Current rest page, or {@code null} while Stage 1 is shown; the timer only advances in rest. */
   private AttractCycle.Page restPage;
 
@@ -50,7 +52,7 @@ public final class OverdriveRallyGame extends Game {
 
   @Override
   public void create() {
-    screenFactory.restoreVideoSettings();
+    startupVideoRestoreResult = screenFactory.restoreVideoSettings();
     showWelcomeScreen();
   }
 

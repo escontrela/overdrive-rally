@@ -22,6 +22,7 @@ public final class VideoSettingsScreen extends ScreenBase {
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
   private final VideoDisplaySettings videoSettings;
+  private final ApplyResult startupRestore;
   private final VideoSettingsMenuState menu = new VideoSettingsMenuState();
   private String monitorName = "Monitor actual";
   private VideoState currentState;
@@ -30,14 +31,22 @@ public final class VideoSettingsScreen extends ScreenBase {
 
   public VideoSettingsScreen(GameInput input, ScreenTransitionHandler transitions,
       VideoDisplaySettings videoSettings) {
+    this(input, transitions, videoSettings, null);
+  }
+
+  public VideoSettingsScreen(GameInput input, ScreenTransitionHandler transitions,
+      VideoDisplaySettings videoSettings, ApplyResult startupRestore) {
     this.input = input;
     this.transitions = transitions;
     this.videoSettings = videoSettings;
+    this.startupRestore = startupRestore;
   }
 
   @Override
   public void show() {
     refreshCatalog();
+    String startupMessage = startupFeedback(startupRestore);
+    if (!startupMessage.isBlank()) feedback = startupMessage;
   }
 
   @Override
@@ -50,6 +59,10 @@ public final class VideoSettingsScreen extends ScreenBase {
 
   VideoSettingsMenuState menuState() { return menu; }
   String feedback() { return feedback; }
+
+  static String startupFeedback(ApplyResult result) {
+    return result != null && !result.success() ? result.message() : "";
+  }
 
   private void handleInput() {
     if (input.justPressed(GameInput.KEY_EXIT)) {

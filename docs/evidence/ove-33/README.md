@@ -15,6 +15,8 @@
 | Evidencia | Tipo | Resultado |
 |---|---|---|
 | `VideoSettingsPersistenceTest` (5 tests) | Backend simulado/memoria | roundtrip, ausente/corrupto, modo obsoleto, rechazo y no persistencia de fallo, windowed restaurado |
+| `VideoSettingsStartupFeedbackTest` (3 tests) | Integración de restauración/UI | rechazo fullscreen conserva Welcome usable y entrega aviso una sola vez; éxito/ausencia no muestran error |
+| `ScreenFactoryTest` startup restore (1 test) | Composición raíz | el resultado se consume solo al crear la primera Settings |
 | `SettingsFlowTest` | Integración headless | Settings pausa attract, vuelve por Esc y después permite entrar en Stage1 |
 | `docs/evidence/ove-32/captures/settings-4x3-800x600.png` | GL offscreen, vídeo simulado | lista, selección y feedback en 4:3 |
 | `docs/evidence/ove-32/captures/settings-16x9-1280x720.png` | GL offscreen, vídeo simulado | FitViewport 16:9 |

@@ -23,6 +23,7 @@ public class ScreenFactory {
   private final ScreenTransitionHandler transitions;
   private final CameraDistanceState cameraDistance;
   private final VideoDisplaySettings videoSettings;
+  private VideoDisplaySettings.ApplyResult pendingStartupRestore;
 
   /** Two-arg constructor: owns a fresh single {@link CameraDistanceState} (Cercana default). */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions) {
@@ -55,12 +56,20 @@ public class ScreenFactory {
   }
 
   public Screen createVideoSettingsScreen() {
-    return new VideoSettingsScreen(input, transitions, videoSettings);
+    VideoDisplaySettings.ApplyResult startupRestore = consumeStartupRestore();
+    return new VideoSettingsScreen(input, transitions, videoSettings, startupRestore);
   }
 
   /** Restores saved video state after LibGDX has created the desktop backend. */
   public VideoDisplaySettings.ApplyResult restoreVideoSettings() {
-    return videoSettings.restoreSavedPreference();
+    pendingStartupRestore = videoSettings.restoreSavedPreference();
+    return pendingStartupRestore;
+  }
+
+  VideoDisplaySettings.ApplyResult consumeStartupRestore() {
+    VideoDisplaySettings.ApplyResult result = pendingStartupRestore;
+    pendingStartupRestore = null;
+    return result;
   }
 
   /** Empty Hall of Fame. */
