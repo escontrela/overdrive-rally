@@ -12,6 +12,10 @@ public final class TireRubberTrail {
   public static final float PARTICLE_LIFETIME_SECONDS = 5f;
   /** Spawn one left/right rear-wheel pair at this interval while a braking episode is active. */
   public static final float EMISSION_INTERVAL_SECONDS = 0.14f;
+  /** Minimum lateral velocity for visible tire slip, in world units per second. */
+  public static final float MIN_DRIFT_LATERAL_SPEED = 20f;
+  /** Minimum chassis/velocity angle for classifying cornering as a drift. */
+  public static final float MIN_DRIFT_SLIP_ANGLE_DEGREES = 8f;
 
   private static final float MAX_FRAME_SECONDS = DrivingTuning.MAX_FRAME_DELTA_SECONDS;
   private final Particle[] particles;
@@ -21,6 +25,14 @@ public final class TireRubberTrail {
   private int nextParticle;
   private float emissionSeconds;
   private int emissionSequence;
+
+  /** Classifies chassis slip independently of braking input, for smoke-free drift skid motes. */
+  public static boolean isDrifting(float speed, float lateralSpeed, float slipAngleDegrees) {
+    return Float.isFinite(speed) && Float.isFinite(lateralSpeed) && Float.isFinite(slipAngleDegrees)
+        && speed > BrakingFeedback.MIN_SPEED
+        && Math.abs(lateralSpeed) >= MIN_DRIFT_LATERAL_SPEED
+        && Math.abs(slipAngleDegrees) >= MIN_DRIFT_SLIP_ANGLE_DEGREES;
+  }
 
   public TireRubberTrail() {
     this(MAX_PARTICLES, PARTICLE_LIFETIME_SECONDS, EMISSION_INTERVAL_SECONDS);
@@ -120,8 +132,8 @@ public final class TireRubberTrail {
     particle.vx = -forwardX * (5f + Math.abs(variation)) + rightX * side * (2f + variation * 0.25f);
     particle.vy = -forwardY * (5f + Math.abs(variation)) + rightY * side * (2f + variation * 0.25f);
     particle.age = 0f;
-    particle.radius = 1.15f + (Math.abs(variation) % 3) * 0.3f;
-    particle.shade = 0.12f + (Math.abs(variation) % 3) * 0.035f;
+    particle.radius = 2.4f + (Math.abs(variation) % 3) * 0.45f;
+    particle.shade = 0.07f + (Math.abs(variation) % 3) * 0.03f;
     particle.lifetimeSeconds = lifetimeSeconds;
     particle.active = true;
   }

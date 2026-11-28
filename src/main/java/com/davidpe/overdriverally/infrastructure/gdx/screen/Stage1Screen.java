@@ -8,6 +8,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.domain.effect.BrakingFeedback;
+import com.davidpe.overdriverally.domain.effect.TireRubberTrail;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
@@ -237,7 +238,13 @@ public final class Stage1Screen extends ScreenBase {
       brakingAudio.update(delta);
       boolean playBrakeSound = brakingFeedback.update(input.drivingActions(), snapshot.speed(), delta);
       if (playBrakeSound) brakingAudio.playBrakeCue();
-      tireRubberEffect.update(delta, brakingFeedback.isActive(), session.grassMask(), snapshot);
+      // Rubber motes also follow a genuine lateral slip, even after the handbrake/brake is
+      // released. Require both meaningful lateral velocity and a visible slip angle to avoid
+      // leaving rubber during ordinary cornering.
+      boolean drifting = TireRubberTrail.isDrifting(snapshot.speed(), snapshot.lateralSpeed(),
+          snapshot.slipAngle());
+      tireRubberEffect.update(delta, brakingFeedback.isActive() || drifting,
+          session.grassMask(), snapshot);
     }
 
     ScreenUtils.clear(CLEAR_COLOR);

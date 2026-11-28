@@ -1,6 +1,7 @@
 package com.davidpe.overdriverally.domain.effect;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
@@ -31,6 +32,13 @@ class TireRubberTrailTest {
     TireRubberTrail stopped = new TireRubberTrail();
     stopped.update(0.1f, true, 0, 100f, 200f, 0f, 0f);
     assertEquals(0, stopped.particleCount());
+  }
+
+  @Test
+  void driftThresholdRecognizesSlipAndRejectsOrdinaryCornering() {
+    assertTrue(TireRubberTrail.isDrifting(100f, 30f, 100f));
+    assertFalse(TireRubberTrail.isDrifting(100f, 12f, 100f));
+    assertFalse(TireRubberTrail.isDrifting(10f, 30f, 100f));
   }
 
   @Test
