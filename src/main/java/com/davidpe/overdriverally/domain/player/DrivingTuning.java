@@ -20,8 +20,17 @@ public final class DrivingTuning {
   /** Service brake deceleration, world units/second². */
   public static final float SERVICE_BRAKE = 450f;
 
-  /** Coast resistance with the accelerator released, on asphalt, world units/second². */
-  public static final float COAST_RESISTANCE = 55f;
+  /**
+   * Coast resistance with the accelerator released, on asphalt, world units/second².
+   *
+   * <p><b>OVE-26.</b> Raised from 55 to 120 u/s² after the human review found that releasing the
+   * throttle felt like the car kept its speed (55 u/s² only lost ~8.5% in the first second and took
+   * ~11.8 s to rest from 650 u/s). At 120 u/s² the loss is ~18.5% in the first second (650 &rarr;
+   * 530) and rest arrives in ~5.4 s, inside the 15&ndash;25% / 4&ndash;6 s arcade reference. It stays
+   * well below {@link #SERVICE_BRAKE} (450), so coast is not a brake, and the constant deceleration
+   * is exactly frame-rate independent at 30/60/120 FPS.
+   */
+  public static final float COAST_RESISTANCE = 120f;
 
   /** Maximum front wheel steering angle, degrees (positive = right). */
   public static final float MAX_STEERING_DEGREES = 25f;
@@ -47,7 +56,11 @@ public final class DrivingTuning {
   /** Lateral grip on grass, 1/seconds. */
   public static final float GRASS_LATERAL_GRIP = 2f;
 
-  /** Coast resistance on grass, world units/second². */
+  /**
+   * Coast resistance on grass, world units/second². Unchanged in OVE-26 so grass behavior is
+   * preserved; it stays higher than {@link #COAST_RESISTANCE}, so leaving the asphalt still slows
+   * the car more.
+   */
   public static final float GRASS_COAST_RESISTANCE = 130f;
 
   /** Additional handbrake deceleration, world units/second². */

@@ -15,10 +15,12 @@ class AstraGripTest {
 
   @Test
   void sameManeuverWithAndWithoutHandbrake() {
+    // OVE-26: start faster so both cars are still moving after 1 s with the higher coast
+    // (120 u/s²); the intent is unchanged — handbrake brakes harder and keeps more lateral.
     Astra normal = new Astra(0f, 0f);
-    normal.setVelocity(50f, 100f); // forward + lateral drift at heading 0
+    normal.setVelocity(50f, 300f); // forward + lateral drift at heading 0
     Astra handbrake = new Astra(0f, 0f);
-    handbrake.setVelocity(50f, 100f);
+    handbrake.setVelocity(50f, 300f);
 
     for (int i = 0; i < 120; i++) {
       normal.advance(new DrivingActions(0f, 0f, 0f, false), DT);

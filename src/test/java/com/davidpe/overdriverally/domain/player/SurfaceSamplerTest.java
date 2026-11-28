@@ -82,9 +82,12 @@ class SurfaceSamplerTest {
     assertEquals(DrivingTuning.COAST_RESISTANCE, SurfaceSampler.blendResistance(1f), 1e-6f);
     assertEquals(DrivingTuning.GRASS_COAST_RESISTANCE, SurfaceSampler.blendResistance(0f), 1e-6f);
     assertEquals((8f + 2f) / 2f, SurfaceSampler.blendGrip(0.5f), 1e-6f);
-    assertEquals((55f + 130f) / 2f, SurfaceSampler.blendResistance(0.5f), 1e-6f);
+    assertEquals((DrivingTuning.COAST_RESISTANCE + DrivingTuning.GRASS_COAST_RESISTANCE) / 2f,
+        SurfaceSampler.blendResistance(0.5f), 1e-6f);
     assertEquals(8f * 0.25f + 2f * 0.75f, SurfaceSampler.blendGrip(0.25f), 1e-6f);
-    assertEquals(55f * 0.75f + 130f * 0.25f, SurfaceSampler.blendResistance(0.75f), 1e-6f);
+    assertEquals(DrivingTuning.COAST_RESISTANCE * 0.75f
+        + DrivingTuning.GRASS_COAST_RESISTANCE * 0.25f,
+        SurfaceSampler.blendResistance(0.75f), 1e-6f);
   }
 
   @Test

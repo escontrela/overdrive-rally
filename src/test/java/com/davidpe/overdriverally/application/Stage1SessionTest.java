@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
+import com.davidpe.overdriverally.domain.player.DrivingTuning;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.track.OvalTrack;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
@@ -51,6 +52,39 @@ class Stage1SessionTest {
     assertEquals(at30.velocityX(), at120.velocityX(), 1e-3f);
     assertEquals(at30.velocityY(), at120.velocityY(), 1e-3f);
     assertEquals(at30.headingDegrees(), at120.headingDegrees(), 1e-3f);
+  }
+
+  /** OVE-26: coasts from 650 u/s through the real fixed-step path at a given frame rate. */
+  private static Astra coastAtFps(int fps, double seconds) {
+    Stage1Session session = newSession();
+    session.astra().setVelocity(0f, DrivingTuning.MAX_ENGINE_SPEED);
+    double dt = 1.0 / fps;
+    int frames = (int) Math.round(seconds * fps);
+    for (int i = 0; i < frames; i++) {
+      session.step(DrivingActions.neutral(), dt);
+    }
+    return session.astra();
+  }
+
+  @Test
+  void coastIsDeterministicAcrossFrameRates() {
+    // OVE-26: 650 -> 530 after 1 s on asphalt regardless of frame rate (fixed 1/120 steps).
+    assertEquals(530f, coastAtFps(30, 1.0).longitudinalSpeed(), 0.5f);
+    assertEquals(530f, coastAtFps(60, 1.0).longitudinalSpeed(), 0.5f);
+    assertEquals(530f, coastAtFps(120, 1.0).longitudinalSpeed(), 0.5f);
+
+    // The full trajectory (which later leaves the asphalt and blends surfaces) is identical.
+    Astra at30 = coastAtFps(30, 5.0);
+    Astra at60 = coastAtFps(60, 5.0);
+    Astra at120 = coastAtFps(120, 5.0);
+    assertEquals(at30.x(), at60.x(), 1e-3f);
+    assertEquals(at30.y(), at60.y(), 1e-3f);
+    assertEquals(at30.velocityX(), at60.velocityX(), 1e-3f);
+    assertEquals(at30.velocityY(), at60.velocityY(), 1e-3f);
+    assertEquals(at30.x(), at120.x(), 1e-3f);
+    assertEquals(at30.y(), at120.y(), 1e-3f);
+    assertEquals(at30.velocityX(), at120.velocityX(), 1e-3f);
+    assertEquals(at30.velocityY(), at120.velocityY(), 1e-3f);
   }
 
   @Test
