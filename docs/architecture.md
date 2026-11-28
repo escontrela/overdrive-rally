@@ -1,0 +1,179 @@
+# Arquitectura de Overdrive Rally
+
+Este documento describe la arquitectura que existe hoy en el repositorio y las reglas para ampliarla. Sigue el propósito de la [guía de arquitectura de Cosmic Aces](https://github.com/escontrela/cosmic-aces/blob/main/docs/architecture.md), adaptado al juego, al código y al estado actual de Overdrive Rally. No presupone sistemas todavía no implementados.
+
+## Visión general
+
+Overdrive Rally es un juego de conducción 2D cenital para escritorio, construido con Java 22, LibGDX 1.12.1 y el backend LWJGL3. Maven compila, ejecuta pruebas y empaqueta la aplicación.
+
+La arquitectura separa cuatro responsabilidades principales:
+
+| Paquete | Responsabilidad | Ejemplos actuales |
+|---|---|---|
+| `boot` | Configurar y arrancar la aplicación de escritorio. | `DesktopLauncher`, `DesktopConfiguration`. |
+| `application` | Coordinar el ciclo de la aplicación y las sesiones de juego. | `OverdriveRallyGame`, `Stage1Session`, `AttractCycle`, `SessionSuspension`. |
+| `domain` | Modelar coche, conducción, pista, superficies y reglas de efectos. | `Astra`, `EngineTransmission`, `OvalTrack`, `TrackSurface`, `GrassTrail`. |
+| `infrastructure.gdx` | Adaptar LibGDX a pantallas, input, cámara, dibujo, audio, recursos y preferencias locales. | `Stage1Screen`, `FollowCamera`, `OvalTerrainRenderer`, `EngineAudio`. |
+
+La separación es por responsabilidad, no una afirmación de que todo `domain` sea independiente de LibGDX: `Astra` y `AstraSpriteSheet` también contienen operaciones de dibujo y usan tipos gráficos de LibGDX. Las reglas de conducción y los cálculos geométricos sí se prueban sin abrir una ventana. Al extender el diseño, evita introducir nuevas dependencias de dominio en pantallas, cámara o recursos; si una clase necesita dibujar, limita esa integración a la parte gráfica explícita.
+
+## Mapa del código
+
+```text
+src/main/java/com/davidpe/overdriverally/
+├── boot/
+│   ├── DesktopLauncher.java
+│   └── DesktopConfiguration.java
+├── application/
+│   ├── OverdriveRallyGame.java
+│   ├── Stage1Session.java
+│   ├── AttractCycle.java
+│   └── SessionSuspension.java
+├── domain/
+│   ├── player/       Astra, Heading, DrivingActions, DrivingTuning,
+│   │                 EngineTransmission, SurfaceSampler, layout/sprites
+│   ├── track/        OvalTrack, TrackDefinition, Spawn, FinishLine,
+│   │                 TrackBounds, TrackPoint, TrackSurface
+│   └── effect/       SmokeTrail, GrassTrail, TireRubberTrail,
+│                     BrakingFeedback
+└── infrastructure/gdx/
+    ├── screen/       bienvenida, Stage 1, ajustes, Hall of Fame,
+    │                 layouts, HUD y adaptadores de efectos
+    ├── scenery/      geometría, malla, texturas y renderer de la pista
+    ├── audio/        sonido de motor y frenada
+    ├── input/        lectura de teclado y acciones de juego
+    └── *.java        composición de pantallas, cámara, vídeo,
+                      resolución virtual y preferencias
+```
+
+Las pruebas están en `src/test/java/com/davidpe/overdriverally/`, organizadas por la misma área que el código probado. Los recursos gráficos y de audio se guardan bajo `src/main/resources/assets/`.
+
+## Arranque, composición y ciclo de pantallas
+
+`DesktopLauncher` crea la configuración LWJGL3 y arranca `OverdriveRallyGame`. La configuración de escritorio controla el título, tamaño y capacidades de la ventana; el launcher es el único punto de entrada de la aplicación.
+
+`OverdriveRallyGame` es la composición raíz de LibGDX. Crea o recibe `GameInput` y `ScreenFactory`, restaura ajustes de vídeo y cámara al iniciar y conserva la sesión activa. Las pantallas notifican transiciones mediante `ScreenTransitionRequest`; no se reemplazan ni se destruyen a sí mismas.
+
+Las transiciones se aplican después del render del frame. El primer pedido de un frame tiene prioridad. Al cambiar de pantalla, LibGDX dispone la anterior y la raíz resetea el input compartido para impedir que una tecla mantenida se transfiera a la siguiente pantalla. La pantalla activa se dispone al cerrar el juego.
+
+El flujo actual conecta las pantallas de bienvenida, Settings, Stage 1 y Hall of Fame. `AttractCycle` alterna las pantallas de reposo según su intervalo; Stage 1 detiene ese ciclo. `SessionSuspension` combina pausa de la aplicación y pérdida de foco, pausa la simulación y el audio del motor, y descarta el primer delta tras reanudarse. Esta lógica está separada de las reglas físicas.
+
+`ScreenFactory` centraliza la construcción de pantallas y comparte entre ellas el servicio de input, el estado de distancia de cámara y los adaptadores de ajustes. No es singleton. Las dependencias se pasan por constructor, lo que permite sustituirlas en pruebas.
+
+## Sesión de Stage 1 y conducción
+
+### Estado y simulación
+
+`Stage1Session` es el coordinador de aplicación para una entrada a Stage 1. Posee el `Astra`, el `SurfaceSampler` y los snapshots anterior/actual de coche y motor. Consume un valor `DrivingActions` por paso; no lee teclado, dibuja, mueve la cámara ni accede a audio.
+
+La simulación avanza con paso fijo de 1/120 segundo y un acumulador de doble precisión. Los deltas largos se acotan; como máximo se ejecutan los pasos permitidos por frame y el exceso se descarta, sin recuperarlo en frames siguientes. Deltas no positivos o no finitos no avanzan la sesión. Pausar o reiniciar limpia el acumulador.
+
+La vista usa interpolación entre snapshots anteriores y actuales. Posición, velocidad y ángulo de ruedas se interpolan; el rumbo toma el arco angular corto. La interpolación no modifica el estado autoritativo. El mismo snapshot visual del coche se entrega al dibujo y al seguimiento de cámara para que ambos representen la misma posición.
+
+### Dominio del coche y la transmisión
+
+`Astra` conserva posición, rumbo, velocidades longitudinal y lateral, ángulo de volante y estado de `EngineTransmission`. `DrivingActions` es la entrada normalizada (acelerador, freno, dirección y freno de mano); `DrivingTuning` concentra los parámetros de conducción.
+
+`EngineTransmission` calcula marcha, RPM, carga, aceleración disponible, cambio automático y limitador. Su `Snapshot` es la salida de lectura para la interfaz y el audio. Las magnitudes continuas se interpolan con el mismo factor que el coche; la marcha y los extremos de un cambio conservan semántica discreta.
+
+`SurfaceSampler` consulta la pista en las cuatro posiciones de rueda y produce fracción de asfalto, máscara de ruedas sobre hierba, agarre lateral, resistencia al rodar y límite del motor según superficie. Las reglas de agarre y conducción no deben duplicarse en los renderers.
+
+### Pista y superficies
+
+`TrackDefinition` reúne un `OvalTrack`, spawn y línea de meta para una pista concreta. `TrackSurface` ofrece consultas geométricas de superficie (asfalto y piano) a partir de `OvalTrack`; el muestreador decide qué contactos tiene el coche. `TrackBounds` y `TrackPoint` son datos geométricos, no objetos de pantalla.
+
+La pista seleccionada de Stage 1 se ensambla en `Stage1Screen` y `OvalTerrainRenderer`: la definición común alimenta tanto el dibujo como las consultas físicas. `OvalTrackGeometry`, `TrackMesh` y `KerbStrip` generan geometría de presentación; `TerrainTextures` y el renderer cargan y dibujan los recursos de césped, asfalto y piano. No inferir la superficie física leyendo colores de píxeles.
+
+## Cámara, resolución y HUD
+
+La resolución lógica inicial es 800 × 600 (`VirtualScreenSize`). Las pantallas de menú comparten `ScreenBase`, que dispone un `FitViewport`, cámara ortográfica, `SpriteBatch` y fuentes. La ventana conserva la relación de aspecto mediante bandas cuando procede.
+
+Stage 1 tiene dos cámaras y dos viewports independientes:
+
+* La cámara del mundo aplica el seguimiento al coche y el nivel de zoom seleccionado. `FollowCamera` delega el cálculo continuo en `FollowCameraState` y el encuadre en `CameraFraming`.
+* La cámara de HUD permanece fija para que textos e indicadores no cambien de tamaño con el zoom del mundo.
+
+`CameraDistance` define niveles ordenados de `CERCANA` a `ULTRA_LEJANA`, con factores 1.0, 1.125, 1.25 y 1.375. Page Up aleja un nivel y Page Down acerca un nivel; los límites no hacen wrap. `CameraDistanceState` es el único estado mutable compartido entre entradas de Stage 1. El valor seleccionado en Settings se persiste como preferencia por defecto y se aplica al entrar en una carrera; el zoom de carrera no reescribe esa preferencia. Al mostrar etiquetas, usar `displayName()` para convertir el identificador técnico a texto legible.
+
+`Stage1HudLayout` concentra anclas de HUD para los bordes superior e inferior. El indicador de distancia, controles, velocidad, marcha/RPM y prompt se dibujan fuera del centro de conducción. `EngineHudMeter` dibuja el medidor de RPM usando el snapshot de transmisión. Evita crear fuentes, geometría o cadenas innecesarias cada frame; usa buffers reutilizables cuando el valor se actualiza con frecuencia.
+
+## Pantallas y ajustes
+
+`WelcomeScreen`, `HallOfFameScreen`, `VideoSettingsScreen` y `Stage1Screen` son vistas LibGDX. `ScreenBase` es para pantallas de menú simples; Stage 1 extiende la misma base, pero añade recursos y un pase de mundo propio.
+
+`VideoSettingsMenuState` mantiene selección y navegación puros: catálogo de resoluciones, modo ventana/pantalla completa, distancia inicial de cámara, aplicar, refrescar y volver. `VideoSettingsScreen` traduce acciones a operaciones sobre `VideoDisplaySettings`. Este último encapsula consulta/aplicación de modos mediante su backend, y separa persistencia a través de `VideoSettingsStore`. La preferencia de distancia tiene su propio `CameraDistanceSettingsStore`. Los adaptadores LibGDX resuelven I/O y preferencias; el estado de menú no lo hace.
+
+Los ajustes inválidos o inaccesibles deben degradar a valores iniciales seguros cuando el adaptador lo contemple. Mantén los fallos de aplicar/restaurar visibles en el feedback del menú; no confirmes una preferencia como aplicada hasta conocer el resultado del backend.
+
+El Hall of Fame es actualmente una pantalla de presentación básica. No hay todavía en el código una clasificación persistente ni un flujo de resultados de carrera; añadirlos requiere definir sus reglas y almacenamiento antes de implementarlos.
+
+## Efectos visuales y audio
+
+Las reglas y estados temporales de efectos reutilizables están en `domain.effect`: `SmokeTrail`, `GrassTrail`, `TireRubberTrail` y `BrakingFeedback`. Los adaptadores LibGDX `AstraSmokeEffect`, `AstraGrassEffect` y `AstraTireRubberEffect` convierten esos estados en dibujo. Las estelas y partículas tienen límites de vida/cantidad para controlar memoria; una huella persistente debe tener expiración y no crecer sin límite.
+
+Stage 1 define el orden de dibujo: terreno, efectos de hierba/humo/goma, vehículo y luego HUD. Los efectos que siguen al coche reciben el snapshot visual y la superficie derivada de la simulación; no mueven la pista ni el mundo. Los adaptadores son dueños de los renderers que crean y se liberan al disponer la pantalla.
+
+`EngineAudio` y `AstraBrakingAudio` viven en `infrastructure.gdx.audio`. Reciben datos de la sesión o las acciones de frenada, convierten el estado a sonido LibGDX y administran las voces/loops. La simulación produce el snapshot de motor una vez; HUD y audio consumen el mismo estado. Pausa, pérdida de foco y salida de Stage 1 deben detener o suspender el audio de esa sesión.
+
+El contenido de audio está organizado en `assets/audio/engine/`, `assets/audio/engine/loops/` y `assets/audio/effects/`; los inventarios y notas de recursos se documentan junto a los propios assets. Mantén la fuente original, los samples preparados y su catálogo identificables; no cargar/crear clips nuevos cada frame.
+
+## Recursos y ciclo de vida LibGDX
+
+Un objeto que crea `Texture`, `SpriteBatch`, `ShapeRenderer`, `BitmapFont`, `Sound`, `Music` u otro recurso nativo de LibGDX es responsable de liberarlo. `Stage1Screen` dispone de sus sprites, renderer de pista, renderer de efectos y audio. `ScreenBase.dispose()` libera lo que crea la base una sola vez y delega recursos adicionales al hook de la subclase.
+
+Reglas de ciclo de vida:
+
+1. Crear recursos gráficos/audio cuando el contexto LibGDX exista, nunca desde inicializadores estáticos.
+2. Cargar recursos fuera de `render()`; reutilizarlos a lo largo de la vida de la pantalla.
+3. Actualizar matrices y viewport en `resize()` sin duplicar cámaras ni sustituir el estado de simulación.
+4. Liberar en `dispose()` todo recurso creado por el propietario, exactamente una vez.
+5. Al transferir una referencia compartida, dejar claro quién la posee; las pantallas consumidoras no destruyen servicios globales como `GameInput`.
+
+## Entrada
+
+`GameInput` consulta el estado de teclado en el hilo de render y adapta teclas a `DrivingActions` y acciones de menú. Se toma una muestra por frame en `OverdriveRallyGame` antes de renderizar la pantalla. Las acciones por flanco son adecuadas para zoom, confirmar o transición; las acciones mantenidas alimentan acelerador/freno. Al cambiar de pantalla o recuperar foco, el input se resetea para evitar acciones residuales.
+
+No añadas lecturas directas de teclado a varios componentes para una misma acción. Amplía `GameInput` y pasa snapshots/acciones normalizados a quienes los necesitan. El soporte actual no debe describirse como un sistema de bindings reconfigurables ni de perfiles de mandos.
+
+## Flujo por frame de Stage 1
+
+```text
+OverdriveRallyGame.render()
+  ├─ GameInput.poll()                         una muestra de entrada
+  ├─ Stage1Screen.render(delta)
+  │   ├─ procesa salida/zoom y suspensión
+  │   ├─ avance por Stage1Session (paso fijo)
+  │   ├─ obtiene snapshots interpolados del coche y motor
+  │   ├─ actualiza cámara, efectos y audio desde esos snapshots
+  │   ├─ dibuja pista → efectos → Astra en el viewport del mundo
+  │   └─ dibuja HUD en el viewport independiente
+  └─ endFrame(): transición solicitada, si existe
+      └─ reemplaza y dispone la pantalla saliente
+```
+
+La sesión actualiza la lógica a 120 Hz máximo, independientemente de los FPS de render. No introduzcas un segundo avance de simulación en el renderer, en los efectos gráficos o en el audio.
+
+## Pruebas y verificación
+
+La mayoría de reglas puras se prueban con JUnit 5 sin crear ventana. Las pruebas de integración cubren pasos de sesión, interacción conducción/superficie, selección/ciclo de cámara, navegación de Settings, transiciones, framing y expiración de efectos. Hay utilidades de test LibGDX headless cuando una clase necesita un contexto mínimo.
+
+Comandos habituales:
+
+```bash
+mvn compile
+mvn test
+mvn compile exec:exec
+```
+
+El launcher incluye `-XstartOnFirstThread`, necesario en macOS. Los mensajes de backend gráfico/audio en entornos sin dispositivo nativo deben distinguirse de fallos de aserción: revisar el código de salida y el informe de Surefire.
+
+## Reglas para cambios futuros
+
+* Amplía paquetes existentes cuando la responsabilidad encaje; crea otro solo ante una necesidad concreta.
+* Mantén una fuente autoritativa para cada estado: física en `Stage1Session`/`Astra`, zoom en `CameraDistanceState`, y preferencias en sus stores.
+* Pasa datos del dominio a la presentación; no hagas que la pantalla vuelva a calcular física o superficie por separado.
+* Conserva un único paso de simulación por frame y deriva HUD/audio/efectos del mismo snapshot.
+* Acota colecciones temporales y da TTL a huellas u otros elementos que permanecen en el mundo.
+* No construyas recursos, fuentes, meshes o buffers nativos en `render()`.
+* Añade pruebas para reglas, límites, transiciones y fallback al extender un comportamiento.
+* Actualiza este documento y el mapa de `AGENT.md` cuando aparezcan, se muevan o cambien de responsabilidad paquetes o sistemas importantes.
