@@ -30,7 +30,7 @@ Resultados finales:
 
 ```text
 mvn clean compile: BUILD SUCCESS
-mvn test: 320 tests, 0 failures, 0 errors — BUILD SUCCESS
+mvn test: 321 tests, 0 failures, 0 errors — BUILD SUCCESS
 ```
 
 ### Comprobación reproducible 30/60/120 FPS
