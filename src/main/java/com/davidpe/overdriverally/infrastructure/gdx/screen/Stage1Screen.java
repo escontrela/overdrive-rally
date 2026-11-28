@@ -7,6 +7,8 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.domain.effect.BrakingFeedback;
+import com.davidpe.overdriverally.domain.effect.TireRubberTrail;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
@@ -17,6 +19,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.FollowCamera;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudio;
+import com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.OvalTerrainRenderer;
 import java.util.function.BooleanSupplier;
@@ -84,6 +87,9 @@ public final class Stage1Screen extends ScreenBase {
   private final ShapeRenderer smokeShapes;
   private final AstraSmokeEffect smokeEffect;
   private final AstraGrassEffect grassEffect;
+  private final AstraTireRubberEffect tireRubberEffect = new AstraTireRubberEffect();
+  private final BrakingFeedback brakingFeedback = new BrakingFeedback();
+  private final AstraBrakingAudio brakingAudio;
 
   /** OVE-29: reused HUD text buffers, so the layout adds no per-frame String allocation. */
   private final StringBuilder levelText = new StringBuilder(24);
@@ -160,6 +166,7 @@ public final class Stage1Screen extends ScreenBase {
     this.smokeEffect = createdSmokeEffect;
     this.grassEffect = createdGrassEffect;
     this.engineAudio = createdEngineAudio;
+    this.brakingAudio = new AstraBrakingAudio();
   }
 
   /** The single shared in-memory camera-distance state. */
@@ -217,6 +224,13 @@ public final class Stage1Screen extends ScreenBase {
   public void hide() {
     smokeEffect.reset();
     engineAudio.stop();
+    resetBrakingFeedback();
+  }
+
+  /** Stops one-shot effects on a lifecycle pause; focus loss is handled by neutralized input. */
+  @Override
+  public void pause() {
+    resetBrakingFeedback();
   }
 
   @Override
@@ -252,13 +266,30 @@ public final class Stage1Screen extends ScreenBase {
         && AstraSmokeEffect.isEmitting(input.drivingActions(), snapshot.speed());
     smokeEffect.update(delta, smokeEmitting, snapshot);
 
-    ScreenUtils.clear(CLEAR_COLOR);
+    // OVE-47: one sound cue per sustained-brake/handbrake episode; neutralized input means
+    // focus-loss suspension, so no audio or new tire motes survive that boundary.
+    if (exitRequested || input.neutralRequired()) {
+      resetBrakingFeedback();
+    } else {
+      brakingAudio.update(delta);
+      boolean playBrakeSound = brakingFeedback.update(input.drivingActions(), snapshot.speed(), delta);
+      if (playBrakeSound) brakingAudio.playBrakeCue();
+      // Rubber motes also follow a genuine lateral slip, even after the handbrake/brake is
+      // released. Require both meaningful lateral velocity and a visible slip angle to avoid
+      // leaving rubber during ordinary cornering.
+      boolean drifting = TireRubberTrail.isDrifting(snapshot.speed(), snapshot.lateralSpeed(),
+          snapshot.slipAngle());
+      tireRubberEffect.update(delta, brakingFeedback.isActive() || drifting,
+          session.grassMask(), snapshot);
+    }
 
+    ScreenUtils.clear(CLEAR_COLOR);
     // World viewport + terrain + smoke (under the car) + rotated sprite.
     worldViewport.apply();
     renderer.render(worldCamera);
     grassEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     smokeEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
+    tireRubberEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     batch.setProjectionMatrix(worldCamera.combined);
     batch.begin();
     snapshot.draw(batch, sprites);
@@ -308,6 +339,18 @@ public final class Stage1Screen extends ScreenBase {
     if (engineAudio != null) {
       engineAudio.dispose();
     }
+    if (tireRubberEffect != null) {
+      tireRubberEffect.reset();
+    }
+    if (brakingAudio != null) {
+      try {
+        brakingAudio.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
+      }
+    }
     if (smokeShapes != null) {
       try {
         smokeShapes.dispose();
@@ -354,6 +397,12 @@ public final class Stage1Screen extends ScreenBase {
   private void refreshLevelText() {
     levelText.setLength(0);
     levelText.append("CAMERA ").append(cameraDistance.current().name());
+  }
+
+  private void resetBrakingFeedback() {
+    brakingFeedback.reset();
+    tireRubberEffect.reset();
+    brakingAudio.stop();
   }
 
   /**

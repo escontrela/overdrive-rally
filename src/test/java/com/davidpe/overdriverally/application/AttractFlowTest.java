@@ -1,6 +1,7 @@
 package com.davidpe.overdriverally.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 
 import com.badlogic.gdx.Gdx;
@@ -123,6 +124,19 @@ class AttractFlowTest {
     assertEquals(HALL_OF_FAME, h.current());
     h.frame(0.001f);
     assertEquals(WELCOME, h.current());
+  }
+
+  @Test
+  void focusLossPausesCurrentScreenOnceToStopScreenOwnedAudio() {
+    Harness h = new Harness();
+    h.player(ScreenTransitionRequest.START_STAGE_ONE);
+    FakeScreen stage = (FakeScreen) h.game.getScreen();
+
+    h.game.focusLost();
+    assertTrue(h.game.isSuspended());
+    assertEquals(1, stage.pauseCount);
+    h.game.focusLost();
+    assertEquals(1, stage.pauseCount, "repeated focus-lost notifications must not pause twice");
   }
 
   // ---- Precedence: a player transition in the same frame wins over the timeout --------------
@@ -290,6 +304,7 @@ class AttractFlowTest {
   private static final class FakeScreen implements Screen {
     final String name;
     int disposeCount;
+    int pauseCount;
 
     FakeScreen(String name) {
       this.name = name;
@@ -298,7 +313,7 @@ class AttractFlowTest {
     @Override public void show() {}
     @Override public void render(float delta) {}
     @Override public void resize(int width, int height) {}
-    @Override public void pause() {}
+    @Override public void pause() { pauseCount++; }
     @Override public void resume() {}
     @Override public void hide() {}
     @Override public void dispose() { disposeCount++; }
