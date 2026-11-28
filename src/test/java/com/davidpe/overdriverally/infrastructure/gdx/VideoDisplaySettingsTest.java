@@ -101,6 +101,33 @@ class VideoDisplaySettingsTest {
   }
 
   @Test
+  void trueWindowedResultThatLeavesFullscreenIsRejectedAndRolledBack() {
+    FakeDisplayBackend backend = fullscreenBackend();
+    backend.windowedOutcome = WindowedOutcome.TRUE_WITHOUT_APPLY;
+
+    VideoDisplaySettings.ApplyResult result = new VideoDisplaySettings(backend).applyWindowed();
+
+    assertFalse(result.success());
+    assertTrue(result.state().fullscreen());
+    assertEquals(1, backend.fullscreenCalls, "rollback must restore fullscreen");
+    assertTrue(result.message().contains("No se pudo restaurar"));
+  }
+
+  @Test
+  void trueWindowedResultWithWrongLogicalSizeIsRejectedAndRolledBack() {
+    FakeDisplayBackend backend = fullscreenBackend();
+    backend.windowedOutcome = WindowedOutcome.TRUE_WITH_WRONG_SIZE;
+
+    VideoDisplaySettings.ApplyResult result = new VideoDisplaySettings(backend).applyWindowed();
+
+    assertFalse(result.success());
+    assertTrue(result.state().fullscreen());
+    assertEquals(1, backend.fullscreenCalls, "rollback must restore fullscreen");
+    assertEquals(1920, result.state().windowWidth());
+    assertEquals(1080, result.state().windowHeight());
+  }
+
+  @Test
   void windowSizeHonorsMarginsMinimumAndSavedSize() {
     assertEquals(new VideoDisplaySettings.WindowSize(900, 700),
         VideoDisplaySettings.restoredWindowSize(1440, 900, 900, 700));
@@ -111,6 +138,18 @@ class VideoDisplaySettingsTest {
   }
 
   private enum Failure { FALSE, EXCEPTION }
+  private enum WindowedOutcome { APPLIED, TRUE_WITHOUT_APPLY, TRUE_WITH_WRONG_SIZE }
+
+  private static FakeDisplayBackend fullscreenBackend() {
+    FakeDisplayBackend backend = new FakeDisplayBackend();
+    backend.fullscreen = true;
+    backend.logicalWidth = 1920;
+    backend.logicalHeight = 1080;
+    backend.framebufferWidth = 1920;
+    backend.framebufferHeight = 1080;
+    backend.currentMode = new VideoDisplaySettings.VideoMode(1920, 1080, 60);
+    return backend;
+  }
 
   private static final class FakeDisplayBackend implements VideoDisplaySettings.DisplayBackend {
     private List<VideoDisplaySettings.VideoMode> advertised = new ArrayList<>();
@@ -118,6 +157,7 @@ class VideoDisplaySettingsTest {
     private boolean fullscreen;
     private boolean supportsChange = true;
     private Failure setFullscreenFailure;
+    private WindowedOutcome windowedOutcome = WindowedOutcome.APPLIED;
     private int logicalWidth = 800;
     private int logicalHeight = 600;
     private int framebufferWidth = 800;
@@ -146,11 +186,14 @@ class VideoDisplaySettingsTest {
       return true;
     }
     public boolean setWindowed(int width, int height) {
+      if (windowedOutcome == WindowedOutcome.TRUE_WITHOUT_APPLY) {
+        return true;
+      }
       fullscreen = false;
-      logicalWidth = width;
-      logicalHeight = height;
-      framebufferWidth = width;
-      framebufferHeight = height;
+      logicalWidth = windowedOutcome == WindowedOutcome.TRUE_WITH_WRONG_SIZE ? 640 : width;
+      logicalHeight = windowedOutcome == WindowedOutcome.TRUE_WITH_WRONG_SIZE ? 480 : height;
+      framebufferWidth = logicalWidth;
+      framebufferHeight = logicalHeight;
       return true;
     }
     public void setResizable(boolean resizable) {}

@@ -151,9 +151,13 @@ public final class VideoDisplaySettings {
         rememberedWindowWidth, rememberedWindowHeight);
     try {
       if (backend.setWindowed(size.width(), size.height())) {
-        backend.setResizable(true);
-        rememberWindowSize(size.width(), size.height());
-        return new ApplyResult(true, "Ventana restaurada.", observedState());
+        VideoState observed = observedState();
+        if (!observed.fullscreen() && observed.windowWidth() == size.width()
+            && observed.windowHeight() == size.height()) {
+          backend.setResizable(true);
+          rememberWindowSize(size.width(), size.height());
+          return new ApplyResult(true, "Ventana restaurada.", observed);
+        }
       }
     } catch (RuntimeException ignored) {
       // Preserve a usable fullscreen state when the windowed transition fails.
