@@ -78,6 +78,7 @@ public final class VideoDisplaySettings {
   private final DisplayBackend backend;
   private int rememberedWindowWidth;
   private int rememberedWindowHeight;
+  private VideoSettingsStore settingsStore;
 
   public VideoDisplaySettings() {
     this(new GdxDisplayBackend());
@@ -85,6 +86,12 @@ public final class VideoDisplaySettings {
 
   public VideoDisplaySettings(DisplayBackend backend) {
     this.backend = java.util.Objects.requireNonNull(backend);
+  }
+
+  /** Attaches the Overdrive Rally-only store used after successful changes and at startup. */
+  public VideoDisplaySettings withSettingsStore(VideoSettingsStore settingsStore) {
+    this.settingsStore = settingsStore;
+    return this;
   }
 
   /** Queries the monitor currently owning the window on every call. */
@@ -104,6 +111,34 @@ public final class VideoDisplaySettings {
       rememberWindowSize(state.windowWidth(), state.windowHeight());
     }
     return state;
+  }
+
+  /** Restores one saved preference only after querying the current monitor and backend. */
+  public ApplyResult restoreSavedPreference() {
+    try {
+      Optional<VideoSettingsStore.SavedVideoPreference> saved = settingsStore == null
+          ? Optional.empty() : settingsStore.load();
+      if (saved.isEmpty()) {
+        return new ApplyResult(true, "No hay preferencias de vídeo guardadas.", observedSafely());
+      }
+      VideoSettingsStore.SavedVideoPreference preference = saved.get();
+      VideoState before = currentState();
+      DisplayCatalog fresh = catalog();
+      if (preference.monitorName() != null && !preference.monitorName().isBlank()
+          && !preference.monitorName().equals(fresh.monitorName())) {
+        return new ApplyResult(false, "El monitor guardado ya no está disponible; se mantiene un modo usable.", before);
+      }
+      if (preference.fullscreen()) {
+        if (preference.mode() == null || supportedMode(fresh.modes(), preference.mode()).isEmpty()) {
+          return new ApplyResult(false, "El modo guardado ya no está disponible; se mantiene un modo usable.", before);
+        }
+        return applyFullscreen(preference.mode());
+      }
+      return restoreWindowedPreference(before, preference.windowWidth(), preference.windowHeight());
+    } catch (RuntimeException unavailableOrCorrupt) {
+      return new ApplyResult(false,
+          "No se pudo restaurar la preferencia; se mantiene un modo usable.", observedSafely());
+    }
   }
 
   /** Applies only a mode in a fresh catalogue for the current monitor. */
@@ -127,6 +162,7 @@ public final class VideoDisplaySettings {
       if (backend.setFullscreen(supported)) {
         VideoState observed = observedState();
         if (observed.fullscreen() && supported.equals(observed.displayMode())) {
+          persist(observed);
           return new ApplyResult(true, "Modo de pantalla aplicado.", observed);
         }
       }
@@ -142,6 +178,7 @@ public final class VideoDisplaySettings {
   public ApplyResult applyWindowed() {
     VideoState before = currentState();
     if (!before.fullscreen()) {
+      persist(before);
       return new ApplyResult(true, "La aplicación ya está en ventana.", before);
     }
     VideoMode desktop = backend.currentDisplayMode();
@@ -156,6 +193,7 @@ public final class VideoDisplaySettings {
             && observed.windowHeight() == size.height()) {
           backend.setResizable(true);
           rememberWindowSize(size.width(), size.height());
+          persist(observed);
           return new ApplyResult(true, "Ventana restaurada.", observed);
         }
       }
@@ -213,6 +251,40 @@ public final class VideoDisplaySettings {
     return new ApplyResult(false, message, currentState());
   }
 
+  private ApplyResult restoreWindowedPreference(VideoState before, int width, int height) {
+    if (width < MIN_WINDOW_WIDTH || height < MIN_WINDOW_HEIGHT) {
+      return new ApplyResult(false, "La preferencia de ventana es inválida; se mantiene un modo usable.", before);
+    }
+    VideoMode desktop = backend.currentDisplayMode();
+    int desktopWidth = desktop == null ? before.framebufferWidth() : desktop.width();
+    int desktopHeight = desktop == null ? before.framebufferHeight() : desktop.height();
+    WindowSize size = restoredWindowSize(desktopWidth, desktopHeight, width, height);
+    try {
+      if (backend.setWindowed(size.width(), size.height())) {
+        VideoState observed = observedState();
+        if (matchesWindowed(observed, size.width(), size.height())) {
+          backend.setResizable(true);
+          rememberWindowSize(size.width(), size.height());
+          persist(observed);
+          return new ApplyResult(true, "Preferencia de ventana restaurada.", observed);
+        }
+      }
+    } catch (RuntimeException ignored) {
+      // The current backend state is recovered below when possible.
+    }
+    restore(before);
+    return new ApplyResult(false,
+        "La preferencia de ventana fue rechazada; se mantiene un modo usable.", observedSafely());
+  }
+
+  private void persist(VideoState state) {
+    if (settingsStore == null || state == null) return;
+    int savedWidth = rememberedWindowWidth > 0 ? rememberedWindowWidth : state.windowWidth();
+    int savedHeight = rememberedWindowHeight > 0 ? rememberedWindowHeight : state.windowHeight();
+    settingsStore.save(new VideoSettingsStore.SavedVideoPreference(state.fullscreen(),
+        state.fullscreen() ? state.displayMode() : null, state.monitorName(), savedWidth, savedHeight));
+  }
+
   private void restore(VideoState before) {
     try {
       if (before.fullscreen() && before.displayMode() != null
@@ -252,6 +324,14 @@ public final class VideoDisplaySettings {
     return new VideoState(backend.fullscreen(), backend.logicalWidth(), backend.logicalHeight(),
         backend.framebufferWidth(), backend.framebufferHeight(), backend.monitorName(),
         backend.currentDisplayMode());
+  }
+
+  private VideoState observedSafely() {
+    try {
+      return observedState();
+    } catch (RuntimeException unavailable) {
+      return new VideoState(false, 0, 0, 0, 0, "Monitor actual", null);
+    }
   }
 
   private void rememberWindowSize(int width, int height) {

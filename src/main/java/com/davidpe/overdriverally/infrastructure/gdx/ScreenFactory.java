@@ -26,12 +26,12 @@ public class ScreenFactory {
 
   /** Two-arg constructor: owns a fresh single {@link CameraDistanceState} (Cercana default). */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions) {
-    this(input, transitions, new CameraDistanceState(), new VideoDisplaySettings());
+    this(input, transitions, new CameraDistanceState(), null);
   }
 
   /** Test seam / explicit wiring: inject the single shared session camera-distance state. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance) {
-    this(input, transitions, cameraDistance, new VideoDisplaySettings());
+    this(input, transitions, cameraDistance, null);
   }
 
   /** Test seam for the simulated video backend used by Settings tests. */
@@ -40,7 +40,8 @@ public class ScreenFactory {
     this.input = input;
     this.transitions = transitions;
     this.cameraDistance = cameraDistance != null ? cameraDistance : new CameraDistanceState();
-    this.videoSettings = videoSettings != null ? videoSettings : new VideoDisplaySettings();
+    this.videoSettings = videoSettings != null ? videoSettings
+        : new VideoDisplaySettings().withSettingsStore(new LibGdxVideoSettingsStore());
   }
 
   /** Startup and attract rest screen. */
@@ -55,6 +56,11 @@ public class ScreenFactory {
 
   public Screen createVideoSettingsScreen() {
     return new VideoSettingsScreen(input, transitions, videoSettings);
+  }
+
+  /** Restores saved video state after LibGDX has created the desktop backend. */
+  public VideoDisplaySettings.ApplyResult restoreVideoSettings() {
+    return videoSettings.restoreSavedPreference();
   }
 
   /** Empty Hall of Fame. */

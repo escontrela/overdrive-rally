@@ -50,6 +50,7 @@ public final class OverdriveRallyGame extends Game {
 
   @Override
   public void create() {
+    screenFactory.restoreVideoSettings();
     showWelcomeScreen();
   }
 

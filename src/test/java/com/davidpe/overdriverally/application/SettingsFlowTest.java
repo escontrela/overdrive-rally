@@ -52,6 +52,9 @@ class SettingsFlowTest {
     assertEquals("Welcome", factory.current().name);
     game.endFrame(0.01f);
     assertEquals("HallOfFame", factory.current().name);
+    game.requestTransition(ScreenTransitionRequest.START_STAGE_ONE);
+    game.endFrame(0f);
+    assertEquals("Stage1", factory.current().name, "return flow can enter Stage 1 only after Settings closes");
     assertTrue(factory.created.size() >= 4);
     game.dispose();
   }
