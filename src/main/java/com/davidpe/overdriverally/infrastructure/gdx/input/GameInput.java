@@ -154,11 +154,12 @@ public final class GameInput {
   }
 
   /**
-   * OVE-16/OVE-23: explicit suspension (focus loss / pause). Releases driving actions and requires
-   * a neutral sample before held controls rearm, exactly like {@link #reset()}.
+   * OVE-16/OVE-23: explicit suspension (focus loss / pause). Releases driving actions and requires a
+   * neutral sample of all held driving keys before they rearm. Unlike {@link #reset()}, it does not
+   * block edge keys, so navigation keys (Esc/Y/zoom) keep priority during suspension.
    */
   public void suspend() {
-    reset();
+    neutralizeDriving();
   }
 
   /** True while driving input is neutralized and awaiting a neutral sample. */

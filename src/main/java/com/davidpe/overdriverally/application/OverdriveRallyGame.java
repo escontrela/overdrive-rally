@@ -28,6 +28,7 @@ public final class OverdriveRallyGame extends Game {
   private final GameInput input;
   private final ScreenFactory screenFactory;
   private final AttractCycle attractCycle = new AttractCycle();
+  private final SessionSuspension suspension;
   private ScreenTransitionRequest pendingTransition;
   /** Current rest page, or {@code null} while Stage 1 is shown; the timer only advances in rest. */
   private AttractCycle.Page restPage;
@@ -46,11 +47,41 @@ public final class OverdriveRallyGame extends Game {
     this.input = input;
     this.screenFactory =
         screenFactory != null ? screenFactory : new ScreenFactory(input, this::requestTransition);
+    this.suspension = new SessionSuspension(input::suspend);
   }
 
   @Override
   public void create() {
     showWelcomeScreen();
+  }
+
+  /** Lifecycle pause (LWJGL3): suspends driving. Focus loss and pause are separate reasons. */
+  @Override
+  public void pause() {
+    super.pause();
+    suspension.pause();
+  }
+
+  /** Lifecycle resume (LWJGL3): resumes only when not also focus-lost. */
+  @Override
+  public void resume() {
+    super.resume();
+    suspension.resume();
+  }
+
+  /** Window focus lost (LWJGL3): suspends driving while navigation keys keep priority. */
+  public void focusLost() {
+    suspension.focusLost();
+  }
+
+  /** Window focus gained (LWJGL3): resumes only when not also paused. */
+  public void focusGained() {
+    suspension.focusGained();
+  }
+
+  /** True while the driving session is suspended (focus lost or paused). */
+  public boolean isSuspended() {
+    return suspension.isSuspended();
   }
 
   @Override
