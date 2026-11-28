@@ -8,9 +8,11 @@ import java.util.Set;
 /**
  * Shared per-frame keyboard edge detector for every screen.
  *
- * <p>OVE-6 tracks exactly two keys, {@link Input.Keys#Y} (start) and {@link Input.Keys#ESCAPE}
- * (exit). {@link #poll()} runs once per frame from the composition root; screens only read the
- * snapshot and never touch a physical device.
+ * <p>OVE-6 tracks {@link Input.Keys#Y} (start) and {@link Input.Keys#ESCAPE} (exit); OVE-12 adds
+ * {@link Input.Keys#PAGE_UP} (camera zoom out, aleja) and {@link Input.Keys#PAGE_DOWN} (camera
+ * zoom in, acerca). {@link #poll()} runs once per frame from the composition root; screens only
+ * read the snapshot and never touch a physical device. Only Stage 1 consumes the camera keys;
+ * Welcome and Hall of Fame never change camera selection.
  *
  * <p>A key produces <b>exactly one action per press</b>: it must be released before it can fire
  * again, and LibGDX key repeat is not a new press. {@link #reset()} on screen replacement clears
@@ -30,11 +32,16 @@ public final class GameInput {
     boolean justPressed(int key);
   }
 
-  /** Keys OVE-6 screens react to. */
+  /** Keys screens react to. */
   public static final int KEY_START = Input.Keys.Y;
   public static final int KEY_EXIT = Input.Keys.ESCAPE;
 
-  private static final int[] TRACKED_KEYS = {KEY_START, KEY_EXIT};
+  /** OVE-12: Page Up aleja un nivel de cámara; sólo Stage 1 consume la acción. */
+  public static final int KEY_CAMERA_ZOOM_OUT = Input.Keys.PAGE_UP;
+  /** OVE-12: Page Down acerca un nivel de cámara; sólo Stage 1 consume la acción. */
+  public static final int KEY_CAMERA_ZOOM_IN = Input.Keys.PAGE_DOWN;
+
+  private static final int[] TRACKED_KEYS = {KEY_START, KEY_EXIT, KEY_CAMERA_ZOOM_OUT, KEY_CAMERA_ZOOM_IN};
 
   private final KeyState keys;
   private final Set<Integer> down = new HashSet<>();
