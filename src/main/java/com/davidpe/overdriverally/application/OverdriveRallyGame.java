@@ -1,22 +1,158 @@
 package com.davidpe.overdriverally.application;
 
 import com.badlogic.gdx.Game;
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
+import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionRequest;
 
-/** LibGDX composition root; owns the active screen lifecycle. */
+/**
+ * LibGDX composition root; owns the active screen lifecycle.
+ *
+ * <p>Input is polled once per frame before rendering. Screens never replace themselves; they
+ * request a {@link ScreenTransitionRequest}, which is applied <b>at the end of the frame</b> so a
+ * screen is never disposed mid-render. Replacing a screen disposes the outgoing one exactly once
+ * and resets shared input so no key held across the transition leaks into the new screen. On
+ * shutdown the active screen is disposed exactly once. No race results or records are created.
+ *
+ * <p>OVE-7 arcade rest: an {@link AttractCycle} alternates Welcome ↔ Hall of Fame every
+ * {@value AttractCycle#INTERVAL_SECONDS} seconds without interaction. Each entry to a rest screen
+ * starts a complete interval; Stage 1 never counts nor rotates and stays visible until Esc, which
+ * returns to Hall of Fame with a fresh interval. Per frame, a player transition (e.g. Y starting
+ * Stage 1) is applied first and, if applied, the timeout is not applied that frame; a single
+ * attraction change happens at most once per frame. No pause, no visible timer.
+ */
 public final class OverdriveRallyGame extends Game {
-  private final ScreenFactory screenFactory = new ScreenFactory();
+
+  private final GameInput input;
+  private final ScreenFactory screenFactory;
+  private final AttractCycle attractCycle = new AttractCycle();
+  private ScreenTransitionRequest pendingTransition;
+  /** Current rest page, or {@code null} while Stage 1 is shown; the timer only advances in rest. */
+  private AttractCycle.Page restPage;
+
+  public OverdriveRallyGame() {
+    this(new GameInput());
+  }
+
+  /** Test seam with a supplied input source; no native library is touched by this class. */
+  public OverdriveRallyGame(GameInput input) {
+    this(input, null);
+  }
+
+  /** Test seam with a supplied input source and screen factory. */
+  public OverdriveRallyGame(GameInput input, ScreenFactory screenFactory) {
+    this.input = input;
+    this.screenFactory =
+        screenFactory != null ? screenFactory : new ScreenFactory(input, this::requestTransition);
+  }
 
   @Override
   public void create() {
-    setScreen(screenFactory.createInitialScreen());
+    showWelcomeScreen();
+  }
+
+  @Override
+  public void render() {
+    input.poll();
+    super.render();
+    endFrame(Gdx.graphics != null ? Gdx.graphics.getDeltaTime() : 0f);
+  }
+
+  /**
+   * End of frame, in priority order: first apply a pending player transition, then advance the
+   * attraction loop. A player transition applied this frame suppresses the timeout for this frame.
+   */
+  void endFrame(float deltaSeconds) {
+    if (applyPendingTransition()) {
+      return;
+    }
+    applyAttractionTransition(deltaSeconds);
   }
 
   @Override
   public void dispose() {
     Screen activeScreen = getScreen();
     super.dispose();
-    if (activeScreen != null) activeScreen.dispose();
+    if (activeScreen != null) {
+      activeScreen.dispose();
+    }
+  }
+
+  /** Records at most one transition per frame; first request wins. */
+  void requestTransition(ScreenTransitionRequest request) {
+    if (pendingTransition == null) {
+      pendingTransition = request;
+    }
+  }
+
+  /**
+   * Applies the single pending transition, if any.
+   *
+   * @return {@code true} when a screen was replaced, so attraction must not also rotate this frame
+   */
+  private boolean applyPendingTransition() {
+    ScreenTransitionRequest request = pendingTransition;
+    pendingTransition = null;
+    if (request == null) {
+      return false;
+    }
+    switch (request) {
+      // Welcome / Hall of Fame start key -> Stage 1; timer stops counting.
+      case START_STAGE_ONE -> showStage1Screen();
+      // Leaving Stage 1 -> Hall of Fame with a fresh full interval; nothing recorded.
+      case EXIT_STAGE_ONE -> showHallOfFameScreen();
+    }
+    return true;
+  }
+
+  /**
+   * Advances the attraction loop once; only active while a rest page is visible. A rotation
+   * materialises the other rest screen, which re-enters the cycle with a complete new interval.
+   */
+  private void applyAttractionTransition(float deltaSeconds) {
+    if (restPage == null) {
+      return; // Stage 1: no counting and no transitions.
+    }
+    attractCycle.tick(deltaSeconds).ifPresent(this::showRestPage);
+  }
+
+  private void showRestPage(AttractCycle.Page page) {
+    if (page == AttractCycle.Page.WELCOME) {
+      showWelcomeScreen();
+    } else {
+      showHallOfFameScreen();
+    }
+  }
+
+  /** Shows Welcome and starts a complete rest interval. */
+  private void showWelcomeScreen() {
+    restPage = AttractCycle.Page.WELCOME;
+    attractCycle.enter(AttractCycle.Page.WELCOME);
+    showScreen(screenFactory.createWelcomeScreen());
+  }
+
+  /** Shows Hall of Fame and starts a complete rest interval. */
+  private void showHallOfFameScreen() {
+    restPage = AttractCycle.Page.HALL_OF_FAME;
+    attractCycle.enter(AttractCycle.Page.HALL_OF_FAME);
+    showScreen(screenFactory.createHallOfFameScreen());
+  }
+
+  /** Shows Stage 1; the rest timer neither counts nor rotates until Esc returns. */
+  private void showStage1Screen() {
+    restPage = null;
+    showScreen(screenFactory.createStage1Screen());
+  }
+
+  /** Sets the new screen, disposes the outgoing one exactly once, resets input. */
+  private void showScreen(Screen nextScreen) {
+    Screen previousScreen = getScreen();
+    setScreen(nextScreen);
+    if (previousScreen != null) {
+      previousScreen.dispose();
+    }
+    input.reset();
   }
 }
