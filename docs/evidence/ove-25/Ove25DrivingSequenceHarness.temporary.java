@@ -5,16 +5,22 @@ import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionHandler;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionRequest;
 import java.lang.reflect.Proxy;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.DoubleConsumer;
 
 /**
  * TEMPORARY OVE-25 driving-sequence harness (outside src; no permanent QA mode, no GL).
- * Drives the REAL OverdriveRallyGame / Stage1Session / GameInput through three Y -> drive -> Esc ->
- * Hall -> Y cycles with a scripted keyboard, and logs objective numeric results for the root matrix.
- * It does NOT substitute the physical focus smoke nor the PO feel evaluation.
+ *
+ * <p>Drives the REAL {@link OverdriveRallyGame} / {@link Stage1Session} / {@link GameInput} through
+ * three Y -> drive -> Esc -> Hall -> Y cycles. The keyboard is a scripted seam, and Y/Esc are routed
+ * through {@link OverdriveRallyGame#render()} (input poll -> screen -> transition/driving ->
+ * endFrame) using FAKE screens that only translate the input edges into the same transitions the real
+ * screens request. <b>Screen rendering and the physical window/keyboard/focus are NOT exercised</b>;
+ * this is a physics/flow seam, not a visual or physical smoke.
  */
 public final class Ove25DrivingSequenceHarness {
 
@@ -28,16 +34,20 @@ public final class Ove25DrivingSequenceHarness {
     @Override public boolean justPressed(int k) { return edge.contains(k); }
   }
 
-  static final class FakeFactory extends ScreenFactory {
-    FakeFactory(GameInput input) { super(input, r -> {}); }
-    @Override public Screen createWelcomeScreen() { return new FakeScreen(); }
-    @Override public Screen createStage1Screen(Stage1Session s) { return new FakeScreen(); }
-    @Override public Screen createHallOfFameScreen() { return new FakeScreen(); }
-  }
-
-  static final class FakeScreen implements Screen {
+  /** Rest screen (Welcome / Hall of Fame): Y edge -> START_STAGE_ONE, like the real screens. */
+  static final class RestScreen implements Screen {
+    final GameInput input;
+    final ScreenTransitionHandler transitions;
+    RestScreen(GameInput input, ScreenTransitionHandler transitions) {
+      this.input = input;
+      this.transitions = transitions;
+    }
+    @Override public void render(float delta) {
+      if (input.justPressed(GameInput.KEY_START)) {
+        transitions.onTransitionRequested(ScreenTransitionRequest.START_STAGE_ONE);
+      }
+    }
     @Override public void show() {}
-    @Override public void render(float d) {}
     @Override public void resize(int w, int h) {}
     @Override public void pause() {}
     @Override public void resume() {}
@@ -45,20 +55,66 @@ public final class Ove25DrivingSequenceHarness {
     @Override public void dispose() {}
   }
 
+  /** Stage 1 fake: Esc edge -> EXIT_STAGE_ONE (no simulation that frame), else the driving step. */
+  static final class Stage1ScreenFake implements Screen {
+    final GameInput input;
+    final ScreenTransitionHandler transitions;
+    final DoubleConsumer driving;
+    Stage1ScreenFake(GameInput input, ScreenTransitionHandler transitions, DoubleConsumer driving) {
+      this.input = input;
+      this.transitions = transitions;
+      this.driving = driving;
+    }
+    @Override public void render(float delta) {
+      if (input.justPressed(GameInput.KEY_EXIT)) {
+        transitions.onTransitionRequested(ScreenTransitionRequest.EXIT_STAGE_ONE);
+      } else {
+        driving.accept(delta);
+      }
+    }
+    @Override public void show() {}
+    @Override public void resize(int w, int h) {}
+    @Override public void pause() {}
+    @Override public void resume() {}
+    @Override public void hide() {}
+    @Override public void dispose() {}
+  }
+
+  static final class FakeFactory extends ScreenFactory {
+    final GameInput input;
+    final ScreenTransitionHandler transitions;
+    final DoubleConsumer driving;
+    FakeFactory(GameInput input, ScreenTransitionHandler transitions, DoubleConsumer driving) {
+      super(input, transitions, driving);
+      this.input = input;
+      this.transitions = transitions;
+      this.driving = driving;
+    }
+    @Override public Screen createWelcomeScreen() { return new RestScreen(input, transitions); }
+    @Override public Screen createStage1Screen(Stage1Session s) {
+      return new Stage1ScreenFake(input, transitions, driving);
+    }
+    @Override public Screen createHallOfFameScreen() { return new RestScreen(input, transitions); }
+  }
+
   static OverdriveRallyGame game;
   static ScriptedKeys keys;
   static GameInput input;
 
   public static void main(String[] args) {
-    Gdx.graphics = (Graphics) Proxy.newProxyInstance(Graphics.class.getClassLoader(),
-        new Class<?>[] {Graphics.class}, (p, m, a) -> def(m.getReturnType()));
+    Gdx.graphics = graphicsProxy();
 
     keys = new ScriptedKeys();
     input = new GameInput(keys);
-    game = new OverdriveRallyGame(input, new FakeFactory(input));
+
+    OverdriveRallyGame[] ref = new OverdriveRallyGame[1];
+    ScreenTransitionHandler transitions = req -> ref[0].requestTransition(req);
+    DoubleConsumer driving = delta -> ref[0].advanceDriving(delta);
+    ref[0] = new OverdriveRallyGame(input, new FakeFactory(input, transitions, driving));
+    game = ref[0];
     game.create();
 
-    System.out.println("OVE25_SEQUENCE_BEGIN");
+    System.out.println("OVE25_SEQUENCE_BEGIN (seam: scripted keyboard + fake screens; no GL)");
     for (int cycle = 1; cycle <= 3; cycle++) {
       System.out.println("CYCLE " + cycle + " START");
       start();
@@ -66,14 +122,16 @@ public final class Ove25DrivingSequenceHarness {
       exit();
       System.out.println("CYCLE " + cycle + " END");
     }
-    determinism();
+    repeatability();
     System.out.println("OVE25_SEQUENCE_END");
   }
 
   static void start() {
-    game.requestTransition(ScreenTransitionRequest.START_STAGE_ONE);
-    game.endFrame(0f); // apply Y -> Stage 1, fresh session, input.reset()
-    input.poll();      // neutral sample re-arms the driving controls
+    keys.press(GameInput.KEY_START);
+    render(); // Y edge -> RestScreen -> START_STAGE_ONE -> endFrame -> fresh session
+    keys.release(GameInput.KEY_START);
+    keys.clearEdges();
+    render(); // neutral sample re-arms the driving controls
     Stage1Session s = game.session();
     System.out.println("START session=" + System.identityHashCode(s)
         + " pos=(" + f(s.astra().x()) + "," + f(s.astra().y()) + ")"
@@ -82,30 +140,26 @@ public final class Ove25DrivingSequenceHarness {
   }
 
   static void drive() {
-    // 1) accelerate with W toward the engine ceiling
     keys.press(GameInput.KEY_ACCELERATE_W);
-    for (int i = 0; i < 480; i++) frame(); // ~4 s at 120 Hz
+    for (int i = 0; i < 480; i++) render();
     float vLong = game.session().astra().longitudinalSpeed();
     System.out.println("ACCEL maxVLong=" + f(vLong) + " (ceiling=650)");
 
-    // 2) coast: release W
     keys.release(GameInput.KEY_ACCELERATE_W);
     float vBeforeCoast = game.session().astra().longitudinalSpeed();
-    for (int i = 0; i < 60; i++) frame();
+    for (int i = 0; i < 60; i++) render();
     float vAfterCoast = game.session().astra().longitudinalSpeed();
     System.out.println("COAST vLong " + f(vBeforeCoast) + " -> " + f(vAfterCoast));
 
-    // 3) brake S to rest
     keys.press(GameInput.KEY_BRAKE_S);
-    for (int i = 0; i < 240; i++) frame();
+    for (int i = 0; i < 240; i++) render();
     float vRest = game.session().astra().longitudinalSpeed();
     keys.release(GameInput.KEY_BRAKE_S);
     System.out.println("BRAKE vLong=" + f(vRest) + " (must be 0, no reverse)");
 
-    // 4) turn: W + right steering
     keys.press(GameInput.KEY_ACCELERATE_W, GameInput.KEY_STEER_RIGHT_D);
     float heading0 = game.session().astra().headingDegrees();
-    for (int i = 0; i < 360; i++) frame();
+    for (int i = 0; i < 360; i++) render();
     float heading1 = game.session().astra().headingDegrees();
     keys.release(GameInput.KEY_ACCELERATE_W, GameInput.KEY_STEER_RIGHT_D);
     System.out.println("TURN heading " + f(heading0) + " -> " + f(heading1)
@@ -114,41 +168,52 @@ public final class Ove25DrivingSequenceHarness {
   }
 
   static void exit() {
-    input.poll();
-    game.requestTransition(ScreenTransitionRequest.EXIT_STAGE_ONE);
-    // No advanceDriving call -> the simulation is skipped on the Esc frame.
-    game.endFrame(0f);
+    keys.press(GameInput.KEY_EXIT);
+    render(); // Esc edge -> Stage1ScreenFake -> EXIT_STAGE_ONE; no driving.accept -> no sim this frame
+    keys.release(GameInput.KEY_EXIT);
+    keys.clearEdges();
+    render();
     System.out.println("EXIT -> Hall of Fame");
   }
 
-  /** One driving frame: poll, then advance the production driving step, then endFrame. */
-  static void frame() {
-    input.poll();
-    game.advanceDriving(1.0 / 120.0);
-    game.endFrame(1f / 120f);
+  /** One frame through the real {@link OverdriveRallyGame#render()}. */
+  static void render() {
+    game.render();
   }
 
-  static void determinism() {
+  static void repeatability() {
     float[] a = runConstantSequence();
     float[] b = runConstantSequence();
     boolean same = true;
     for (int i = 0; i < a.length; i++) {
       if (Math.abs(a[i] - b[i]) > 1e-3f) same = false;
     }
-    System.out.println("DETERMINISM same=" + same
-        + " finalHeading=" + f(a[0]) + " pos=(" + f(a[1]) + "," + f(a[2]) + ")");
+    System.out.println("REPEATABILITY(120Hz) same=" + same
+        + " finalHeading=" + f(a[0]) + " pos=(" + f(a[1]) + "," + f(a[2]) + ")"
+        + " (30/60/120 FPS determinism is covered by Stage1SessionTest)");
   }
 
   static float[] runConstantSequence() {
     start();
     keys.press(GameInput.KEY_ACCELERATE_W, GameInput.KEY_STEER_RIGHT_D);
-    for (int i = 0; i < 240; i++) frame();
+    for (int i = 0; i < 240; i++) render();
     keys.release(GameInput.KEY_ACCELERATE_W, GameInput.KEY_STEER_RIGHT_D);
     float h = game.session().astra().headingDegrees();
     float x = game.session().astra().x();
     float y = game.session().astra().y();
     exit();
     return new float[] {h, x, y};
+  }
+
+  static Graphics graphicsProxy() {
+    return (Graphics) Proxy.newProxyInstance(Graphics.class.getClassLoader(),
+        new Class<?>[] {Graphics.class},
+        (proxy, method, args) -> {
+          if ("getDeltaTime".equals(method.getName())) {
+            return 1f / 120f; // fixed 120 Hz frame delta
+          }
+          return def(method.getReturnType());
+        });
   }
 
   static String f(float v) { return String.format("%.3f", v); }
