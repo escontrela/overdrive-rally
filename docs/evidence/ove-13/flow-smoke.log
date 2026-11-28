@@ -1,0 +1,29 @@
+SCREEN initial=WelcomeScreen
+FRAME 1 screen=WelcomeScreen
+captured flow-01-welcome
+SCREEN createStage1Screen #1
+FRAME 3 screen=Stage1Screen
+captured flow-02-stage1-cercana
+LEVEL expected=CERCANA actual=CERCANA OK
+FRAME 5 screen=Stage1Screen
+captured flow-03-stage1-media
+LEVEL expected=MEDIA actual=MEDIA OK
+FRAME 7 screen=Stage1Screen
+captured flow-04-stage1-lejana
+LEVEL expected=LEJANA actual=LEJANA OK
+FRAME 9 screen=Stage1Screen (PageUp at extreme, stays Lejana)
+LEVEL expected=LEJANA actual=LEJANA OK
+IDLE done: 660 frames (>10s) in Stage1; screen=Stage1Screen (must stay Stage1; no rotation)
+FRAME 671 screen=HallOfFameScreen
+captured flow-05-hall-of-fame
+SCREEN createStage1Screen #2
+FRAME 673 screen=Stage1Screen (re-enter, zoom preserved)
+captured flow-06-stage1-reenter-lejana
+LEVEL expected=LEJANA actual=LEJANA OK
+FRAME 675 screen=HallOfFameScreen (cycle 2 exit)
+SCREEN createStage1Screen #3
+FRAME 677 screen=Stage1Screen (cycle 3 entry)
+FRAME 679 screen=HallOfFameScreen (cycle 3 exit)
+SCREEN totalStage1Created=3
+SCREEN final=HallOfFameScreen
+OVE13_FLOW_SMOKE_DONE clean close (no exceptions)

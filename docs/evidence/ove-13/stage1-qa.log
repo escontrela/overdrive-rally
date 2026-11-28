@@ -1,0 +1,23 @@
+captured stage1-cercana-800x600
+LEVEL cercana actual=CERCANA expected=CERCANA OK
+captured stage1-media-800x600
+LEVEL media actual=MEDIA expected=MEDIA OK
+captured stage1-lejana-800x600
+LEVEL lejana actual=LEJANA expected=LEJANA OK
+captured stage1-lejana-extreme-800x600
+LEVEL lejana-extreme actual=LEJANA expected=LEJANA OK
+captured stage1-cercana-back-800x600
+LEVEL cercana-back actual=CERCANA expected=CERCANA OK
+captured stage1-media-held-no-repeat-800x600
+LEVEL media-held-no-repeat actual=MEDIA expected=MEDIA OK
+captured stage1-lejana-repress-800x600
+LEVEL lejana-repress actual=LEJANA expected=LEJANA OK
+captured stage1-resize-4x3-1024x768
+captured stage1-resize-wide-1280x720
+CAR_ALONE bbox=383,178..416,241 size=34x64 px center=400.0,210.0 (expect ~33x64, center 400,210; 1 world unit = 1 px at Cercana zoom1)
+LETTERBOX wide: left-bar-clear=28800/28800 right-bar-clear=28800/28800 center-content=86386/86400 (expect left/right bars ~clear color, center has content)
+captured qa-full-oval
+captured qa-junction-top-right
+captured qa-junction-bottom-left
+captured qa-kerb-finish-detail
+OVE13_STAGE1_QA_DONE /private/var/folders/8s/lv__glf50b9_kr3ypsny_r2m0000gp/T/opencode/ove-13/docs/evidence/ove-13
