@@ -2,7 +2,9 @@ package com.davidpe.overdriverally.infrastructure.gdx.screen;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
@@ -38,9 +40,7 @@ import java.util.function.DoubleConsumer;
  * physics; a single interpolated {@link Astra.Snapshot} is read and shared by the car and the
  * north-fixed {@link FollowCamera}; the screen clears once, applies the world viewport, renders the
  * terrain, draws the OVE-28 grass disturbance and OVE-27 smoke trail between the terrain and the car,
- * then the zoom-1 HUD. OVE-29 keeps the HUD in discrete top/bottom margins (title/camera top-left,
- * zoom/controls top-right, speed bottom-left, exit prompt bottom-right), never stacked over the
- * playable centre. No geometry/texture is built per frame.
+ * then the zoom-1 compact translucent dashboard. No geometry/texture is built per frame.
  *
  * <p><b>Camera.</b> North-fixed follow camera (OVE-22) reusing the shared {@link CameraDistanceState}
  * levels; Page Up/Page Down edges change the world zoom and preserve it between Stage 1 visits. The
@@ -48,20 +48,18 @@ import java.util.function.DoubleConsumer;
  */
 public final class Stage1Screen extends ScreenBase {
 
-  public static final String TITLE = "Stage 1";
-  public static final String PROMPT = "ESC TO EXIT";
-
-  private static final String CONTROLS_GAS = "W/UP GAS  S/DOWN FRENO";
-  private static final String CONTROLS_STEER = "A/D DIR  SPACE MANO";
-  private static final String ZOOM_HINT = "PGUP / PGDN ZOOM";
-
   private static final Color CLEAR_COLOR = new Color(0.09f, 0.10f, 0.13f, 1f);
-  /** Secondary HUD text: discreet but readable over asphalt, grass and the finish line. */
-  private static final Color HUD_SECONDARY = new Color(0.82f, 0.86f, 0.90f, 1f);
-  private static final Color ENGINE_METER_TRACK = new Color(0.04f, 0.05f, 0.07f, 0.78f);
-  private static final Color ENGINE_METER_NORMAL = new Color(0.35f, 0.86f, 0.58f, 0.95f);
-  private static final Color ENGINE_METER_REDLINE = new Color(0.94f, 0.29f, 0.24f, 0.95f);
-  private static final Color ENGINE_METER_MARKER = new Color(1f, 1f, 1f, 1f);
+  private static final Color HUD_PANEL = new Color(0.025f, 0.035f, 0.05f, 0.48f);
+  private static final Color HUD_TEXT = new Color(1f, 1f, 1f, 0.98f);
+  private static final Color HUD_SUBTEXT = new Color(1f, 1f, 1f, 0.98f);
+  private static final Color HUD_OUTLINE = new Color(0.96f, 0.98f, 1f, 0.72f);
+  private static final Color HUD_TRACK = new Color(0.01f, 0.015f, 0.02f, 0.62f);
+  private static final Color HUD_MARKER = new Color(1f, 1f, 1f, 1f);
+  private static final Color HUD_RPM_LOW = new Color(0.12f, 0.55f, 1f, 0.98f);
+  private static final Color HUD_RPM_NEUTRAL = new Color(0.94f, 0.97f, 1f, 0.98f);
+  private static final Color HUD_RPM_AMBER = new Color(1f, 0.68f, 0.18f, 0.98f);
+  private static final Color HUD_RPM_RED = new Color(1f, 0.19f, 0.12f, 1f);
+  private static final Color HUD_BRAKE = new Color(1f, 0.12f, 0.10f, 1f);
 
   private static final TrackDefinition CIRCUIT = TrackDefinition.FIRST_CIRCUIT;
   private static final Spawn SPAWN = CIRCUIT.spawn();
@@ -91,11 +89,12 @@ public final class Stage1Screen extends ScreenBase {
   private final BrakingFeedback brakingFeedback = new BrakingFeedback();
   private final AstraBrakingAudio brakingAudio;
 
-  /** OVE-29: reused HUD text buffers, so the layout adds no per-frame String allocation. */
-  private final StringBuilder levelText = new StringBuilder(24);
-  private final StringBuilder speedText = new StringBuilder(24);
-  private final StringBuilder engineText = new StringBuilder(32);
-  private int speedTenths = Integer.MIN_VALUE;
+  /** OVE-51: reused compact dashboard buffers; no per-frame String allocation. */
+  private final LapTimerHud lapTimerHud = new LapTimerHud();
+  private final StringBuilder speedText = new StringBuilder(16);
+  private final StringBuilder gearText = new StringBuilder(8);
+  private final StringBuilder rpmText = new StringBuilder(16);
+  private int displayedSpeed = Integer.MIN_VALUE;
   private int displayedGear = Integer.MIN_VALUE;
   private int displayedRpm = Integer.MIN_VALUE;
 
@@ -124,7 +123,8 @@ public final class Stage1Screen extends ScreenBase {
     this.session = session;
     this.driving = driving != null ? driving : delta -> {};
     this.sessionSuspended = sessionSuspended != null ? sessionSuspended : () -> false;
-    refreshLevelText(); // OVE-29: cache the camera name instead of concatenating every frame
+    titleFont.getData().setScale(1.28f);
+    hintFont.getData().setScale(0.82f);
 
     this.worldCamera.setToOrtho(false, WORLD_WIDTH, WORLD_HEIGHT);
     this.worldCamera.zoom = this.cameraDistance.current().zoomFactor();
@@ -295,29 +295,30 @@ public final class Stage1Screen extends ScreenBase {
     snapshot.draw(batch, sprites);
     batch.end();
 
-    // HUD (zoom 1, OVE-29): title/camera top-left, zoom/controls top-right, speed bottom-left,
-    // exit prompt bottom-right. The playable centre stays free of text.
+    // OVE-51: compact translucent dashboard; navigation and keyboard hints stay off the playfield.
     viewport.apply();
     batch.setProjectionMatrix(camera.combined);
+    drawDashboard(engineSnapshot.rpm());
     batch.begin();
-    drawLeft(titleFont, TITLE, Stage1HudLayout.TITLE.x(), Stage1HudLayout.TITLE.baselineY(),
-        Color.WHITE);
-    drawLeft(hintFont, levelText, Stage1HudLayout.CAMERA.x(), Stage1HudLayout.CAMERA.baselineY(),
-        HUD_SECONDARY);
-    drawRight(hintFont, ZOOM_HINT, Stage1HudLayout.ZOOM.x(), Stage1HudLayout.ZOOM.baselineY(),
-        HUD_SECONDARY);
-    drawRight(hintFont, CONTROLS_GAS, Stage1HudLayout.CONTROLS_GAS.x(),
-        Stage1HudLayout.CONTROLS_GAS.baselineY(), HUD_SECONDARY);
-    drawRight(hintFont, CONTROLS_STEER, Stage1HudLayout.CONTROLS_STEER.x(),
-        Stage1HudLayout.CONTROLS_STEER.baselineY(), HUD_SECONDARY);
-    drawLeft(titleFont, speedLabel(snapshot), Stage1HudLayout.SPEED.x(),
-        Stage1HudLayout.SPEED.baselineY(), Color.WHITE);
-    drawLeft(hintFont, engineLabel(engineSnapshot), Stage1HudLayout.ENGINE.x(),
-        Stage1HudLayout.ENGINE.baselineY(), HUD_SECONDARY);
-    drawRight(hintFont, PROMPT, Stage1HudLayout.PROMPT.x(), Stage1HudLayout.PROMPT.baselineY(),
-        HUD_SECONDARY);
+    drawCenteredHud(titleFont, speedLabel(snapshot),
+        Stage1HudLayout.SPEED_X + 25f, Stage1HudLayout.SPEED_VALUE_BASELINE, HUD_TEXT);
+    drawCenteredHud(hintFont, "km/h", Stage1HudLayout.SPEED_X + 25f,
+        Stage1HudLayout.SPEED_UNIT_BASELINE, HUD_SUBTEXT);
+    titleFont.getData().setScale(0.98f);
+    boolean handbrakeHeld = input.drivingActions().handbrake();
+    drawCenteredHud(titleFont, handbrakeHeld ? "B" : gearLabel(engineSnapshot),
+        Stage1HudLayout.GEAR_BOX_X + Stage1HudLayout.GEAR_BOX_WIDTH / 2f,
+        Stage1HudLayout.GEAR_VALUE_BASELINE, handbrakeHeld ? HUD_BRAKE : HUD_TEXT);
+    drawCenteredHud(hintFont, "A",
+        Stage1HudLayout.GEAR_BOX_X + Stage1HudLayout.GEAR_BOX_WIDTH / 2f,
+        Stage1HudLayout.GEAR_MODE_BASELINE, HUD_SUBTEXT);
+    titleFont.getData().setScale(0.92f);
+    drawCenteredHud(titleFont, rpmLabel(engineSnapshot),
+        Stage1HudLayout.RPM_X + Stage1HudLayout.METER_WIDTH / 2f, Stage1HudLayout.RPM_BASELINE, HUD_TEXT);
     batch.end();
-    drawEngineMeter(engineSnapshot.rpm());
+    titleFont.getData().setScale(1.28f);
+    lapTimerHud.draw(session.lapTimer(), Math.max(0f, delta), batch, smokeShapes, hintFont,
+        20f, WORLD_HEIGHT - 20f);
   }
 
   @Override
@@ -389,14 +390,7 @@ public final class Stage1Screen extends ScreenBase {
     cameraDistance.applyInput(zoomOut, zoomIn);
     if (cameraDistance.current() != before) {
       worldCamera.zoom = cameraDistance.current().zoomFactor();
-      refreshLevelText();
     }
-  }
-
-  /** OVE-29: rebuilds the camera indicator only when the level changes (no per-frame allocation). */
-  private void refreshLevelText() {
-    levelText.setLength(0);
-    levelText.append("CAMERA ").append(cameraDistance.current().displayName());
   }
 
   private void resetBrakingFeedback() {
@@ -405,18 +399,13 @@ public final class Stage1Screen extends ScreenBase {
     brakingAudio.stop();
   }
 
-  /**
-   * OVE-29: speed in world units/second (no km/h conversion without an approved factor). The text
-   * buffer is reused and only rewritten when the displayed tenth changes, so the HUD does not
-   * allocate a String every frame.
-   */
+  /** Speed value only; the smaller unit is drawn beneath it. */
   private CharSequence speedLabel(Astra.Snapshot snapshot) {
-    int tenths = Math.round(snapshot.speed() * 10f);
-    if (tenths != speedTenths) {
-      speedTenths = tenths;
+    int kmh = Stage1HudReadout.speedKmh(snapshot.speed());
+    if (kmh != displayedSpeed) {
+      displayedSpeed = kmh;
       speedText.setLength(0);
-      speedText.append("SPEED ").append(tenths / 10).append('.').append(tenths % 10)
-          .append(" U/S");
+      speedText.append(kmh);
     }
     return speedText;
   }
@@ -425,39 +414,123 @@ public final class Stage1Screen extends ScreenBase {
    * Gear and RPM are taken from the same interpolated snapshot sent to audio. The reusable text
    * buffer changes only when the integer values shown to the player change.
    */
-  private CharSequence engineLabel(EngineTransmission.Snapshot snapshot) {
+  private CharSequence gearLabel(EngineTransmission.Snapshot snapshot) {
     int gear = snapshot.shifting() ? snapshot.shiftToGear() : snapshot.gear();
-    int rpm = Math.round(snapshot.rpm());
-    if (gear != displayedGear || rpm != displayedRpm) {
+    if (gear != displayedGear) {
       displayedGear = gear;
-      displayedRpm = rpm;
-      engineText.setLength(0);
-      engineText.append("GEAR ").append(gear).append("   RPM ").append(rpm);
+      gearText.setLength(0);
+      gearText.append(gear);
     }
-    return engineText;
+    return gearText;
   }
 
-  /** Compact, zoom-independent RPM meter in the lower HUD margin; the number remains primary. */
-  private void drawEngineMeter(float rpm) {
-    float x = Stage1HudLayout.ENGINE_METER_X;
-    float y = Stage1HudLayout.ENGINE_METER_Y;
-    float width = Stage1HudLayout.ENGINE_METER_WIDTH;
-    float height = Stage1HudLayout.ENGINE_METER_HEIGHT;
-    float redlineX = x + width * EngineHudMeter.redlineStart();
-    float markerX = x + width * EngineHudMeter.progress(rpm);
+  private CharSequence rpmLabel(EngineTransmission.Snapshot snapshot) {
+    int rpm = Math.round(snapshot.rpm());
+    if (rpm != displayedRpm) {
+      displayedRpm = rpm;
+      rpmText.setLength(0);
+      if (rpm >= 1_000 && rpm < 10_000) {
+        rpmText.append(rpm / 1_000).append('.');
+        int remainder = rpm % 1_000;
+        if (remainder < 100) rpmText.append('0');
+        if (remainder < 10) rpmText.append('0');
+        rpmText.append(remainder);
+      } else {
+        rpmText.append(rpm);
+      }
+      rpmText.append(" RPM");
+    }
+    return rpmText;
+  }
 
+  /** Translucent dashboard panel and linear RPM bar, reusing the existing screen renderer. */
+  private void drawDashboard(float rpm) {
+    Gdx.gl.glEnable(GL20.GL_BLEND);
+    Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
     smokeShapes.setProjectionMatrix(camera.combined);
     smokeShapes.begin(ShapeRenderer.ShapeType.Filled);
-    smokeShapes.setColor(ENGINE_METER_TRACK);
-    smokeShapes.rect(x, y, width, height);
-    smokeShapes.setColor(ENGINE_METER_NORMAL);
-    smokeShapes.rect(x, y, Math.max(0f, Math.min(markerX, redlineX) - x), height);
-    if (markerX > redlineX) {
-      smokeShapes.setColor(ENGINE_METER_REDLINE);
-      smokeShapes.rect(redlineX, y, markerX - redlineX, height);
-    }
-    smokeShapes.setColor(ENGINE_METER_MARKER);
-    smokeShapes.rect(markerX - 1f, y - 2f, 2f, height + 4f);
+    smokeShapes.setColor(HUD_PANEL);
+    roundedPanel(true);
+    drawEngineMeter(rpm);
     smokeShapes.end();
+    smokeShapes.begin(ShapeRenderer.ShapeType.Line);
+    smokeShapes.setColor(HUD_OUTLINE);
+    roundedPanel(false);
+    smokeShapes.rect(Stage1HudLayout.GEAR_BOX_X, Stage1HudLayout.GEAR_BOX_Y,
+        Stage1HudLayout.GEAR_BOX_WIDTH, Stage1HudLayout.GEAR_BOX_HEIGHT);
+    smokeShapes.line(Stage1HudLayout.DIVIDER_X, Stage1HudLayout.DIVIDER_BOTTOM,
+        Stage1HudLayout.DIVIDER_X, Stage1HudLayout.DIVIDER_TOP);
+    smokeShapes.end();
+    Gdx.gl.glDisable(GL20.GL_BLEND);
+  }
+
+  /** Same perimeter for the translucent fill and thin outline, with no overlapping alpha fills. */
+  private void roundedPanel(boolean filled) {
+    float x = Stage1HudLayout.LEFT;
+    float y = Stage1HudLayout.BOTTOM;
+    float w = Stage1HudLayout.WIDTH;
+    float h = Stage1HudLayout.HEIGHT;
+    float r = 7f;
+    if (filled) {
+      smokeShapes.rect(x + r, y, w - 2f * r, h);
+      smokeShapes.rect(x, y + r, r, h - 2f * r);
+      smokeShapes.rect(x + w - r, y + r, r, h - 2f * r);
+    } else {
+      smokeShapes.line(x + r, y, x + w - r, y);
+      smokeShapes.line(x + r, y + h, x + w - r, y + h);
+      smokeShapes.line(x, y + r, x, y + h - r);
+      smokeShapes.line(x + w, y + r, x + w, y + h - r);
+    }
+    roundedCorner(x + r, y + r, r, 180f, filled);
+    roundedCorner(x + w - r, y + r, r, 270f, filled);
+    roundedCorner(x + w - r, y + h - r, r, 0f, filled);
+    roundedCorner(x + r, y + h - r, r, 90f, filled);
+  }
+
+  private void roundedCorner(float cx, float cy, float radius, float start, boolean filled) {
+    if (filled) {
+      smokeShapes.arc(cx, cy, radius, start, 90f, 10);
+      return;
+    }
+    for (int i = 0; i < 10; i++) {
+      float a = start + i * 9f;
+      float b = a + 9f;
+      smokeShapes.line(cx + radius * com.badlogic.gdx.math.MathUtils.cosDeg(a),
+          cy + radius * com.badlogic.gdx.math.MathUtils.sinDeg(a),
+          cx + radius * com.badlogic.gdx.math.MathUtils.cosDeg(b),
+          cy + radius * com.badlogic.gdx.math.MathUtils.sinDeg(b));
+    }
+  }
+
+  private void drawEngineMeter(float rpm) {
+    float x = Stage1HudLayout.METER_X;
+    float y = Stage1HudLayout.METER_Y;
+    float width = Stage1HudLayout.METER_WIDTH;
+    float height = Stage1HudLayout.METER_HEIGHT;
+    float markerX = x + width * EngineHudMeter.progress(rpm);
+    smokeShapes.setColor(HUD_TRACK);
+    smokeShapes.rect(x, y, width, height);
+    // Vertex colors follow bottom-left, bottom-right, top-right, top-left.
+    // Keep the full scale visible with a horizontal blue/neutral/orange/red gradient.
+    float knee = EngineHudMeter.redlineStart();
+    float neutral = 0.45f;
+    smokeShapes.rect(x, y, width * neutral, height,
+        HUD_RPM_LOW, HUD_RPM_NEUTRAL, HUD_RPM_NEUTRAL, HUD_RPM_LOW);
+    smokeShapes.rect(x + width * neutral, y, width * (knee - neutral), height,
+        HUD_RPM_NEUTRAL, HUD_RPM_AMBER, HUD_RPM_AMBER, HUD_RPM_NEUTRAL);
+    smokeShapes.rect(x + width * knee, y, width * (1f - knee), height,
+        HUD_RPM_AMBER, HUD_RPM_RED, HUD_RPM_RED, HUD_RPM_AMBER);
+    smokeShapes.setColor(rpm >= EngineTransmission.REDLINE_RPM ? HUD_RPM_RED : HUD_MARKER);
+    smokeShapes.rect(markerX - 0.5f, y - 1f, 1f, height + 2f);
+  }
+
+  private void drawCenteredHud(BitmapFont font, CharSequence text,
+      float centerX, float centerY, Color color) {
+    font.setColor(color);
+    layout.setText(font, text);
+    float x = centerX - layout.width / 2f;
+    float y = centerY + layout.height / 2f;
+    font.draw(batch, layout, x, y);
+    font.draw(batch, layout, x + 0.30f, y); // subtle weight without increasing the type size
   }
 }
