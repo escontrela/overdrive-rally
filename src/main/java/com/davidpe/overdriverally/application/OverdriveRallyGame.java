@@ -29,7 +29,7 @@ public final class OverdriveRallyGame extends Game {
   private final GameInput input;
   private final ScreenFactory screenFactory;
   private final AttractCycle attractCycle = new AttractCycle();
-  private final Stage1Session session;
+  private Stage1Session session;
   private final SessionSuspension suspension;
   private ScreenTransitionRequest pendingTransition;
   /** Current rest page, or {@code null} while Stage 1 is shown; the timer only advances in rest. */
@@ -47,12 +47,13 @@ public final class OverdriveRallyGame extends Game {
   /** Test seam with a supplied input source and screen factory. */
   public OverdriveRallyGame(GameInput input, ScreenFactory screenFactory) {
     this.input = input;
-    this.screenFactory =
-        screenFactory != null ? screenFactory : new ScreenFactory(input, this::requestTransition);
-    this.session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    this.screenFactory = screenFactory != null ? screenFactory
+        : new ScreenFactory(input, this::requestTransition, this::advanceDriving);
     this.suspension = new SessionSuspension(() -> {
       input.suspend();
-      session.pause();
+      if (session != null) {
+        session.pause();
+      }
     });
   }
 
@@ -112,7 +113,7 @@ public final class OverdriveRallyGame extends Game {
    * step.
    */
   public void advanceDriving(double deltaSeconds) {
-    if (isSuspended()) {
+    if (session == null || isSuspended()) {
       return;
     }
     if (discardNextDelta()) {
@@ -209,10 +210,11 @@ public final class OverdriveRallyGame extends Game {
     showScreen(screenFactory.createHallOfFameScreen());
   }
 
-  /** Shows Stage 1; the rest timer neither counts nor rotates until Esc returns. */
+  /** Shows Stage 1 with a fresh session; the rest timer neither counts nor rotates until Esc. */
   private void showStage1Screen() {
     restPage = null;
-    showScreen(screenFactory.createStage1Screen());
+    session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    showScreen(screenFactory.createStage1Screen(session));
   }
 
   /** Sets the new screen, disposes the outgoing one exactly once, resets input. */

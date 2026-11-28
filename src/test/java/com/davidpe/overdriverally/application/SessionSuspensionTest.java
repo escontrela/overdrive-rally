@@ -4,19 +4,73 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.Input;
+import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.track.OvalTrack;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
+import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionRequest;
+import java.lang.reflect.Proxy;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** OVE-23: suspension coordination (focus + pause reasons), neutral rearm and delta discard. */
 class SessionSuspensionTest {
 
   private static final DrivingActions THROTTLE = new DrivingActions(1f, 0f, 0f, false);
+
+  private Graphics previousGraphics;
+
+  @BeforeEach
+  void installHeadlessGraphics() {
+    previousGraphics = Gdx.graphics;
+    Gdx.graphics = (Graphics) Proxy.newProxyInstance(Graphics.class.getClassLoader(),
+        new Class<?>[] {Graphics.class},
+        (proxy, method, args) -> defaultValue(method.getReturnType()));
+  }
+
+  @AfterEach
+  void restoreGraphics() {
+    Gdx.graphics = previousGraphics;
+  }
+
+  private static Object defaultValue(Class<?> type) {
+    if (!type.isPrimitive()) {
+      return null;
+    }
+    if (type == boolean.class) {
+      return false;
+    }
+    if (type == void.class) {
+      return null;
+    }
+    if (type == char.class) {
+      return '\0';
+    }
+    if (type == byte.class) {
+      return (byte) 0;
+    }
+    if (type == short.class) {
+      return (short) 0;
+    }
+    if (type == int.class) {
+      return 0;
+    }
+    if (type == long.class) {
+      return 0L;
+    }
+    if (type == float.class) {
+      return 0f;
+    }
+    return 0.0;
+  }
 
   /** Simulated keyboard; only held state is needed (driving keys are held-only). */
   private static final class FakeKeys implements GameInput.KeyState {
@@ -175,10 +229,37 @@ class SessionSuspensionTest {
     game.advanceDriving(delta);
   }
 
+  /** Builds a game and starts Stage 1 (Y), so a fresh production session exists. */
+  private static OverdriveRallyGame startedGame(GameInput input) {
+    OverdriveRallyGame game = new OverdriveRallyGame(input, new FakeScreenFactory(input));
+    game.requestTransition(ScreenTransitionRequest.START_STAGE_ONE);
+    game.endFrame(0f);
+    return game;
+  }
+
+  private static final class FakeScreenFactory extends ScreenFactory {
+    FakeScreenFactory(GameInput input) {
+      super(input, request -> {});
+    }
+    @Override public Screen createStage1Screen(Stage1Session session) {
+      return new FakeScreen();
+    }
+  }
+
+  private static final class FakeScreen implements Screen {
+    @Override public void show() {}
+    @Override public void render(float delta) {}
+    @Override public void resize(int width, int height) {}
+    @Override public void pause() {}
+    @Override public void resume() {}
+    @Override public void hide() {}
+    @Override public void dispose() {}
+  }
+
   @Test
   void productionPathNeutralizesAndEmptiesAccumulatorOnFocusLost() {
     GameInput input = new GameInput(new FakeKeys());
-    OverdriveRallyGame game = new OverdriveRallyGame(input);
+    OverdriveRallyGame game = startedGame(input);
 
     game.session().step(THROTTLE, 1.0 / 240.0); // partial step -> leftover accumulator
     assertTrue(game.session().alpha() > 0f);
@@ -193,7 +274,7 @@ class SessionSuspensionTest {
   void productionPathDiscardsFirstDeltaAndSkipsStepsWhileSuspended() {
     FakeKeys keys = new FakeKeys();
     GameInput input = new GameInput(keys);
-    OverdriveRallyGame game = new OverdriveRallyGame(input);
+    OverdriveRallyGame game = startedGame(input);
     keys.hold(GameInput.KEY_ACCELERATE_W);
 
     game.focusLost();

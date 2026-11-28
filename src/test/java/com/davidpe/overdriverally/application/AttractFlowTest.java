@@ -277,7 +277,7 @@ class AttractFlowTest {
     }
 
     @Override public Screen createWelcomeScreen() { return track(new FakeScreen(WELCOME)); }
-    @Override public Screen createStage1Screen() { return track(new FakeScreen(STAGE_1)); }
+    @Override public Screen createStage1Screen(Stage1Session session) { return track(new FakeScreen(STAGE_1)); }
     @Override public Screen createHallOfFameScreen() { return track(new FakeScreen(HALL_OF_FAME)); }
 
     private Screen track(FakeScreen screen) {
