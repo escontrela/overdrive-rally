@@ -19,16 +19,16 @@ import java.util.function.Consumer;
 
 /** Video-only Settings screen; all screen replacement is requested through the composition root. */
 public final class VideoSettingsScreen extends ScreenBase {
-  public static final String TITLE = "VIDEO SETTINGS";
-  public static final String HELP = "UP/DOWN: elegir   ENTER: activar/aplicar   ESC: volver";
+  public static final String TITLE = "SETTINGS";
+  public static final String HELP = "UP / DOWN SELECT     ENTER APPLY     ESC BACK";
   public static final String EMPTY_CATALOG = "No hay modos disponibles para este monitor";
 
   private static final Color CLEAR_COLOR = new Color(0.015f, 0.025f, 0.07f, 1f);
-  private static final float LIST_TOP = 400f;
-  private static final float ROW_HEIGHT = 22f;
+  private static final float LIST_TOP = 360f;
+  private static final float ROW_HEIGHT = 19f;
   private static final float RIGHT_COLUMN_X = 430f;
-  private static final float CAMERA_TOP = 368f;
-  private static final float CONTROLS_TOP = 254f;
+  private static final float CAMERA_TOP = 400f;
+  private static final float CONTROLS_TOP = 285f;
   private static final Color PANEL_FILL = new Color(0.01f, 0.02f, 0.04f, 0.68f);
   private static final Color PANEL_EDGE = new Color(0.91f, 0.97f, 1f, 0.76f);
   private static final Color PANEL_ACCENT = new Color(0.02f, 0.82f, 0.91f, 0.92f);
@@ -68,6 +68,9 @@ public final class VideoSettingsScreen extends ScreenBase {
     this.selectedCameraDistance = selectedCameraDistance != null
         ? selectedCameraDistance : CameraDistance.DEFAULT;
     this.cameraDistanceSaver = cameraDistanceSaver != null ? cameraDistanceSaver : distance -> {};
+    hintFont.getData().setScale(0.86f);
+    hintFont.setUseIntegerPositions(true);
+    hintFont.getRegion().getTexture().setFilter(TextureFilter.Nearest, TextureFilter.Nearest);
   }
 
   @Override
@@ -82,9 +85,8 @@ public final class VideoSettingsScreen extends ScreenBase {
     handleInput();
     beginFrame(CLEAR_COLOR);
     if (background != null) {
-      batch.setColor(0.52f, 0.56f, 0.60f, 1f);
-      batch.draw(background, 0f, 0f, WORLD_WIDTH, WORLD_HEIGHT);
       batch.setColor(Color.WHITE);
+      batch.draw(background, 0f, 0f, WORLD_WIDTH, WORLD_HEIGHT);
     }
     batch.end();
     drawPanels();
@@ -172,12 +174,15 @@ public final class VideoSettingsScreen extends ScreenBase {
   }
 
   private void drawContents() {
-    if (logo != null) batch.draw(logo, 320f, 514f, 160f, 53f);
-    drawCentered(hintFont, TITLE, WORLD_WIDTH / 2f, 501f, Color.CYAN);
+    if (logo != null) batch.draw(logo, 320f, 519f, 160f, 53f);
+    layout.setText(hintFont, TITLE);
+    hintFont.setColor(Color.CYAN);
+    hintFont.draw(batch, TITLE, Math.round((WORLD_WIDTH - layout.width) / 2f), 500f);
+    hintFont.setColor(Color.CYAN);
+    hintFont.draw(batch, "VIDEO", 42f, 435f);
     hintFont.setColor(Color.LIGHT_GRAY);
-    hintFont.draw(batch, "Monitor: " + monitorName, 32f, 476f);
-    hintFont.draw(batch, currentModeText(), 32f, 454f);
-    hintFont.draw(batch, HELP, 32f, 432f);
+    hintFont.draw(batch, "Monitor: " + monitorName, 42f, 414f);
+    hintFont.draw(batch, currentModeText(), 42f, 392f);
 
     int start = menu.pageStart();
     int end = menu.pageEnd();
@@ -185,31 +190,32 @@ public final class VideoSettingsScreen extends ScreenBase {
     int cameraStart = modeCount;
     int controlStart = modeCount + menu.cameraEntryCount();
     if (!catalogLoaded) {
-      drawCentered(hintFont, "Cargando catálogo...", WORLD_WIDTH / 2f, LIST_TOP, Color.LIGHT_GRAY);
+      hintFont.draw(batch, "Cargando catalogo...", 42f, LIST_TOP);
     } else if (modeCount == 0) {
-      drawCentered(hintFont, EMPTY_CATALOG, 215f, LIST_TOP, Color.ORANGE);
+      hintFont.setColor(Color.ORANGE);
+      hintFont.draw(batch, EMPTY_CATALOG, 42f, LIST_TOP);
     } else {
       for (int index = start; index < end; index++) {
         boolean selected = menu.selectedEntry() == index;
         String label = displayLabel(menu.modes().get(index));
-        drawRow(label, 52f, LIST_TOP - (index - start) * ROW_HEIGHT, selected);
+        drawRow(label, 42f, LIST_TOP - (index - start) * ROW_HEIGHT, selected);
       }
       if (menu.pageCount() > 1) {
-        hintFont.draw(batch, "Página " + menu.pageNumber() + "/" + menu.pageCount(), 52f, 190f);
+        hintFont.draw(batch, "Pagina " + menu.pageNumber() + "/" + menu.pageCount(), 42f, 165f);
       }
     }
 
     // Keep the camera preference and display actions in a fixed right column. They stay visible
     // while the resolution list pages on the left, including when the catalog is empty.
     hintFont.setColor(Color.CYAN);
-    hintFont.draw(batch, "DISTANCIA INICIAL", RIGHT_COLUMN_X, 400f);
+    hintFont.draw(batch, "CAMERA - DISTANCIA INICIAL", RIGHT_COLUMN_X, 435f);
     for (int i = 0; i < menu.cameraEntryCount(); i++) {
       int entry = cameraStart + i;
       boolean selected = menu.selectedEntry() == entry;
       drawRow(menu.entryLabel(entry), RIGHT_COLUMN_X, CAMERA_TOP - i * ROW_HEIGHT, selected);
     }
     hintFont.setColor(Color.CYAN);
-    hintFont.draw(batch, "PANTALLA", RIGHT_COLUMN_X, 278f);
+    hintFont.draw(batch, "PANTALLA", RIGHT_COLUMN_X, 310f);
     for (int i = 0; i < menu.controlCount(); i++) {
       int entry = controlStart + i;
       boolean selected = menu.selectedEntry() == entry;
@@ -218,25 +224,23 @@ public final class VideoSettingsScreen extends ScreenBase {
 
     if (!feedback.isBlank()) {
       hintFont.setColor(Color.YELLOW);
-      hintFont.draw(batch, feedback, 32f, 82f);
+      hintFont.draw(batch, feedback, 32f, 78f);
     }
     hintFont.setColor(Color.LIGHT_GRAY);
-    hintFont.draw(batch, "ESC: Volver al menú principal", 32f, 48f);
+    hintFont.draw(batch, HELP, 32f, 46f);
   }
 
   private void drawRow(String text, float x, float baseline, boolean selected) {
-    hintFont.setColor(selected ? Color.YELLOW : Color.WHITE);
+    hintFont.setColor(selected ? Color.CYAN : Color.WHITE);
     hintFont.draw(batch, (selected ? "> " : "  ") + text, x, baseline);
   }
 
   private String currentModeText() {
-    if (currentState == null) return "Modo actual: no disponible";
+    if (currentState == null) return "Modo: no disponible";
     if (currentState.fullscreen() && currentState.displayMode() != null) {
-      return "Modo actual: Fullscreen " + displayLabel(currentState.displayMode());
+      return "Modo: Fullscreen " + displayLabel(currentState.displayMode());
     }
-    return "Modo actual: Windowed " + currentState.windowWidth() + " x "
-        + currentState.windowHeight() + " (lógico; framebuffer "
-        + currentState.framebufferWidth() + " x " + currentState.framebufferHeight() + ")";
+    return "Modo: Windowed " + currentState.windowWidth() + " x " + currentState.windowHeight();
   }
 
   /** The default BitmapFont does not contain the multiplication glyph; keep labels readable. */
@@ -249,19 +253,19 @@ public final class VideoSettingsScreen extends ScreenBase {
     Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
     shapes.setProjectionMatrix(camera.combined);
     shapes.begin(ShapeRenderer.ShapeType.Filled);
-    shapes.setColor(0f, 0.01f, 0.025f, 0.36f);
+    shapes.setColor(0f, 0.01f, 0.025f, 0.17f);
     shapes.rect(0f, 0f, WORLD_WIDTH, WORLD_HEIGHT);
     shapes.setColor(PANEL_FILL);
-    roundedPanel(22f, 60f, 378f, 382f, 10f, true);
-    roundedPanel(410f, 60f, 368f, 382f, 10f, true);
+    roundedPanel(22f, 95f, 378f, 360f, 10f, true);
+    roundedPanel(410f, 95f, 368f, 360f, 10f, true);
     shapes.setColor(PANEL_ACCENT);
-    shapes.rect(38f, 416f, 4f, 13f);
-    shapes.rect(426f, 416f, 4f, 13f);
+    shapes.rect(36f, 424f, 4f, 13f);
+    shapes.rect(422f, 424f, 4f, 13f);
     shapes.end();
     shapes.begin(ShapeRenderer.ShapeType.Line);
     shapes.setColor(PANEL_EDGE);
-    roundedPanel(22f, 60f, 378f, 382f, 10f, false);
-    roundedPanel(410f, 60f, 368f, 382f, 10f, false);
+    roundedPanel(22f, 95f, 378f, 360f, 10f, false);
+    roundedPanel(410f, 95f, 368f, 360f, 10f, false);
     shapes.end();
     Gdx.gl.glDisable(GL20.GL_BLEND);
   }

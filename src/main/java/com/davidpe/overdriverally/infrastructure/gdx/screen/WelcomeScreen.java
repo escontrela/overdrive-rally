@@ -17,7 +17,7 @@ public final class WelcomeScreen extends ScreenBase {
   public static final String TITLE = "Overdrive Rally";
   public static final String PRACTICE = "PRACTICE TRACK";
   public static final String SETTINGS = "SETTINGS";
-  public static final String HELP = "↑ / ↓ SELECT     ENTER CONFIRM";
+  public static final String HELP = "UP / DOWN SELECT     ENTER CONFIRM";
 
   private static final float PANEL_X = 238f;
   private static final float PANEL_Y = 74f;
@@ -44,7 +44,9 @@ public final class WelcomeScreen extends ScreenBase {
     this.transitions = transitions;
     this.background = loadTexture(BACKGROUND_PATH);
     this.logo = loadTexture(LOGO_PATH);
-    hintFont.getData().setScale(0.92f);
+    hintFont.getData().setScale(1f);
+    hintFont.setUseIntegerPositions(true);
+    hintFont.getRegion().getTexture().setFilter(TextureFilter.Nearest, TextureFilter.Nearest);
   }
 
   @Override
@@ -78,11 +80,21 @@ public final class WelcomeScreen extends ScreenBase {
     camera.update();
     batch.setProjectionMatrix(camera.combined);
     batch.begin();
+    drawMenuText(PRACTICE, 0);
+    drawMenuText(SETTINGS, 1);
+    layout.setText(hintFont, HELP);
     hintFont.setColor(Color.WHITE);
-    drawCentered(hintFont, PRACTICE, WORLD_WIDTH / 2f, PANEL_Y + 75f, Color.WHITE);
-    drawCentered(hintFont, SETTINGS, WORLD_WIDTH / 2f, PANEL_Y + 29f, Color.WHITE);
-    drawCentered(hintFont, HELP, WORLD_WIDTH / 2f, 42f, Color.WHITE);
+    hintFont.draw(batch, HELP, Math.round((WORLD_WIDTH - layout.width) / 2f), 42f);
     batch.end();
+  }
+
+  private void drawMenuText(String text, int row) {
+    float y = PANEL_Y + PANEL_HEIGHT - 14f - (row + 1) * ROW_HEIGHT - row * ROW_GAP;
+    layout.setText(hintFont, text);
+    float x = Math.round((WORLD_WIDTH - layout.width) / 2f);
+    float baseline = Math.round(y + (ROW_HEIGHT + layout.height) / 2f);
+    hintFont.setColor(Color.WHITE);
+    hintFont.draw(batch, text, x, baseline);
   }
 
   @Override
