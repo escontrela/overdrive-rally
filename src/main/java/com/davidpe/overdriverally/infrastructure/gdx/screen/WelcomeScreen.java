@@ -2,70 +2,158 @@ package com.davidpe.overdriverally.infrastructure.gdx.screen;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.Texture.TextureFilter;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 
-/**
- * OVE-6 startup screen (OVE-7 attract loop reuses it): the existing 4:3 artwork, a readable title and the start prompt.
- *
- * <p>Pressing {@link GameInput#KEY_START} (Y) once asks the composition root to open Stage 1. The
- * screen owns every LibGDX resource it creates and releases each exactly once in {@link #dispose()}.
- * The OVE-7 attract loop is owned by the composition root; this screen has no timer.
- */
+/** Compact arcade welcome menu. The screen owns its artwork and render resources. */
 public final class WelcomeScreen extends ScreenBase {
 
-  /** Existing 4:3 background artwork shipped with the project. */
   public static final String BACKGROUND_PATH = "assets/images/screens/welcome-background-v1.png";
+  public static final String LOGO_PATH = "assets/images/ui/overdrive-rally-logo-v1.png";
   public static final String TITLE = "Overdrive Rally";
-  public static final String PROMPT = "PRESS Y TO START";
-  public static final String SETTINGS_PROMPT = "F1 SETTINGS";
+  public static final String PRACTICE = "PRACTICE TRACK";
+  public static final String SETTINGS = "SETTINGS";
+  public static final String HELP = "↑ / ↓ SELECT     ENTER CONFIRM";
+
+  private static final float PANEL_X = 238f;
+  private static final float PANEL_Y = 74f;
+  private static final float PANEL_WIDTH = 324f;
+  private static final float PANEL_HEIGHT = 118f;
+  private static final float ROW_X = PANEL_X + 14f;
+  private static final float ROW_WIDTH = PANEL_WIDTH - 28f;
+  private static final float ROW_HEIGHT = 38f;
+  private static final float ROW_GAP = 8f;
+  private static final Color PANEL_FILL = new Color(0.015f, 0.025f, 0.04f, 0.76f);
+  private static final Color PANEL_EDGE = new Color(0.92f, 0.97f, 1f, 0.74f);
+  private static final Color SELECTED = new Color(0.03f, 0.88f, 0.96f, 0.96f);
+  private static final Color IDLE = new Color(1f, 0.55f, 0.08f, 0.92f);
 
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
   private final Texture background;
+  private final Texture logo;
+  private final ShapeRenderer shapes = new ShapeRenderer();
+  private int selectedOption;
 
   public WelcomeScreen(GameInput input, ScreenTransitionHandler transitions) {
     this.input = input;
     this.transitions = transitions;
-    this.background = loadBackground(BACKGROUND_PATH);
+    this.background = loadTexture(BACKGROUND_PATH);
+    this.logo = loadTexture(LOGO_PATH);
+    hintFont.getData().setScale(0.92f);
   }
 
   @Override
   public void render(float delta) {
     if (input.justPressed(GameInput.KEY_SETTINGS)) {
       transitions.onTransitionRequested(ScreenTransitionRequest.OPEN_SETTINGS);
-    } else if (input.justPressed(GameInput.KEY_START)) {
+      return;
+    }
+    if (input.justPressed(GameInput.KEY_START)) {
       transitions.onTransitionRequested(ScreenTransitionRequest.START_STAGE_ONE);
+      return;
+    }
+    if (input.justPressed(GameInput.KEY_UP)) {
+      selectedOption = Math.floorMod(selectedOption - 1, 2);
+    } else if (input.justPressed(GameInput.KEY_DOWN)) {
+      selectedOption = Math.floorMod(selectedOption + 1, 2);
+    } else if (input.justPressed(GameInput.KEY_CONFIRM)) {
+      transitions.onTransitionRequested(selectedOption == 0
+          ? ScreenTransitionRequest.START_STAGE_ONE : ScreenTransitionRequest.OPEN_SETTINGS);
+      return;
     }
 
     beginFrame(Color.BLACK);
     batch.setColor(Color.WHITE);
-    if (background != null) {
-      batch.draw(background, 0f, 0f, WORLD_WIDTH, WORLD_HEIGHT);
-    }
-    drawCentered(titleFont, TITLE, WORLD_WIDTH / 2f, WORLD_HEIGHT * 0.72f, Color.WHITE);
-    drawCentered(hintFont, PROMPT, WORLD_WIDTH / 2f, WORLD_HEIGHT * 0.18f, Color.WHITE);
-    drawCentered(hintFont, SETTINGS_PROMPT, WORLD_WIDTH / 2f, WORLD_HEIGHT * 0.11f, Color.CYAN);
+    if (background != null) batch.draw(background, 0f, 0f, WORLD_WIDTH, WORLD_HEIGHT);
+    if (logo != null) batch.draw(logo, 258f, 405f, 284f, 108f);
     endFrame();
+
+    drawMenuPanel();
+    viewport.apply();
+    camera.update();
+    batch.setProjectionMatrix(camera.combined);
+    batch.begin();
+    hintFont.setColor(Color.WHITE);
+    drawCentered(hintFont, PRACTICE, WORLD_WIDTH / 2f, PANEL_Y + 75f, Color.WHITE);
+    drawCentered(hintFont, SETTINGS, WORLD_WIDTH / 2f, PANEL_Y + 29f, Color.WHITE);
+    drawCentered(hintFont, HELP, WORLD_WIDTH / 2f, 42f, Color.WHITE);
+    batch.end();
   }
 
   @Override
   protected void disposeExtra() {
-    if (background != null) {
-      background.dispose();
+    if (background != null) background.dispose();
+    if (logo != null) logo.dispose();
+    shapes.dispose();
+  }
+
+  private void drawMenuPanel() {
+    Gdx.gl.glEnable(GL20.GL_BLEND);
+    Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+    shapes.setProjectionMatrix(camera.combined);
+    shapes.begin(ShapeRenderer.ShapeType.Filled);
+    shapes.setColor(PANEL_FILL);
+    roundedRect(PANEL_X, PANEL_Y, PANEL_WIDTH, PANEL_HEIGHT, 10f, true);
+    for (int i = 0; i < 2; i++) {
+      float y = PANEL_Y + PANEL_HEIGHT - 14f - (i + 1) * ROW_HEIGHT - i * ROW_GAP;
+      shapes.setColor(i == selectedOption ? SELECTED : IDLE);
+      shapes.rect(ROW_X + 4f, y + 8f, 3f, ROW_HEIGHT - 16f);
+    }
+    shapes.end();
+    shapes.begin(ShapeRenderer.ShapeType.Line);
+    shapes.setColor(PANEL_EDGE);
+    roundedRect(PANEL_X, PANEL_Y, PANEL_WIDTH, PANEL_HEIGHT, 10f, false);
+    for (int i = 0; i < 2; i++) {
+      if (i != selectedOption) continue;
+      float y = PANEL_Y + PANEL_HEIGHT - 14f - (i + 1) * ROW_HEIGHT - i * ROW_GAP;
+      roundedRect(ROW_X, y, ROW_WIDTH, ROW_HEIGHT, 7f, false);
+    }
+    shapes.end();
+    Gdx.gl.glDisable(GL20.GL_BLEND);
+  }
+
+  /** Shared rounded perimeter for the translucent fill and fine HUD-style border. */
+  private void roundedRect(float x, float y, float width, float height, float radius, boolean filled) {
+    if (filled) {
+      shapes.rect(x + radius, y, width - radius * 2f, height);
+      shapes.rect(x, y + radius, radius, height - radius * 2f);
+      shapes.rect(x + width - radius, y + radius, radius, height - radius * 2f);
+    } else {
+      shapes.line(x + radius, y, x + width - radius, y);
+      shapes.line(x + radius, y + height, x + width - radius, y + height);
+      shapes.line(x, y + radius, x, y + height - radius);
+      shapes.line(x + width, y + radius, x + width, y + height - radius);
+    }
+    corner(x + radius, y + radius, radius, 180f, filled);
+    corner(x + width - radius, y + radius, radius, 270f, filled);
+    corner(x + width - radius, y + height - radius, radius, 0f, filled);
+    corner(x + radius, y + height - radius, radius, 90f, filled);
+  }
+
+  private void corner(float cx, float cy, float radius, float start, boolean filled) {
+    if (filled) {
+      shapes.arc(cx, cy, radius, start, 90f, 8);
+    } else {
+      for (int i = 0; i < 10; i++) {
+        float angle = start + i * 9f;
+        shapes.line(cx + radius * MathUtils.cosDeg(angle), cy + radius * MathUtils.sinDeg(angle),
+            cx + radius * MathUtils.cosDeg(angle + 9f), cy + radius * MathUtils.sinDeg(angle + 9f));
+      }
     }
   }
 
-  private static Texture loadBackground(String path) {
+  private static Texture loadTexture(String path) {
     try {
       Texture texture = new Texture(Gdx.files.internal(path));
       texture.setFilter(TextureFilter.Linear, TextureFilter.Linear);
       return texture;
     } catch (RuntimeException failure) {
-      if (Gdx.app != null) {
-        Gdx.app.error("WelcomeScreen", "Could not load " + path, failure);
-      }
+      if (Gdx.app != null) Gdx.app.error("WelcomeScreen", "Could not load " + path, failure);
       return null;
     }
   }

@@ -101,7 +101,7 @@ Stage 1 tiene dos cámaras y dos viewports independientes:
 
 ## Pantallas y ajustes
 
-`WelcomeScreen`, `HallOfFameScreen`, `VideoSettingsScreen` y `Stage1Screen` son vistas LibGDX. `ScreenBase` es para pantallas de menú simples; Stage 1 extiende la misma base, pero añade recursos y un pase de mundo propio.
+`WelcomeScreen`, `HallOfFameScreen`, `VideoSettingsScreen` y `Stage1Screen` son vistas LibGDX. `WelcomeScreen` presenta las opciones compactas Practice Track y Settings, mantiene las entradas heredadas Y/F1 y permite navegar con flechas y Enter. El fondo `welcome-background-v1.png` y el wordmark transparente se cargan una vez por pantalla y se liberan con ella. `VideoSettingsScreen` reutiliza ese fondo y wordmark con paneles translúcidos separados para vídeo y cámara; su navegación sigue centralizada en `VideoSettingsMenuState`. `ScreenBase` es para pantallas de menú simples; Stage 1 extiende la misma base, pero añade recursos y un pase de mundo propio.
 
 `VideoSettingsMenuState` mantiene selección y navegación puros: catálogo de resoluciones, modo ventana/pantalla completa, distancia inicial de cámara, aplicar, refrescar y volver. `VideoSettingsScreen` traduce acciones a operaciones sobre `VideoDisplaySettings`. Este último encapsula consulta/aplicación de modos mediante su backend, y separa persistencia a través de `VideoSettingsStore`. La preferencia de distancia tiene su propio `CameraDistanceSettingsStore`. Los adaptadores LibGDX resuelven I/O y preferencias; el estado de menú no lo hace.
 
