@@ -2,6 +2,9 @@ package com.davidpe.overdriverally.infrastructure.gdx.screen;
 
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings.VideoMode;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
+import com.davidpe.overdriverally.application.menu.MenuAction;
+import com.davidpe.overdriverally.application.menu.MenuModel;
+import com.davidpe.overdriverally.application.menu.MenuOption;
 import java.util.List;
 
 /** Pure keyboard/menu state for the video Settings screen. */
@@ -13,10 +16,11 @@ public final class VideoSettingsMenuState {
   private static final CameraDistance[] CAMERA_LEVELS = CameraDistance.values();
 
   private List<VideoMode> modes = List.of();
-  private int selectedEntry;
+  private final MenuModel navigation = new MenuModel(List.of(), PAGE_SIZE);
   private int selectedModeIndex = -1;
   private boolean targetFullscreen;
   private CameraDistance selectedCameraDistance = CameraDistance.DEFAULT;
+  private Action activatedAction;
 
   public void replaceCatalog(List<VideoMode> modes, boolean fullscreen, VideoMode currentMode) {
     replaceCatalog(modes, fullscreen, currentMode, CameraDistance.DEFAULT);
@@ -24,9 +28,9 @@ public final class VideoSettingsMenuState {
 
   public void replaceCatalog(List<VideoMode> modes, boolean fullscreen, VideoMode currentMode,
       CameraDistance cameraDistance) {
+    String previousId = navigation.selectedId();
     this.modes = List.copyOf(modes == null ? List.of() : modes);
     targetFullscreen = fullscreen;
-    selectedEntry = 0;
     selectedModeIndex = -1;
     selectedCameraDistance = cameraDistance != null ? cameraDistance : CameraDistance.DEFAULT;
     if (currentMode != null) {
@@ -34,16 +38,27 @@ public final class VideoSettingsMenuState {
         VideoMode candidate = this.modes.get(i);
         if (candidate.equals(currentMode)
             || (candidate.width() == currentMode.width() && candidate.height() == currentMode.height())) {
-          selectedEntry = i;
           selectedModeIndex = i;
           break;
         }
       }
     }
+    navigation.setOptions(allEntries());
+    if (previousId != null) {
+      for (int i = 0; i < navigation.options().size(); i++) {
+        if (previousId.equals(navigation.options().get(i).id())) {
+          navigation.setSelectedIndex(i);
+          return;
+        }
+      }
+    }
+    if (selectedModeIndex >= 0) {
+      navigation.setSelectedIndex(selectedModeIndex);
+    }
   }
 
   public List<VideoMode> modes() { return modes; }
-  public int selectedEntry() { return selectedEntry; }
+  public int selectedEntry() { return navigation.selectedIndex(); }
   public int selectedModeIndex() { return selectedModeIndex; }
   public CameraDistance selectedCameraDistance() { return selectedCameraDistance; }
   void restoreSelectedCameraDistance(CameraDistance cameraDistance) {
@@ -54,7 +69,9 @@ public final class VideoSettingsMenuState {
   public int cameraEntryCount() { return CAMERA_LEVELS.length; }
   public int entryCount() { return modes.size() + cameraEntryCount() + controlCount(); }
   public int pageStart() {
-    return modes.isEmpty() ? 0 : Math.min(selectedEntry / PAGE_SIZE * PAGE_SIZE,
+    int modeFocus = selectedEntry() < modes.size() ? selectedEntry()
+        : Math.max(0, modes.size() - 1);
+    return modes.isEmpty() ? 0 : Math.min(modeFocus / PAGE_SIZE * PAGE_SIZE,
         ((modes.size() - 1) / PAGE_SIZE) * PAGE_SIZE);
   }
   public int pageEnd() { return Math.min(modes.size(), pageStart() + PAGE_SIZE); }
@@ -63,12 +80,27 @@ public final class VideoSettingsMenuState {
 
   public void move(int direction) {
     if (entryCount() == 0 || direction == 0) return;
-    selectedEntry = Math.floorMod(selectedEntry + direction, entryCount());
+    navigation.setSelectedIndex(Math.floorMod(selectedEntry() + direction, entryCount()));
+  }
+
+  public com.davidpe.overdriverally.application.menu.MenuResult navigate(MenuAction action) {
+    var result = navigation.apply(action);
+    if (result.kind() == com.davidpe.overdriverally.application.menu.MenuResult.Kind.CONFIRMED) {
+      activatedAction = activate();
+    }
+    return result;
+  }
+
+  Action consumeActivatedAction() {
+    Action action = activatedAction;
+    activatedAction = null;
+    return action == null ? activate() : action;
   }
 
   public void setTargetFullscreen(boolean fullscreen) { targetFullscreen = fullscreen; }
 
   public Action activate() {
+    int selectedEntry = selectedEntry();
     if (selectedEntry < modes.size()) {
       selectedModeIndex = selectedEntry;
       return Action.SELECT_MODE;
@@ -108,5 +140,19 @@ public final class VideoSettingsMenuState {
       case 3 -> "Refresh";
       default -> "Volver";
     };
+  }
+
+  private List<MenuOption> allEntries() {
+    java.util.ArrayList<MenuOption> entries = new java.util.ArrayList<>(entryCount());
+    for (VideoMode mode : modes) entries.add(new MenuOption(
+        "resolution:" + mode.width() + "x" + mode.height(), mode.label()));
+    for (CameraDistance distance : CAMERA_LEVELS) entries.add(new MenuOption(
+        "camera:" + distance.name(), distance.displayName()));
+    entries.add(new MenuOption("windowed", "Windowed"));
+    entries.add(new MenuOption("fullscreen", "Fullscreen"));
+    entries.add(new MenuOption("apply", "Aplicar"));
+    entries.add(new MenuOption("refresh", "Refresh"));
+    entries.add(new MenuOption("back", "Volver"));
+    return entries;
   }
 }

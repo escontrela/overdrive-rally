@@ -82,4 +82,20 @@ class VideoSettingsMenuStateTest {
     assertEquals(VideoSettingsMenuState.Action.SELECT_CAMERA, state.activate());
     assertEquals(CameraDistance.CERCANA, state.selectedCameraDistance());
   }
+
+  @Test
+  void navigationResultConfirmsStableResolutionIdAndBackIsDistinct() {
+    VideoSettingsMenuState state = new VideoSettingsMenuState();
+    List<VideoMode> modes = List.of(new VideoMode(1280, 720, 60), new VideoMode(1920, 1080, 144));
+    state.replaceCatalog(modes, false, modes.get(0));
+
+    var confirmed = state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.CONFIRM);
+    assertEquals(com.davidpe.overdriverally.application.menu.MenuResult.Kind.CONFIRMED, confirmed.kind());
+    assertEquals("resolution:1280x720", confirmed.selectedId());
+    assertEquals(VideoSettingsMenuState.Action.SELECT_MODE, state.consumeActivatedAction());
+
+    var back = state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.BACK);
+    assertEquals(com.davidpe.overdriverally.application.menu.MenuResult.Kind.BACK, back.kind());
+    assertEquals(VideoSettingsMenuState.Action.BACK, state.back());
+  }
 }

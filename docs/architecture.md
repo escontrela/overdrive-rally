@@ -28,7 +28,8 @@ src/main/java/com/davidpe/overdriverally/
 │   ├── OverdriveRallyGame.java
 │   ├── Stage1Session.java
 │   ├── AttractCycle.java
-│   └── SessionSuspension.java
+│   ├── SessionSuspension.java
+│   └── menu/           MenuModel, MenuOption, MenuAction, MenuResult
 ├── domain/
 │   ├── player/       Astra, Heading, DrivingActions, DrivingTuning,
 │   │                 EngineTransmission, SurfaceSampler, layout/sprites
@@ -136,6 +137,12 @@ Reglas de ciclo de vida:
 `GameInput` consulta el estado de teclado en el hilo de render y adapta teclas a `DrivingActions` y acciones de menú. Se toma una muestra por frame en `OverdriveRallyGame` antes de renderizar la pantalla. Las acciones por flanco son adecuadas para zoom, confirmar o transición; las acciones mantenidas alimentan acelerador/freno. Al cambiar de pantalla o recuperar foco, el input se resetea para evitar acciones residuales.
 
 No añadas lecturas directas de teclado a varios componentes para una misma acción. Amplía `GameInput` y pasa snapshots/acciones normalizados a quienes los necesitan. El soporte actual no debe describirse como un sistema de bindings reconfigurables ni de perfiles de mandos.
+
+## Navegación reutilizable de menús
+
+`application.menu.MenuModel` contiene la mecánica genérica de selección independiente de LibGDX: recibe una lista inmutable de `MenuOption` con ID estable y etiqueta, y la capacidad visible. `MenuAction` representa `UP`, `DOWN`, `CONFIRM` y `BACK`; `MenuResult` devuelve el tipo de resultado, la opción enfocada y el intervalo visible `[visibleStart, visibleEnd)`. El modelo valida IDs duplicados, admite listas vacías o de una opción, conserva el foco al reemplazar opciones por ID y mantiene el elemento enfocado dentro de la ventana cuando se desplaza o se hace wrap.
+
+La infraestructura convierte flancos de `GameInput` en acciones del modelo y traduce el ID confirmado a una transición o acción propia de la pantalla. `WelcomeScreen` configura Practice Track y Settings; mantiene los accesos rápidos Y y F1. `VideoSettingsMenuState` adapta el catálogo dinámico de resoluciones, distancia de cámara y acciones de pantalla a opciones estables, pero conserva la semántica de aplicar resolución y persistir cámara. `VideoSettingsScreen` renderiza los paneles y sus listas: el paginado de resoluciones es independiente de la columna de cámara/pantalla, mientras el foco global se mantiene visible. El modelo no crea ni posee recursos gráficos; las pantallas siguen siendo propietarias de fuentes, texturas, batches y formas.
 
 ## Flujo por frame de Stage 1
 

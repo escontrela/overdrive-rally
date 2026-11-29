@@ -14,6 +14,8 @@ import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings.Displa
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings.VideoMode;
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings.VideoState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
+import com.davidpe.overdriverally.application.menu.MenuAction;
+import com.davidpe.overdriverally.application.menu.MenuResult;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -111,16 +113,20 @@ public final class VideoSettingsScreen extends ScreenBase {
 
   private void handleInput() {
     if (input.justPressed(GameInput.KEY_EXIT)) {
+      menu.navigate(MenuAction.BACK);
       transitions.onTransitionRequested(ScreenTransitionRequest.EXIT_SETTINGS);
       return;
     }
-    if (input.justPressed(GameInput.KEY_UP)) menu.move(-1);
-    if (input.justPressed(GameInput.KEY_DOWN)) menu.move(1);
-    if (input.justPressed(GameInput.KEY_CONFIRM)) activateSelection();
+    if (input.justPressed(GameInput.KEY_UP)) menu.navigate(MenuAction.UP);
+    if (input.justPressed(GameInput.KEY_DOWN)) menu.navigate(MenuAction.DOWN);
+    if (input.justPressed(GameInput.KEY_CONFIRM)) {
+      MenuResult result = menu.navigate(MenuAction.CONFIRM);
+      if (result.kind() == MenuResult.Kind.CONFIRMED) activateSelection();
+    }
   }
 
   private void activateSelection() {
-    switch (menu.activate()) {
+    switch (menu.consumeActivatedAction()) {
       case SELECT_MODE -> feedback = "Modo seleccionado. Pulsa ENTER en Aplicar.";
       case SELECT_CAMERA -> {
         CameraDistance requestedDistance = menu.selectedCameraDistance();

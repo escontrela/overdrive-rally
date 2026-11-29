@@ -7,6 +7,9 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.Texture.TextureFilter;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
+import com.davidpe.overdriverally.application.menu.MenuAction;
+import com.davidpe.overdriverally.application.menu.MenuModel;
+import com.davidpe.overdriverally.application.menu.MenuOption;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 
 /** Compact arcade welcome menu. The screen owns its artwork and render resources. */
@@ -37,7 +40,8 @@ public final class WelcomeScreen extends ScreenBase {
   private final Texture background;
   private final Texture logo;
   private final ShapeRenderer shapes = new ShapeRenderer();
-  private int selectedOption;
+  private final MenuModel menu = new MenuModel(java.util.List.of(
+      new MenuOption("practice", PRACTICE), new MenuOption("settings", SETTINGS)), 2);
 
   public WelcomeScreen(GameInput input, ScreenTransitionHandler transitions) {
     this.input = input;
@@ -60,11 +64,12 @@ public final class WelcomeScreen extends ScreenBase {
       return;
     }
     if (input.justPressed(GameInput.KEY_UP)) {
-      selectedOption = Math.floorMod(selectedOption - 1, 2);
+      menu.apply(MenuAction.UP);
     } else if (input.justPressed(GameInput.KEY_DOWN)) {
-      selectedOption = Math.floorMod(selectedOption + 1, 2);
+      menu.apply(MenuAction.DOWN);
     } else if (input.justPressed(GameInput.KEY_CONFIRM)) {
-      transitions.onTransitionRequested(selectedOption == 0
+      String selectedId = menu.apply(MenuAction.CONFIRM).selectedId();
+      transitions.onTransitionRequested("practice".equals(selectedId)
           ? ScreenTransitionRequest.START_STAGE_ONE : ScreenTransitionRequest.OPEN_SETTINGS);
       return;
     }
@@ -80,8 +85,8 @@ public final class WelcomeScreen extends ScreenBase {
     camera.update();
     batch.setProjectionMatrix(camera.combined);
     batch.begin();
-    drawMenuText(PRACTICE, 0);
-    drawMenuText(SETTINGS, 1);
+    drawMenuText(menu.options().get(0).label(), 0);
+    drawMenuText(menu.options().get(1).label(), 1);
     layout.setText(hintFont, HELP);
     hintFont.setColor(Color.WHITE);
     hintFont.draw(batch, HELP, Math.round((WORLD_WIDTH - layout.width) / 2f), 42f);
@@ -113,7 +118,7 @@ public final class WelcomeScreen extends ScreenBase {
     roundedRect(PANEL_X, PANEL_Y, PANEL_WIDTH, PANEL_HEIGHT, 10f, true);
     for (int i = 0; i < 2; i++) {
       float y = PANEL_Y + PANEL_HEIGHT - 14f - (i + 1) * ROW_HEIGHT - i * ROW_GAP;
-      shapes.setColor(i == selectedOption ? SELECTED : IDLE);
+      shapes.setColor(i == menu.selectedIndex() ? SELECTED : IDLE);
       shapes.rect(ROW_X + 4f, y + 8f, 3f, ROW_HEIGHT - 16f);
     }
     shapes.end();
@@ -121,7 +126,7 @@ public final class WelcomeScreen extends ScreenBase {
     shapes.setColor(PANEL_EDGE);
     roundedRect(PANEL_X, PANEL_Y, PANEL_WIDTH, PANEL_HEIGHT, 10f, false);
     for (int i = 0; i < 2; i++) {
-      if (i != selectedOption) continue;
+      if (i != menu.selectedIndex()) continue;
       float y = PANEL_Y + PANEL_HEIGHT - 14f - (i + 1) * ROW_HEIGHT - i * ROW_GAP;
       roundedRect(ROW_X, y, ROW_WIDTH, ROW_HEIGHT, 7f, false);
     }
