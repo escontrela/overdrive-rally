@@ -30,35 +30,40 @@ class TrackDefinitionTest {
     }
 
     @Test
-    void spawnIs240BehindTheFinishLineNoseWest() {
+    void spawnIsBehindTheFinishLineNoseWest() {
         Spawn spawn = CONFIG.spawn();
-        assertEquals(1320f, spawn.position().x(), 0.5f);
-        assertEquals(-1560f, spawn.position().y(), 0.5f);
+        TrackPoint expected = CONFIG.track().pointAt(
+                CONFIG.track().centerlineLength() - TrackDefinition.SPAWN_BEHIND_FINISH);
+        assertEquals(expected.x(), spawn.position().x(), 0.5f);
+        assertEquals(expected.y(), spawn.position().y(), 0.5f);
         assertEquals(270f, spawn.orientationDegrees(), EPS, "nose toward -X (west)");
         assertTrue(CONFIG.track().isAsphalt(spawn.position().x(), spawn.position().y()), "spawn on asphalt");
 
         float progress = CONFIG.track().progressAt(spawn.position().x(), spawn.position().y());
-        float expected = CONFIG.track().centerlineLength() - TrackDefinition.SPAWN_BEHIND_FINISH;
-        assertEquals(expected, progress, 1.5f, "240 world units before the meta");
+        float expectedProgress = CONFIG.track().centerlineLength() - TrackDefinition.SPAWN_BEHIND_FINISH;
+        assertEquals(expectedProgress, progress, 1.5f, "the spawn gap before the meta");
     }
 
     @Test
     void finishLineSpansFullWidthAcrossTheTrackCrossingWest() {
         FinishLine finish = CONFIG.finishLine();
-        assertEquals(1080f, finish.center().x(), 0.5f);
-        assertEquals(-1560f, finish.center().y(), 0.5f);
-        assertEquals(1080f, finish.start().x(), 0.5f);
-        assertEquals(-1640f, finish.start().y(), 0.5f);
-        assertEquals(1080f, finish.end().x(), 0.5f);
-        assertEquals(-1480f, finish.end().y(), 0.5f);
+        // design (680, 560) through the OVE-72 uniform route scale: 6 * 2.6 * delta
+        float metaX = 6f * PracticeTrack.ROUTE_SCALE * (680f - 500f);
+        float metaY = 6f * PracticeTrack.ROUTE_SCALE * (300f - 560f);
+        assertEquals(metaX, finish.center().x(), 0.5f);
+        assertEquals(metaY, finish.center().y(), 0.5f);
+        assertEquals(metaX, finish.start().x(), 0.5f);
+        assertEquals(metaY - 80f, finish.start().y(), 0.5f);
+        assertEquals(metaX, finish.end().x(), 0.5f);
+        assertEquals(metaY + 80f, finish.end().y(), 0.5f);
         assertEquals(-1f, finish.crossingDirection().x(), EPS);
         assertEquals(0f, finish.crossingDirection().y(), EPS);
 
         assertEquals(160f, finish.length(), EPS, "full track width");
         assertEquals(CONFIG.track().width(), finish.length(), EPS);
-        // both endpoints are on the asphalt edge, center on the centerline
-        assertTrue(CONFIG.track().isAsphalt(finish.start().x(), finish.start().y()));
-        assertTrue(CONFIG.track().isAsphalt(finish.end().x(), finish.end().y()));
+        // both endpoints are on the asphalt edge within the documented <= 1 unit tolerance
+        assertTrue(CONFIG.track().isAsphalt(finish.start().x(), finish.start().y() + 1f));
+        assertTrue(CONFIG.track().isAsphalt(finish.end().x(), finish.end().y() - 1f));
         assertTrue(CONFIG.track().isAsphalt(finish.center().x(), finish.center().y()));
     }
 
@@ -80,11 +85,33 @@ class TrackDefinitionTest {
     @Test
     void boundsAreDerivedFromTheSingleGeometry() {
         TrackBounds bounds = CONFIG.track().bounds();
-        assertTrue(bounds.width() > 5000f, "track spans the approved 6000-unit silhouette");
-        assertTrue(bounds.height() > 3000f);
+        assertTrue(bounds.width() > 5000f * PracticeTrack.ROUTE_SCALE, "track spans the scaled silhouette");
+        assertTrue(bounds.height() > 3000f * PracticeTrack.ROUTE_SCALE);
         // asphalt bounds contain the finish line
-        assertTrue(bounds.minX() <= 1080f && 1080f <= bounds.maxX());
-        assertTrue(bounds.minY() <= -1640f && -1480f <= bounds.maxY());
+        FinishLine finish = CONFIG.finishLine();
+        assertTrue(bounds.minX() <= finish.center().x() && finish.center().x() <= bounds.maxX());
+        assertTrue(bounds.minY() <= finish.start().y() && finish.end().y() <= bounds.maxY());
+    }
+
+    @Test
+    void routeScaleIsUniformWhileWidthAndCarScaleStayIntact() {
+        PracticeTrack track = CONFIG.track();
+        assertEquals(160f, track.width(), EPS, "asphalt width unchanged");
+        float k = 6f * PracticeTrack.ROUTE_SCALE;
+        // design frame -> world: meta (680, 560), first gate CP-S01-EXIT (281.79, 549.76)
+        FinishLine finish = CONFIG.finishLine();
+        TrackGate gate = track.checkpoints().get(0);
+        assertEquals(k * (680f - 500f), finish.center().x(), 0.5f);
+        assertEquals(k * (300f - 560f), finish.center().y(), 0.5f);
+        assertEquals(k * (281.79f - 500f), gate.center().x(), 0.5f);
+        assertEquals(k * (300f - 549.76f), gate.center().y(), 0.5f);
+        // isotropic: x and y design deltas give the same world factor
+        assertEquals((finish.center().x() - gate.center().x()) / (680f - 281.79f),
+                (finish.center().y() - gate.center().y()) / (549.76f - 560f), 0.05f, "same X/Y factor");
+        // the spawn keeps the car-scale gap behind the finish on the same straight
+        Spawn spawn = CONFIG.spawn();
+        assertEquals(finish.center().y(), spawn.position().y(), 1f);
+        assertEquals(TrackDefinition.SPAWN_BEHIND_FINISH, spawn.position().x() - finish.center().x(), 1f);
     }
 
     // ---- immutability -------------------------------------------------------------

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.davidpe.overdriverally.domain.track.FinishLine;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackGate;
@@ -260,15 +261,18 @@ class CheckpointLapTrackerTest {
         double before = tracker.timer().currentSeconds();
 
         // A horizontal synthetic step on the bottom straight: it crosses the S09 gate and then
-        // the finish (exactly x=1080 for any y between its endpoints).
-        TrackPoint from = new TrackPoint(2700f, -1560f);
-        TrackPoint to = new TrackPoint(900f, -1560f);
+        // the finish (exactly at the finish center for any y between its endpoints).
         TrackGate last = TRACK.checkpoints().get(8);
+        FinishLine finish = DEFINITION.finishLine();
+        float metaX = finish.center().x();
+        float metaY = finish.center().y();
+        TrackPoint from = new TrackPoint(last.center().x() + 100f, metaY);
+        TrackPoint to = new TrackPoint(metaX - 400f, metaY);
         float gateX = last.start().x()
-                + (-1560f - last.start().y()) / (last.end().y() - last.start().y())
+                + (metaY - last.start().y()) / (last.end().y() - last.start().y())
                 * (last.end().x() - last.start().x());
         float gateFraction = (from.x() - gateX) / (from.x() - to.x());
-        float finishFraction = (from.x() - 1080f) / (from.x() - to.x());
+        float finishFraction = (from.x() - metaX) / (from.x() - to.x());
         assertTrue(gateFraction > 0f && gateFraction < finishFraction, "gate before finish");
 
         tracker.step(from.x(), from.y(), to.x(), to.y(), 1.0);

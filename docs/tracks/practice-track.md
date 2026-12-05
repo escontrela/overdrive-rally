@@ -4,11 +4,13 @@ Este documento define el trazado que sustituye al óvalo activo del Practice Tra
 circuito de pruebas: no se añade selector ni se conserva el óvalo como opción. El óvalo queda
 sustituido a todos los efectos (dibujo, superficie, pianos, spawn, meta y checkpoints).
 
-Estado: contrato de forma aprobado en OVE-64 e implementado en la rama de OVE-63. El código de
-juego consume estos datos: `PracticeTrack` evalúa el eje con subdivisión adaptativa,
-`TrackDefinition.FIRST_CIRCUIT` es la única configuración activa y superficie, contacto de ruedas,
-renderer, checkpoints y récords derivan de la misma definición. El óvalo queda sustituido a todos
-los efectos y su fichero de récords se conserva sin migrar.
+Estado: contrato de forma aprobado en OVE-64, implementado en la rama de OVE-63 y ampliado en
+OVE-72 con un único factor uniforme de escala de recorrido (`ROUTE_SCALE = 2,6`) para alargar la
+vuelta sin cambiar coche, física, anchos ni cámara. El código de juego consume estos datos:
+`PracticeTrack` evalúa el eje con subdivisión adaptativa, `TrackDefinition.FIRST_CIRCUIT` es la
+única configuración activa y superficie, contacto de ruedas, renderer, checkpoints y récords
+derivan de la misma definición. El óvalo queda sustituido a todos los efectos y su fichero de
+récords se conserva sin migrar.
 
 Los planos de evidencia están en `docs/tracks/plans/`:
 
@@ -33,7 +35,7 @@ Convenciones:
 * El césped queda en el interior; el trazado no se cruza consigo mismo.
 
 El sentido de conducción produce un lazo **horario** visto con `+Y` hacia arriba: el interior queda a
-la derecha del sentido de avance. Área firmada del eje: ≈ −7,04 × 10⁶ unidades² de mundo.
+la derecha del sentido de avance. Área firmada del eje: ≈ −4,76 × 10⁷ unidades² de mundo.
 
 ## Sistemas de coordenadas
 
@@ -44,15 +46,17 @@ para los planos; no es una unidad de juego ni una medida real.
 
 ### Mundo del juego
 
-Transformación uniforme:
+Transformación uniforme con el factor de recorrido `ROUTE_SCALE = 2,6` (OVE-72):
 
 ```text
-x = 6 × (u − 500)
-y = 6 × (300 − v)
+x = 6 × 2,6 × (u − 500) = 15,6 × (u − 500)
+y = 6 × 2,6 × (300 − v) = 15,6 × (300 − v)
 ```
 
-El factor es uniforme en ambos ejes. El asfalto conserva 160 unidades de ancho y el piano 12 por
-lado, igual que el óvalo actual; el coche, la física y la cámara no cambian de escala.
+El factor es uniforme en ambos ejes: la silueta, el orden y el sentido de los sectores no cambian;
+solo crece la longitud del recorrido. El asfalto conserva 160 unidades de ancho y el piano 12 por
+lado, igual que el óvalo actual; el coche, la física y la cámara no cambian de escala. Con el mismo
+coche y la misma conducción la vuelta pasa de ≈ 27 s humanos a ≈ 65 s.
 
 ## Construcción del eje
 
@@ -84,8 +88,8 @@ estos ajustes, documentados para revisión:
 
 * Se añadieron puntos colineales en S00, S08 y S10 para mantener las rectas planas.
 * S01 (primera chicane) se retocó: los anchors originales producían un radio mínimo de ~111
-  unidades de mundo, por debajo del objetivo de 120. La chicane se alargó localmente conservando
-  el doble cambio de dirección (norte y contracurva sur).
+  unidades de mundo (medida OVE-64, antes del factor 2,6), por debajo del objetivo de 120. La
+  chicane se alargó localmente conservando el doble cambio de dirección (norte y contracurva sur).
 * S07 (chicane de enlace) se retocó por el mismo motivo y para que la salida quede tangente a la
   recta superior.
 * S04 y S05 se separaron con un enlace corto explícito: se añadieron puntos en la primera curva
@@ -96,24 +100,24 @@ estos ajustes, documentados para revisión:
 
 ## Sectores
 
-Longitud de arco medida **desde la meta** sobre el eje, en unidades de mundo (total ≈ 15 627,9).
+Longitud de arco medida **desde la meta** sobre el eje, en unidades de mundo (total ≈ 40 632,2).
 El muestreo interno del eje se rota para que la muestra más próxima a la meta sea el índice 0 con
 arco 0; la meta es exactamente un punto de la curva (unión de segmentos en (680, 560) de diseño),
 así que no hay offset residual. Los IDs de sector no dependen de ese origen.
 
 | Sector | Descripción | Inicio (mundo) | Arco (mundo) |
 | --- | --- | --- | --- |
-| S00 | Recta principal inferior, meta hacia el oeste | (1080.0, −1560.0) | 0,0 |
-| S01 | Primera chicane: norte y contracurva sur, recupera oeste | (−655.3, −1533.9) | 1736,3 |
-| S02 | Barrido amplio inferior izquierdo, oeste a norte | (−1309.3, −1498.5) | 2465,3 |
-| S03 | Ascenso por el brazo izquierdo con segunda chicane | (−2282.7, −1416.0) | 3541,7 |
-| S04 | Primera curva superior izquierda, gira a derechas al este | (−2634.7, 418.9) | 5432,4 |
-| S05 | Enlace corto y segunda curva a derechas hacia sureste | (−2488.1, 1535.8) | 6761,9 |
-| S06 | Diagonal larga de retorno | (−1786.1, 966.7) | 7778,7 |
-| S07 | Chicane de enlace al final de la diagonal | (−384.5, −563.5) | 9876,8 |
-| S08 | Recta superior de retorno hacia el este | (453.4, −816.8) | 10764,2 |
-| S09 | U de 180° en el extremo derecho, este-sur-oeste | (2639.7, −843.1) | 12951,4 |
-| S10 | Cierre continuo sobre la recta inferior hasta meta | (2638.8, −1548.6) | 14068,9 |
+| S00 | Recta principal inferior, meta hacia el oeste | (2808.0, −4056.0) | 0,0 |
+| S01 | Primera chicane: norte y contracurva sur, recupera oeste | (−1703.7, −3988.1) | 4514,3 |
+| S02 | Barrido amplio inferior izquierdo, oeste a norte | (−3404.1, −3896.3) | 6409,6 |
+| S03 | Ascenso por el brazo izquierdo con segunda chicane | (−5935.2, −3681.6) | 9208,3 |
+| S04 | Primera curva superior izquierda, gira a derechas al este | (−6850.1, 1089.0) | 14124,0 |
+| S05 | Enlace corto y segunda curva a derechas hacia sureste | (−6469.2, 3993.0) | 17580,6 |
+| S06 | Diagonal larga de retorno | (−4643.8, 2513.5) | 20224,4 |
+| S07 | Chicane de enlace al final de la diagonal | (−999.6, −1465.0) | 25679,2 |
+| S08 | Recta superior de retorno hacia el este | (1178.7, −2123.6) | 27986,6 |
+| S09 | U de 180° en el extremo derecho, este-sur-oeste | (6863.2, −2192.1) | 33673,5 |
+| S10 | Cierre continuo sobre la recta inferior hasta meta | (6860.9, −4026.5) | 36578,8 |
 
 La numeración de sectores es propia del producto (S00…S10); no se usan nombres reales de curvas ni
 se sectoriza por cuadrantes X/Y.
@@ -122,35 +126,35 @@ se sectoriza por cuadrantes X/Y.
 
 | Magnitud | Valor |
 | --- | --- |
-| Bounds del eje en mundo | x ∈ [−2819.1, 2995.9]; y ∈ [−1652.1, 1551.4] |
-| Longitud del eje | ≈ 15 627,9 |
+| Bounds del eje en mundo | x ∈ [−7329.7, 7789.3]; y ∈ [−4295.5, 4033.6] |
+| Longitud del eje | ≈ 40 632,2 |
 | Ancho de asfalto | 160 (semiancho 80) |
 | Piano | 12 por lado |
-| Radio mínimo del eje | ≈ 169,5 (objetivo ≥ 120) |
-| Separación mínima entre tramos no vecinos | ≈ 283,6 centro a centro (objetivo > 224) |
+| Radio mínimo del eje | ≈ 440,7 (objetivo ≥ 120, holgado) |
+| Separación mínima entre tramos no vecinos | ≈ 737,4 centro a centro (objetivo > 224) |
 | Intersecciones del eje | 0 |
 
 La separación mínima se comprobó sobre muestras del eje recorrido completo, descartando pares a
-menos de 300 unidades de arco entre sí (tramos vecinos que enlazan). 283,6 > 160 + 24 + 40 = 224,
-así que el césped libre entre pianos es de al menos ≈ 99,6 unidades en el punto más apretado. Para
-el interior del lazo, la banda entre S00 y S08 es de 720 centro a centro, muy por encima del
+menos de 300 unidades de arco entre sí (tramos vecinos que enlazan). 737,4 > 160 + 24 + 40 = 224,
+así que el césped libre entre pianos es de al menos ≈ 513,4 unidades en el punto más apretado. Para
+el interior del lazo, la banda entre S00 y S08 es de 1872 centro a centro, muy por encima del
 mínimo.
 
 ### U derecha
 
-Centro de diseño (940, 500), radio 60 → mundo (2640, −1200) con radio 360. Entrada (940, 440) →
-(2640, −840); vértice extremo (1000, 500) → (3000, −1200); salida (940, 560) → (2640, −1560), con
-tangente al oeste que continúa hacia la meta. Radio interior del asfalto: 360 − 80 = 280, sin
+Centro de diseño (940, 500), radio 60 → mundo (6864, −3120) con radio 936. Entrada (940, 440) →
+(6864, −2184); vértice extremo (1000, 500) → (7800, −3120); salida (940, 560) → (6864, −4056), con
+tangente al oeste que continúa hacia la meta. Radio interior del asfalto: 936 − 80 = 856, sin
 colapso.
 
 ## Meta, spawn y sentido
 
 | Elemento | Diseño | Mundo |
 | --- | --- | --- |
-| Meta (centro) | (680, 560) | (1080.0, −1560.0) |
-| Puerta de meta | — | de (1080.0, −1640.0) a (1080.0, −1480.0), vertical |
+| Meta (centro) | (680, 560) | (2808.0, −4056.0) |
+| Puerta de meta | — | de (2808.0, −4136.0) a (2808.0, −3976.0), vertical |
 | Dirección de cruce | — | (−1.0, 0.0), hacia el oeste |
-| Spawn | (720, 560) | (1320.0, −1560.0), 240 antes de la meta |
+| Spawn | (720, 560) | (3432.0, −4056.0), 624 antes de la meta |
 | Heading del coche | — | 270° (`Heading.WEST`), mirando al oeste |
 
 `Heading` mide en grados horarios desde `+Y` (norte): 0° norte, 90° este, 180° sur, 270° oeste.
@@ -162,15 +166,15 @@ IDs estables, normales de avance en mundo y tolerancia lateral explícita de 110
 
 | ID | Mundo (centro) | Normal de avance |
 | --- | --- | --- |
-| CP-S01-EXIT | (−1309.3, −1498.5) | (−0.8205, −0.5716) |
-| CP-S03-ENTRY | (−2473.0, −242.6) | (−0.1414, 0.9899) |
-| CP-S03-EXIT | (−2634.7, 418.9) | (−0.1939, 0.9810) |
-| CP-S04-EXIT | (−2488.1, 1535.8) | (0.9867, 0.1624) |
-| CP-S05-EXIT | (−1786.1, 966.7) | (0.4417, −0.8971) |
-| CP-S07-ENTRY | (−384.5, −563.5) | (0.8294, −0.5587) |
-| CP-S07-EXIT | (453.4, −816.8) | (0.9892, −0.1464) |
-| CP-S08-EXIT | (2639.7, −843.1) | (0.9984, −0.0561) |
-| CP-S09-EXIT | (2638.8, −1548.6) | (−0.9974, −0.0724) |
+| CP-S01-EXIT | (−3404.1, −3896.3) | (−0.8205, −0.5716) |
+| CP-S03-ENTRY | (−6429.9, −630.7) | (−0.1414, 0.9899) |
+| CP-S03-EXIT | (−6850.1, 1089.0) | (−0.1939, 0.9810) |
+| CP-S04-EXIT | (−6469.2, 3993.0) | (0.9867, 0.1624) |
+| CP-S05-EXIT | (−4643.8, 2513.5) | (0.4417, −0.8971) |
+| CP-S07-ENTRY | (−999.6, −1465.0) | (0.8294, −0.5587) |
+| CP-S07-EXIT | (1178.7, −2123.6) | (0.9892, −0.1464) |
+| CP-S08-EXIT | (6863.2, −2192.1) | (0.9984, −0.0561) |
+| CP-S09-EXIT | (6860.9, −4026.5) | (−0.9974, −0.0724) |
 
 Política de vuelta:
 
@@ -206,9 +210,10 @@ profundidad 14 y a un máximo de muestras; si no alcanza la tolerancia, falla en
 polilínea con error mayor.
 
 El encuadre de los dos planos generales añade 40 unidades de diseño de margen alrededor de los
-bounds del eje: cubre el borde exterior de asfalto+piano (15,33 por lado) y deja espacio para
-etiquetas, flecha norte, meta y spawn. Las láminas de detalle usan ventanas propias ampliadas por
-el mismo motivo.
+bounds del eje: cubre el borde exterior de asfalto+piano (5,9 por lado con el factor 2,6) y deja
+espacio para etiquetas, flecha norte, meta y spawn. Las láminas de detalle usan ventanas propias
+ampliadas por el mismo motivo. Los overview se dibujan en el marco de diseño, así que el eje no
+cambia de forma y solo el ancho dibujado de asfalto/piano se divide por `ROUTE_SCALE`.
 
 El overview anotado usa marcadores cortos sobre la pista y una leyenda ordenada separada del
 trazado, dentro de las bandas vacías del canvas cuadrado: círculos de color numerados para los

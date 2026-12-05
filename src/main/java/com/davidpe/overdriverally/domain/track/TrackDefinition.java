@@ -9,10 +9,9 @@ import java.util.Objects;
  * state, results, persistence, interfaces, repositories or event bus are added here.
  *
  * <p>{@link #FIRST_CIRCUIT} is Stage 1: {@link PracticeTrack#FIRST_CIRCUIT} (asphalt width 160),
- * Astra spawning 240 world units behind the finish line on the bottom straight, nose toward the
- * west, and the finish line across the track at the arc-length origin
- * {@code (1080, -1560)}. Spawn sits on asphalt behind the line in the driving direction. See
- * {@link Spawn} for the angular convention.
+ * Astra spawning behind the finish line on the bottom straight, nose toward the west, and the
+ * finish line across the track at the arc-length origin. Spawn sits on asphalt behind the line in
+ * the driving direction. See {@link Spawn} for the angular convention.
  */
 public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine) {
     /**
@@ -28,8 +27,12 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
      */
     public static final String LEGACY_OVAL_TRACK_ID = "first-circuit";
 
-    /** Distance from the finish line back to the spawn along the centerline, world units. */
-    public static final float SPAWN_BEHIND_FINISH = 240f;
+    /**
+     * Distance from the finish line back to the spawn along the centerline, world units. It is the
+     * OVE-64 car-scale 240 units through the same uniform route scale, so the spawn keeps the
+     * design-frame position {@code [720, 560]} of the contract.
+     */
+    public static final float SPAWN_BEHIND_FINISH = 240f * PracticeTrack.ROUTE_SCALE;
 
     /** Stage 1 authoritative configuration. */
     public static final TrackDefinition FIRST_CIRCUIT = firstCircuit();

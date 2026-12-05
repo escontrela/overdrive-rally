@@ -85,7 +85,8 @@ class SessionSuspensionTest {
   private static final class Rig {
     final FakeKeys keys = new FakeKeys();
     final GameInput input = new GameInput(keys);
-    final Astra astra = new Astra(1320f, -1560f);
+    final Astra astra = new Astra(TrackDefinition.FIRST_CIRCUIT.spawn().position().x(),
+        TrackDefinition.FIRST_CIRCUIT.spawn().position().y());
     final Stage1Session session;
     final SessionSuspension suspension;
 

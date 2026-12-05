@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import org.junit.jupiter.api.Test;
@@ -14,9 +15,10 @@ class SurfaceSamplerTest {
 
   private static final TrackSurface SURFACE = new TrackSurface(PracticeTrack.FIRST_CIRCUIT);
 
-  /** Meta center (1080, -1560) heading west. */
-  private static final float META_X = 1080f;
-  private static final float META_Y = -1560f;
+  /** Meta center, derived from the authoritative definition, heading west. */
+  private static final TrackPoint META = TrackDefinition.FIRST_CIRCUIT.finishLine().center();
+  private static final float META_X = META.x();
+  private static final float META_Y = META.y();
   private static final float WEST = 270f;
   private static final float DT = DrivingTuning.SIMULATION_STEP_SECONDS;
 
@@ -186,7 +188,22 @@ class SurfaceSamplerTest {
   @Test
   void carOnCurveCenterlineIsFractionOne() {
     SurfaceSampler s = new SurfaceSampler(SURFACE);
-    // U-turn apex centerline (3000, -1200), heading south; all four wheels stay on the asphalt
-    assertEquals(1f, s.asphaltFractionAt(3000f, -1200f, 180f), 1e-3f);
+    // rightmost point of the loop (U-turn apex), heading from the authoritative tangent
+    PracticeTrack track = PracticeTrack.FIRST_CIRCUIT;
+    float length = track.centerlineLength();
+    float apexProgress = 0f;
+    float maxX = -Float.MAX_VALUE;
+    for (int i = 0; i < 400; i++) {
+      float d = length * i / 400f;
+      float x = track.pointAt(d).x();
+      if (x > maxX) {
+        maxX = x;
+        apexProgress = d;
+      }
+    }
+    TrackPoint apex = track.pointAt(apexProgress);
+    TrackPoint tangent = track.tangentAt(apexProgress);
+    float heading = (float) ((Math.toDegrees(Math.atan2(tangent.x(), tangent.y())) + 360.0) % 360.0);
+    assertEquals(1f, s.asphaltFractionAt(apex.x(), apex.y(), heading), 1e-3f);
   }
 }

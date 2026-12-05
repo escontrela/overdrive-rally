@@ -25,11 +25,19 @@ class PracticeTrackTest {
     // ---- dimensions ---------------------------------------------------------------
 
     @Test
+    void routeScaleIsTheSinglePinnedUniformFactor() {
+        assertEquals(2.6f, PracticeTrack.ROUTE_SCALE, 0f, "OVE-72 route factor");
+        // the whole route scales by it; the asphalt width does not
+        assertEquals(2.6f, TRACK.centerlineLength() / 15627.9f, 0.001f);
+        assertEquals(160f, TRACK.width(), EPS, "asphalt width unchanged");
+    }
+
+    @Test
     void firstCircuitKeepsApprovedWidthAndLength() {
         assertEquals(160f, TRACK.width(), EPS);
         assertEquals(80f, TRACK.halfWidth(), EPS);
-        // OVE-64 approved centerline length in world units (15627.9).
-        assertEquals(15627.9f, TRACK.centerlineLength(), 15f);
+        // OVE-64 approved centerline length (15627.9) through the OVE-72 uniform route scale.
+        assertEquals(15627.9f * PracticeTrack.ROUTE_SCALE, TRACK.centerlineLength(), 15f);
     }
 
     // ---- closure ------------------------------------------------------------------
@@ -54,13 +62,15 @@ class PracticeTrackTest {
 
     @Test
     void arcLengthOriginIsTheFinishLine() {
-        // The OVE-64 contract puts progress 0 at the meta (1080, -1560).
+        // The contract puts progress 0 at the meta, design (680, 560), through the route scale.
+        float metaX = 6f * PracticeTrack.ROUTE_SCALE * (680f - 500f);
+        float metaY = 6f * PracticeTrack.ROUTE_SCALE * (300f - 560f);
         TrackPoint origin = TRACK.pointAt(0f);
-        assertEquals(1080f, origin.x(), 1f);
-        assertEquals(-1560f, origin.y(), 1f);
-        float progress = TRACK.progressAt(1080f, -1560f);
+        assertEquals(metaX, origin.x(), 1f);
+        assertEquals(metaY, origin.y(), 1f);
+        float progress = TRACK.progressAt(metaX, metaY);
         assertTrue(progress < 1f || progress > TRACK.centerlineLength() - 1f, "meta at the seam");
-        assertEquals(0f, TRACK.lateralDistanceAt(1080f, -1560f), 0.5f);
+        assertEquals(0f, TRACK.lateralDistanceAt(metaX, metaY), 0.5f);
     }
 
     // ---- progression --------------------------------------------------------------
@@ -94,11 +104,12 @@ class PracticeTrackTest {
     @Test
     void boundsCoverAsphaltWithApprovedWorldExtents() {
         TrackBounds bounds = TRACK.bounds();
-        // centerline bounds from OVE-64 (world): x [-2819.1, 2995.9], y [-1652.1, 1551.4] +- half width
-        assertEquals(-2819.1f - 80f, bounds.minX(), 6f);
-        assertEquals(2995.9f + 80f, bounds.maxX(), 6f);
-        assertEquals(-1652.1f - 80f, bounds.minY(), 6f);
-        assertEquals(1551.4f + 80f, bounds.maxY(), 6f);
+        // OVE-64 centerline bounds scaled by the route factor, plus the unscaled half width:
+        // x [-2819.1, 2995.9], y [-1652.1, 1551.4] +- 80.
+        assertEquals((-2819.1f) * PracticeTrack.ROUTE_SCALE - 80f, bounds.minX(), 6f);
+        assertEquals(2995.9f * PracticeTrack.ROUTE_SCALE + 80f, bounds.maxX(), 6f);
+        assertEquals((-1652.1f) * PracticeTrack.ROUTE_SCALE - 80f, bounds.minY(), 6f);
+        assertEquals(1551.4f * PracticeTrack.ROUTE_SCALE + 80f, bounds.maxY(), 6f);
         // every sampled centerline point is inside the bounds
         for (int i = 0; i < TRACK.sampleCount(); i++) {
             float d = TRACK.centerlineLength() * i / TRACK.sampleCount();
@@ -116,25 +127,30 @@ class PracticeTrackTest {
         TrackPoint tangent = TRACK.tangentAt(0f);
         assertEquals(-1f, tangent.x(), 1e-2f);
         assertEquals(0f, tangent.y(), 1e-2f);
-        assertTrue(TRACK.isAsphalt(1080f, -1560f), "meta on asphalt");
+        TrackPoint meta = TRACK.pointAt(0f);
+        assertTrue(TRACK.isAsphalt(meta.x(), meta.y()), "meta on asphalt");
     }
 
     @Test
     void curveQueryAtTheRightHandUTurn() {
-        // rightmost point of the U: design (1000, 500) -> world (3000, -1200); heading south there
-        float progress = TRACK.progressAt(3000f, -1200f);
+        // rightmost point of the U: design (1000, 500) through the route scale; heading south there
+        float x = 3000f * PracticeTrack.ROUTE_SCALE;
+        float y = -1200f * PracticeTrack.ROUTE_SCALE;
+        float progress = TRACK.progressAt(x, y);
         TrackPoint tangent = TRACK.tangentAt(progress);
         assertEquals(0f, tangent.x(), 0.1f, "U apex heads south");
         assertEquals(-1f, tangent.y(), 0.1f);
-        // the B-spline approximates the U semicircle slightly inside the exact circle
-        assertEquals(0f, TRACK.lateralDistanceAt(3000f, -1200f), 6f);
+        // the B-spline approximates the U semicircle slightly inside the exact circle; the
+        // deviation scales with the route
+        assertEquals(0f, TRACK.lateralDistanceAt(x, y), 6f * PracticeTrack.ROUTE_SCALE);
     }
 
     @Test
     void lateralSignIsNegativeTowardTheInfield() {
         // At the meta the car drives west, so the infield is north (+Y) = right of travel.
-        assertEquals(-40f, TRACK.lateralDistanceAt(1080f, -1520f), 1f, "infield is negative");
-        assertEquals(40f, TRACK.lateralDistanceAt(1080f, -1600f), 1f, "outside is positive");
+        TrackPoint meta = TRACK.pointAt(0f);
+        assertEquals(-40f, TRACK.lateralDistanceAt(meta.x(), meta.y() + 40f), 1f, "infield is negative");
+        assertEquals(40f, TRACK.lateralDistanceAt(meta.x(), meta.y() - 40f), 1f, "outside is positive");
     }
 
     @Test
@@ -143,10 +159,12 @@ class PracticeTrackTest {
         TrackPoint tangent = TRACK.tangentAt(0f);
         float leftX = -tangent.y();
         float leftY = tangent.x();
-        assertTrue(TRACK.isAsphalt(center.x() + leftX * 80f, center.y() + leftY * 80f), "left edge");
-        assertTrue(TRACK.isAsphalt(center.x() - leftX * 80f, center.y() - leftY * 80f), "right edge");
-        assertFalse(TRACK.isAsphalt(center.x() + leftX * 81f, center.y() + leftY * 81f));
-        assertFalse(TRACK.isAsphalt(center.x() - leftX * 81f, center.y() - leftY * 81f));
+        // The discrete polyline agrees with the spline within the documented <= 1 unit tolerance,
+        // so the exact edge is checked at 79.5/80.5 rather than with a brittle float equality.
+        assertTrue(TRACK.isAsphalt(center.x() + leftX * 79.5f, center.y() + leftY * 79.5f), "left edge");
+        assertTrue(TRACK.isAsphalt(center.x() - leftX * 79.5f, center.y() - leftY * 79.5f), "right edge");
+        assertFalse(TRACK.isAsphalt(center.x() + leftX * 80.5f, center.y() + leftY * 80.5f));
+        assertFalse(TRACK.isAsphalt(center.x() - leftX * 80.5f, center.y() - leftY * 80.5f));
     }
 
     @Test
@@ -192,11 +210,11 @@ class PracticeTrackTest {
         for (int i = 0; i <= 20; i++) {
             progresses[i] = length * i / 20f;
         }
-        progresses[21] = 1736f + 100f;  // S01 chicane
-        progresses[22] = 12951f + 500f; // S09 U turn
+        progresses[21] = (1736f + 100f) * PracticeTrack.ROUTE_SCALE;  // S01 chicane
+        progresses[22] = (12951f + 500f) * PracticeTrack.ROUTE_SCALE; // S09 U turn
         progresses[23] = length - 0.5f; // seam, arriving
         progresses[24] = 0.5f;          // seam, leaving
-        progresses[25] = 10764f + 200f; // S08 top straight
+        progresses[25] = (10764f + 200f) * PracticeTrack.ROUTE_SCALE; // S08 top straight
         for (float progress : progresses) {
             TrackPoint center = TRACK.pointAt(progress);
             TrackPoint tangent = TRACK.tangentAt(progress);
@@ -215,8 +233,10 @@ class PracticeTrackTest {
             }
         }
         // off-track point between the parallel arms, far from both
-        float[] between = referenceProjection(1200f, -1200f, xs, ys, length);
-        assertEquals(between[1], TRACK.lateralDistanceAt(1200f, -1200f), 0.6f);
+        float betweenX = 1200f * PracticeTrack.ROUTE_SCALE;
+        float betweenY = -1200f * PracticeTrack.ROUTE_SCALE;
+        float[] between = referenceProjection(betweenX, betweenY, xs, ys, length);
+        assertEquals(between[1], TRACK.lateralDistanceAt(betweenX, betweenY), 0.6f);
     }
 
     /** Exhaustive exact point-to-segment projection over the dense centerline sample. */
@@ -264,8 +284,9 @@ class PracticeTrackTest {
         while (matcher.find()) {
             TrackGate gate = gates.get(index);
             assertEquals(matcher.group(1), gate.id(), "documented order and id");
-            assertEquals(Float.parseFloat(matcher.group(2)), gate.center().x(), 1e-2f, "world center x");
-            assertEquals(Float.parseFloat(matcher.group(3)), gate.center().y(), 1e-2f, "world center y");
+            // the contract JSON documents world coordinates with one decimal
+            assertEquals(Float.parseFloat(matcher.group(2)), gate.center().x(), 0.05f, "world center x");
+            assertEquals(Float.parseFloat(matcher.group(3)), gate.center().y(), 0.05f, "world center y");
             assertEquals(Float.parseFloat(matcher.group(4)), gate.crossingDirection().x(), 1e-3f, "forward x");
             assertEquals(Float.parseFloat(matcher.group(5)), gate.crossingDirection().y(), 1e-3f, "forward y");
             assertEquals(Float.parseFloat(matcher.group(6)), PracticeTrack.GATE_LATERAL_TOLERANCE, 0f,
@@ -336,8 +357,8 @@ class PracticeTrackTest {
         float[] wx = new float[n];
         float[] wy = new float[n];
         for (int i = 0; i < n; i++) {
-            wx[i] = 6f * (design[i * 2] - 500f);
-            wy[i] = 6f * (300f - design[i * 2 + 1]);
+            wx[i] = 6f * PracticeTrack.ROUTE_SCALE * (design[i * 2] - 500f);
+            wy[i] = 6f * PracticeTrack.ROUTE_SCALE * (300f - design[i * 2 + 1]);
         }
         float maxError = 0f;
         int perSegment = 200;
@@ -362,7 +383,8 @@ class PracticeTrackTest {
         assertTrue(maxError <= PracticeTrack.SAMPLING_TOLERANCE,
                 "documented tolerance, measured: " + maxError);
         // closure / meta: the spline start is the finish line and lies on the sampled centerline
-        assertEquals(0f, TRACK.lateralDistanceAt(1080f, -1560f), 0.5f, "meta on the polyline");
+        TrackPoint meta = TRACK.pointAt(0f);
+        assertEquals(0f, TRACK.lateralDistanceAt(meta.x(), meta.y()), 0.5f, "meta on the polyline");
     }
 
     @Test
@@ -380,9 +402,10 @@ class PracticeTrackTest {
             previous = current;
         }
         assertTrue(vertices.size() > 100, "polyline vertices detected: " + vertices.size());
-        float straight = vertexGapAt(vertices, length, 500f);
-        float uTurn = vertexGapAt(vertices, length, 13500f);
-        assertTrue(uTurn < 40f, "U turn sampled finely: " + uTurn);
+        float straight = vertexGapAt(vertices, length, 500f * PracticeTrack.ROUTE_SCALE);
+        float uTurn = vertexGapAt(vertices, length, 13500f * PracticeTrack.ROUTE_SCALE);
+        // the sampling tolerance is a fixed world distance, so gaps scale with the route
+        assertTrue(uTurn < 40f * PracticeTrack.ROUTE_SCALE, "U turn sampled finely: " + uTurn);
         assertTrue(straight > 10f * uTurn, "straight sampled coarsely: " + straight + " vs " + uTurn);
     }
 

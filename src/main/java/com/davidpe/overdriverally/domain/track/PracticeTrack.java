@@ -17,8 +17,9 @@ import java.util.List;
  *
  * <p><b>Coordinates.</b> World units, y-up. The approved control points are expressed in the
  * OVE-64 design frame (1000 x 600, {@code u} right, {@code v} down); they are transformed here with
- * {@code x = 6 * (u - 500)}, {@code y = 6 * (300 - v)}. The car, physics and asphalt width keep
- * their scale.
+ * {@code x = 6 * ROUTE_SCALE * (u - 500)}, {@code y = 6 * ROUTE_SCALE * (300 - v)}. OVE-72 applies
+ * the single uniform {@link #ROUTE_SCALE} to the whole route so a lap lasts longer, while the car,
+ * physics, asphalt width and kerb width keep their scale.
  *
  * <p><b>Queries.</b> {@link #pointAt(float)} and {@link #tangentAt(float)} take an arc-length
  * progress; {@link #progressAt(float, float)} and {@link #lateralDistanceAt(float, float)} project
@@ -30,6 +31,13 @@ public final class PracticeTrack {
 
     /** Asphalt band width in world units (unchanged from the previous circuit). */
     public static final float WIDTH = 160f;
+
+    /**
+     * OVE-72: single uniform scale of the whole route in world space. The OVE-64 design-frame
+     * contract (control polygon, sector ids, gate order) is unchanged; every world coordinate is
+     * this factor times the original layout. Asphalt/kerb width and the car keep their size.
+     */
+    static final float ROUTE_SCALE = 2.6f;
 
     // OVE-64 design frame -> world frame (docs/tracks/practice-track.md).
     private static final float DESIGN_SCALE = 6f;
@@ -50,9 +58,13 @@ public final class PracticeTrack {
     /** Hard cap on centerline samples, keeping memory bounded for pathological input. */
     private static final int MAX_CENTERLINE_SAMPLES = 1 << 17;
 
-    /** Finish-line point in world units, the arc-length origin of the OVE-64 contract. */
-    private static final float META_X = 1080f;
-    private static final float META_Y = -1560f;
+    /** Finish-line point in the design frame (segment join), the arc-length origin of the contract. */
+    private static final float META_DESIGN_U = 680f;
+    private static final float META_DESIGN_V = 560f;
+
+    /** Finish-line point in world units; derives from the design point and the route scale. */
+    private static final float META_X = designX(META_DESIGN_U);
+    private static final float META_Y = designY(META_DESIGN_V);
 
     /** Lateral tolerance of each checkpoint gate (asphalt 80 + kerb 12 + 18 of grass). */
     static final float GATE_LATERAL_TOLERANCE = 110f;
@@ -75,20 +87,22 @@ public final class PracticeTrack {
 
     /**
      * Ordered checkpoint gates from the OVE-64 contract
-     * ({@code docs/tracks/practice-track-geometry.json}): stable id, world center of the gate and
-     * unit forward (driving direction). The centers are the contractual values, not re-projected
-     * onto the spline. Entries sit before the S03 and S07 chicanes and exits after S01, S03, S04,
-     * S05, S07, S08 and S09, so skipping a whole sector leaves a gate pending.
+     * ({@code docs/tracks/practice-track-geometry.json}): stable id, design center of the gate and
+     * unit forward (driving direction). The centers are the contractual values transformed by the
+     * route scale, not re-projected onto the spline. Entries sit before the S03 and S07 chicanes
+     * and exits after S01, S03, S04, S05, S07, S08 and S09, so skipping a whole sector leaves a
+     * gate pending.
      */
     private static final String[] GATE_IDS = {
         "CP-S01-EXIT", "CP-S03-ENTRY", "CP-S03-EXIT", "CP-S04-EXIT", "CP-S05-EXIT",
         "CP-S07-ENTRY", "CP-S07-EXIT", "CP-S08-EXIT", "CP-S09-EXIT",
     };
 
-    private static final float[] GATE_CENTERS_WORLD = {
-        -1309.3f, -1498.5f, -2473.0f, -242.6f, -2634.7f, 418.9f,
-        -2488.1f, 1535.8f, -1786.1f, 966.7f, -384.5f, -563.5f,
-        453.4f, -816.8f, 2639.7f, -843.1f, 2638.8f, -1548.6f,
+    /** Gate centers in the design frame; world centers derive through the route transform. */
+    private static final float[] GATE_CENTERS_DESIGN = {
+        281.79f, 549.76f, 87.83f, 340.43f, 60.89f, 230.19f,
+        85.31f, 44.04f, 202.32f, 138.88f, 435.92f, 393.91f,
+        575.56f, 436.13f, 939.95f, 440.52f, 939.8f, 558.11f,
     };
 
     private static final float[] GATE_FORWARD = {
@@ -272,8 +286,8 @@ public final class PracticeTrack {
         List<TrackGate> gates = new ArrayList<>(GATE_IDS.length);
         float previousProgress = -1f;
         for (int i = 0; i < GATE_IDS.length; i++) {
-            float centerX = GATE_CENTERS_WORLD[i * 2];
-            float centerY = GATE_CENTERS_WORLD[i * 2 + 1];
+            float centerX = designX(GATE_CENTERS_DESIGN[i * 2]);
+            float centerY = designY(GATE_CENTERS_DESIGN[i * 2 + 1]);
             // progress is only used to validate the documented order, never to move the center
             float progress = project(centerX, centerY)[0];
             if (progress <= previousProgress) {
@@ -298,12 +312,22 @@ public final class PracticeTrack {
         return gates;
     }
 
+    /** Design u to world x: one uniform scale for the whole route. */
+    private static float designX(float u) {
+        return DESIGN_SCALE * ROUTE_SCALE * (u - DESIGN_U_ORIGIN);
+    }
+
+    /** Design v (down) to world y (up): the same uniform scale, y flipped. */
+    private static float designY(float v) {
+        return DESIGN_SCALE * ROUTE_SCALE * (DESIGN_V_ORIGIN - v);
+    }
+
     private static float designX(float[] points, int index) {
-        return DESIGN_SCALE * (points[index * 2] - DESIGN_U_ORIGIN);
+        return designX(points[index * 2]);
     }
 
     private static float designY(float[] points, int index) {
-        return DESIGN_SCALE * (DESIGN_V_ORIGIN - points[index * 2 + 1]);
+        return designY(points[index * 2 + 1]);
     }
 
     /** Asphalt band width, world units. */

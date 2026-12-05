@@ -53,9 +53,10 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
      * {@code ASPHALT_SEGMENTS * 2 = 2048} vertices, above the LibGDX default of 2000: a single
      * {@code draw(...)} call cannot be split by an internal flush, so the batch must hold it.
      * The largest kerb strip is {@code blocks * 4} vertices (about 2020); sequential kerb draws
-     * flush between strips when needed. 4096 keeps both bounded with headroom.
+     * flush between strips when needed. OVE-72 scales the route uniformly, so the longest kerb
+     * strip grows to 5148 vertices: 8192 keeps both bounded with headroom.
      */
-    static final int BATCH_VERTICES = 4096;
+    static final int BATCH_VERTICES = 8192;
     /** Kerb band width outside the asphalt edge (shared with {@link TrackSurface}). */
     public static final float KERB_WIDTH = TrackSurface.KERB_WIDTH;
     /** Approximate kerb block size along the loop; exact closure via equal blocks. */

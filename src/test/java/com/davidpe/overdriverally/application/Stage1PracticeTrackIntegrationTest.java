@@ -47,10 +47,12 @@ class Stage1PracticeTrackIntegrationTest {
     Stage1Session session = new Stage1Session(DEFINITION);
     assertSame(DEFINITION, session.definition(), "the session keeps the active definition");
 
-    // spawn: on the centerline, close behind the finish and heading west
+    // spawn: on the centerline, one spawn gap behind the finish and heading west
     Spawn spawn = DEFINITION.spawn();
-    assertEquals(1320f, spawn.position().x(), 0.01f);
-    assertEquals(-1560f, spawn.position().y(), 0.01f);
+    TrackPoint spawnOnCenterline = DEFINITION.track().pointAt(
+        DEFINITION.track().centerlineLength() - TrackDefinition.SPAWN_BEHIND_FINISH);
+    assertEquals(spawnOnCenterline.x(), spawn.position().x(), 0.01f);
+    assertEquals(spawnOnCenterline.y(), spawn.position().y(), 0.01f);
     assertEquals(270f, spawn.orientationDegrees(), 0.01f, "Heading.WEST");
     assertEquals(spawn.position().x(), session.astra().x(), 0.01f);
     assertEquals(spawn.position().y(), session.astra().y(), 0.01f);
@@ -59,7 +61,7 @@ class Stage1PracticeTrackIntegrationTest {
     assertEquals(0f, DEFINITION.track().lateralDistanceAt(spawn.position().x(), spawn.position().y()), 0.5f);
     float spawnProgress = DEFINITION.track().progressAt(spawn.position().x(), spawn.position().y());
     assertEquals(DEFINITION.track().centerlineLength() - TrackDefinition.SPAWN_BEHIND_FINISH,
-        spawnProgress, 1.5f, "240 units behind the finish line");
+        spawnProgress, 1.5f, "spawn gap behind the finish line");
 
     // the finish gate is the definition's finish line; a forward crossing arms the tracker
     FinishLine finish = DEFINITION.finishLine();

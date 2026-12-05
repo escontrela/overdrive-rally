@@ -10,6 +10,8 @@ import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionRequest;
@@ -24,6 +26,9 @@ import org.junit.jupiter.api.Test;
 class Stage1DrivingIntegrationTest {
 
   private static final DrivingActions THROTTLE = new DrivingActions(1f, 0f, 0f, false);
+
+  /** Stage 1 spawn, derived from the authoritative definition (scaled with the route). */
+  private static final TrackPoint SPAWN = TrackDefinition.FIRST_CIRCUIT.spawn().position();
 
   private Graphics previousGraphics;
 
@@ -48,15 +53,15 @@ class Stage1DrivingIntegrationTest {
     assertNotNull(first);
 
     first.step(THROTTLE, 1.0 / 60.0); // the fresh session is drivable
-    assertTrue(first.astra().x() < 1320f, "car moved west from spawn");
+    assertTrue(first.astra().x() < SPAWN.x(), "car moved west from spawn");
 
     h.exitStage1();
     h.startStage1();
     Stage1Session second = h.game.session();
     assertNotSame(first, second, "a new Y creates a fresh session, not a reused one");
 
-    assertEquals(1320f, second.astra().x(), 1e-2f);
-    assertEquals(-1560f, second.astra().y(), 1e-2f);
+    assertEquals(SPAWN.x(), second.astra().x(), 1e-2f);
+    assertEquals(SPAWN.y(), second.astra().y(), 1e-2f);
     assertEquals(0f, second.astra().velocityX(), 0f);
     assertEquals(0f, second.astra().velocityY(), 0f);
     assertEquals(0f, second.astra().wheelAngleDegrees(), 0f, "straight wheels");
@@ -74,8 +79,8 @@ class Stage1DrivingIntegrationTest {
     }
     assertEquals(3, sessions.size());
     for (Stage1Session s : sessions) {
-      assertEquals(1320f, s.astra().x(), 1e-2f);
-      assertEquals(-1560f, s.astra().y(), 1e-2f);
+      assertEquals(SPAWN.x(), s.astra().x(), 1e-2f);
+      assertEquals(SPAWN.y(), s.astra().y(), 1e-2f);
       assertEquals(0f, s.astra().velocityY(), 0f);
       assertEquals(0f, s.astra().wheelAngleDegrees(), 0f);
     }

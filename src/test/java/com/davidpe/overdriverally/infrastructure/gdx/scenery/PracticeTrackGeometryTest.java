@@ -353,11 +353,13 @@ class PracticeTrackGeometryTest {
             minX = Math.min(minX, vx(m, v)); maxX = Math.max(maxX, vx(m, v));
             minY = Math.min(minY, vy(m, v)); maxY = Math.max(maxY, vy(m, v));
         }
-        // meta at x=1080, depth 16 along the crossing (-1,0); 160 across in y
-        assertEquals(1072f, minX, EPS);
-        assertEquals(1088f, maxX, EPS);
-        assertEquals(-1640f, minY, EPS);
-        assertEquals(-1480f, maxY, EPS);
+        // meta at the finish center, depth 16 along the crossing (-1,0); 160 across in y
+        float metaX = line.center().x();
+        float metaY = line.center().y();
+        assertEquals(metaX - 8f, minX, EPS);
+        assertEquals(metaX + 8f, maxX, EPS);
+        assertEquals(metaY - 80f, minY, EPS);
+        assertEquals(metaY + 80f, maxY, EPS);
         assertEquals(160f, maxY - minY, EPS, "width from FinishLine.length");
         assertEquals(16f, maxX - minX, EPS, "renderer depth");
 
@@ -366,9 +368,9 @@ class PracticeTrackGeometryTest {
             int base = cell * 4;
             float cx = (vx(m, base) + vx(m, base + 2)) / 2f;
             float cy = (vy(m, base) + vy(m, base + 2)) / 2f;
-            // across runs from y=-1640 with cells of 16; depth runs westward from x=1072
-            int col = Math.round((cy + 1632f) / 16f);
-            int row = Math.round((1084f - cx) / 8f);
+            // across runs from minY with cells of 16; depth runs westward from maxX
+            int col = Math.round((cy - (minY + 8f)) / 16f);
+            int row = Math.round(((maxX - 4f) - cx) / 8f);
             float expected = ((col + row) % 2 == 0)
                     ? PracticeTrackGeometry.FINISH_DARK_PACKED : PracticeTrackGeometry.FINISH_LIGHT_PACKED;
             assertEquals(expected, m.packedColor(base), 0f, "checkered parity col=" + col + " row=" + row);

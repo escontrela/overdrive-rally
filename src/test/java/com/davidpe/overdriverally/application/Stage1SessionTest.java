@@ -10,6 +10,7 @@ import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import org.junit.jupiter.api.Test;
 
@@ -19,11 +20,14 @@ class Stage1SessionTest {
   /** Exact fixed step used by the accumulator and the test timeline. */
   private static final double H = 1.0 / 120.0;
 
+  /** Stage 1 spawn, derived from the authoritative definition (scaled with the route). */
+  private static final TrackPoint SPAWN = TrackDefinition.FIRST_CIRCUIT.spawn().position();
+
   private static final DrivingActions THROTTLE = new DrivingActions(1f, 0f, 0f, false);
   private static final DrivingActions THROTTLE_RIGHT = new DrivingActions(1f, 0f, 1f, false);
 
   private static Stage1Session newSession() {
-    Astra astra = new Astra(1320f, -1560f); // Stage 1 spawn
+    Astra astra = new Astra(SPAWN.x(), SPAWN.y());
     astra.setHeadingDegrees(TrackDefinition.FIRST_CIRCUIT.spawn().orientationDegrees());
     return new Stage1Session(astra, new SurfaceSampler(new TrackSurface(PracticeTrack.FIRST_CIRCUIT)));
   }
@@ -124,8 +128,8 @@ class Stage1SessionTest {
     Stage1Session session = newSession();
     session.step(THROTTLE, 0.0);
     assertEquals(0f, session.astra().velocityX(), 0f);
-    assertEquals(1320f, session.astra().x(), 1e-2f);
-    assertEquals(-1560f, session.astra().y(), 1e-2f);
+    assertEquals(SPAWN.x(), session.astra().x(), 1e-2f);
+    assertEquals(SPAWN.y(), session.astra().y(), 1e-2f);
   }
 
   @Test
@@ -135,8 +139,8 @@ class Stage1SessionTest {
     session.step(THROTTLE, Double.POSITIVE_INFINITY);
     session.step(THROTTLE, -1.0);
     assertEquals(0f, session.astra().velocityX(), 0f);
-    assertEquals(1320f, session.astra().x(), 1e-2f);
-    assertEquals(-1560f, session.astra().y(), 1e-2f);
+    assertEquals(SPAWN.x(), session.astra().x(), 1e-2f);
+    assertEquals(SPAWN.y(), session.astra().y(), 1e-2f);
   }
 
   @Test
@@ -182,7 +186,7 @@ class Stage1SessionTest {
     session.step(THROTTLE, H / 2.0); // half step -> alpha 0.5
     assertEquals(0.5f, session.alpha(), 1e-2f);
 
-    float expected = 1320f + (afterStepX - 1320f) * 0.5f;
+    float expected = SPAWN.x() + (afterStepX - SPAWN.x()) * 0.5f;
     assertEquals(expected, session.visualSnapshot().x(), 1e-3f);
     // physics state is untouched by interpolation
     assertEquals(afterStepX, session.astra().x(), 1e-3f);
@@ -191,7 +195,7 @@ class Stage1SessionTest {
   @Test
   void interpolationHasOneTickLatencyAtAlphaZero() {
     Stage1Session session = newSession();
-    float startX = session.astra().x(); // spawn x = 1320
+    float startX = session.astra().x(); // spawn x
     session.step(THROTTLE, H); // one full step
     assertEquals(0f, session.alpha(), 1e-4f);
 
