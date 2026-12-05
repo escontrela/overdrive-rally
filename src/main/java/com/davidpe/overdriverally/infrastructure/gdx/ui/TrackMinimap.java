@@ -20,9 +20,11 @@ import java.util.Objects;
  * concrete circuit. The same instance accepts another geometry through {@link #setPath} without
  * being replaced.
  *
- * <p><b>Placement and projection.</b> The panel is anchored to the upper-right corner of the HUD
- * viewport. Path and marker share one {@link MinimapProjection}: uniform scale, centered, with
- * padding, so a 4:3 or 16:9 HUD keeps the whole closed loop visible and undeformed.
+ * <p><b>Placement and projection.</b> The minimap region is anchored to the upper-right corner of the
+ * HUD viewport. Path and marker share one {@link MinimapProjection}: uniform scale, centered, with
+ * padding, so a 4:3 or 16:9 HUD keeps the whole closed loop visible and undeformed. Only the circuit
+ * silhouette and the directional marker are drawn: the background is fully transparent and there is
+ * no frame or border, so the gameplay view stays visible behind the minimap.
  *
  * <p><b>Lifecycle and per-frame cost.</b> The widget owns exactly one {@link ShapeRenderer}; it is
  * sized for the current path and disposed once in {@link #dispose()}. Rendering reads primitive
@@ -41,8 +43,6 @@ public final class TrackMinimap implements Disposable {
   private static final float MARKER_HALF_WIDTH = 4f;
   private static final int MINIMUM_SHAPE_VERTICES = 128;
 
-  private static final Color PANEL_COLOR = new Color(0.012f, 0.025f, 0.04f, 0.78f);
-  private static final Color BORDER_COLOR = new Color(0.78f, 0.88f, 0.94f, 0.72f);
   private static final Color TRACK_COLOR = new Color(0.22f, 0.84f, 0.96f, 0.96f);
   private static final Color MARKER_COLOR = new Color(1f, 0.66f, 0.2f, 1f);
 
@@ -94,7 +94,7 @@ public final class TrackMinimap implements Disposable {
     this.headingDegrees = headingDegrees;
   }
 
-  /** Resizes the HUD coordinate area and keeps the panel anchored to its upper-right corner. */
+  /** Resizes the HUD coordinate area and keeps the minimap anchored to its upper-right corner. */
   public void resize(float viewportWidth, float viewportHeight) {
     ensureActive();
     validateViewport(viewportWidth, viewportHeight);
@@ -119,14 +119,7 @@ public final class TrackMinimap implements Disposable {
     Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
     try {
       shapes.setProjectionMatrix(hudCamera.combined);
-      shapes.begin(ShapeRenderer.ShapeType.Filled);
-      shapes.setColor(PANEL_COLOR);
-      shapes.rect(panelX, panelY, PANEL_WIDTH, PANEL_HEIGHT);
-      shapes.end();
-
       shapes.begin(ShapeRenderer.ShapeType.Line);
-      shapes.setColor(BORDER_COLOR);
-      shapes.rect(panelX, panelY, PANEL_WIDTH, PANEL_HEIGHT);
       shapes.setColor(TRACK_COLOR);
       int points = path.pointCount();
       for (int i = 0; i < points; i++) {

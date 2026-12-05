@@ -3,7 +3,8 @@
 Real Stage 1 renderer captures produced by `src/test/java/com/davidpe/overdriverally/visual/Stage1MinimapCapture.java`.
 The harness boots LWJGL3, builds the production `Stage1Screen` with the real Practice Track,
 drives it for 90 fixed 60 Hz frames and reads each off-screen framebuffer with `glReadPixels`.
-No mock or hand-drawn image is used.
+No mock or hand-drawn image is used. The minimap has a fully transparent background and no visible
+frame: only the circuit silhouette and the directional car marker are drawn over the gameplay view.
 
 | File | HUD layout |
 | --- | --- |
