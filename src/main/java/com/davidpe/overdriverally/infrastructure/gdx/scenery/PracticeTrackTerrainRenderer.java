@@ -14,9 +14,9 @@ import java.util.Objects;
 
 /**
  * Practice Track terrain renderer: repeating grass, cached asphalt band with world-space texture
- * coordinates, kerbs ("pianos") on both sides and a checkered finish line centered on the domain
- * finish line. Draw order is grass &rarr; asphalt &rarr; kerbs &rarr; finish; a car is drawn
- * afterwards by integration.
+ * coordinates, red/white curve kerbs plus thin white straight edge lines on both sides, and a
+ * checkered finish line centered on the domain finish line. Draw order is grass &rarr; asphalt
+ * &rarr; kerbs/edge lines &rarr; finish; a car is drawn afterwards by integration.
  *
  * <p><b>Authoritative geometry.</b> Construct with the single {@link TrackDefinition}; every
  * coordinate and the finish-line placement derive from {@code definition.track()} /
@@ -25,8 +25,8 @@ import java.util.Objects;
  * <p><b>Caching.</b> All meshes ({@link TrackMesh}) and all LibGDX resources are created once in
  * the constructor, never in {@link #render(OrthographicCamera)}. Grass uses
  * {@code TextureWrap.Repeat} + {@code TextureFilter.Linear}; asphalt keeps world-space UVs
- * {@code (x / TILE_SIZE, -y / TILE_SIZE)} continuous along the whole loop; kerbs/finish use a
- * shared owned 1x1 white pixel texture with per-vertex colors.
+ * {@code (x / TILE_SIZE, -y / TILE_SIZE)} continuous along the whole loop; kerbs/edge lines/finish
+ * use a shared owned 1x1 white pixel texture with per-vertex colors.
  *
  * <p><b>Ownership.</b> The renderer owns every resource it creates ({@link TerrainTextures},
  * three {@link SpriteBatch}/{@link PolygonSpriteBatch} batches, the solid pixel texture). On
@@ -34,10 +34,11 @@ import java.util.Objects;
  * {@link #dispose()} releases everything and is safe to call once. {@code render} must be called
  * outside any other batch begin/end, after {@code camera.update()}, and balances begin/end.
  *
- * <h2>Kerbs</h2>
- * Band width {@value #KERB_WIDTH} outside each asphalt edge; block count from the mid-band edge
- * distance ({@code round(edgeLength / KERB_BLOCK_SIZE)}) with radial boundaries, exact closure at
- * the seam and red/white alternation.
+ * <h2>Kerbs and straight edge lines</h2>
+ * The full-width red/white kerb band is used only on deterministic curve runs. Straights use a
+ * thinner continuous white line at the same asphalt edge. Width transitions are resolved at
+ * shared block boundaries to avoid gaps, overlaps and isolated segments, including at the
+ * finish-line seam.
  *
  * <h2>Finish</h2>
  * {@value #FINISH_COLUMNS} columns &times; {@value #FINISH_ROWS} rows = 20 cells; total width =
@@ -59,6 +60,8 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
     static final int BATCH_VERTICES = 8192;
     /** Kerb band width outside the asphalt edge (shared with {@link TrackSurface}). */
     public static final float KERB_WIDTH = TrackSurface.KERB_WIDTH;
+    /** Thinner continuous white line width on straight asphalt edges. */
+    public static final float STRAIGHT_EDGE_WIDTH = 3f;
     /** Approximate kerb block size along the loop; exact closure via equal blocks. */
     public static final float KERB_BLOCK_SIZE = 32f;
     /** Total checkered finish-line depth (along crossing), centered on the finish line. */
@@ -92,7 +95,8 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
         // Pure, GL-free cached geometry first.
         asphalt = PracticeTrackGeometry.asphaltMesh(track, ASPHALT_SEGMENTS,
                 TerrainTextures.TILE_SIZE, Color.WHITE_FLOAT_BITS);
-        kerbs = List.copyOf(PracticeTrackGeometry.kerbStrips(track, KERB_WIDTH, KERB_BLOCK_SIZE));
+        kerbs = List.copyOf(PracticeTrackGeometry.kerbStrips(track, KERB_WIDTH,
+                STRAIGHT_EDGE_WIDTH, KERB_BLOCK_SIZE));
         finish = PracticeTrackGeometry.finishMesh(finishLine, FINISH_DEPTH, FINISH_COLUMNS, FINISH_ROWS);
 
         // GL resources: robust against partial construction failure.
@@ -184,7 +188,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
             road.end();
         }
 
-        // 3) kerbs then 4) finish (drawn after asphalt)
+        // 3) curve kerbs / straight edge lines then 4) finish (drawn after asphalt)
         solid.setProjectionMatrix(camera.combined);
         solid.begin();
         try {

@@ -81,6 +81,7 @@ class PracticeTrackTerrainRendererTest {
       solid.begin();
       for (KerbStrip kerb : PracticeTrackGeometry.kerbStrips(
           track, PracticeTrackTerrainRenderer.KERB_WIDTH,
+          PracticeTrackTerrainRenderer.STRAIGHT_EDGE_WIDTH,
           PracticeTrackTerrainRenderer.KERB_BLOCK_SIZE)) {
         TrackMesh mesh = kerb.mesh();
         assertTrue(mesh.vertexCount() <= PracticeTrackTerrainRenderer.BATCH_VERTICES,
