@@ -1,0 +1,541 @@
+{
+  "trackId": "practice-track-v2",
+  "designFrame": {
+    "width": 1000,
+    "height": 600,
+    "u": "right",
+    "v": "down"
+  },
+  "worldTransform": {
+    "x": "6*(u-500)",
+    "y": "6*(300-v)"
+  },
+  "trackWidthWorld": 160.0,
+  "kerbWidthWorld": 12.0,
+  "controlPointsDesign": [
+    [
+      820,
+      560
+    ],
+    [
+      680,
+      560
+    ],
+    [
+      540,
+      560
+    ],
+    [
+      400,
+      560
+    ],
+    [
+      365,
+      550
+    ],
+    [
+      350,
+      528
+    ],
+    [
+      312,
+      528
+    ],
+    [
+      282,
+      550
+    ],
+    [
+      240,
+      578
+    ],
+    [
+      170,
+      575
+    ],
+    [
+      115,
+      540
+    ],
+    [
+      95,
+      490
+    ],
+    [
+      92,
+      420
+    ],
+    [
+      90,
+      340
+    ],
+    [
+      81,
+      312
+    ],
+    [
+      70,
+      286
+    ],
+    [
+      65,
+      260
+    ],
+    [
+      62,
+      230
+    ],
+    [
+      48,
+      180
+    ],
+    [
+      32,
+      130
+    ],
+    [
+      28,
+      90
+    ],
+    [
+      40,
+      62
+    ],
+    [
+      62,
+      48
+    ],
+    [
+      95,
+      42
+    ],
+    [
+      128,
+      40
+    ],
+    [
+      158,
+      55
+    ],
+    [
+      180,
+      85
+    ],
+    [
+      200,
+      140
+    ],
+    [
+      260,
+      240
+    ],
+    [
+      350,
+      330
+    ],
+    [
+      435,
+      395
+    ],
+    [
+      470,
+      415
+    ],
+    [
+      505,
+      408
+    ],
+    [
+      545,
+      430
+    ],
+    [
+      585,
+      440
+    ],
+    [
+      700,
+      440
+    ],
+    [
+      820,
+      440
+    ],
+    [
+      900,
+      440
+    ],
+    [
+      940,
+      440
+    ],
+    [
+      955.53,
+      442.04
+    ],
+    [
+      970.0,
+      448.04
+    ],
+    [
+      982.43,
+      457.57
+    ],
+    [
+      991.96,
+      470.0
+    ],
+    [
+      997.96,
+      484.47
+    ],
+    [
+      1000.0,
+      500.0
+    ],
+    [
+      997.96,
+      515.53
+    ],
+    [
+      991.96,
+      530.0
+    ],
+    [
+      982.43,
+      542.43
+    ],
+    [
+      970.0,
+      551.96
+    ],
+    [
+      955.53,
+      557.96
+    ],
+    [
+      900,
+      560
+    ]
+  ],
+  "sectors": [
+    {
+      "id": "S00",
+      "startDesign": [
+        680.0,
+        560.0
+      ],
+      "startWorld": [
+        1080.0,
+        -1560.0
+      ],
+      "startArcLengthWorld": 780.0
+    },
+    {
+      "id": "S01",
+      "startDesign": [
+        390.79,
+        555.65
+      ],
+      "startWorld": [
+        -655.3,
+        -1533.9
+      ],
+      "startArcLengthWorld": 2516.3
+    },
+    {
+      "id": "S02",
+      "startDesign": [
+        281.79,
+        549.76
+      ],
+      "startWorld": [
+        -1309.3,
+        -1498.5
+      ],
+      "startArcLengthWorld": 3245.3
+    },
+    {
+      "id": "S03",
+      "startDesign": [
+        119.54,
+        536.0
+      ],
+      "startWorld": [
+        -2282.7,
+        -1416.0
+      ],
+      "startArcLengthWorld": 4321.7
+    },
+    {
+      "id": "S04",
+      "startDesign": [
+        60.89,
+        230.19
+      ],
+      "startWorld": [
+        -2634.7,
+        418.9
+      ],
+      "startArcLengthWorld": 6212.4
+    },
+    {
+      "id": "S05",
+      "startDesign": [
+        85.31,
+        44.04
+      ],
+      "startWorld": [
+        -2488.1,
+        1535.8
+      ],
+      "startArcLengthWorld": 7541.9
+    },
+    {
+      "id": "S06",
+      "startDesign": [
+        202.32,
+        138.88
+      ],
+      "startWorld": [
+        -1786.1,
+        966.7
+      ],
+      "startArcLengthWorld": 8558.7
+    },
+    {
+      "id": "S07",
+      "startDesign": [
+        435.92,
+        393.91
+      ],
+      "startWorld": [
+        -384.5,
+        -563.5
+      ],
+      "startArcLengthWorld": 10656.8
+    },
+    {
+      "id": "S08",
+      "startDesign": [
+        575.56,
+        436.13
+      ],
+      "startWorld": [
+        453.4,
+        -816.8
+      ],
+      "startArcLengthWorld": 11544.2
+    },
+    {
+      "id": "S09",
+      "startDesign": [
+        939.95,
+        440.52
+      ],
+      "startWorld": [
+        2639.7,
+        -843.1
+      ],
+      "startArcLengthWorld": 13731.4
+    },
+    {
+      "id": "S10",
+      "startDesign": [
+        939.8,
+        558.11
+      ],
+      "startWorld": [
+        2638.8,
+        -1548.6
+      ],
+      "startArcLengthWorld": 14848.9
+    }
+  ],
+  "meta": {
+    "design": [
+      680,
+      560
+    ],
+    "world": [
+      1080,
+      -1560
+    ],
+    "fromWorld": [
+      1080,
+      -1640
+    ],
+    "toWorld": [
+      1080,
+      -1480
+    ],
+    "crossingDirection": [
+      -1,
+      0
+    ]
+  },
+  "spawn": {
+    "design": [
+      720,
+      560
+    ],
+    "world": [
+      1320,
+      -1560
+    ],
+    "headingDegrees": 270,
+    "headingName": "WEST",
+    "behindMetaWorld": 240
+  },
+  "checkpoints": [
+    {
+      "id": "CP-S01-EXIT",
+      "design": [
+        281.79,
+        549.76
+      ],
+      "world": [
+        -1309.3,
+        -1498.5
+      ],
+      "forward": [
+        -0.8205,
+        -0.5716
+      ],
+      "lateralTolerance": 110.0
+    },
+    {
+      "id": "CP-S03-ENTRY",
+      "design": [
+        87.83,
+        340.43
+      ],
+      "world": [
+        -2473.0,
+        -242.6
+      ],
+      "forward": [
+        -0.1414,
+        0.9899
+      ],
+      "lateralTolerance": 110.0
+    },
+    {
+      "id": "CP-S03-EXIT",
+      "design": [
+        60.89,
+        230.19
+      ],
+      "world": [
+        -2634.7,
+        418.9
+      ],
+      "forward": [
+        -0.1939,
+        0.981
+      ],
+      "lateralTolerance": 110.0
+    },
+    {
+      "id": "CP-S04-EXIT",
+      "design": [
+        85.31,
+        44.04
+      ],
+      "world": [
+        -2488.1,
+        1535.8
+      ],
+      "forward": [
+        0.9867,
+        0.1624
+      ],
+      "lateralTolerance": 110.0
+    },
+    {
+      "id": "CP-S05-EXIT",
+      "design": [
+        202.32,
+        138.88
+      ],
+      "world": [
+        -1786.1,
+        966.7
+      ],
+      "forward": [
+        0.4417,
+        -0.8971
+      ],
+      "lateralTolerance": 110.0
+    },
+    {
+      "id": "CP-S07-ENTRY",
+      "design": [
+        435.92,
+        393.91
+      ],
+      "world": [
+        -384.5,
+        -563.5
+      ],
+      "forward": [
+        0.8294,
+        -0.5587
+      ],
+      "lateralTolerance": 110.0
+    },
+    {
+      "id": "CP-S07-EXIT",
+      "design": [
+        575.56,
+        436.13
+      ],
+      "world": [
+        453.4,
+        -816.8
+      ],
+      "forward": [
+        0.9892,
+        -0.1464
+      ],
+      "lateralTolerance": 110.0
+    },
+    {
+      "id": "CP-S08-EXIT",
+      "design": [
+        939.95,
+        440.52
+      ],
+      "world": [
+        2639.7,
+        -843.1
+      ],
+      "forward": [
+        0.9984,
+        -0.0561
+      ],
+      "lateralTolerance": 110.0
+    },
+    {
+      "id": "CP-S09-EXIT",
+      "design": [
+        939.8,
+        558.11
+      ],
+      "world": [
+        2638.8,
+        -1548.6
+      ],
+      "forward": [
+        -0.9974,
+        -0.0724
+      ],
+      "lateralTolerance": 110.0
+    }
+  ],
+  "lengthWorld": 15627.9,
+  "minRadiusWorld": 169.5,
+  "minSeparationWorld": 283.6,
+  "winding": "clockwise",
+  "signedAreaWorld": -7044390.6
+}
