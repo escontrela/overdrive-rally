@@ -42,6 +42,19 @@ class AstraAdvanceTest {
   }
 
   @Test
+  void reachesThe200KmhAsphaltCeilingThroughTheAutomaticTransmission() {
+    Astra astra = new Astra(0f, 0f);
+    for (int step = 0; step < 120 * 60 && astra.longitudinalSpeed() < DrivingTuning.MAX_ENGINE_SPEED;
+        step++) {
+      astra.advance(throttle(), DT);
+    }
+
+    assertEquals(DrivingTuning.MAX_ENGINE_SPEED, astra.longitudinalSpeed(), 0.5f);
+    assertEquals(6, astra.engineSnapshot().gear(), "top speed must be reachable in sixth gear");
+    assertEquals(EngineTransmission.LIMITER_RPM, astra.engineSnapshot().rpm(), 1f);
+  }
+
+  @Test
   void coastDeceleratesAndBrakeDeceleratesFaster() {
     Astra coasting = new Astra(0f, 0f);
     coasting.setVelocity(0f, 100f);
@@ -135,7 +148,7 @@ class AstraAdvanceTest {
   void throttleHeldOnGrassDissipatesTowardTheSurfaceSpeedLimit() {
     Astra astra = new Astra(0f, 0f);
     astra.setVelocity(0f, DrivingTuning.MAX_ENGINE_SPEED);
-    for (int i = 0; i < 120; i++) {
+    for (int i = 0; i < 360; i++) {
       astra.advance(throttle(), DT, DrivingTuning.GRASS_LATERAL_GRIP,
           DrivingTuning.GRASS_COAST_RESISTANCE, DrivingTuning.GRASS_ENGINE_SPEED_LIMIT);
     }

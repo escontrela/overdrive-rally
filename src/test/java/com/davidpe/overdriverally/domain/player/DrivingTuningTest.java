@@ -12,7 +12,7 @@ class DrivingTuningTest {
 
   @Test
   void longitudinalParametersMatchApprovedValues() {
-    assertEquals(650f, DrivingTuning.MAX_ENGINE_SPEED, EPS);
+    assertEquals(909.1f, DrivingTuning.MAX_ENGINE_SPEED, EPS);
     assertEquals(220f, DrivingTuning.ACCELERATION, EPS);
     assertEquals(450f, DrivingTuning.SERVICE_BRAKE, EPS);
     // OVE-26: raised from 55 to 120 u/s² for a perceptible coast (~18.5% in 1 s, rest ~5.4 s).

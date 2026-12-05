@@ -9,12 +9,13 @@ import org.junit.jupiter.api.Test;
  * OVE-26: coasting after releasing the accelerator must be perceptible in the first second and reach
  * rest inside an arcade window, without acting like a brake, inverting direction, changing grass
  * behavior, or depending on the frame rate. All numbers are observable domain speeds in world
- * units/second from the motor ceiling (650 u/s) unless stated otherwise.
+ * units/second; the 650 u/s start below preserves the OVE-26 coast test scenario independently of
+ * the updated asphalt motor ceiling.
  */
 class AstraCoastTest {
 
   private static final float DT = DrivingTuning.SIMULATION_STEP_SECONDS;
-  private static final float START = DrivingTuning.MAX_ENGINE_SPEED; // 650 u/s
+  private static final float START = 650f;
 
   private static Astra coastingFrom(float speed) {
     Astra astra = new Astra(0f, 0f);
