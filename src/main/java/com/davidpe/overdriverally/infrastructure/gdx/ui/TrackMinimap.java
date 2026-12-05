@@ -26,11 +26,15 @@ import java.util.Objects;
  * silhouette and the directional marker are drawn: the background is fully transparent and there is
  * no frame or border, so the gameplay view stays visible behind the minimap.
  *
+ * <p><b>Stroke.</b> The white silhouette is built from filled segment quads with round joins, so its
+ * thickness is visible on every GL profile. It does not depend on {@code glLineWidth}, which core
+ * profiles commonly clamp to one pixel, and therefore never mutates that GL state.
+ *
  * <p><b>Lifecycle and per-frame cost.</b> The widget owns exactly one {@link ShapeRenderer}; it is
- * sized for the current path and disposed once in {@link #dispose()}. Rendering reads primitive
- * coordinates and reuses static colors, an {@link IntBuffer} for GL blend state and the projection
- * fields; it creates no objects or arrays per frame. The previous blend enable state and blend
- * factors are restored after drawing.
+ * sized for the current path, including the filled stroke and joins, and disposed once in {@link
+ * #dispose()}. Rendering reads primitive coordinates and reuses static colors, an {@link IntBuffer}
+ * for GL blend state and the projection fields; it creates no objects or arrays per frame. The
+ * previous blend enable state and blend factors are restored after drawing.
  */
 public final class TrackMinimap implements Disposable {
   public static final float PANEL_WIDTH = 184f;
@@ -41,9 +45,18 @@ public final class TrackMinimap implements Disposable {
   private static final float MARKER_TIP = 7f;
   private static final float MARKER_BASE = 5f;
   private static final float MARKER_HALF_WIDTH = 4f;
+  private static final float TRACK_STROKE_WIDTH = 2.5f;
+  private static final float TRACK_STROKE_RADIUS = TRACK_STROKE_WIDTH * 0.5f;
+  private static final int TRACK_JOIN_SEGMENTS = 8;
+  // ShapeRenderer.rectLine reserves eight vertices even though it emits six.
+  private static final int VERTICES_PER_SEGMENT = 8;
+  private static final int VERTICES_PER_JOIN = TRACK_JOIN_SEGMENTS * 3 + 3;
+  private static final int VERTICES_PER_MARKER = 3;
+  private static final int VERTEX_HEADROOM = 32;
+  private static final float MIN_SEGMENT_LENGTH_SQUARED = 1e-8f;
   private static final int MINIMUM_SHAPE_VERTICES = 128;
 
-  private static final Color TRACK_COLOR = new Color(0.22f, 0.84f, 0.96f, 0.96f);
+  private static final Color TRACK_COLOR = new Color(1f, 1f, 1f, 0.96f);
   private static final Color MARKER_COLOR = new Color(1f, 0.66f, 0.2f, 1f);
 
   private final IntBuffer blendFunctions = BufferUtils.newIntBuffer(4);
@@ -119,17 +132,22 @@ public final class TrackMinimap implements Disposable {
     Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
     try {
       shapes.setProjectionMatrix(hudCamera.combined);
-      shapes.begin(ShapeRenderer.ShapeType.Line);
+      shapes.begin(ShapeRenderer.ShapeType.Filled);
       shapes.setColor(TRACK_COLOR);
       int points = path.pointCount();
       for (int i = 0; i < points; i++) {
         int next = i + 1 == points ? 0 : i + 1;
-        shapes.line(projection.projectX(path.pointX(i)), projection.projectY(path.pointY(i)),
-            projection.projectX(path.pointX(next)), projection.projectY(path.pointY(next)));
+        float x1 = projection.projectX(path.pointX(i));
+        float y1 = projection.projectY(path.pointY(i));
+        float x2 = projection.projectX(path.pointX(next));
+        float y2 = projection.projectY(path.pointY(next));
+        shapes.circle(x1, y1, TRACK_STROKE_RADIUS, TRACK_JOIN_SEGMENTS);
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        if (dx * dx + dy * dy > MIN_SEGMENT_LENGTH_SQUARED) {
+          shapes.rectLine(x1, y1, x2, y2, TRACK_STROKE_WIDTH);
+        }
       }
-      shapes.end();
-
-      shapes.begin(ShapeRenderer.ShapeType.Filled);
       shapes.setColor(MARKER_COLOR);
       drawVehicleMarker();
       shapes.end();
@@ -202,7 +220,8 @@ public final class TrackMinimap implements Disposable {
   }
 
   private static int capacityVertices(int pointCount) {
-    long required = (long) pointCount * 2L + 64L;
+    long verticesPerPoint = VERTICES_PER_SEGMENT + VERTICES_PER_JOIN;
+    long required = (long) pointCount * verticesPerPoint + VERTICES_PER_MARKER + VERTEX_HEADROOM;
     if (required > Integer.MAX_VALUE) {
       throw new IllegalArgumentException("Minimap path has too many points");
     }
