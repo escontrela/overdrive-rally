@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
  */
 class PracticeTrackTerrainRendererTest {
 
-  private static final float TILE = TerrainTextures.TILE_SIZE;
+  private static final float TILE = TerrainMaterial.RALLY_FINE.tileSize();
 
   @BeforeAll
   static void installHeadlessGlobals() {

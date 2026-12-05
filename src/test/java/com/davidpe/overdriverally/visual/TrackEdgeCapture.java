@@ -5,8 +5,10 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
@@ -17,12 +19,17 @@ import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
 
 /**
- * Manual OVE-84 evidence harness. It renders the production Stage 1 terrain with the car parked on
- * a straight and on a curve, so the thin white straight edge lines and the red/white curve kerbs
- * can be inspected on the real track at 800x600 and 1280x720. No mock geometry is drawn.
+ * Manual track-edge evidence harness. It renders the production Stage 1 terrain with the car parked
+ * on a straight, a transition and a curve, so the thin white straight edge lines, the red/white
+ * curve kerbs and the current terrain material can be inspected on the real track at 800x600 and
+ * 1280x720. No mock geometry or hand-drawn image is used.
+ *
+ * <p>An optional first argument selects the evidence output directory; without it the harness writes
+ * to {@code docs/evidence/ove-84}.
  */
 public final class TrackEdgeCapture extends ApplicationAdapter {
   private static final int WARMUP_FRAMES = 90;
@@ -32,7 +39,7 @@ public final class TrackEdgeCapture extends ApplicationAdapter {
       new Scene("transition", 0.108f),
       new Scene("curve", 0.85f)
   };
-  private static final String OUTPUT_DIRECTORY = "docs/evidence/ove-84";
+  private static String outputDirectory = "docs/evidence/ove-84";
 
   private int sceneIndex;
   private int resolutionIndex;
@@ -42,8 +49,11 @@ public final class TrackEdgeCapture extends ApplicationAdapter {
   private FrameBuffer frameBuffer;
 
   public static void main(String[] args) {
+    if (args.length > 0 && !args[0].isBlank()) {
+      outputDirectory = args[0];
+    }
     Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
-    configuration.setTitle("Overdrive Rally - OVE-84 track edge evidence");
+    configuration.setTitle("Overdrive Rally - track edge evidence");
     configuration.setWindowedMode(640, 480);
     configuration.setResizable(false);
     configuration.setInitialVisible(false);
@@ -55,6 +65,7 @@ public final class TrackEdgeCapture extends ApplicationAdapter {
   @Override
   public void create() {
     createScene();
+    logMaterialGlCompatibility();
     beginCapture();
   }
 
@@ -104,7 +115,7 @@ public final class TrackEdgeCapture extends ApplicationAdapter {
     if (frameBuffer != null) {
       frameBuffer.dispose();
     }
-    System.out.println("OVE-84 evidence captures written: " + captured);
+    System.out.println("Track edge evidence captures written: " + captured + " -> " + outputDirectory);
   }
 
   private void createScene() {
@@ -129,6 +140,41 @@ public final class TrackEdgeCapture extends ApplicationAdapter {
     framesAtResolution = 0;
   }
 
+  /**
+   * Loads the configured PNGs once more under the real GL context, applies the same Repeat/Linear
+   * state and reports dimensions plus glGetError. This is an explicit NPOT compatibility check for
+   * the 1254x1254 assets before treating the captures as valid evidence.
+   */
+  private static void logMaterialGlCompatibility() {
+    System.out.println("TERRAIN GL_VERSION=" + Gdx.gl.glGetString(GL20.GL_VERSION));
+    System.out.println("TERRAIN GL_RENDERER=" + Gdx.gl.glGetString(GL20.GL_RENDERER));
+    checkTexture(TerrainMaterial.RALLY_FINE.grassPath(), "grass");
+    checkTexture(TerrainMaterial.RALLY_FINE.asphaltPath(), "asphalt");
+  }
+
+  private static void checkTexture(String path, String label) {
+    clearGlErrors();
+    Texture texture = new Texture(path);
+    try {
+      texture.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat);
+      texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+      int error = Gdx.gl.glGetError();
+      System.out.printf("TERRAIN %s path=%s size=%dx%d wrap=Repeat filter=Linear glError=%d%n",
+          label, path, texture.getWidth(), texture.getHeight(), error);
+      if (error != GL20.GL_NO_ERROR) {
+        throw new IllegalStateException("GL rejected NPOT terrain texture " + path + " error=" + error);
+      }
+    } finally {
+      texture.dispose();
+    }
+  }
+
+  private static void clearGlErrors() {
+    while (Gdx.gl.glGetError() != GL20.GL_NO_ERROR) {
+      // drain previous errors so the next check reports only this texture setup
+    }
+  }
+
   private static void writeCapture(String scene, int width, int height) {
     byte[] pixels = ScreenUtils.getFrameBufferPixels(0, 0, width, height, true);
     Pixmap pixmap = new Pixmap(width, height, Pixmap.Format.RGBA8888);
@@ -137,10 +183,10 @@ public final class TrackEdgeCapture extends ApplicationAdapter {
       pixmap.getPixels().put(pixels);
       pixmap.getPixels().position(0);
       FileHandle output = new FileHandle(
-          OUTPUT_DIRECTORY + "/stage1-edges-" + scene + "-" + width + "x" + height + ".png");
+          outputDirectory + "/stage1-edges-" + scene + "-" + width + "x" + height + ".png");
       output.parent().mkdirs();
       PixmapIO.writePNG(output, pixmap);
-      System.out.println("OVE-84 wrote " + output.path() + " (" + width + "x" + height + ")");
+      System.out.println("Track edge wrote " + output.path() + " (" + width + "x" + height + ")");
     } finally {
       pixmap.dispose();
     }

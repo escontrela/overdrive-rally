@@ -24,6 +24,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimap;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
@@ -147,7 +148,7 @@ public final class Stage1Screen extends ScreenBase {
     EngineAudio createdEngineAudio = null;
     try {
       createdSprites = new AstraSpriteSheet();
-      createdRenderer = new PracticeTrackTerrainRenderer(circuit);
+      createdRenderer = new PracticeTrackTerrainRenderer(circuit, TerrainMaterial.RALLY_FINE);
       createdMinimap = new TrackMinimap(new PracticeTrackMinimapPath(circuit.track()),
           WORLD_WIDTH, WORLD_HEIGHT);
       createdSmokeShapes = new ShapeRenderer();

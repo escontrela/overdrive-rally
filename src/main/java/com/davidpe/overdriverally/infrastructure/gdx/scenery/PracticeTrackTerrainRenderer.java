@@ -20,12 +20,14 @@ import java.util.Objects;
  *
  * <p><b>Authoritative geometry.</b> Construct with the single {@link TrackDefinition}; every
  * coordinate and the finish-line placement derive from {@code definition.track()} /
- * {@code definition.finishLine()}; no coordinates are duplicated.
+ * {@code definition.finishLine()}; no coordinates are duplicated. The reusable
+ * {@link TerrainMaterial} supplies the grass/asphalt asset paths and tile size, so future circuits
+ * can change materials without touching the track domain.
  *
  * <p><b>Caching.</b> All meshes ({@link TrackMesh}) and all LibGDX resources are created once in
  * the constructor, never in {@link #render(OrthographicCamera)}. Grass uses
  * {@code TextureWrap.Repeat} + {@code TextureFilter.Linear}; asphalt keeps world-space UVs
- * {@code (x / TILE_SIZE, -y / TILE_SIZE)} continuous along the whole loop; kerbs/edge lines/finish
+ * {@code (x / tileSize, -y / tileSize)} continuous along the whole loop; kerbs/edge lines/finish
  * use a shared owned 1x1 white pixel texture with per-vertex colors.
  *
  * <p><b>Ownership.</b> The renderer owns every resource it creates ({@link TerrainTextures},
@@ -74,6 +76,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
     private final TrackMesh asphalt;
     private final List<KerbStrip> kerbs;
     private final TrackMesh finish;
+    private final TerrainMaterial material;
 
     private final TerrainTextures textures;
     private final SpriteBatch ground;
@@ -84,17 +87,26 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
     private boolean disposed;
 
     /**
-     * Build from the single authoritative {@link TrackDefinition}; kerbs and asphalt derive from
-     * {@code definition.track()}, finish from {@code definition.finishLine()}.
+     * Builds with the current Practice Track fine material.
      */
     public PracticeTrackTerrainRenderer(TrackDefinition definition) {
+        this(definition, TerrainMaterial.RALLY_FINE);
+    }
+
+    /**
+     * Build from the single authoritative {@link TrackDefinition} and a reusable material config.
+     * Kerbs and asphalt derive from {@code definition.track()}, finish from
+     * {@code definition.finishLine()}, and textures/UV scale from {@code material}.
+     */
+    public PracticeTrackTerrainRenderer(TrackDefinition definition, TerrainMaterial material) {
         Objects.requireNonNull(definition, "definition");
+        this.material = Objects.requireNonNull(material, "material");
         var track = definition.track();
         var finishLine = definition.finishLine();
 
-        // Pure, GL-free cached geometry first.
+        // Pure, GL-free cached geometry first. UV scale comes from the generic material config.
         asphalt = PracticeTrackGeometry.asphaltMesh(track, ASPHALT_SEGMENTS,
-                TerrainTextures.TILE_SIZE, Color.WHITE_FLOAT_BITS);
+                material.tileSize(), Color.WHITE_FLOAT_BITS);
         kerbs = List.copyOf(PracticeTrackGeometry.kerbStrips(track, KERB_WIDTH,
                 STRAIGHT_EDGE_WIDTH, KERB_BLOCK_SIZE));
         finish = PracticeTrackGeometry.finishMesh(finishLine, FINISH_DEPTH, FINISH_COLUMNS, FINISH_ROWS);
@@ -106,7 +118,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
         PolygonSpriteBatch createdSolid = null;
         Texture createdPixel = null;
         try {
-            createdTextures = new TerrainTextures();
+            createdTextures = new TerrainTextures(material);
             createdGround = new SpriteBatch();
             createdRoad = new PolygonSpriteBatch(BATCH_VERTICES);
             createdPixel = createSolidPixel();
@@ -164,7 +176,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
         float left = camera.position.x - extent;
         float bottom = camera.position.y - extent;
         float size = extent * 2f;
-        float tile = TerrainTextures.TILE_SIZE;
+        float tile = textures.tileSize();
         ground.setProjectionMatrix(camera.combined);
         ground.begin();
         try {
@@ -224,6 +236,9 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
 
     /** Cached finish mesh (package-private for inspection/tests). */
     TrackMesh finishMesh() { return finish; }
+
+    /** Material config actually loaded by this renderer (package-private for inspection/tests). */
+    TerrainMaterial material() { return material; }
 
     @Override
     public void dispose() {
