@@ -198,5 +198,11 @@ esas muestras, no solo sobre los anchors.
 El encuadre de los dos planos generales añade 40 unidades de diseño de margen alrededor de los
 bounds del eje: cubre el borde exterior de asfalto+piano (15,33 por lado) y deja espacio para
 etiquetas, flecha norte, meta y spawn. Las láminas de detalle usan ventanas propias ampliadas por
-el mismo motivo. El viewBox y el tamaño del SVG comparten relación de aspecto para no deformar ni
-recortar el dibujo.
+el mismo motivo.
+
+El viewBox es **cuadrado** (se amplía el lado corto, centrado) y el eje se emite como `<path>`
+directos, sin `<defs>/<use>`. Es un requisito del renderizador de evidencia: `qlmanage` produce
+miniaturas cuadradas y, con un SVG apaisado, escala por alto y recorta el ancho, ocultando la U
+del extremo derecho. Con lienzo cuadrado la forma completa cabe en un solo overview. Los PNG de
+evidencia se generan con `qlmanage -t -s 1200` sobre el SVG commiteado y se inspeccionan
+visualmente; no se usa la lámina de detalle como sustituto del overview.
