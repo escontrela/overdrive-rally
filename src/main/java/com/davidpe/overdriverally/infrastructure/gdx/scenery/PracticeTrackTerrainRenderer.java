@@ -35,9 +35,10 @@ import java.util.Objects;
  * outside any other batch begin/end, after {@code camera.update()}, and balances begin/end.
  *
  * <h2>Kerbs</h2>
- * Band width {@value #KERB_WIDTH} outside each asphalt edge; blocks of roughly
- * {@value #KERB_BLOCK_SIZE} arc-length units with exact closure; red/white alternation. The final
- * per-section kerb policy belongs to OVE-66.
+ * Band width {@value #KERB_WIDTH} outside each asphalt edge; block count from the mid-band edge
+ * distance ({@code round(edgeLength / KERB_BLOCK_SIZE)}) with radial boundaries, exact closure at
+ * the seam and red/white alternation. The final per-section kerb policy belongs to OVE-67's
+ * acceptance review.
  *
  * <h2>Finish</h2>
  * {@value #FINISH_COLUMNS} columns &times; {@value #FINISH_ROWS} rows = 20 cells; total width =

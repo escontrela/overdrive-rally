@@ -90,6 +90,12 @@ final class PracticeTrackGeometry {
     /**
      * Builds the two kerb loops (left and right of travel) for {@code track}. Side 0 is left of
      * the driving direction, side 1 is right (the infield side of the clockwise loop).
+     *
+     * <p>The block count follows the edge distance of the band being striped: it is
+     * {@code max(1, round(midBandLength / blockSize))} where {@code midBandLength} is the arc
+     * length along the middle of the kerb band. Block boundaries are radial (perpendicular to the
+     * centerline) and equally spaced in centerline progress, so the last block closes the loop
+     * exactly and adjacent blocks share their boundary vertices (no gaps).
      */
     static List<KerbStrip> kerbStrips(PracticeTrack track, float kerbWidth, float blockSize) {
         if (!(kerbWidth > 0f) || !Float.isFinite(kerbWidth)) {
@@ -99,7 +105,8 @@ final class PracticeTrackGeometry {
             throw new IllegalArgumentException("blockSize must be positive finite");
         }
         float length = track.centerlineLength();
-        int blocks = Math.max(1, Math.round(length / blockSize));
+        float midBandLength = bandLength(track, track.halfWidth() + kerbWidth / 2f);
+        int blocks = Math.max(1, Math.round(midBandLength / blockSize));
         float blockLength = length / blocks;
         List<KerbStrip> strips = new ArrayList<>(2);
         for (int side = 0; side < 2; side++) {
@@ -138,6 +145,27 @@ final class PracticeTrackGeometry {
         float x = point.x() - tangent.y() * lateralOffset;
         float y = point.y() + tangent.x() * lateralOffset;
         putVertex(vertices, vertexIndex, x, y, packedColor, 0f, 0f);
+    }
+
+    /** Arc length along a line parallel to the centerline at {@code lateralOffset}. */
+    private static float bandLength(PracticeTrack track, float lateralOffset) {
+        int steps = 2048;
+        float length = track.centerlineLength();
+        float total = 0f;
+        float previousX = 0f;
+        float previousY = 0f;
+        for (int i = 0; i <= steps; i++) {
+            TrackPoint point = track.pointAt(length * i / steps);
+            TrackPoint tangent = track.tangentAt(length * i / steps);
+            float x = point.x() - tangent.y() * lateralOffset;
+            float y = point.y() + tangent.x() * lateralOffset;
+            if (i > 0) {
+                total += (float) Math.hypot(x - previousX, y - previousY);
+            }
+            previousX = x;
+            previousY = y;
+        }
+        return total;
     }
 
     private static void putVertex(float[] vertices, int vertexIndex, float x, float y,

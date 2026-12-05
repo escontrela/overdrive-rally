@@ -75,6 +75,117 @@ class PracticeTrackGeometryTest {
         assertTrue(closure, "closing segment last->first present");
     }
 
+    @Test
+    void asphaltIndicesAreValidAndTrianglesNonDegenerate() {
+        TrackMesh m = asphalt();
+        int vertices = m.vertexCount();
+        short[] tri = m.triangles();
+        for (int k = 0; k + 2 < tri.length; k += 3) {
+            int a = tri[k] & 0xFFFF, b = tri[k + 1] & 0xFFFF, c = tri[k + 2] & 0xFFFF;
+            assertTrue(a < vertices && b < vertices && c < vertices, "index in range");
+            float area = (vx(m, b) - vx(m, a)) * (vy(m, c) - vy(m, a))
+                    - (vy(m, b) - vy(m, a)) * (vx(m, c) - vx(m, a));
+            assertTrue(Math.abs(area) > 1e-3f, "non-degenerate triangle " + k / 3);
+        }
+        assertEquals(vertices, m.vertexCount());
+        assertEquals(SEGMENTS, m.triangleCount() / 2);
+    }
+
+    @Test
+    void asphaltVerticesStayWithinTheAuthoritativeBounds() {
+        TrackMesh m = asphalt();
+        for (int v = 0; v < m.vertexCount(); v++) {
+            assertTrue(TRACK.bounds().minX() <= vx(m, v) && vx(m, v) <= TRACK.bounds().maxX(), "x in bounds");
+            assertTrue(TRACK.bounds().minY() <= vy(m, v) && vy(m, v) <= TRACK.bounds().maxY(), "y in bounds");
+        }
+    }
+
+    @Test
+    void asphaltEdgesDoNotSpikeOrFoldAtChicanesConcaveTurnsOrSeam() {
+        TrackMesh m = asphalt();
+        for (int edge = 0; edge < 2; edge++) { // 0 = left, 1 = right
+            int previous = -1;
+            float previousDx = 0f, previousDy = 0f;
+            for (int i = 0; i <= SEGMENTS; i++) {
+                int current = (i % SEGMENTS) * 2 + edge;
+                if (previous >= 0) {
+                    float dx = vx(m, current) - vx(m, previous);
+                    float dy = vy(m, current) - vy(m, previous);
+                    float length = (float) Math.hypot(dx, dy);
+                    assertTrue(length > 1f, "edge segment does not collapse: " + length);
+                    if (i > 1) {
+                        float cos = (dx * previousDx + dy * previousDy) / (length * (float) Math.hypot(previousDx, previousDy));
+                        assertTrue(cos > 0.5f, "no spike/fold: turn " + Math.toDegrees(Math.acos(Math.min(1f, cos))));
+                    }
+                    previousDx = dx;
+                    previousDy = dy;
+                }
+                previous = current;
+            }
+        }
+    }
+
+    @Test
+    void asphaltBandEdgesAreSimpleNoOverlap() {
+        TrackMesh m = asphalt();
+        float[] leftX = new float[SEGMENTS], leftY = new float[SEGMENTS];
+        float[] rightX = new float[SEGMENTS], rightY = new float[SEGMENTS];
+        for (int i = 0; i < SEGMENTS; i++) {
+            leftX[i] = vx(m, i * 2);
+            leftY[i] = vy(m, i * 2);
+            rightX[i] = vx(m, i * 2 + 1);
+            rightY[i] = vy(m, i * 2 + 1);
+        }
+        assertSimple(leftX, leftY, "left edge");
+        assertSimple(rightX, rightY, "right edge");
+        // the two edges never cross except at their shared cross-sections
+        for (int i = 0; i < SEGMENTS; i++) {
+            int iNext = (i + 1) % SEGMENTS;
+            for (int j = 0; j < SEGMENTS; j++) {
+                int jNext = (j + 1) % SEGMENTS;
+                if (i == j || iNext == j || jNext == i) {
+                    continue;
+                }
+                assertTrue(!intersects(leftX[i], leftY[i], leftX[iNext], leftY[iNext],
+                                rightX[j], rightY[j], rightX[jNext], rightY[jNext]),
+                        "band does not overlap at " + i + "/" + j);
+            }
+        }
+    }
+
+    private static void assertSimple(float[] xs, float[] ys, String name) {
+        int n = xs.length;
+        for (int i = 0; i < n; i++) {
+            int iNext = (i + 1) % n;
+            for (int j = i + 2; j < n; j++) {
+                int jNext = (j + 1) % n;
+                if (iNext == j || jNext == i) {
+                    continue;
+                }
+                assertTrue(!intersects(xs[i], ys[i], xs[iNext], ys[iNext], xs[j], ys[j], xs[jNext], ys[jNext]),
+                        name + " is simple at " + i + "/" + j);
+            }
+        }
+    }
+
+    private static boolean intersects(float ax, float ay, float bx, float by,
+            float cx, float cy, float dx, float dy) {
+        // bounding-box reject first
+        if (Math.max(ax, bx) < Math.min(cx, dx) || Math.max(cx, dx) < Math.min(ax, bx)
+                || Math.max(ay, by) < Math.min(cy, dy) || Math.max(cy, dy) < Math.min(ay, by)) {
+            return false;
+        }
+        float d1 = cross(cx, cy, dx, dy, ax, ay);
+        float d2 = cross(cx, cy, dx, dy, bx, by);
+        float d3 = cross(ax, ay, bx, by, cx, cy);
+        float d4 = cross(ax, ay, bx, by, dx, dy);
+        return ((d1 > 0) != (d2 > 0)) && ((d3 > 0) != (d4 > 0));
+    }
+
+    private static float cross(float ax, float ay, float bx, float by, float px, float py) {
+        return (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+    }
+
     // ------------------------------------------------------------------ kerbs
 
     private List<KerbStrip> kerbs() {
@@ -88,10 +199,9 @@ class PracticeTrackGeometryTest {
         assertEquals(2, strips.size());
         assertEquals(0, strips.get(0).side(), "left of travel");
         assertEquals(1, strips.get(1).side(), "right (infield) of travel");
-        int expectedBlocks = Math.max(1, Math.round(TRACK.centerlineLength() / PracticeTrackTerrainRenderer.KERB_BLOCK_SIZE));
         for (KerbStrip s : strips) {
             assertEquals(12f, s.width(), EPS);
-            assertEquals(expectedBlocks, s.blocks());
+            assertTrue(s.blocks() > 0);
             assertEquals(s.blocks() * 4, s.mesh().vertexCount());
             assertEquals(s.blocks() * 2, s.mesh().triangleCount());
             // every kerb vertex is outside the asphalt edge and at most one kerb width beyond it
@@ -115,6 +225,35 @@ class PracticeTrackGeometryTest {
                     assertEquals(vy(s.mesh(), k * 4 + 2 + corner), vy(s.mesh(), (k + 1) * 4 + corner), EPS);
                 }
             }
+        }
+    }
+
+    @Test
+    void kerbBlockPitchFollowsTheEdgeDistance() {
+        // block boundaries are radial and spaced so the mid-band chord is ~KERB_BLOCK_SIZE
+        for (KerbStrip strip : kerbs()) {
+            TrackMesh m = strip.mesh();
+            float total = 0f;
+            float min = Float.MAX_VALUE;
+            float max = 0f;
+            for (int k = 0; k < strip.blocks(); k++) {
+                float mid0x = (vx(m, k * 4) + vx(m, k * 4 + 1)) / 2f;
+                float mid0y = (vy(m, k * 4) + vy(m, k * 4 + 1)) / 2f;
+                float mid1x = (vx(m, k * 4 + 2) + vx(m, k * 4 + 3)) / 2f;
+                float mid1y = (vy(m, k * 4 + 2) + vy(m, k * 4 + 3)) / 2f;
+                float chord = (float) Math.hypot(mid1x - mid0x, mid1y - mid0y);
+                min = Math.min(min, chord);
+                max = Math.max(max, chord);
+                total += chord;
+            }
+            // radial boundaries make the pitch vary with curvature (tighter on the inside of the
+            // tightest turn, ~169 world radius, longer outside), but it stays in a sane band
+            assertTrue(min > 12f, "minimum pitch " + min);
+            assertTrue(max < 45f, "maximum pitch " + max);
+            // the block count comes from the (longer) edge distance, not the centerline length
+            float target = PracticeTrackTerrainRenderer.KERB_BLOCK_SIZE;
+            assertTrue(strip.blocks() > Math.round(TRACK.centerlineLength() / target),
+                    "block count uses the edge distance: " + strip.blocks());
         }
     }
 
@@ -215,6 +354,26 @@ class PracticeTrackGeometryTest {
         assertEquals(800f, minY, EPS);
         assertEquals(960f, maxY, EPS);
         assertEquals(160f, maxY - minY, EPS, "width from FinishLine.length");
+    }
+
+    @Test
+    void finishIsPerpendicularToTravelExactlyAtTheDomainFinishLine() {
+        FinishLine line = TrackDefinition.FIRST_CIRCUIT.finishLine();
+        assertEquals(FinishLine.acrossTrack(TRACK, 0f), line, "exactly the domain finish line");
+        float acrossX = line.end().x() - line.start().x();
+        float acrossY = line.end().y() - line.start().y();
+        float dot = acrossX * line.crossingDirection().x() + acrossY * line.crossingDirection().y();
+        assertEquals(0f, dot, 0.5f, "checker across is perpendicular to the driving direction");
+        // the checkered rectangle is centered on the line and spans its full length
+        TrackMesh m = PracticeTrackGeometry.finishMesh(line, 16f, 10, 2);
+        float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, minY = Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+        for (int v = 0; v < m.vertexCount(); v++) {
+            minX = Math.min(minX, vx(m, v)); maxX = Math.max(maxX, vx(m, v));
+            minY = Math.min(minY, vy(m, v)); maxY = Math.max(maxY, vy(m, v));
+        }
+        assertEquals(line.center().x(), (minX + maxX) / 2f, EPS);
+        assertEquals(line.center().y(), (minY + maxY) / 2f, EPS);
+        assertEquals(line.length(), maxY - minY, EPS);
     }
 
     // ------------------------------------------------------------------ winding
