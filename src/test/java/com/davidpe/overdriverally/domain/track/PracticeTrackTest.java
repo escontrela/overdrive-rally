@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -29,7 +30,6 @@ class PracticeTrackTest {
         assertEquals(80f, TRACK.halfWidth(), EPS);
         // OVE-64 approved centerline length in world units (15627.9).
         assertEquals(15627.9f, TRACK.centerlineLength(), 15f);
-        assertEquals(51 * 24, TRACK.sampleCount(), "51 control points x 24 samples");
     }
 
     // ---- closure ------------------------------------------------------------------
@@ -316,22 +316,125 @@ class PracticeTrackTest {
         return (float) Math.hypot(x - (ax + dx * t), y - (ay + dy * t));
     }
 
+    // ---- adaptive sampling ---------------------------------------------------------
+
+    @Test
+    void controlPolygonMatchesTheDocumentedContract() throws Exception {
+        float[] documented = documentedControlPoints();
+        float[] implemented = PracticeTrack.controlPointsDesign();
+        assertEquals(51 * 2, documented.length, "51 control points in the JSON");
+        assertEquals(documented.length, implemented.length, "no drift between JSON and code");
+        for (int i = 0; i < documented.length; i++) {
+            assertEquals(documented[i], implemented[i], 0f, "control coordinate " + i);
+        }
+    }
+
+    @Test
+    void sampledCenterlineStaysWithinTheToleranceOfTheSpline() throws Exception {
+        float[] design = documentedControlPoints();
+        int n = design.length / 2;
+        float[] wx = new float[n];
+        float[] wy = new float[n];
+        for (int i = 0; i < n; i++) {
+            wx[i] = 6f * (design[i * 2] - 500f);
+            wy[i] = 6f * (300f - design[i * 2 + 1]);
+        }
+        float maxError = 0f;
+        int perSegment = 200;
+        for (int i = 0; i < n; i++) {
+            float c0x = wx[(i - 1 + n) % n], c0y = wy[(i - 1 + n) % n];
+            float c1x = wx[i], c1y = wy[i];
+            float c2x = wx[(i + 1) % n], c2y = wy[(i + 1) % n];
+            float c3x = wx[(i + 2) % n], c3y = wy[(i + 2) % n];
+            float b0x = (c0x + 4f * c1x + c2x) / 6f, b0y = (c0y + 4f * c1y + c2y) / 6f;
+            float b1x = (4f * c1x + 2f * c2x) / 6f, b1y = (4f * c1y + 2f * c2y) / 6f;
+            float b2x = (2f * c1x + 4f * c2x) / 6f, b2y = (2f * c1y + 4f * c2y) / 6f;
+            float b3x = (c1x + 4f * c2x + c3x) / 6f, b3y = (c1y + 4f * c2y + c3y) / 6f;
+            for (int k = 0; k <= perSegment; k++) {
+                float t = (float) k / perSegment;
+                float mt = 1f - t;
+                float x = mt * mt * mt * b0x + 3f * mt * mt * t * b1x + 3f * mt * t * t * b2x + t * t * t * b3x;
+                float y = mt * mt * mt * b0y + 3f * mt * mt * t * b1y + 3f * mt * t * t * b2y + t * t * t * b3y;
+                maxError = Math.max(maxError, Math.abs(TRACK.lateralDistanceAt(x, y)));
+            }
+        }
+        assertTrue(maxError <= 1f, "OVE-64 contract bound, measured: " + maxError);
+        assertTrue(maxError <= PracticeTrack.SAMPLING_TOLERANCE,
+                "documented tolerance, measured: " + maxError);
+        // closure / meta: the spline start is the finish line and lies on the sampled centerline
+        assertEquals(0f, TRACK.lateralDistanceAt(1080f, -1560f), 0.5f, "meta on the polyline");
+    }
+
+    @Test
+    void adaptiveSamplingDensifiesCurvesNotStraights() {
+        float length = TRACK.centerlineLength();
+        List<Float> vertices = new ArrayList<>();
+        float delta = 0.05f;
+        TrackPoint previous = TRACK.tangentAt(0f);
+        for (float s = delta; s < length; s += delta) {
+            TrackPoint current = TRACK.tangentAt(s);
+            // a tangent jump marks a polyline vertex (0.5 degree threshold)
+            if (previous.x() * current.x() + previous.y() * current.y() < 0.99996f) {
+                vertices.add(s);
+            }
+            previous = current;
+        }
+        assertTrue(vertices.size() > 100, "polyline vertices detected: " + vertices.size());
+        float straight = vertexGapAt(vertices, length, 500f);
+        float uTurn = vertexGapAt(vertices, length, 13500f);
+        assertTrue(uTurn < 40f, "U turn sampled finely: " + uTurn);
+        assertTrue(straight > 10f * uTurn, "straight sampled coarsely: " + straight + " vs " + uTurn);
+    }
+
+    private static float vertexGapAt(List<Float> vertices, float length, float progress) {
+        float before = 0f;
+        float after = length;
+        for (float vertex : vertices) {
+            if (vertex <= progress) {
+                before = vertex;
+            } else {
+                after = vertex;
+                break;
+            }
+        }
+        return after - before;
+    }
+
+    private static final Pattern CONTROL_POINTS = Pattern.compile(
+            "\"controlPointsDesign\":(.*?)\"sectors\"", Pattern.DOTALL);
+
+    private static float[] documentedControlPoints() throws Exception {
+        String json = Files.readString(Path.of("docs/tracks/practice-track-geometry.json"));
+        Matcher matcher = CONTROL_POINTS.matcher(json);
+        assertTrue(matcher.find(), "controlPointsDesign present in the contract");
+        Matcher numbers = Pattern.compile("-?\\d+(?:\\.\\d+)?").matcher(matcher.group(1));
+        List<Float> values = new ArrayList<>();
+        while (numbers.find()) {
+            values.add(Float.parseFloat(numbers.group()));
+        }
+        float[] result = new float[values.size()];
+        for (int i = 0; i < result.length; i++) {
+            result[i] = values.get(i);
+        }
+        return result;
+    }
+
     // ---- degenerate data ----------------------------------------------------------
 
     @Test
     void rejectsDegenerateControlPolygonsAndDimensions() {
         float[] square = {0f, 0f, 0f, 100f, 100f, 100f, 100f, 0f};
-        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(null, 160f, 8));
-        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(new float[] {0f, 0f, 1f, 1f}, 160f, 8));
-        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(new float[] {0f, 0f, 1f, Float.NaN, 2f, 2f, 3f, 3f}, 160f, 8));
-        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, 0f, 8));
-        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, -1f, 8));
-        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, Float.NaN, 8));
-        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, Float.POSITIVE_INFINITY, 8));
-        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, 160f, 0));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(null, 160f));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(new float[] {0f, 0f, 1f, 1f}, 160f));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(new float[] {0f, 0f, 1f, Float.NaN, 2f, 2f, 3f, 3f}, 160f));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, 0f));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, -1f));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, Float.NaN));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, Float.POSITIVE_INFINITY));
+
         // fully collapsed polygon -> zero-length segments
         assertThrows(IllegalArgumentException.class,
-                () -> new PracticeTrack(new float[] {5f, 5f, 5f, 5f, 5f, 5f, 5f, 5f}, 160f, 8));
+                () -> new PracticeTrack(new float[] {5f, 5f, 5f, 5f, 5f, 5f, 5f, 5f}, 160f));
     }
 
     @Test

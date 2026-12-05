@@ -7,9 +7,11 @@ import java.util.List;
  * Closed Practice Track centerline: the asymmetric Monza-like route approved in OVE-64.
  *
  * <p><b>Representation.</b> The centerline is a closed polyline sampled from the approved uniform
- * cubic B-spline control polygon ({@code docs/tracks/practice-track-geometry.json}). Samples are
- * dense enough that the chord error is well below one world unit (the OVE-64 contract), so
- * surface queries, rendering and progress all read the same ordered samples. Arc length starts at
+ * cubic B-spline control polygon ({@code docs/tracks/practice-track-geometry.json}). Each cubic
+ * Bezier segment is subdivided adaptively and deterministically (de Casteljau) until its flatness
+ * is at most {@link #SAMPLING_TOLERANCE} world units, so the chord error stays below one world
+ * unit (the OVE-64 contract) without an arbitrary fixed sample count. Surface queries, rendering
+ * and progress all read the same ordered samples. Arc length starts at
  * the finish line: the sample nearest to the meta is index 0 and progress 0, matching the OVE-64
  * contract. Cumulative distance is strictly increasing and the polyline closes on itself.
  *
@@ -34,8 +36,19 @@ public final class PracticeTrack {
     private static final float DESIGN_U_ORIGIN = 500f;
     private static final float DESIGN_V_ORIGIN = 300f;
 
-    /** Samples per B-spline control segment; chord error stays far below 1 world unit. */
-    private static final int SAMPLES_PER_SEGMENT = 24;
+    /**
+     * Maximum flatness of an accepted centerline piece, world units. A cubic Bezier piece is
+     * accepted when both control points are within this distance of its chord; the actual
+     * curve-to-chord error is then at most 3/4 of that, i.e. <= 0.1875 world units, comfortably
+     * below the OVE-64 contract limit of 1 world unit.
+     */
+    static final float SAMPLING_TOLERANCE = 0.25f;
+
+    /** Recursion guard: at most 2^14 pieces per B-spline segment. */
+    private static final int MAX_SUBDIVISION_DEPTH = 14;
+
+    /** Hard cap on centerline samples, keeping memory bounded for pathological input. */
+    private static final int MAX_CENTERLINE_SAMPLES = 1 << 17;
 
     /** Finish-line point in world units, the arc-length origin of the OVE-64 contract. */
     private static final float META_X = 1080f;
@@ -88,7 +101,7 @@ public final class PracticeTrack {
     public static final PracticeTrack FIRST_CIRCUIT = firstCircuit();
 
     private static PracticeTrack firstCircuit() {
-        return new PracticeTrack(CONTROL_POINTS_DESIGN, WIDTH, SAMPLES_PER_SEGMENT);
+        return new PracticeTrack(CONTROL_POINTS_DESIGN, WIDTH);
     }
 
     private final float width;
@@ -103,7 +116,7 @@ public final class PracticeTrack {
      * Package-private: the product exposes only {@link #FIRST_CIRCUIT}; this seam exists for the
      * domain tests of degenerate data.
      */
-    PracticeTrack(float[] controlPointsDesign, float width, int samplesPerSegment) {
+    PracticeTrack(float[] controlPointsDesign, float width) {
         if (controlPointsDesign == null) {
             throw new IllegalArgumentException("control points are required");
         }
@@ -118,16 +131,10 @@ public final class PracticeTrack {
         if (!Float.isFinite(width) || width <= 0f) {
             throw new IllegalArgumentException("width must be positive finite");
         }
-        if (samplesPerSegment < 1) {
-            throw new IllegalArgumentException("samplesPerSegment must be >= 1");
-        }
         this.width = width;
 
         int points = controlPointsDesign.length / 2;
-        int samples = points * samplesPerSegment;
-        float[] rawX = new float[samples];
-        float[] rawY = new float[samples];
-        int index = 0;
+        PolylineBuilder raw = new PolylineBuilder();
         for (int i = 0; i < points; i++) {
             float c0x = designX(controlPointsDesign, (i - 1 + points) % points);
             float c0y = designY(controlPointsDesign, (i - 1 + points) % points);
@@ -146,21 +153,20 @@ public final class PracticeTrack {
             float b2y = (2f * c1y + 4f * c2y) / 6f;
             float b3x = (c1x + 4f * c2x + c3x) / 6f;
             float b3y = (c1y + 4f * c2y + c3y) / 6f;
-            for (int k = 0; k < samplesPerSegment; k++) {
-                float t = (float) k / samplesPerSegment;
-                float mt = 1f - t;
-                rawX[index] = mt * mt * mt * b0x + 3f * mt * mt * t * b1x + 3f * mt * t * t * b2x + t * t * t * b3x;
-                rawY[index] = mt * mt * mt * b0y + 3f * mt * mt * t * b1y + 3f * mt * t * t * b2y + t * t * t * b3y;
-                index++;
+            if (i == 0) {
+                raw.add(b0x, b0y); // the closed spline pass starts at the first segment's start
             }
+            subdivide(raw, b0x, b0y, b1x, b1y, b2x, b2y, b3x, b3y, 0);
         }
+        // The closed spline's last endpoint is the first point again; drop the duplicate.
+        int samples = raw.size - 1;
 
         // Rotate so the sample nearest to the finish line becomes index 0 (arc-length origin).
         int start = 0;
         float best = Float.MAX_VALUE;
         for (int i = 0; i < samples; i++) {
-            float dx = rawX[i] - META_X;
-            float dy = rawY[i] - META_Y;
+            float dx = raw.xs[i] - META_X;
+            float dy = raw.ys[i] - META_Y;
             float d = dx * dx + dy * dy;
             if (d < best) {
                 best = d;
@@ -170,8 +176,8 @@ public final class PracticeTrack {
         xs = new float[samples];
         ys = new float[samples];
         for (int i = 0; i < samples; i++) {
-            xs[i] = rawX[(start + i) % samples];
-            ys[i] = rawY[(start + i) % samples];
+            xs[i] = raw.xs[(start + i) % samples];
+            ys[i] = raw.ys[(start + i) % samples];
         }
 
         cumulative = new float[samples + 1];
@@ -198,6 +204,68 @@ public final class PracticeTrack {
         bounds = new TrackBounds(minX - half, minY - half, maxX + half, maxY + half);
 
         checkpoints = List.copyOf(buildCheckpoints());
+    }
+
+    /**
+     * Recursively splits a cubic Bezier until each piece is flat enough, appending the end point
+     * of every accepted piece. The start point is expected to be already present.
+     */
+    private static void subdivide(PolylineBuilder out, float x0, float y0, float x1, float y1,
+            float x2, float y2, float x3, float y3, int depth) {
+        float chordX = x3 - x0;
+        float chordY = y3 - y0;
+        float chordLength = (float) Math.hypot(chordX, chordY);
+        float distance1;
+        float distance2;
+        if (chordLength < 1e-3f) {
+            distance1 = (float) Math.hypot(x1 - x0, y1 - y0);
+            distance2 = (float) Math.hypot(x2 - x0, y2 - y0);
+        } else {
+            distance1 = Math.abs((x1 - x0) * chordY - (y1 - y0) * chordX) / chordLength;
+            distance2 = Math.abs((x2 - x0) * chordY - (y2 - y0) * chordX) / chordLength;
+        }
+        if (Math.max(distance1, distance2) <= SAMPLING_TOLERANCE) {
+            out.add(x3, y3);
+            return;
+        }
+        if (depth >= MAX_SUBDIVISION_DEPTH) {
+            throw new IllegalArgumentException("centerline subdivision did not reach the tolerance");
+        }
+        // de Casteljau split at t = 0.5 (deterministic)
+        float a1x = (x0 + x1) / 2f, a1y = (y0 + y1) / 2f;
+        float a2x = (x1 + x2) / 2f, a2y = (y1 + y2) / 2f;
+        float a3x = (x2 + x3) / 2f, a3y = (y2 + y3) / 2f;
+        float b1x = (a1x + a2x) / 2f, b1y = (a1y + a2y) / 2f;
+        float b2x = (a2x + a3x) / 2f, b2y = (a2y + a3y) / 2f;
+        float midX = (b1x + b2x) / 2f, midY = (b1y + b2y) / 2f;
+        subdivide(out, x0, y0, a1x, a1y, b1x, b1y, midX, midY, depth + 1);
+        subdivide(out, midX, midY, b2x, b2y, a3x, a3y, x3, y3, depth + 1);
+    }
+
+    /** Growable primitive buffer with a hard cap; avoids per-point allocations. */
+    private static final class PolylineBuilder {
+        private float[] xs = new float[4096];
+        private float[] ys = new float[4096];
+        private int size;
+
+        void add(float x, float y) {
+            if (size == xs.length) {
+                if (size >= MAX_CENTERLINE_SAMPLES) {
+                    throw new IllegalArgumentException("centerline sampling exceeded the sample cap");
+                }
+                int grown = Math.min(MAX_CENTERLINE_SAMPLES, size * 2);
+                xs = java.util.Arrays.copyOf(xs, grown);
+                ys = java.util.Arrays.copyOf(ys, grown);
+            }
+            xs[size] = x;
+            ys[size] = y;
+            size++;
+        }
+    }
+
+    /** Package-private copy of the approved design control polygon; contract drift tests only. */
+    static float[] controlPointsDesign() {
+        return CONTROL_POINTS_DESIGN.clone();
     }
 
     private List<TrackGate> buildCheckpoints() {
@@ -263,7 +331,7 @@ public final class PracticeTrack {
         return cumulative[cumulative.length - 1];
     }
 
-    /** Number of centerline samples in the closed polyline. */
+    /** Number of adaptively sampled centerline points in the closed polyline. */
     public int sampleCount() {
         return xs.length;
     }

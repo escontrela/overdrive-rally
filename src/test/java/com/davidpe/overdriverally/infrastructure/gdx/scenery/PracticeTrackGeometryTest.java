@@ -249,12 +249,18 @@ class PracticeTrackGeometryTest {
             // radial boundaries make the pitch vary with curvature (tighter on the inside of the
             // tightest turn, ~169 world radius, longer outside), but it stays in a sane band
             assertTrue(min > 12f, "minimum pitch " + min);
-            assertTrue(max < 45f, "maximum pitch " + max);
+            // Radial boundaries: on a turn of radius R the mid-band pitch is blockLength * (1 +- 86/R).
+            // With the tightest approved radius (~169.5) the outer edge reaches ~1.51x the block
+            // length, so 1.6x is the derived ceiling (the old flat 45 was below the geometric max).
+            float blockLength = TRACK.centerlineLength() / strip.blocks();
+            assertTrue(max < 1.6f * blockLength, "maximum pitch " + max + " vs block " + blockLength);
             // Independent integration of the mid-band edge length from the public query API:
             // the strip count must equal round(measured edge length / block size).
             float target = PracticeTrackTerrainRenderer.KERB_BLOCK_SIZE;
             float measured = measuredMidBandLength();
-            assertEquals(Math.max(1, Math.round(measured / target)), strip.blocks(),
+            // Both values are chord sums of the same edge length with different step counts
+            // (2048 in production, 5000 here); their corner-cutting error differs by < 1%.
+            assertEquals(measured / target, strip.blocks(), strip.blocks() * 0.01f,
                     "block count derived from the measured edge distance");
             // Chords cut the corners of the curved band, so their average sits a few percent
             // below the arc pitch; 3 units (under 10%) covers that with margin.

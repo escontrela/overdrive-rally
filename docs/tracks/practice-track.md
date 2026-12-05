@@ -4,8 +4,11 @@ Este documento define el trazado que sustituye al óvalo activo del Practice Tra
 circuito de pruebas: no se añade selector ni se conserva el óvalo como opción. El óvalo queda
 sustituido a todos los efectos (dibujo, superficie, pianos, spawn, meta y checkpoints).
 
-Estado: contrato de forma de OVE-64, previo a la implementación del renderer y de la superficie
-(OVE-65 a OVE-71). No hay código de juego consumiendo todavía estos datos.
+Estado: contrato de forma aprobado en OVE-64 e implementado en la rama de OVE-63. El código de
+juego consume estos datos: `PracticeTrack` evalúa el eje con subdivisión adaptativa,
+`TrackDefinition.FIRST_CIRCUIT` es la única configuración activa y superficie, contacto de ruedas,
+renderer, checkpoints y récords derivan de la misma definición. El óvalo queda sustituido a todos
+los efectos y su fichero de récords se conserva sin migrar.
 
 Los planos de evidencia están en `docs/tracks/plans/`:
 
@@ -53,7 +56,7 @@ lado, igual que el óvalo actual; el coche, la física y la cámara no cambian d
 
 ## Construcción del eje
 
-El eje es una **B-spline cúbica uniforme y cerrada** definida por un polígono de control de 48
+El eje es una **B-spline cúbica uniforme y cerrada** definida por un polígono de control de 51
 puntos (en `practice-track-geometry.json`, `controlPointsDesign`). Es una curva C², por lo que las
 tangentes son compartidas en todas las uniones y no hay vértices angulares ni cúspides por
 construcción. Las rectas S00 y S08 se generan con puntos de control colineales, de modo que son
@@ -194,6 +197,13 @@ Los planos se generan desde el polígono de control del JSON con la fórmula Bé
 muestra densa por segmento; el asfalto y el piano se dibujan como bandas de ancho constante 160 y
 12 (mundo) alrededor del eje. Las métricas de radio, separación e intersecciones se calculan sobre
 esas muestras, no solo sobre los anchors.
+
+En el juego, `PracticeTrack` no usa un número fijo de muestras por segmento: cada Bézier cúbica se
+subdivide recursiva y determinísticamente por de Casteljau hasta que sus dos puntos de control
+quedan a ≤ 0.25 unidades de mundo de la cuerda (el error real curva-cuerda es como máximo 3/4 de
+esa distancia, ≤ 0.1875, por debajo del límite de 1 del contrato). La recursión está acotada a
+profundidad 14 y a un máximo de muestras; si no alcanza la tolerancia, falla en vez de devolver una
+polilínea con error mayor.
 
 El encuadre de los dos planos generales añade 40 unidades de diseño de margen alrededor de los
 bounds del eje: cubre el borde exterior de asfalto+piano (15,33 por lado) y deja espacio para
