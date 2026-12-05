@@ -93,21 +93,24 @@ estos ajustes, documentados para revisión:
 
 ## Sectores
 
-Longitud de arco medida desde la meta sobre el eje, en unidades de mundo (total ≈ 15 627,9).
+Longitud de arco medida **desde la meta** sobre el eje, en unidades de mundo (total ≈ 15 627,9).
+El muestreo interno del eje se rota para que la muestra más próxima a la meta sea el índice 0 con
+arco 0; la meta es exactamente un punto de la curva (unión de segmentos en (680, 560) de diseño),
+así que no hay offset residual. Los IDs de sector no dependen de ese origen.
 
 | Sector | Descripción | Inicio (mundo) | Arco (mundo) |
 | --- | --- | --- | --- |
-| S00 | Recta principal inferior, meta hacia el oeste | (1080.0, −1560.0) | 780,0 |
-| S01 | Primera chicane: norte y contracurva sur, recupera oeste | (−655.3, −1533.9) | 2516,3 |
-| S02 | Barrido amplio inferior izquierdo, oeste a norte | (−1309.3, −1498.5) | 3245,3 |
-| S03 | Ascenso por el brazo izquierdo con segunda chicane | (−2282.7, −1416.0) | 4321,7 |
-| S04 | Primera curva superior izquierda, gira a derechas al este | (−2634.7, 418.9) | 6212,4 |
-| S05 | Enlace corto y segunda curva a derechas hacia sureste | (−2488.1, 1535.8) | 7541,9 |
-| S06 | Diagonal larga de retorno | (−1786.1, 966.7) | 8558,7 |
-| S07 | Chicane de enlace al final de la diagonal | (−384.5, −563.5) | 10656,8 |
-| S08 | Recta superior de retorno hacia el este | (453.4, −816.8) | 11544,2 |
-| S09 | U de 180° en el extremo derecho, este-sur-oeste | (2639.7, −843.1) | 13731,4 |
-| S10 | Cierre continuo sobre la recta inferior hasta meta | (2638.8, −1548.6) | 14848,9 |
+| S00 | Recta principal inferior, meta hacia el oeste | (1080.0, −1560.0) | 0,0 |
+| S01 | Primera chicane: norte y contracurva sur, recupera oeste | (−655.3, −1533.9) | 1736,3 |
+| S02 | Barrido amplio inferior izquierdo, oeste a norte | (−1309.3, −1498.5) | 2465,3 |
+| S03 | Ascenso por el brazo izquierdo con segunda chicane | (−2282.7, −1416.0) | 3541,7 |
+| S04 | Primera curva superior izquierda, gira a derechas al este | (−2634.7, 418.9) | 5432,4 |
+| S05 | Enlace corto y segunda curva a derechas hacia sureste | (−2488.1, 1535.8) | 6761,9 |
+| S06 | Diagonal larga de retorno | (−1786.1, 966.7) | 7778,7 |
+| S07 | Chicane de enlace al final de la diagonal | (−384.5, −563.5) | 9876,8 |
+| S08 | Recta superior de retorno hacia el este | (453.4, −816.8) | 10764,2 |
+| S09 | U de 180° en el extremo derecho, este-sur-oeste | (2639.7, −843.1) | 12951,4 |
+| S10 | Cierre continuo sobre la recta inferior hasta meta | (2638.8, −1548.6) | 14068,9 |
 
 La numeración de sectores es propia del producto (S00…S10); no se usan nombres reales de curvas ni
 se sectoriza por cuadrantes X/Y.
@@ -191,3 +194,9 @@ Los planos se generan desde el polígono de control del JSON con la fórmula Bé
 muestra densa por segmento; el asfalto y el piano se dibujan como bandas de ancho constante 160 y
 12 (mundo) alrededor del eje. Las métricas de radio, separación e intersecciones se calculan sobre
 esas muestras, no solo sobre los anchors.
+
+El encuadre de los dos planos generales añade 40 unidades de diseño de margen alrededor de los
+bounds del eje: cubre el borde exterior de asfalto+piano (15,33 por lado) y deja espacio para
+etiquetas, flecha norte, meta y spawn. Las láminas de detalle usan ventanas propias ampliadas por
+el mismo motivo. El viewBox y el tamaño del SVG comparten relación de aspecto para no deformar ni
+recortar el dibujo.

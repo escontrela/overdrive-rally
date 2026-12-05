@@ -229,7 +229,7 @@
         1080.0,
         -1560.0
       ],
-      "startArcLengthWorld": 780.0
+      "startArcLengthWorld": 0.0
     },
     {
       "id": "S01",
@@ -241,7 +241,7 @@
         -655.3,
         -1533.9
       ],
-      "startArcLengthWorld": 2516.3
+      "startArcLengthWorld": 1736.3
     },
     {
       "id": "S02",
@@ -253,7 +253,7 @@
         -1309.3,
         -1498.5
       ],
-      "startArcLengthWorld": 3245.3
+      "startArcLengthWorld": 2465.3
     },
     {
       "id": "S03",
@@ -265,7 +265,7 @@
         -2282.7,
         -1416.0
       ],
-      "startArcLengthWorld": 4321.7
+      "startArcLengthWorld": 3541.7
     },
     {
       "id": "S04",
@@ -277,7 +277,7 @@
         -2634.7,
         418.9
       ],
-      "startArcLengthWorld": 6212.4
+      "startArcLengthWorld": 5432.4
     },
     {
       "id": "S05",
@@ -289,7 +289,7 @@
         -2488.1,
         1535.8
       ],
-      "startArcLengthWorld": 7541.9
+      "startArcLengthWorld": 6761.9
     },
     {
       "id": "S06",
@@ -301,7 +301,7 @@
         -1786.1,
         966.7
       ],
-      "startArcLengthWorld": 8558.7
+      "startArcLengthWorld": 7778.7
     },
     {
       "id": "S07",
@@ -313,7 +313,7 @@
         -384.5,
         -563.5
       ],
-      "startArcLengthWorld": 10656.8
+      "startArcLengthWorld": 9876.8
     },
     {
       "id": "S08",
@@ -325,7 +325,7 @@
         453.4,
         -816.8
       ],
-      "startArcLengthWorld": 11544.2
+      "startArcLengthWorld": 10764.2
     },
     {
       "id": "S09",
@@ -337,7 +337,7 @@
         2639.7,
         -843.1
       ],
-      "startArcLengthWorld": 13731.4
+      "startArcLengthWorld": 12951.4
     },
     {
       "id": "S10",
@@ -349,7 +349,7 @@
         2638.8,
         -1548.6
       ],
-      "startArcLengthWorld": 14848.9
+      "startArcLengthWorld": 14068.9
     }
   ],
   "meta": {
