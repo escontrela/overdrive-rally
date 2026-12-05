@@ -1,0 +1,137 @@
+package com.davidpe.overdriverally.application;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
+import com.davidpe.overdriverally.domain.track.FinishLine;
+import com.davidpe.overdriverally.domain.track.PracticeTrack;
+import com.davidpe.overdriverally.domain.track.Spawn;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackPoint;
+import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
+import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
+import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
+import com.davidpe.overdriverally.infrastructure.persistence.LocalTrainingHallOfFameRepository;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * OVE-70: Stage 1 integration around the single active {@link TrackDefinition}. Verifies the
+ * definition flows to the session, surface, gates, spawn/finish and Hall of Fame storage without
+ * duplicated ids, and that the exit transition only captures completed laps.
+ */
+class Stage1PracticeTrackIntegrationTest {
+
+  @TempDir Path directory;
+
+  private static final TrackDefinition DEFINITION = TrackDefinition.FIRST_CIRCUIT;
+
+  private static GameInput input() {
+    return new GameInput(new GameInput.KeyState() {
+      @Override public boolean pressed(int key) { return false; }
+      @Override public boolean justPressed(int key) { return false; }
+    });
+  }
+
+  private ScreenFactory factory() {
+    return new ScreenFactory(input(), request -> {}, new CameraDistanceState(),
+        new LocalTrainingHallOfFameRepository(directory));
+  }
+
+  @Test
+  void activeDefinitionIsTheSingleSourceForSessionSurfaceGatesAndStorage() {
+    Stage1Session session = new Stage1Session(DEFINITION);
+    assertSame(DEFINITION, session.definition(), "the session keeps the active definition");
+
+    // spawn: on the centerline, one spawn gap behind the finish and heading west
+    Spawn spawn = DEFINITION.spawn();
+    TrackPoint spawnOnCenterline = DEFINITION.track().pointAt(
+        DEFINITION.track().centerlineLength() - TrackDefinition.SPAWN_BEHIND_FINISH);
+    assertEquals(spawnOnCenterline.x(), spawn.position().x(), 0.01f);
+    assertEquals(spawnOnCenterline.y(), spawn.position().y(), 0.01f);
+    assertEquals(270f, spawn.orientationDegrees(), 0.01f, "Heading.WEST");
+    assertEquals(spawn.position().x(), session.astra().x(), 0.01f);
+    assertEquals(spawn.position().y(), session.astra().y(), 0.01f);
+    assertEquals(spawn.orientationDegrees(), session.astra().headingDegrees(), 0.01f);
+    assertTrue(DEFINITION.track().isAsphalt(spawn.position().x(), spawn.position().y()));
+    assertEquals(0f, DEFINITION.track().lateralDistanceAt(spawn.position().x(), spawn.position().y()), 0.5f);
+    float spawnProgress = DEFINITION.track().progressAt(spawn.position().x(), spawn.position().y());
+    assertEquals(DEFINITION.track().centerlineLength() - TrackDefinition.SPAWN_BEHIND_FINISH,
+        spawnProgress, 1.5f, "spawn gap behind the finish line");
+
+    // the finish gate is the definition's finish line; a forward crossing arms the tracker
+    FinishLine finish = DEFINITION.finishLine();
+    CheckpointLapTracker tracker = new CheckpointLapTracker(DEFINITION);
+    assertEquals(DEFINITION.track().checkpoints().size(), 9, "ordered checkpoint gates");
+    TrackPoint before = new TrackPoint(finish.center().x() - finish.crossingDirection().x() * 20f,
+        finish.center().y() - finish.crossingDirection().y() * 20f);
+    TrackPoint after = new TrackPoint(finish.center().x() + finish.crossingDirection().x() * 20f,
+        finish.center().y() + finish.crossingDirection().y() * 20f);
+    tracker.step(before.x(), before.y(), after.x(), after.y(), 0.05);
+    assertTrue(tracker.timer().running(), "forward crossing of the definition finish arms");
+
+    // storage is keyed by the active revision, not a duplicated string
+    LocalTrainingHallOfFameRepository repository = new LocalTrainingHallOfFameRepository(directory);
+    assertEquals(directory.resolve("practice-track-monza-v2.hof.tsv"),
+        repository.fileFor(TrackDefinition.FIRST_CIRCUIT_ID));
+    assertEquals(directory.resolve("practice-track-v1.tsv"),
+        repository.fileFor(TrackDefinition.LEGACY_OVAL_TRACK_ID));
+    assertEquals("practice-track-monza-v2", TrackDefinition.FIRST_CIRCUIT_ID);
+  }
+
+  @Test
+  void freshSessionStartsWithCleanTimerAndEffects() {
+    Stage1Session session = new Stage1Session(DEFINITION);
+    assertFalse(session.lapTimer().running());
+    assertEquals(0, session.lapTimer().completedLaps());
+    assertEquals(0.0, session.lapTimer().currentSeconds());
+    assertTrue(Double.isNaN(session.lapTimer().lastSeconds()));
+    assertTrue(Double.isNaN(session.lapTimer().bestSeconds()));
+    assertEquals(0, session.grassMask(), "spawn is fully on asphalt");
+    assertEquals(1f, session.asphaltFraction(), 1e-6f);
+    assertEquals(0f, session.alpha(), 0f);
+  }
+
+  @Test
+  void exitDoesNotAskForInitialsWithoutACompletedLap() {
+    ScreenFactory factory = factory();
+    Stage1Session session = new Stage1Session(DEFINITION);
+    assertFalse(factory.captureTrainingResult(session), "no lap completed yet");
+    assertFalse(factory.isEnteringTrainingInitials());
+
+    // armed but not completed: still no candidate
+    session.lapTimer().crossStartFinish();
+    session.lapTimer().advance(5.0);
+    assertFalse(factory.captureTrainingResult(session));
+    assertFalse(factory.isEnteringTrainingInitials());
+  }
+
+  @Test
+  void exitCapturesOnlyCompletedLaps() {
+    ScreenFactory factory = factory();
+    Stage1Session session = new Stage1Session(DEFINITION);
+    // transition seam: the lap timer is the session's public clock owned by the gate tracker
+    session.lapTimer().crossStartFinish();
+    session.lapTimer().advance(12.345);
+    session.lapTimer().crossStartFinish();
+    assertEquals(1, session.lapTimer().completedLaps());
+
+    assertTrue(factory.captureTrainingResult(session), "a completed lap is eligible");
+    assertTrue(factory.isEnteringTrainingInitials(), "initials entry opens for the best lap");
+  }
+
+  @Test
+  void twoSessionsDoNotShareTimerState() {
+    Stage1Session first = new Stage1Session(DEFINITION);
+    first.lapTimer().crossStartFinish();
+    first.lapTimer().advance(3.0);
+    Stage1Session second = new Stage1Session(DEFINITION);
+    assertFalse(second.lapTimer().running(), "new entry starts a clean timer");
+    assertEquals(0.0, second.lapTimer().currentSeconds());
+    assertEquals(0f, second.alpha(), 0f);
+  }
+}

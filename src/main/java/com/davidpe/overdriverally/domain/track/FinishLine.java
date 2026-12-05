@@ -4,17 +4,15 @@ import java.util.Objects;
 
 /**
  * Immutable start/finish line ("salida/meta"). The line is a straight segment from
- * {@link #start()} to {@link #end()}; {@link #crossingDirection()} is a unit vector giving the
- * intended crossing direction ({@code +Y} for Stage 1: the car crosses travelling north, so it
- * starts behind the line). No crossing validation is performed here.
+ * {@link #start()} to {@link #end()}; {@link #crossingDirection()} is the unit driving direction
+ * at the line. No crossing validation is performed here.
  *
- * <p>For Stage 1 the line spans the full track width across the right straight at {@code y = 0}:
- * endpoints {@code (innerRadius, 0)} and {@code (outerRadius, 0)}, center {@code (radius, 0)}.
- * The visual depth/height of the line belongs to the renderer, not to this domain geometry.
+ * <p>For the Practice Track the line spans the full asphalt width across the track at the
+ * arc-length origin (the meta): endpoints {@code (1080, -1640)} and {@code (1080, -1480)}, center
+ * {@code (1080, -1560)}, crossing toward the west {@code (-1, 0)}. The visual depth of the line
+ * belongs to the renderer, not to this domain geometry.
  */
 public record FinishLine(TrackPoint start, TrackPoint end, TrackPoint crossingDirection) {
-    /** Unit crossing direction toward {@code +Y}. */
-    public static final TrackPoint CROSSING_TOWARD_POSITIVE_Y = new TrackPoint(0f, 1f);
 
     public FinishLine {
         Objects.requireNonNull(start, "start");
@@ -39,15 +37,19 @@ public record FinishLine(TrackPoint start, TrackPoint end, TrackPoint crossingDi
     }
 
     /**
-     * Finish line across the full track width on the right straight ({@code x = +radius},
-     * {@code y = 0}), crossing toward {@code +Y}. Endpoints and span are derived from
-     * {@code track}; nothing is duplicated.
+     * Finish line across the full asphalt width at {@code progress} on {@code track}, crossing in
+     * the driving direction. Endpoints are the centerline point displaced by {@code ±halfWidth}
+     * along the left normal; nothing is duplicated.
      */
-    public static FinishLine acrossRightStraight(OvalTrack track) {
+    public static FinishLine acrossTrack(PracticeTrack track, float progress) {
         Objects.requireNonNull(track, "track");
+        TrackPoint center = track.pointAt(progress);
+        TrackPoint tangent = track.tangentAt(progress);
+        float offsetX = -tangent.y() * track.halfWidth();
+        float offsetY = tangent.x() * track.halfWidth();
         return new FinishLine(
-                new TrackPoint(track.innerRadius(), 0f),
-                new TrackPoint(track.outerRadius(), 0f),
-                CROSSING_TOWARD_POSITIVE_Y);
+                new TrackPoint(center.x() + offsetX, center.y() + offsetY),
+                new TrackPoint(center.x() - offsetX, center.y() - offsetY),
+                tangent);
     }
 }

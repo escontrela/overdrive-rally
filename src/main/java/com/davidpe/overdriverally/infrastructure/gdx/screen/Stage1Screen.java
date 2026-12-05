@@ -23,7 +23,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.FollowCamera;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
-import com.davidpe.overdriverally.infrastructure.gdx.scenery.OvalTerrainRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
 
@@ -32,7 +32,7 @@ import java.util.function.DoubleConsumer;
  *
  * <p><b>Ownership.</b> {@link ScreenBase} keeps owning the single {@code SpriteBatch} and the HUD
  * text/fonts; this screen adds the world camera/viewport, its own resources ({@link AstraSpriteSheet}
- * and {@link OvalTerrainRenderer}) and the injected {@link Stage1Session} plus driving step. No
+ * and {@link PracticeTrackTerrainRenderer}) and the injected {@link Stage1Session} plus driving step. No
  * batch/font is duplicated and no {@link ScreenBase} resource is disposed here.
  *
  * <p><b>Per-frame order.</b> input is sampled once by the composition root; then Esc first requests
@@ -61,9 +61,6 @@ public final class Stage1Screen extends ScreenBase {
   private static final Color HUD_RPM_RED = new Color(1f, 0.19f, 0.12f, 1f);
   private static final Color HUD_BRAKE = new Color(1f, 0.12f, 0.10f, 1f);
 
-  private static final TrackDefinition CIRCUIT = TrackDefinition.FIRST_CIRCUIT;
-  private static final Spawn SPAWN = CIRCUIT.spawn();
-
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
   private final CameraDistanceState cameraDistance;
@@ -79,7 +76,7 @@ public final class Stage1Screen extends ScreenBase {
 
   /** Resources created and owned by this screen (released in {@link #disposeExtra()}). */
   private final AstraSpriteSheet sprites;
-  private final OvalTerrainRenderer renderer;
+  private final PracticeTrackTerrainRenderer renderer;
 
   /** OVE-27: one owned {@link ShapeRenderer} for the smoke pass and the bounded trail adapter. */
   private final ShapeRenderer smokeShapes;
@@ -129,19 +126,21 @@ public final class Stage1Screen extends ScreenBase {
     this.worldCamera.setToOrtho(false, WORLD_WIDTH, WORLD_HEIGHT);
     this.worldCamera.zoom = this.cameraDistance.current().zoomFactor();
     this.worldViewport = new FitViewport(WORLD_WIDTH, WORLD_HEIGHT, worldCamera);
-    this.followCamera = new FollowCamera(worldCamera, SPAWN.position().x(), SPAWN.position().y(),
+    TrackDefinition circuit = session.definition();
+    Spawn spawn = circuit.spawn();
+    this.followCamera = new FollowCamera(worldCamera, spawn.position().x(), spawn.position().y(),
         FollowCamera.spriteHalfExtent(AstraSpriteLayout.measured()));
 
     // Astra is pure; the sprite sheet, renderer and smoke pass need a GL context. Build once, safely.
     AstraSpriteSheet createdSprites = null;
-    OvalTerrainRenderer createdRenderer = null;
+    PracticeTrackTerrainRenderer createdRenderer = null;
     ShapeRenderer createdSmokeShapes = null;
     AstraSmokeEffect createdSmokeEffect = null;
     AstraGrassEffect createdGrassEffect = null;
     EngineAudio createdEngineAudio = null;
     try {
       createdSprites = new AstraSpriteSheet();
-      createdRenderer = new OvalTerrainRenderer(CIRCUIT);
+      createdRenderer = new PracticeTrackTerrainRenderer(circuit);
       createdSmokeShapes = new ShapeRenderer();
       createdSmokeEffect = new AstraSmokeEffect(createdSprites.layout());
       createdGrassEffect = new AstraGrassEffect();

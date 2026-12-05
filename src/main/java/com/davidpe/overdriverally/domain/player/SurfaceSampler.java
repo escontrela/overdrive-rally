@@ -62,7 +62,8 @@ public final class SurfaceSampler {
       throw new IllegalArgumentException("dtSeconds must be non-negative");
     }
 
-    float fraction = asphaltFractionAt(centerX, centerY, headingDegrees);
+    int mask = grassMaskAt(centerX, centerY, headingDegrees);
+    float fraction = (4 - Integer.bitCount(mask)) / 4f;
     float targetGrip = blendGrip(fraction);
     float targetResistance = blendResistance(fraction);
     float targetSpeedLimit = blendEngineSpeedLimit(fraction);
@@ -74,7 +75,7 @@ public final class SurfaceSampler {
       engineSpeedLimit += (targetSpeedLimit - engineSpeedLimit) * alpha;
     }
     asphaltFraction = fraction;
-    grassMask = grassMaskAt(centerX, centerY, headingDegrees);
+    grassMask = mask;
   }
 
   /** Fraction of the four wheel samples that are asphalt-like (kerbs count as asphalt). */

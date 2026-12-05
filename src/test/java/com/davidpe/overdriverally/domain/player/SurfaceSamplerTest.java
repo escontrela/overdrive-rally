@@ -1,9 +1,11 @@
 package com.davidpe.overdriverally.domain.player;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.davidpe.overdriverally.domain.track.OvalTrack;
+import com.davidpe.overdriverally.domain.track.PracticeTrack;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import org.junit.jupiter.api.Test;
@@ -11,7 +13,13 @@ import org.junit.jupiter.api.Test;
 /** OVE-19: wheel sampling, asphalt fraction, coefficient blending and temporal smoothing. */
 class SurfaceSamplerTest {
 
-  private static final TrackSurface SURFACE = new TrackSurface(OvalTrack.FIRST_CIRCUIT);
+  private static final TrackSurface SURFACE = new TrackSurface(PracticeTrack.FIRST_CIRCUIT);
+
+  /** Meta center, derived from the authoritative definition, heading west. */
+  private static final TrackPoint META = TrackDefinition.FIRST_CIRCUIT.finishLine().center();
+  private static final float META_X = META.x();
+  private static final float META_Y = META.y();
+  private static final float WEST = 270f;
   private static final float DT = DrivingTuning.SIMULATION_STEP_SECONDS;
 
   private static void assertPoint(float x, float y, TrackPoint p) {
@@ -22,26 +30,32 @@ class SurfaceSamplerTest {
   @Test
   void fullyInsideIsFractionOne() {
     SurfaceSampler s = new SurfaceSampler(SURFACE);
-    assertEquals(1f, s.asphaltFractionAt(450f, 0f, 0f), 1e-6f);
+    assertEquals(1f, s.asphaltFractionAt(META_X, META_Y, WEST), 1e-6f);
   }
 
   @Test
   void fullyOutsideIsFractionZero() {
     SurfaceSampler s = new SurfaceSampler(SURFACE);
-    assertEquals(0f, s.asphaltFractionAt(800f, 0f, 0f), 1e-6f);
+    assertEquals(0f, s.asphaltFractionAt(META_X, META_Y + 2000f, WEST), 1e-6f);
   }
 
   @Test
   void partialCrossingIsFractionHalf() {
     SurfaceSampler s = new SurfaceSampler(SURFACE);
-    assertEquals(0.5f, s.asphaltFractionAt(530f, 0f, 0f), 1e-6f); // straddling outer edge
+    // straddling the outer edge: center at lateral +80, wheels at +93 (grass) and +67 (asphalt)
+    assertEquals(0.5f, s.asphaltFractionAt(META_X, META_Y - 80f, WEST), 1e-6f);
+    assertEquals(0b0101, s.grassMaskAt(META_X, META_Y - 80f, WEST));
   }
 
   @Test
-  void diagonalCrossingGivesQuarterFractions() {
+  void diagonalCrossingGivesPartialFractions() {
     SurfaceSampler s = new SurfaceSampler(SURFACE);
-    assertEquals(0.75f, s.asphaltFractionAt(515f, 0f, 45f), 1e-3f); // 3 asphalt, 1 grass
-    assertEquals(0.25f, s.asphaltFractionAt(545f, 0f, 45f), 1e-3f); // 1 asphalt, 3 grass
+    // 45 degrees to the track: wheels spread laterally, so some cross the edge before others
+    float fraction = s.asphaltFractionAt(META_X, META_Y - 70f, WEST + 45f);
+    assertTrue(fraction > 0f && fraction < 1f, "partially off the asphalt: " + fraction);
+    assertEquals((4 - Integer.bitCount(s.grassMaskAt(META_X, META_Y - 70f, WEST + 45f))) / 4f,
+        fraction, 1e-6f);
+    assertEquals(0f, s.asphaltFractionAt(META_X, META_Y - 200f, WEST + 45f), 1e-6f);
   }
 
   @Test
@@ -99,13 +113,13 @@ class SurfaceSamplerTest {
     SurfaceSampler s = new SurfaceSampler(SURFACE);
     assertEquals(DrivingTuning.ASPHALT_LATERAL_GRIP, s.lateralGrip(), 1e-6f);
 
-    s.update(800f, 0f, 0f, DT); // jump to full grass
+    s.update(META_X, META_Y + 2000f, WEST, DT); // jump to full grass
     float afterOne = s.lateralGrip();
     assertTrue(afterOne < DrivingTuning.ASPHALT_LATERAL_GRIP, "grip decreases");
     assertTrue(afterOne > DrivingTuning.GRASS_LATERAL_GRIP, "not instantly to grass");
 
     for (int i = 0; i < 400; i++) {
-      s.update(800f, 0f, 0f, DT);
+      s.update(META_X, META_Y + 2000f, WEST, DT);
     }
     assertEquals(DrivingTuning.GRASS_LATERAL_GRIP, s.lateralGrip(), 0.01f);
     assertEquals(DrivingTuning.GRASS_COAST_RESISTANCE, s.coastResistance(), 0.01f);
@@ -116,15 +130,80 @@ class SurfaceSamplerTest {
   @Test
   void grassMaskIdentifiesPartialAndFullWheelContactsWithoutAllocatingContactArrays() {
     SurfaceSampler s = new SurfaceSampler(SURFACE);
-    assertEquals(0, s.grassMaskAt(450f, 0f, 0f));
-    assertEquals(0b1010, s.grassMaskAt(520f, 0f, 0f), "right wheels cross the outer edge");
-    assertEquals(0b1111, s.grassMaskAt(800f, 0f, 0f));
+    assertEquals(0, s.grassMaskAt(META_X, META_Y, WEST));
+    assertEquals(0b0101, s.grassMaskAt(META_X, META_Y - 80f, WEST), "outer wheels cross the edge");
+    assertEquals(0b1111, s.grassMaskAt(META_X, META_Y + 2000f, WEST));
+  }
+
+  @Test
+  void fourWheelCasesZeroOneTwoFourOffWithControlledPositions() {
+    SurfaceSampler s = new SurfaceSampler(SURFACE);
+    // margins > 1 world unit from the kerb edge in every wheel (see OVE-66 evidence)
+    assertEquals(0, s.grassMaskAt(META_X, META_Y, WEST), "0 wheels off, centerline");
+    assertEquals(0b0100, s.grassMaskAt(META_X, META_Y - 81f, 303f), "1 wheel off");
+    assertEquals(0b0101, s.grassMaskAt(META_X, META_Y - 92f, WEST), "2 wheels off");
+    assertEquals(0b1111, s.grassMaskAt(META_X, META_Y - 200f, WEST), "4 wheels off");
+  }
+
+  @Test
+  void wheelMaskUsesWorldPositionsWithTheCurrentHeading() {
+    SurfaceSampler s = new SurfaceSampler(SURFACE);
+    float cx = META_X;
+    float cy = META_Y - 81f;
+    int expected = 0;
+    TrackPoint[] wheels = SurfaceSampler.wheelSamples(cx, cy, 303f);
+    for (int w = 0; w < 4; w++) {
+      if (!SURFACE.isAsphaltLike(wheels[w].x(), wheels[w].y())) expected |= 1 << w;
+    }
+    assertEquals(expected, s.grassMaskAt(cx, cy, 303f), "mask equals classification of the four world wheels");
+    // heading matters: the same center aligned with the track gives a different contact pattern
+    assertNotEquals(s.grassMaskAt(cx, cy, 303f), s.grassMaskAt(cx, cy, WEST));
+  }
+
+  @Test
+  void recoversAsphaltAfterReentry() {
+    SurfaceSampler s = new SurfaceSampler(SURFACE);
+    for (int i = 0; i < 200; i++) s.update(META_X, META_Y + 2000f, WEST, DT); // full grass
+    assertEquals(0f, s.asphaltFraction(), 1e-6f);
+    for (int i = 0; i < 600; i++) s.update(META_X, META_Y, WEST, DT); // back on asphalt
+    assertEquals(1f, s.asphaltFraction(), 1e-6f);
+    assertEquals(DrivingTuning.ASPHALT_LATERAL_GRIP, s.lateralGrip(), 0.05f);
+    assertEquals(DrivingTuning.COAST_RESISTANCE, s.coastResistance(), 0.05f);
+    assertEquals(DrivingTuning.MAX_ENGINE_SPEED, s.engineSpeedLimit(), 1f);
+  }
+
+  @Test
+  void noSurfaceStepDrivingTheWholeCenterlineAcrossSectors() {
+    SurfaceSampler s = new SurfaceSampler(SURFACE);
+    float length = PracticeTrack.FIRST_CIRCUIT.centerlineLength();
+    for (float d = 0f; d <= length; d += 2f) {
+      TrackPoint p = PracticeTrack.FIRST_CIRCUIT.pointAt(d);
+      TrackPoint t = PracticeTrack.FIRST_CIRCUIT.tangentAt(d);
+      float heading = (float) ((Math.toDegrees(Math.atan2(t.x(), t.y())) + 360.0) % 360.0);
+      assertEquals(0, s.grassMaskAt(p.x(), p.y(), heading), "all wheels on asphalt at " + d);
+      assertEquals(1f, s.asphaltFractionAt(p.x(), p.y(), heading), 1e-6f, "full asphalt at " + d);
+    }
   }
 
   @Test
   void carOnCurveCenterlineIsFractionOne() {
     SurfaceSampler s = new SurfaceSampler(SURFACE);
-    // top curve centerline (0, 1350), heading 90; all four wheels remain within the asphalt band
-    assertEquals(1f, s.asphaltFractionAt(0f, 900f + 450f, 90f), 1e-3f);
+    // rightmost point of the loop (U-turn apex), heading from the authoritative tangent
+    PracticeTrack track = PracticeTrack.FIRST_CIRCUIT;
+    float length = track.centerlineLength();
+    float apexProgress = 0f;
+    float maxX = -Float.MAX_VALUE;
+    for (int i = 0; i < 400; i++) {
+      float d = length * i / 400f;
+      float x = track.pointAt(d).x();
+      if (x > maxX) {
+        maxX = x;
+        apexProgress = d;
+      }
+    }
+    TrackPoint apex = track.pointAt(apexProgress);
+    TrackPoint tangent = track.tangentAt(apexProgress);
+    float heading = (float) ((Math.toDegrees(Math.atan2(tangent.x(), tangent.y())) + 360.0) % 360.0);
+    assertEquals(1f, s.asphaltFractionAt(apex.x(), apex.y(), heading), 1e-3f);
   }
 }

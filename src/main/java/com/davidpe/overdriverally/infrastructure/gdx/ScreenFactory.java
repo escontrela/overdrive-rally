@@ -116,7 +116,7 @@ public class ScreenFactory {
     this.sessionSuspended = sessionSuspended != null ? sessionSuspended : () -> false;
     TrainingHallOfFameRepository repository = trainingHallOfFameRepository != null
         ? trainingHallOfFameRepository : new LocalTrainingHallOfFameRepository();
-    this.trainingHallOfFame = new TrainingHallOfFameSession(repository, TrackDefinition.FIRST_CIRCUIT_ID);
+    this.trainingHallOfFame = new TrainingHallOfFameSession(repository, TrackDefinition.FIRST_CIRCUIT.id());
   }
 
   /** Startup and attract rest screen. */
