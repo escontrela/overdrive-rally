@@ -28,7 +28,7 @@ class PracticeTrackTest {
     void routeScaleIsTheSinglePinnedUniformFactor() {
         assertEquals(2.6f, PracticeTrack.ROUTE_SCALE, 0f, "OVE-72 route factor");
         // the whole route scales by it; the asphalt width does not
-        assertEquals(2.6f, TRACK.centerlineLength() / 15627.9f, 0.001f);
+        assertEquals(2.6f, TRACK.centerlineLength() / 15609.5f, 0.001f);
         assertEquals(160f, TRACK.width(), EPS, "asphalt width unchanged");
     }
 
@@ -36,8 +36,29 @@ class PracticeTrackTest {
     void firstCircuitKeepsApprovedWidthAndLength() {
         assertEquals(160f, TRACK.width(), EPS);
         assertEquals(80f, TRACK.halfWidth(), EPS);
-        // OVE-64 approved centerline length (15627.9) through the OVE-72 uniform route scale.
-        assertEquals(15627.9f * PracticeTrack.ROUTE_SCALE, TRACK.centerlineLength(), 15f);
+        // OVE-73 tightens selected bends while keeping the route length within 0.3% of OVE-72.
+        assertEquals(15609.5f * PracticeTrack.ROUTE_SCALE, TRACK.centerlineLength(), 15f);
+    }
+
+    @Test
+    void markedBendsHaveTheTighterRadiiDefinedByOve73() {
+        assertTrue(radiusRange(3, 0.70f, 1f) > 430f && radiusRange(3, 0.70f, 1f) < 530f,
+                "first chicane transition tightened");
+        assertTrue(Math.min(radiusRange(4, 0f, 1f), radiusRange(5, 0f, 1f)) > 340f
+                        && Math.min(radiusRange(4, 0f, 1f), radiusRange(5, 0f, 1f)) < 400f,
+                "lower-left bend tightened without an angular kink");
+        assertTrue(radiusRange(10, 0f, 1f) > 950f && radiusRange(10, 0f, 1f) < 1100f,
+                "left-arm bend tightened");
+        assertTrue(radiusRange(13, 0f, 1f) > 1350f && radiusRange(13, 0f, 1f) < 1500f,
+                "upper-left bend tightened");
+        assertTrue(Math.min(radiusRange(19, 0f, 1f), radiusRange(20, 0f, 1f)) > 510f
+                        && Math.min(radiusRange(19, 0f, 1f), radiusRange(20, 0f, 1f)) < 560f,
+                "top-left linked bends tightened");
+        assertTrue(radiusRange(30, 0.56f, 0.61f) > 1300f
+                        && radiusRange(30, 0.56f, 0.61f) < 1550f,
+                "diagonal-to-straight bend tightened");
+        assertTrue(radiusRange(30, 0.99f, 1f) > 560f && radiusRange(30, 0.99f, 1f) < 630f,
+                "exit of the diagonal-to-straight bend tightened without changing the straight");
     }
 
     // ---- closure ------------------------------------------------------------------
@@ -104,12 +125,11 @@ class PracticeTrackTest {
     @Test
     void boundsCoverAsphaltWithApprovedWorldExtents() {
         TrackBounds bounds = TRACK.bounds();
-        // OVE-64 centerline bounds scaled by the route factor, plus the unscaled half width:
-        // x [-2819.1, 2995.9], y [-1652.1, 1551.4] +- 80.
-        assertEquals((-2819.1f) * PracticeTrack.ROUTE_SCALE - 80f, bounds.minX(), 6f);
-        assertEquals(2995.9f * PracticeTrack.ROUTE_SCALE + 80f, bounds.maxX(), 6f);
-        assertEquals((-1652.1f) * PracticeTrack.ROUTE_SCALE - 80f, bounds.minY(), 6f);
-        assertEquals(1551.4f * PracticeTrack.ROUTE_SCALE + 80f, bounds.maxY(), 6f);
+        // OVE-73 adjusted control points and regenerated extents, plus the unchanged half-width 80.
+        assertEquals(-7388.5f, bounds.minX(), 6f);
+        assertEquals(7869.4f, bounds.maxX(), 6f);
+        assertEquals(-4317.1f, bounds.minY(), 6f);
+        assertEquals(4111.8f, bounds.maxY(), 6f);
         // every sampled centerline point is inside the bounds
         for (int i = 0; i < TRACK.sampleCount(); i++) {
             float d = TRACK.centerlineLength() * i / TRACK.sampleCount();
@@ -327,6 +347,42 @@ class PracticeTrackTest {
                         gate.id() + " clear at progress " + progress);
             }
         }
+    }
+
+    private static float radiusRange(int segmentIndex, float startT, float endT) {
+        float[] points = PracticeTrack.controlPointsDesign();
+        int count = points.length / 2;
+        float[] p0 = designPoint(points, (segmentIndex - 1 + count) % count);
+        float[] p1 = designPoint(points, segmentIndex);
+        float[] p2 = designPoint(points, (segmentIndex + 1) % count);
+        float[] p3 = designPoint(points, (segmentIndex + 2) % count);
+        float[] b0 = {(p0[0] + 4f * p1[0] + p2[0]) / 6f, (p0[1] + 4f * p1[1] + p2[1]) / 6f};
+        float[] b1 = {(4f * p1[0] + 2f * p2[0]) / 6f, (4f * p1[1] + 2f * p2[1]) / 6f};
+        float[] b2 = {(2f * p1[0] + 4f * p2[0]) / 6f, (2f * p1[1] + 4f * p2[1]) / 6f};
+        float[] b3 = {(p1[0] + 4f * p2[0] + p3[0]) / 6f, (p1[1] + 4f * p2[1] + p3[1]) / 6f};
+        float minimum = Float.POSITIVE_INFINITY;
+        for (int sample = 0; sample <= 512; sample++) {
+            float t = startT + (endT - startT) * sample / 512f;
+            float mt = 1f - t;
+            float dx = 3f * (mt * mt * (b1[0] - b0[0]) + 2f * mt * t * (b2[0] - b1[0])
+                    + t * t * (b3[0] - b2[0]));
+            float dy = -3f * (mt * mt * (b1[1] - b0[1]) + 2f * mt * t * (b2[1] - b1[1])
+                    + t * t * (b3[1] - b2[1]));
+            float ddx = 6f * (mt * (b2[0] - 2f * b1[0] + b0[0])
+                    + t * (b3[0] - 2f * b2[0] + b1[0]));
+            float ddy = -6f * (mt * (b2[1] - 2f * b1[1] + b0[1])
+                    + t * (b3[1] - 2f * b2[1] + b1[1]));
+            float cross = Math.abs(dx * ddy - dy * ddx);
+            if (cross > 1e-6f) {
+                float radiusDesign = (float) Math.pow(Math.hypot(dx, dy), 3) / cross;
+                minimum = Math.min(minimum, radiusDesign * 6f * PracticeTrack.ROUTE_SCALE);
+            }
+        }
+        return minimum;
+    }
+
+    private static float[] designPoint(float[] points, int index) {
+        return new float[] {points[index * 2], points[index * 2 + 1]};
     }
 
     private static float distanceToSegment(float x, float y, float ax, float ay, float bx, float by) {

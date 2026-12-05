@@ -4,9 +4,9 @@ Este documento define el trazado que sustituye al óvalo activo del Practice Tra
 circuito de pruebas: no se añade selector ni se conserva el óvalo como opción. El óvalo queda
 sustituido a todos los efectos (dibujo, superficie, pianos, spawn, meta y checkpoints).
 
-Estado: contrato de forma aprobado en OVE-64, implementado en la rama de OVE-63 y ampliado en
-OVE-72 con un único factor uniforme de escala de recorrido (`ROUTE_SCALE = 2,6`) para alargar la
-vuelta sin cambiar coche, física, anchos ni cámara. El código de juego consume estos datos:
+Estado: contrato de forma aprobado en OVE-64, implementado en la rama de OVE-63, ampliado en
+OVE-72 con un único factor uniforme de escala de recorrido (`ROUTE_SCALE = 2,6`) y ajustado en
+OVE-73 para cerrar algunas curvas sin alterar ese factor ni el ancho del circuito. El código de juego consume estos datos:
 `PracticeTrack` evalúa el eje con subdivisión adaptativa, `TrackDefinition.FIRST_CIRCUIT` es la
 única configuración activa y superficie, contacto de ruedas, renderer, checkpoints y récords
 derivan de la misma definición. El óvalo queda sustituido a todos los efectos y su fichero de
@@ -108,16 +108,31 @@ así que no hay offset residual. Los IDs de sector no dependen de ese origen.
 | Sector | Descripción | Inicio (mundo) | Arco (mundo) |
 | --- | --- | --- | --- |
 | S00 | Recta principal inferior, meta hacia el oeste | (2808.0, −4056.0) | 0,0 |
-| S01 | Primera chicane: norte y contracurva sur, recupera oeste | (−1703.7, −3988.1) | 4514,3 |
-| S02 | Barrido amplio inferior izquierdo, oeste a norte | (−3404.1, −3896.3) | 6409,6 |
-| S03 | Ascenso por el brazo izquierdo con segunda chicane | (−5935.2, −3681.6) | 9208,3 |
-| S04 | Primera curva superior izquierda, gira a derechas al este | (−6850.1, 1089.0) | 14124,0 |
-| S05 | Enlace corto y segunda curva a derechas hacia sureste | (−6469.2, 3993.0) | 17580,6 |
-| S06 | Diagonal larga de retorno | (−4643.8, 2513.5) | 20224,4 |
-| S07 | Chicane de enlace al final de la diagonal | (−999.6, −1465.0) | 25679,2 |
-| S08 | Recta superior de retorno hacia el este | (1178.7, −2123.6) | 27986,6 |
-| S09 | U de 180° en el extremo derecho, este-sur-oeste | (6863.2, −2192.1) | 33673,5 |
-| S10 | Cierre continuo sobre la recta inferior hasta meta | (6860.9, −4026.5) | 36578,8 |
+| S01 | Primera chicane: norte y contracurva sur, recupera oeste | (−1703.7, −3988.1) | 4514,0 |
+| S02 | Barrido amplio inferior izquierdo, oeste a norte | (−3404.1, −3896.3) | 6591,7 |
+| S03 | Ascenso por el brazo izquierdo con segunda chicane | (−5935.2, −3681.6) | 9307,1 |
+| S04 | Primera curva superior izquierda, gira a derechas al este | (−6850.1, 1089.0) | 14179,7 |
+| S05 | Enlace corto y segunda curva a derechas hacia sureste | (−6469.2, 3993.0) | 17545,2 |
+| S06 | Diagonal larga de retorno | (−4643.8, 2513.5) | 20181,8 |
+| S07 | Chicane de enlace al final de la diagonal | (−999.6, −1465.0) | 25630,8 |
+| S08 | Recta superior de retorno hacia el este | (1178.7, −2123.6) | 27939,1 |
+| S09 | U de 180° en el extremo derecho, este-sur-oeste | (6863.2, −2192.1) | 33625,6 |
+| S10 | Cierre continuo sobre la recta inferior hasta meta | (6860.9, −4026.5) | 36531,1 |
+
+## Ajuste OVE-73 — curvas más cerradas
+
+OVE-73 retoca únicamente puntos de control alrededor de las curvas del lado izquierdo, la zona
+superior y la transición desde la diagonal. El cambio conserva la B-spline C², por lo que las
+curvas siguen enlazándose suavemente sin vértices. Como comprobación local de radio mínimo, los
+giros más cerrados del trazado pasan aproximadamente de 441 a 370 unidades de mundo en la
+chicane inferior, de 1 371 a 1 093 en el barrido izquierdo, de 1 349 a 1 015 en el brazo izquierdo,
+de 667 a 532 en los enlaces superiores y de 745 a 585 al salir de la diagonal. El radio mínimo
+global queda en 370,1, por encima del contrato geométrico. El resto de sistemas del coche y el
+ancho de pista no cambian.
+
+La longitud nueva del eje es ≈ 40 584,6 unidades: −0,12% frente a los 40 632,2 de OVE-72 y dentro
+del margen de ±2% acordado. `practice-track-geometry.json` contiene el polígono y los inicios de
+sector recalculados.
 
 La numeración de sectores es propia del producto (S00…S10); no se usan nombres reales de curvas ni
 se sectoriza por cuadrantes X/Y.
@@ -127,10 +142,10 @@ se sectoriza por cuadrantes X/Y.
 | Magnitud | Valor |
 | --- | --- |
 | Bounds del eje en mundo | x ∈ [−7329.7, 7789.3]; y ∈ [−4295.5, 4033.6] |
-| Longitud del eje | ≈ 40 632,2 |
+| Longitud del eje | ≈ 40 584,6 |
 | Ancho de asfalto | 160 (semiancho 80) |
 | Piano | 12 por lado |
-| Radio mínimo del eje | ≈ 440,7 (objetivo ≥ 120, holgado) |
+| Radio mínimo del eje | ≈ 370,1 (objetivo ≥ 120, holgado) |
 | Separación mínima entre tramos no vecinos | ≈ 737,4 centro a centro (objetivo > 224) |
 | Intersecciones del eje | 0 |
 

@@ -70,16 +70,16 @@ public final class PracticeTrack {
     static final float GATE_LATERAL_TOLERANCE = 110f;
 
     /**
-     * Approved control polygon from OVE-64, in design coordinates (rounded to 0.01 as published).
-     * Kept in the design frame so it can be compared directly with the contract document.
+     * OVE-64 control polygon with the marked bends tightened in OVE-73. Coordinates remain in the
+     * design frame so they can be compared directly with the geometry contract document.
      */
     private static final float[] CONTROL_POINTS_DESIGN = {
-        820.00f, 560.00f, 680.00f, 560.00f, 540.00f, 560.00f, 400.00f, 560.00f, 365.00f, 550.00f, 350.00f, 528.00f,
-        312.00f, 528.00f, 282.00f, 550.00f, 240.00f, 578.00f, 170.00f, 575.00f, 115.00f, 540.00f, 95.00f, 490.00f,
-        92.00f, 420.00f, 90.00f, 340.00f, 81.00f, 312.00f, 70.00f, 286.00f, 65.00f, 260.00f, 62.00f, 230.00f,
-        48.00f, 180.00f, 32.00f, 130.00f, 28.00f, 90.00f, 40.00f, 62.00f, 62.00f, 48.00f, 95.00f, 42.00f,
-        128.00f, 40.00f, 158.00f, 55.00f, 180.00f, 85.00f, 200.00f, 140.00f, 260.00f, 240.00f, 350.00f, 330.00f,
-        435.00f, 395.00f, 470.00f, 415.00f, 505.00f, 408.00f, 545.00f, 430.00f, 585.00f, 440.00f, 700.00f, 440.00f,
+        820.00f, 560.00f, 680.00f, 560.00f, 540.00f, 560.00f, 400.00f, 560.00f, 365.00f, 550.00f, 354.00f, 518.00f,
+        308.00f, 518.00f, 282.00f, 550.00f, 240.00f, 578.00f, 162.00f, 564.00f, 118.00f, 536.00f, 102.00f, 496.00f,
+        92.00f, 404.00f, 90.00f, 340.00f, 82.00f, 318.00f, 74.00f, 298.00f, 65.00f, 260.00f, 62.00f, 230.00f,
+        48.00f, 180.00f, 35.96f, 124.84f, 28.00f, 91.72f, 42.58f, 68.54f, 61.14f, 56.94f, 95.00f, 42.00f,
+        128.00f, 40.00f, 158.00f, 55.00f, 180.00f, 85.00f, 200.00f, 140.00f, 260.00f, 240.00f, 347.21f, 325.40f,
+        435.88f, 390.27f, 470.80f, 415.74f, 508.47f, 404.58f, 545.00f, 430.00f, 585.00f, 440.00f, 700.00f, 440.00f,
         820.00f, 440.00f, 900.00f, 440.00f, 940.00f, 440.00f, 955.53f, 442.04f, 970.00f, 448.04f, 982.43f, 457.57f,
         991.96f, 470.00f, 997.96f, 484.47f, 1000.00f, 500.00f, 997.96f, 515.53f, 991.96f, 530.00f, 982.43f, 542.43f,
         970.00f, 551.96f, 955.53f, 557.96f, 900.00f, 560.00f,
