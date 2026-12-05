@@ -195,10 +195,13 @@ Política de vuelta:
 
 * La meta no es checkpoint de sector intermedio.
 * El primer cruce de meta inicia el cronómetro.
-* Los cruces posteriores solo cierran vuelta tras la secuencia completa y en orden.
-* Una excursión breve al césped no invalida la vuelta: se puede reentrar y continuar los
-  checkpoints pendientes en orden.
-* Marcha atrás, rebotes sobre la meta o atajos que omitan checkpoints no completan vuelta.
+* Los cruces posteriores cierran el intento: la vuelta solo es válida tras cruzar todas las puertas
+  en orden y cubrir al menos el 90% del circuito sobre asfalto/piano en el sentido de marcha.
+* Una excursión breve al césped no invalida por sí sola: se puede reentrar y continuar los
+  checkpoints pendientes, pero el tramo fuera de pista no cuenta para la cobertura.
+* Marcha atrás, rebotes sobre la meta o atajos que omitan checkpoints o dejen más de un 10% del
+  trazado sin cubrir no completan una vuelta válida. Al cruzar la meta con cobertura insuficiente,
+  LAST muestra ERROR, se conservan LAST/BEST válidos y el cronómetro reinicia para la siguiente vuelta.
 
 ## Comparación con la referencia
 

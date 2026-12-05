@@ -125,6 +125,21 @@ class Stage1PracticeTrackIntegrationTest {
   }
 
   @Test
+  void invalidLapIsNeverCapturedByTheHallOfFame() {
+    ScreenFactory factory = factory();
+    Stage1Session session = new Stage1Session(DEFINITION);
+    session.lapTimer().crossStartFinish();
+    session.lapTimer().advance(12.345);
+    session.lapTimer().invalidateLap();
+
+    assertTrue(session.lapTimer().lastLapInvalid());
+    assertEquals(0, session.lapTimer().completedLaps());
+    assertTrue(Double.isNaN(session.lapTimer().bestSeconds()));
+    assertFalse(factory.captureTrainingResult(session), "ERROR is not a record candidate");
+    assertFalse(factory.isEnteringTrainingInitials());
+  }
+
+  @Test
   void twoSessionsDoNotShareTimerState() {
     Stage1Session first = new Stage1Session(DEFINITION);
     first.lapTimer().crossStartFinish();

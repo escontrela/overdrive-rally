@@ -27,6 +27,7 @@ final class LapTimerHud {
   private final Color savedColor = new Color();
   private int completed;
   private double previousBest = Double.NaN;
+  private boolean previousInvalid;
   private float lastPulse;
   private float bestPulse;
 
@@ -34,8 +35,10 @@ final class LapTimerHud {
       BitmapFont font, float x, float top) {
     lastPulse = Math.max(0f, lastPulse - delta);
     bestPulse = Math.max(0f, bestPulse - delta);
-    if (completed != timer.completedLaps()) {
+    boolean invalid = timer.lastLapInvalid();
+    if (completed != timer.completedLaps() || invalid != previousInvalid) {
       completed = timer.completedLaps();
+      previousInvalid = invalid;
       lastPulse = BLINK_SECONDS;
       if (Double.compare(previousBest, timer.bestSeconds()) != 0) bestPulse = BLINK_SECONDS;
       previousBest = timer.bestSeconds();
@@ -84,20 +87,25 @@ final class LapTimerHud {
     batch.begin();
     text(batch, font, "CURRENT", x + 19, top - 11, 0.65f, Color.WHITE);
     text(batch, font, current, x + 73, top - 11, 0.88f, Color.WHITE);
-    if (completed > 0) {
+    boolean hasValidLap = completed > 0;
+    if (hasValidLap && !invalid) {
       LapTimeFormat.append(last, timer.lastSeconds());
       LapTimeFormat.append(best, timer.bestSeconds());
       appendDifference(difference, timer.lastSeconds() - timer.bestSeconds());
     } else {
       last.setLength(0);
-      last.append("--");
-      best.setLength(0);
-      best.append("--");
+      last.append(invalid ? "ERROR" : "--");
+      if (hasValidLap) {
+        LapTimeFormat.append(best, timer.bestSeconds());
+      } else {
+        best.setLength(0);
+        best.append("--");
+      }
       difference.setLength(0);
     }
     text(batch, font, "LAST", x + 19, top - 32, 0.65f, Color.WHITE);
     text(batch, font, last, x + 73, top - 32, 0.77f, blinkColor(lastPulse));
-    if (completed > 0) {
+    if (hasValidLap && !invalid) {
       text(batch, font, difference, x + 123, top - 32, 0.62f, blinkColor(lastPulse));
     }
     text(batch, font, "BEST", x + 19, top - 52, 0.65f, Color.WHITE);

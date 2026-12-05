@@ -52,6 +52,22 @@ class CheckpointLapTrackerTest {
         return TRACK.progressAt(gate.center().x(), gate.center().y());
     }
 
+    /**
+     * Arms the timer, drives past gate 0, jumps across the infield to just before gate 1, then
+     * returns to the track. The shortcut skips more than ten percent of the circuit without adding
+     * coverage and leaves the car 100 units before the finish.
+     */
+    private static float driveShortcutLapToNearFinish(CheckpointLapTracker tracker) {
+        drive(tracker, LENGTH - 240f, 240f); // arm
+        float gate0 = gateProgress(0);
+        float gate1 = gateProgress(1);
+        drive(tracker, 0f, gate0 + 50f);
+        TrackPoint from = TRACK.pointAt(gate0 + 50f);
+        TrackPoint to = TRACK.pointAt(gate1 - 50f);
+        tracker.step(from.x(), from.y(), to.x(), to.y(), 1.0);
+        return drive(tracker, gate1 - 50f, LENGTH - (gate1 - 50f) - 100f);
+    }
+
     // ------------------------------------------------------------------ arming
 
     @Test
@@ -109,6 +125,22 @@ class CheckpointLapTrackerTest {
         assertEquals(LAP_SECONDS, tracker.timer().lastSeconds(), 0.05);
         assertEquals(LAP_SECONDS, tracker.timer().bestSeconds(), 0.05);
         assertEquals(0.0, tracker.timer().currentSeconds(), 0.05);
+        assertFalse(tracker.timer().lastLapInvalid(), "valid laps never leave ERROR");
+    }
+
+    @Test
+    void fullOnTrackLapReachesTheRequiredCoverageBeforeValidating() {
+        CheckpointLapTracker tracker = tracker();
+        float progress = drive(tracker, LENGTH - 240f, 240f); // arm
+        progress = drive(tracker, progress, LENGTH - 50f);
+
+        assertTrue(tracker.coverageFraction() >= CheckpointLapTracker.MINIMUM_LAP_COVERAGE,
+                "on-track forward driving covers the circuit");
+        drive(tracker, progress, 50f);
+
+        assertEquals(1, tracker.timer().completedLaps());
+        assertEquals(LAP_SECONDS, tracker.timer().lastSeconds(), 0.05);
+        assertFalse(tracker.timer().lastLapInvalid());
     }
 
     @Test
@@ -136,28 +168,35 @@ class CheckpointLapTrackerTest {
         }
         progress = drive(tracker, progress, 120f);
         assertEquals(0, tracker.timer().completedLaps(), "no lap from bouncing on the finish");
-        assertTrue(tracker.timer().currentSeconds() > 0);
+        assertTrue(tracker.timer().lastLapInvalid(), "the forward crossing is reported as ERROR");
+        assertEquals(0.0, tracker.timer().currentSeconds(), 1e-6,
+                "the invalid attempt restarts the timer");
     }
 
     @Test
-    void reverseDrivingDoesNotCompleteOrReset() {
+    void reverseDrivingDoesNotCompleteResetOrAddCoverage() {
         CheckpointLapTracker tracker = tracker();
         float progress = drive(tracker, LENGTH - 240f, 240f);
+        progress = drive(tracker, progress, LENGTH * 0.20f);
+        float covered = tracker.coverageFraction();
         double armed = tracker.timer().currentSeconds();
         progress = drive(tracker, progress, -300f); // backwards across the meta
         assertEquals(0, tracker.timer().completedLaps());
         assertTrue(tracker.timer().running(), "reverse does not stop the timer");
         assertTrue(tracker.timer().currentSeconds() > armed, "timer keeps running");
+        assertEquals(covered, tracker.coverageFraction(), 1e-6f,
+                "reverse movement never adds forward circuit coverage");
     }
 
     @Test
-    void skippedGateStaysPendingAndBlocksTheLap() {
+    void skippedGateInvalidatesTheLapAndResetsTheSequence() {
         CheckpointLapTracker tracker = tracker();
         float progress = drive(tracker, LENGTH - 240f, 240f); // arm
         progress = drive(tracker, progress, gateProgress(2) - 40f); // just before gate 2
         assertEquals(2, tracker.nextGateIndex());
 
         // cut around gate 2 through the infield (grass), never crossing the gate segment
+        float coverageBeforeCut = tracker.coverageFraction();
         float gate = gateProgress(2);
         TrackPoint onTrack = TRACK.pointAt(gate - 24f);
         TrackPoint tangent = TRACK.tangentAt(gate - 24f);
@@ -174,17 +213,19 @@ class CheckpointLapTrackerTest {
         tracker.step(cutOut.x(), cutOut.y(), after.x(), after.y(), 0.05);
 
         assertEquals(2, tracker.nextGateIndex(), "omitted gate stays pending");
-        // finish the rest of the loop and cross the finish: no lap
+        assertEquals(coverageBeforeCut, tracker.coverageFraction(), 1e-6f,
+                "the off-track cut adds no circuit coverage");
+        // finish the rest of the loop and cross the finish: the attempt becomes ERROR
         progress = drive(tracker, gate + 24f, LENGTH - (gate + 24f));
         assertEquals(0, tracker.timer().completedLaps(), "skipped gate blocks the lap");
+        assertTrue(tracker.timer().lastLapInvalid(), "the finish crossing reports ERROR");
+        assertEquals(0, tracker.nextGateIndex(), "the next lap starts with a clean gate sequence");
+        assertEquals(0f, tracker.coverageFraction(), 0f, "coverage resets for the next lap");
 
-        // recomplete the sequence from the pending gate: go back and cross it in order
-        drive(tracker, progress, -(LENGTH - 24f + gate)); // back to just before the pending gate
-        assertEquals(2, tracker.nextGateIndex(), "pending gate unchanged while going back");
-        drive(tracker, gate - 24f, gate + 24f - (gate - 24f)); // cross it forward
-        assertEquals(3, tracker.nextGateIndex());
-        drive(tracker, gate + 24f, LENGTH - (gate + 24f));
+        // a clean full lap after the invalid attempt is valid and clears ERROR
+        drive(tracker, progress, LENGTH);
         assertEquals(1, tracker.timer().completedLaps(), "valid sequence recompleted");
+        assertFalse(tracker.timer().lastLapInvalid());
     }
 
     @Test
@@ -193,6 +234,7 @@ class CheckpointLapTrackerTest {
         float progress = drive(tracker, LENGTH - 240f, 240f);
         progress = drive(tracker, progress, gateProgress(3) + 40f);
         double beforeExit = tracker.timer().currentSeconds();
+        float coverageBeforeExit = tracker.coverageFraction();
 
         // leave the track into the grass, wander, come back without crossing any gate
         TrackPoint p = TRACK.pointAt(progress);
@@ -207,20 +249,63 @@ class CheckpointLapTrackerTest {
         assertTrue(tracker.timer().running(), "grass does not freeze the timer");
         assertTrue(tracker.timer().currentSeconds() > beforeExit, "grass time still counts");
         assertEquals(4, tracker.nextGateIndex(), "no gate was skipped");
+        assertEquals(coverageBeforeExit, tracker.coverageFraction(), 1e-6f,
+                "off-track wandering adds no circuit coverage");
 
         drive(tracker, progress, LENGTH - (progress % LENGTH));
         assertEquals(1, tracker.timer().completedLaps(), "lap completes after re-entry");
+        assertFalse(tracker.timer().lastLapInvalid());
     }
 
     @Test
-    void incompleteLapNeverProducesARecord() {
+    void incompleteLapShowsErrorAndNeverProducesARecord() {
         CheckpointLapTracker tracker = tracker();
-        float progress = drive(tracker, LENGTH - 240f, 240f);
-        progress = drive(tracker, progress, gateProgress(1) + 40f); // two gates only
-        drive(tracker, progress, LENGTH - progress); // cross the finish
+        drive(tracker, LENGTH - 240f, 240f); // arm
+        float progress = drive(tracker, 0f, gateProgress(1) + 40f); // two gates only
+        float coverageBeforeJump = tracker.coverageFraction();
+        TrackPoint from = TRACK.pointAt(progress);
+        TrackPoint to = TRACK.pointAt(LENGTH - 100f);
+        tracker.step(from.x(), from.y(), to.x(), to.y(), 1.0); // infield jump to the finish area
+        assertEquals(coverageBeforeJump, tracker.coverageFraction(), 1e-6f,
+                "the infield jump adds no coverage");
+        drive(tracker, LENGTH - 100f, 100f); // forward across the finish
+
         assertEquals(0, tracker.timer().completedLaps());
+        assertTrue(tracker.timer().lastLapInvalid(), "the short attempt is reported as ERROR");
+        assertEquals(0.0, tracker.timer().currentSeconds(), 1e-6, "current restarts from zero");
         assertTrue(Double.isNaN(tracker.timer().lastSeconds()), "no last time");
         assertTrue(Double.isNaN(tracker.timer().bestSeconds()), "no best time");
+    }
+
+    @Test
+    void offTrackShortcutCoversLessThanNinetyPercentAndInvalidatesTheLap() {
+        CheckpointLapTracker tracker = tracker();
+        float progress = driveShortcutLapToNearFinish(tracker);
+
+        assertTrue(tracker.coverageFraction() < CheckpointLapTracker.MINIMUM_LAP_COVERAGE,
+                "the infield shortcut leaves more than ten percent uncovered");
+        drive(tracker, progress, 100f); // forward across the finish
+
+        assertEquals(0, tracker.timer().completedLaps());
+        assertTrue(tracker.timer().lastLapInvalid());
+        assertTrue(Double.isNaN(tracker.timer().lastSeconds()));
+        assertTrue(Double.isNaN(tracker.timer().bestSeconds()));
+        assertEquals(0f, tracker.coverageFraction(), 0f);
+    }
+
+    @Test
+    void validLapAfterErrorClearsItAndContinuesNormally() {
+        CheckpointLapTracker tracker = tracker();
+        float progress = driveShortcutLapToNearFinish(tracker);
+        drive(tracker, progress, 100f); // invalid finish crossing
+        assertTrue(tracker.timer().lastLapInvalid());
+
+        drive(tracker, LENGTH, LENGTH); // clean lap from the reset finish line
+
+        assertEquals(1, tracker.timer().completedLaps());
+        assertFalse(tracker.timer().lastLapInvalid(), "the valid lap clears ERROR");
+        assertEquals(LAP_SECONDS, tracker.timer().lastSeconds(), 0.05);
+        assertEquals(LAP_SECONDS, tracker.timer().bestSeconds(), 0.05);
     }
 
     // ------------------------------------------------------------------ timing
