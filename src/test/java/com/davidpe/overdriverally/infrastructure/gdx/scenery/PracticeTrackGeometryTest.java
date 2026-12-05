@@ -250,11 +250,45 @@ class PracticeTrackGeometryTest {
             // tightest turn, ~169 world radius, longer outside), but it stays in a sane band
             assertTrue(min > 12f, "minimum pitch " + min);
             assertTrue(max < 45f, "maximum pitch " + max);
-            // the block count comes from the (longer) edge distance, not the centerline length
+            // Independent integration of the mid-band edge length from the public query API:
+            // the strip count must equal round(measured edge length / block size).
             float target = PracticeTrackTerrainRenderer.KERB_BLOCK_SIZE;
-            assertTrue(strip.blocks() > Math.round(TRACK.centerlineLength() / target),
-                    "block count uses the edge distance: " + strip.blocks());
+            float measured = measuredMidBandLength();
+            assertEquals(Math.max(1, Math.round(measured / target)), strip.blocks(),
+                    "block count derived from the measured edge distance");
+            // Chords cut the corners of the curved band, so their average sits a few percent
+            // below the arc pitch; 3 units (under 10%) covers that with margin.
+            assertEquals(target, total / strip.blocks(), 3f, "average mid-band chord");
         }
+    }
+
+    /**
+     * Mid-band edge length integrated over the closed loop with a step count of its own (5000,
+     * distinct from the production 2048). The integral is a chord sum over the sampled centerline:
+     * sampling much finer than the polyline vertices would resolve the radial corner jumps and
+     * inflate the value, so the reference stays at the same order of resolution as the production
+     * integration and the derived count is compared like for like.
+     */
+    private static float measuredMidBandLength() {
+        float length = TRACK.centerlineLength();
+        float offset = TRACK.halfWidth() + TrackSurface.KERB_WIDTH / 2f;
+        int steps = 5000;
+        float total = 0f;
+        float previousX = 0f;
+        float previousY = 0f;
+        for (int i = 0; i <= steps; i++) {
+            float s = length * i / steps;
+            TrackPoint point = TRACK.pointAt(s);
+            TrackPoint tangent = TRACK.tangentAt(s);
+            float x = point.x() - tangent.y() * offset;
+            float y = point.y() + tangent.x() * offset;
+            if (i > 0) {
+                total += (float) Math.hypot(x - previousX, y - previousY);
+            }
+            previousX = x;
+            previousY = y;
+        }
+        return total;
     }
 
     @Test

@@ -37,8 +37,7 @@ import java.util.Objects;
  * <h2>Kerbs</h2>
  * Band width {@value #KERB_WIDTH} outside each asphalt edge; block count from the mid-band edge
  * distance ({@code round(edgeLength / KERB_BLOCK_SIZE)}) with radial boundaries, exact closure at
- * the seam and red/white alternation. The final per-section kerb policy belongs to OVE-67's
- * acceptance review.
+ * the seam and red/white alternation.
  *
  * <h2>Finish</h2>
  * {@value #FINISH_COLUMNS} columns &times; {@value #FINISH_ROWS} rows = 20 cells; total width =

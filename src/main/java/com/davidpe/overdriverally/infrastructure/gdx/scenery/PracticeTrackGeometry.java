@@ -20,8 +20,12 @@ import java.util.List;
  *
  * <h2>Kerbs ("pianos")</h2>
  * Two closed bands of width {@code kerbWidth} immediately outside the asphalt edges (left and
- * right of travel). Each band is split into {@code max(1, round(length / blockSize))} blocks of
- * equal arc length, so the last block closes the loop exactly; colors alternate red/white.
+ * right of travel). The block count is {@code max(1, round(midBandLength / blockSize))}, where
+ * {@code midBandLength} is the arc length along the middle of the band. Block boundaries are
+ * radial (perpendicular to the centerline) and equally spaced in centerline progress, so the last
+ * block closes the loop exactly and adjacent blocks share their boundary vertices. Curvature
+ * makes the local pitch vary along the loop (shorter on the inside of tight turns, longer on the
+ * outside); colors alternate red/white.
  *
  * <h2>Finish line ("meta")</h2>
  * A checkered rectangle centered on {@link FinishLine#center()}, spanning the full
