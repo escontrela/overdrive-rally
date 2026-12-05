@@ -38,14 +38,17 @@ src/main/java/com/davidpe/overdriverally/
 │   │                 TrackBounds, TrackPoint, TrackSurface
 │   ├── race/         LapTimer, CheckpointLapTracker, TrainingHallOfFame,
 │   │                 TrainingLapRecord
-│   └── effect/       SmokeTrail, GrassTrail, TireRubberTrail,
-│                     BrakingFeedback
+│   ├── effect/       SmokeTrail, GrassTrail, TireRubberTrail,
+│   │                 BrakingFeedback
+│   └── minimap/      ClosedTrackPath, StaticClosedTrackPath,
+│                     MinimapProjection, MinimapWorldBounds
 ├── infrastructure/gdx/
     ├── screen/       bienvenida, Stage 1, ajustes, Hall of Fame,
-    │                 layouts, HUD y adaptadores de efectos
+    │                 layouts, HUD, adaptador del minimapa y efectos
     ├── scenery/      geometría, malla, texturas y renderer de la pista
     ├── audio/        sonido de motor y frenada
     ├── input/        lectura de teclado y acciones de juego
+    ├── ui/           TrackMinimap reutilizable
     └── *.java        composición de pantallas, cámara, vídeo,
                       resolución virtual y preferencias
 └── infrastructure/persistence/
@@ -104,6 +107,14 @@ Stage 1 tiene dos cámaras y dos viewports independientes:
 `CameraDistance` define niveles ordenados de `CERCANA` a `ULTRA_LEJANA`, con factores 1.0, 1.125, 1.25 y 1.375. Page Up aleja un nivel y Page Down acerca un nivel; los límites no hacen wrap. `CameraDistanceState` es el único estado mutable compartido entre entradas de Stage 1. El valor seleccionado en Settings se persiste como preferencia por defecto y se aplica al entrar en una carrera; el zoom de carrera no reescribe esa preferencia. Al mostrar etiquetas, usar `displayName()` para convertir el identificador técnico a texto legible.
 
 `Stage1HudLayout` concentra la geometría de una banda compacta en la esquina inferior izquierda: velocidad con cifra dominante y unidad debajo, marcha dentro de un marco con el modo de transmisión debajo, RPM numéricas y un medidor lineal con escala continua cian/ámbar/rojo siempre visible y marcador móvil de RPM. El panel de esquinas redondeadas y el medidor usan alfa para mantener visible la pista; no se dibujan el nombre de la etapa, el nivel de cámara, los atajos ni la indicación de salida. `Stage1HudReadout` convierte la velocidad interna en unidades de mundo por segundo a una escala arcade de km/h únicamente para presentación; no altera la simulación ni su tuning. `EngineHudMeter` conserva el rango de RPM de la transmisión y marca la zona de redline. Evita crear fuentes, geometría o cadenas innecesarias cada frame; usa buffers reutilizables cuando el valor se actualiza con frecuencia.
+
+### Minimapa reutilizable
+
+`domain.minimap` define el contrato puro `ClosedTrackPath`: un camino cerrado inmutable de puntos en coordenadas de mundo, accesibles como primitivas, con `MinimapWorldBounds` finitos y no degenerados. `StaticClosedTrackPath` valida y copia geometrías sintéticas o externas; `MinimapProjection` normaliza mundo→panel con escala uniforme, centrado y padding, y convierte el heading del vehículo (grados horarios desde el norte) a un vector visual en coordenadas Y-arriba. Caminos con menos de tres puntos, área cero, coordenadas no finitas o puntos fuera de los bounds fallan de forma controlada.
+
+`infrastructure.gdx.ui.TrackMinimap` es el widget gráfico reutilizable. No conoce `PracticeTrack`, `Stage1Screen` ni la cámara del mundo: recibe un `ClosedTrackPath` y la pose primitiva del vehículo, y dibuja únicamente el recorrido cerrado y el marcador direccional en el viewport HUD, con fondo totalmente transparente y sin marco ni borde visibles. La silueta se dibuja en blanco con un trazo más grueso, construido con quads rellenos por segmento y uniones redondas; no usa `glLineWidth`, que en perfiles core suele quedar limitado a un píxel. La región del minimapa queda anclada a la esquina superior derecha con margen fijo; `resize()` recalcula su posición y la proyección sin recrear el renderer. `setPath()` permite cambiar de geometría conservando el widget. El widget posee un único `ShapeRenderer` dimensionado para el camino, incluidos los segmentos y las uniones del trazo, y lo libera en `dispose()`; el render reutiliza colores estáticos, la proyección y un `IntBuffer` de estado GL, sin crear objetos ni arrays por frame, y restaura el blending previo.
+
+La integración de Stage 1 vive en `PracticeTrackMinimapPath`, un adaptador que lee directamente los samples autoritativos de `PracticeTrack.centerlineXAt/YAt` y sus bounds de asfalto, sin duplicar el trazado ni crear una segunda fuente editable. `Stage1Screen` crea el adaptador y el widget una vez al construir la pantalla, actualiza el marcador con el mismo `Astra.Snapshot` interpolado que dibuja el coche y mueve la cámara, y lo dispone en `disposeExtra()`. El minimapa se dibuja después del HUD de tiempos dentro del viewport HUD, por lo que no sigue al zoom, cámara, scroll ni efectos del mundo. Un circuito futuro puede usar el mismo widget implementando `ClosedTrackPath` o aportando otro adaptador.
 
 ## Pantallas y ajustes
 
@@ -169,7 +180,8 @@ OverdriveRallyGame.render()
   │   ├─ obtiene snapshots interpolados del coche y motor
   │   ├─ actualiza cámara, efectos y audio desde esos snapshots
   │   ├─ dibuja pista → efectos → Astra en el viewport del mundo
-  │   └─ dibuja HUD en el viewport independiente
+  │   ├─ dibuja HUD de velocidad/tiempos en el viewport independiente
+  │   └─ actualiza y dibuja el minimapa HUD con el mismo snapshot
   └─ endFrame(): transición solicitada, si existe
       └─ reemplaza y dispone la pantalla saliente
 ```
