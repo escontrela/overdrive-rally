@@ -11,8 +11,11 @@ package com.davidpe.overdriverally.domain.player;
  */
 public final class DrivingTuning {
 
-  /** Maximum longitudinal speed produced by the motor on asphalt, world units/second. */
-  public static final float MAX_ENGINE_SPEED = 650f;
+  /**
+   * Maximum longitudinal speed produced by the motor on asphalt, world units/second. OVE-74 sets
+   * this to the real 200 km/h HUD target at 0.22 km/h per world unit/second.
+   */
+  public static final float MAX_ENGINE_SPEED = 909.1f;
 
   /** Initial acceleration, world units/second². */
   public static final float ACCELERATION = 220f;

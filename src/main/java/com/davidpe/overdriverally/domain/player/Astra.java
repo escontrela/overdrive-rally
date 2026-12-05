@@ -228,7 +228,7 @@ public final class Astra {
   }
 
   /**
-   * Advances with a surface-adjusted motor ceiling. Full asphalt uses the normal 650 u/s ceiling;
+   * Advances with a surface-adjusted motor ceiling. Full asphalt uses the normal 909.1 u/s ceiling;
    * SurfaceSampler supplies a smoothed lower ceiling when grass contacts are present. Braking and
    * coast rules remain unchanged, and a throttle-held car above the grass ceiling dissipates toward
    * that ceiling instead of gaining speed.

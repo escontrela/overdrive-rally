@@ -61,10 +61,10 @@ class Stage1SessionTest {
     assertEquals(at30.headingDegrees(), at120.headingDegrees(), 1e-3f);
   }
 
-  /** OVE-26: coasts from 650 u/s through the real fixed-step path at a given frame rate. */
+  /** OVE-26: coasts from the historical 650 u/s reference through the fixed-step path. */
   private static Astra coastAtFps(int fps, double seconds) {
     Stage1Session session = newSession();
-    session.astra().setVelocity(-DrivingTuning.MAX_ENGINE_SPEED, 0f); // along the bottom straight, west
+    session.astra().setVelocity(-650f, 0f); // historical coast case along the bottom straight
     double dt = 1.0 / fps;
     int frames = (int) Math.round(seconds * fps);
     for (int i = 0; i < frames; i++) {

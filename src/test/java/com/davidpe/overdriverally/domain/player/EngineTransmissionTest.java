@@ -34,7 +34,8 @@ class EngineTransmissionTest {
     assertEquals(7_500f,
         EngineTransmission.rpmForSpeed(DrivingTuning.MAX_ENGINE_SPEED, 6), 0.1f);
     assertEquals(EngineTransmission.IDLE_RPM, EngineTransmission.rpmForSpeed(0f, 3));
-    assertEquals(6_500f, EngineTransmission.rpmForSpeed(-144.35f, 1), 1f);
+    assertEquals(6_500f, EngineTransmission.rpmForSpeed(
+        -EngineTransmission.speedForRpm(6_500f, 1), 1), 0.1f);
 
     Astra slidingSideways = new Astra(0f, 0f);
     slidingSideways.setVelocity(500f, 0f);
@@ -85,8 +86,8 @@ class EngineTransmissionTest {
     assertTrue(EngineTransmission.canDownshiftSafely(100f, 4));
 
     EngineTransmission engine = new EngineTransmission();
-    engine.advance(500f, 1f, DT);
-    for (int i = 0; i < 800; i++) engine.advance(500f, 1f, DT);
+    engine.advance(850f, 1f, DT);
+    for (int i = 0; i < 800; i++) engine.advance(850f, 1f, DT);
     assertEquals(6, engine.snapshot().gear());
     assertFalse(engine.snapshot().shifting());
 

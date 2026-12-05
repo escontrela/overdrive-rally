@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.davidpe.overdriverally.domain.player.DrivingTuning;
 import com.davidpe.overdriverally.infrastructure.gdx.HeadlessGdx;
 import com.davidpe.overdriverally.infrastructure.gdx.VirtualScreenSize;
 import org.junit.jupiter.api.AfterAll;
@@ -39,6 +40,7 @@ class Stage1HudLayoutTest {
     assertEquals(0, Stage1HudReadout.speedKmh(0f));
     assertEquals(110, Stage1HudReadout.speedKmh(500f));
     assertEquals(143, Stage1HudReadout.speedKmh(650f));
+    assertEquals(200, Stage1HudReadout.speedKmh(DrivingTuning.MAX_ENGINE_SPEED));
     assertEquals(0, Stage1HudReadout.speedKmh(-12f));
   }
 
