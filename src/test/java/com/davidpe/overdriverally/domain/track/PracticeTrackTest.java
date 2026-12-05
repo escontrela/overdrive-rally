@@ -164,6 +164,83 @@ class PracticeTrackTest {
         }
     }
 
+    /**
+     * OVE-66: the windowed nearest-sample projection must agree with an exhaustive exact-segment
+     * projection. The reference is rebuilt from the public query API by densely sampling the
+     * centerline and projecting onto every one of those segments; it never uses the private
+     * sample arrays, so a production API is not widened for the test.
+     */
+    @Test
+    void windowedProjectionMatchesExhaustiveProjectionAcrossTheRoute() {
+        float length = TRACK.centerlineLength();
+        int steps = (int) Math.ceil(length / 0.5f);
+        float[] xs = new float[steps];
+        float[] ys = new float[steps];
+        for (int i = 0; i < steps; i++) {
+            TrackPoint p = TRACK.pointAt(length * i / steps);
+            xs[i] = p.x();
+            ys[i] = p.y();
+        }
+        // representative progress positions: the whole route, the S01 chicane, the S09 U turn,
+        // both sides of the seam and the top straight
+        float[] progresses = new float[26];
+        for (int i = 0; i <= 20; i++) {
+            progresses[i] = length * i / 20f;
+        }
+        progresses[21] = 1736f + 100f;  // S01 chicane
+        progresses[22] = 12951f + 500f; // S09 U turn
+        progresses[23] = length - 0.5f; // seam, arriving
+        progresses[24] = 0.5f;          // seam, leaving
+        progresses[25] = 10764f + 200f; // S08 top straight
+        for (float progress : progresses) {
+            TrackPoint center = TRACK.pointAt(progress);
+            TrackPoint tangent = TRACK.tangentAt(progress);
+            float leftX = -tangent.y();
+            float leftY = tangent.x();
+            for (float offset : new float[] {0f, 40f, -40f, 86f, -86f, 150f, -150f}) {
+                float x = center.x() + leftX * offset;
+                float y = center.y() + leftY * offset;
+                float[] reference = referenceProjection(x, y, xs, ys, length);
+                assertEquals(reference[1], TRACK.lateralDistanceAt(x, y), 0.6f,
+                        "lateral at progress " + progress + " offset " + offset);
+                float progressDelta = Math.abs(TRACK.progressAt(x, y) - reference[0]);
+                progressDelta = Math.min(progressDelta, length - progressDelta);
+                assertEquals(0f, progressDelta, 1.5f,
+                        "progress at progress " + progress + " offset " + offset);
+            }
+        }
+        // off-track point between the parallel arms, far from both
+        float[] between = referenceProjection(1200f, -1200f, xs, ys, length);
+        assertEquals(between[1], TRACK.lateralDistanceAt(1200f, -1200f), 0.6f);
+    }
+
+    /** Exhaustive exact point-to-segment projection over the dense centerline sample. */
+    private static float[] referenceProjection(float x, float y, float[] xs, float[] ys, float length) {
+        int n = xs.length;
+        float bestSquared = Float.MAX_VALUE;
+        float bestProgress = 0f;
+        float bestLateral = 0f;
+        for (int i = 0; i < n; i++) {
+            int next = (i + 1) % n;
+            float ax = xs[i];
+            float ay = ys[i];
+            float dx = xs[next] - ax;
+            float dy = ys[next] - ay;
+            float segmentLengthSquared = dx * dx + dy * dy;
+            float t = ((x - ax) * dx + (y - ay) * dy) / segmentLengthSquared;
+            t = Math.max(0f, Math.min(1f, t));
+            float ex = x - (ax + dx * t);
+            float ey = y - (ay + dy * t);
+            float distanceSquared = ex * ex + ey * ey;
+            if (distanceSquared < bestSquared) {
+                bestSquared = distanceSquared;
+                bestProgress = length * i / n + t * (length / n);
+                bestLateral = (dx * ey - dy * ex) / (float) Math.sqrt(segmentLengthSquared);
+            }
+        }
+        return new float[] {bestProgress, bestLateral};
+    }
+
     // ---- degenerate data ----------------------------------------------------------
 
     @Test

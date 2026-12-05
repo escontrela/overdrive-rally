@@ -8,7 +8,6 @@ import com.davidpe.overdriverally.domain.track.FinishLine;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
-import com.davidpe.overdriverally.domain.track.TrackSurface;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import java.util.ArrayList;
 import java.util.List;

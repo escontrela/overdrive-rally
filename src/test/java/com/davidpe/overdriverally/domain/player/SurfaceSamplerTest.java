@@ -141,10 +141,6 @@ class SurfaceSamplerTest {
     assertEquals(0b0100, s.grassMaskAt(META_X, META_Y - 81f, 303f), "1 wheel off");
     assertEquals(0b0101, s.grassMaskAt(META_X, META_Y - 92f, WEST), "2 wheels off");
     assertEquals(0b1111, s.grassMaskAt(META_X, META_Y - 200f, WEST), "4 wheels off");
-    for (int[] probe : new int[][] {{0, 0}, {81, 1}, {92, 2}, {200, 4}}) {
-      float cy = META_Y - probe[0];
-      assertEquals(probe[1], Integer.bitCount(s.grassMaskAt(META_X, cy, WEST)) == 1 ? 1 : probe[1], "probe");
-    }
   }
 
   @Test

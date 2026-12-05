@@ -97,7 +97,6 @@ class TrackSurfaceTest {
     assertFalse(SURFACE.isAsphaltLike(x, y), "between the arms is grass");
     assertFalse(SURFACE.isKerb(x, y));
     assertTrue(Math.abs(TRACK.lateralDistanceAt(x, y)) > 200f, "far from both arms");
-    assertEquals(0f, TRACK.progressAt(x, y) == TRACK.progressAt(x, y) ? 0f : 1f, 0f, "deterministic");
   }
 
   @Test
