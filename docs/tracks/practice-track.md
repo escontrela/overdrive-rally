@@ -200,6 +200,14 @@ bounds del eje: cubre el borde exterior de asfalto+piano (15,33 por lado) y deja
 etiquetas, flecha norte, meta y spawn. Las láminas de detalle usan ventanas propias ampliadas por
 el mismo motivo.
 
+El overview anotado usa marcadores cortos sobre la pista y una leyenda ordenada separada del
+trazado, dentro de las bandas vacías del canvas cuadrado: círculos de color numerados para los
+sectores (0–10) y cuadrados negros numerados para los checkpoints (1–9), con la lista completa de
+IDs en la leyenda inferior junto a los símbolos de meta y spawn. No se escribe texto encima de la
+pista. Los marcadores se colocan desplazados hacia el exterior y se verifica que no se solapan
+entre sí (separación mínima entre marcadores > suma de radios) ni con el asfalto (separación mínima
+al eje > 15,33 + radio).
+
 El viewBox es **cuadrado** (se amplía el lado corto, centrado) y el eje se emite como `<path>`
 directos, sin `<defs>/<use>`. Es un requisito del renderizador de evidencia: `qlmanage` produce
 miniaturas cuadradas y, con un SVG apaisado, escala por alto y recorta el ancho, ocultando la U
