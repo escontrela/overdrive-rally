@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
+import com.davidpe.overdriverally.domain.race.SectorTiming;
 import com.davidpe.overdriverally.domain.track.FinishLine;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.Spawn;
@@ -15,6 +17,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.persistence.LocalTrainingHallOfFameRepository;
+import com.davidpe.overdriverally.visual.EvidenceAutopilot;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -94,6 +97,55 @@ class Stage1PracticeTrackIntegrationTest {
     assertEquals(0, session.grassMask(), "spawn is fully on asphalt");
     assertEquals(1f, session.asphaltFraction(), 1e-6f);
     assertEquals(0f, session.alpha(), 0f);
+    SectorTiming sectors = session.sectorTiming();
+    assertFalse(sectors.lapActive());
+    assertEquals(0, sectors.activeSector());
+    for (int sector = 0; sector < SectorTiming.SECTOR_COUNT; sector++) {
+      assertTrue(Double.isNaN(sectors.completedSeconds(sector)));
+      assertTrue(Double.isNaN(sectors.bestSeconds(sector)));
+    }
+  }
+
+  @Test
+  void acceleratingFromSpawnArmsS1ThroughTheProductionSession() {
+    Stage1Session session = new Stage1Session(DEFINITION);
+    DrivingActions throttle = new DrivingActions(1f, 0f, 0f, false);
+    for (int frame = 0; frame < 180; frame++) {
+      session.step(throttle, 1f / 60f);
+    }
+
+    assertTrue(session.lapTimer().running(), "the finish crossing armed the lap");
+    SectorTiming sectors = session.sectorTiming();
+    assertTrue(sectors.lapActive());
+    assertEquals(0, sectors.activeSector(), "S1 is the active sector after the start line");
+    assertTrue(sectors.currentSeconds() > 0.0);
+    assertTrue(Double.isNaN(sectors.completedSeconds(1)));
+    assertTrue(Double.isNaN(sectors.bestSeconds(0)));
+  }
+
+  @Test
+  void twoValidProductionLapsUpdateSectorBestsAndResetVisibleSectorTimes() {
+    Stage1Session session = new Stage1Session(DEFINITION);
+    EvidenceAutopilot.driveLaps(session, 2, 12_000);
+
+    assertEquals(2, session.lapTimer().completedLaps());
+    assertFalse(session.lapTimer().lastLapInvalid());
+    assertTrue(session.lapTimer().lastSeconds() > 0.0);
+    assertTrue(session.lapTimer().bestSeconds() > 0.0);
+
+    SectorTiming sectors = session.sectorTiming();
+    assertEquals(0, sectors.activeSector(), "the finish resets the visible rows to S1");
+    assertTrue(sectors.lapActive());
+    for (int sector = 0; sector < SectorTiming.SECTOR_COUNT; sector++) {
+      assertTrue(Double.isNaN(sectors.completedSeconds(sector)),
+          "visible sector times belong to the new lap");
+      assertTrue(Double.isFinite(sectors.bestSeconds(sector)),
+          "session sector bests survive the finish");
+    }
+
+    EvidenceAutopilot.drive(session, 120);
+    assertEquals(0, sectors.activeSector(), "S1 continues on the next lap");
+    assertTrue(sectors.currentSeconds() > 0.0);
   }
 
   @Test

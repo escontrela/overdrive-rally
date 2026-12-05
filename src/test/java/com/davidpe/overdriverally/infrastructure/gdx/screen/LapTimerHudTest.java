@@ -1,0 +1,119 @@
+package com.davidpe.overdriverally.infrastructure.gdx.screen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.badlogic.gdx.graphics.Color;
+import com.davidpe.overdriverally.domain.race.SectorTiming;
+import com.davidpe.overdriverally.infrastructure.gdx.VirtualScreenSize;
+import com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimap;
+import org.junit.jupiter.api.Test;
+
+/** OVE-82: sector rows, formatting, improvement color and non-overlapping HUD layout. */
+class LapTimerHudTest {
+
+  @Test
+  void unavailableCurrentAndCompletedSectorRowsUseTheExpectedText() {
+    SectorTiming sectors = new SectorTiming();
+    StringBuilder value = new StringBuilder();
+
+    LapTimerHud.appendSectorValue(value, sectors, 0);
+    assertEquals("--", value.toString());
+    LapTimerHud.appendSectorValue(value, sectors, 1);
+    assertEquals("--", value.toString());
+    LapTimerHud.appendSectorValue(value, sectors, 2);
+    assertEquals("--", value.toString());
+
+    sectors.startLap();
+    sectors.advance(3.25);
+    LapTimerHud.appendSectorValue(value, sectors, 0);
+    assertEquals("0:03.250", value.toString(), "the active S1 shows elapsed time");
+    LapTimerHud.appendSectorValue(value, sectors, 1);
+    assertEquals("--", value.toString(), "S2 is not available yet");
+
+    sectors.completeSector();
+    sectors.advance(4.5);
+    LapTimerHud.appendSectorValue(value, sectors, 0);
+    assertEquals("0:03.250", value.toString(), "completed S1 stays frozen");
+    LapTimerHud.appendSectorValue(value, sectors, 1);
+    assertEquals("0:04.500", value.toString(), "the active S2 counts up");
+    LapTimerHud.appendSectorValue(value, sectors, 2);
+    assertEquals("--", value.toString());
+  }
+
+  @Test
+  void greenOnlyAppearsForAStrictImprovementAndClearsOnTheNextLap() {
+    SectorTiming sectors = new SectorTiming();
+    sectors.startLap();
+    sectors.advance(10.0);
+    sectors.completeSector();
+    sectors.advance(20.0);
+    sectors.completeSector();
+    sectors.advance(5.0);
+    sectors.finishLap(true);
+
+    sectors.advance(9.0);
+    sectors.completeSector();
+    assertSame(LapTimerHud.SECTOR_IMPROVEMENT, LapTimerHud.sectorColor(sectors, 0));
+    assertSame(Color.WHITE, LapTimerHud.sectorColor(sectors, 1), "current sector is normal white");
+
+    sectors.advance(20.0);
+    sectors.completeSector();
+    assertSame(Color.WHITE, LapTimerHud.sectorColor(sectors, 1), "a tie is normal white");
+
+    sectors.advance(4.0);
+    sectors.finishLap(true);
+    for (int sector = 0; sector < SectorTiming.SECTOR_COUNT; sector++) {
+      assertSame(Color.WHITE, LapTimerHud.sectorColor(sectors, sector),
+          "green clears when the new lap starts at S1");
+    }
+  }
+
+  @Test
+  void invalidLapResetsVisibleRowsWithoutColoringThem() {
+    SectorTiming sectors = new SectorTiming();
+    sectors.startLap();
+    sectors.advance(4.0);
+    sectors.completeSector();
+    sectors.advance(3.0);
+    sectors.completeSector();
+    sectors.finishLap(false);
+
+    StringBuilder value = new StringBuilder();
+    LapTimerHud.appendSectorValue(value, sectors, 0);
+    assertEquals("0:00.000", value.toString(), "S1 is active again");
+    LapTimerHud.appendSectorValue(value, sectors, 1);
+    assertEquals("--", value.toString());
+    LapTimerHud.appendSectorValue(value, sectors, 2);
+    assertEquals("--", value.toString());
+    for (int sector = 0; sector < SectorTiming.SECTOR_COUNT; sector++) {
+      assertSame(Color.WHITE, LapTimerHud.sectorColor(sectors, sector));
+    }
+  }
+
+  @Test
+  void sectorRowsFitBelowTheLapRowsAndClearTheDashboardAndMinimap() {
+    float top = VirtualScreenSize.HEIGHT - 20f;
+    float panelLeft = 20f;
+    float panelRight = panelLeft + LapTimerHud.panelWidth();
+    float panelBottom = top - LapTimerHud.panelHeight();
+    float minimapLeft = VirtualScreenSize.WIDTH - TrackMinimap.EDGE_MARGIN
+        - TrackMinimap.PANEL_WIDTH;
+
+    assertTrue(panelBottom > Stage1HudLayout.BOTTOM + Stage1HudLayout.HEIGHT,
+        "timing panel clears the lower dashboard");
+    assertTrue(panelRight < minimapLeft, "timing panel does not overlap the minimap");
+    assertEquals(3, LapTimerHud.sectorRowCount());
+    assertTrue(LapTimerHud.sectorBaseline(top, 0) < top - 52f,
+        "S1 starts below the BEST row");
+    for (int sector = 0; sector < LapTimerHud.sectorRowCount(); sector++) {
+      float baseline = LapTimerHud.sectorBaseline(top, sector);
+      assertTrue(baseline > panelBottom, "sector row inside the panel");
+      if (sector > 0) {
+        assertTrue(baseline < LapTimerHud.sectorBaseline(top, sector - 1),
+            "rows are ordered S1/S2/S3");
+      }
+    }
+  }
+}

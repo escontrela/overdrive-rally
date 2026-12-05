@@ -47,6 +47,8 @@ public final class CheckpointLapTracker {
     /** Minimum share of the circuit that must be covered on track in the forward direction. */
     public static final float MINIMUM_LAP_COVERAGE = 0.90f;
 
+    private static final String SECTOR_1_END_GATE_ID = "CP-S03-EXIT";
+    private static final String SECTOR_2_END_GATE_ID = "CP-S07-EXIT";
     private static final int COVERAGE_CELLS = 1000;
     private static final int MINIMUM_COVERED_CELLS =
             (int) Math.ceil(COVERAGE_CELLS * MINIMUM_LAP_COVERAGE);
@@ -57,7 +59,10 @@ public final class CheckpointLapTracker {
     private final PracticeTrack track;
     private final TrackSurface surface;
     private final LapTimer timer = new LapTimer();
+    private final SectorTiming sectors = new SectorTiming();
     private final boolean[] coverage = new boolean[COVERAGE_CELLS];
+    private final int sector1EndGate;
+    private final int sector2EndGate;
     private int coveredCells;
     private int nextGate;
 
@@ -67,10 +72,20 @@ public final class CheckpointLapTracker {
         this.gates = definition.track().checkpoints();
         this.track = definition.track();
         this.surface = new TrackSurface(track);
+        this.sector1EndGate = gateIndex(gates, SECTOR_1_END_GATE_ID);
+        this.sector2EndGate = gateIndex(gates, SECTOR_2_END_GATE_ID);
+        if (sector1EndGate >= sector2EndGate) {
+            throw new IllegalArgumentException("Sector boundaries must follow the driving order");
+        }
     }
 
     public LapTimer timer() {
         return timer;
+    }
+
+    /** Session-only sector times and bests, updated from the same crossings as the lap timer. */
+    public SectorTiming sectorTiming() {
+        return sectors;
     }
 
     /** Index of the next expected checkpoint gate; equals the gate count before the finish. */
@@ -104,12 +119,19 @@ public final class CheckpointLapTracker {
         double previousFraction = 0.0;
         for (Crossing crossing : crossings) {
             accumulateCoverage(x0, y0, x1, y1, previousFraction, crossing.fraction());
-            timer.advance(seconds * (crossing.fraction() - previousFraction));
+            advanceTime(seconds * (crossing.fraction() - previousFraction));
             handle(crossing);
             previousFraction = crossing.fraction();
         }
         accumulateCoverage(x0, y0, x1, y1, previousFraction, 1.0);
-        timer.advance(seconds * (1.0 - previousFraction));
+        advanceTime(seconds * (1.0 - previousFraction));
+    }
+
+    private void advanceTime(double seconds) {
+        if (timer.running()) {
+            sectors.advance(seconds);
+        }
+        timer.advance(seconds);
     }
 
     private void handle(Crossing crossing) {
@@ -117,6 +139,7 @@ public final class CheckpointLapTracker {
             if (!timer.running()) {
                 nextGate = 0;
                 resetCoverage();
+                sectors.startLap();
                 timer.crossStartFinish(); // first valid crossing only arms CURRENT
             } else {
                 boolean valid = nextGate == gates.size() && coveredCells >= MINIMUM_COVERED_CELLS;
@@ -125,6 +148,7 @@ public final class CheckpointLapTracker {
                 } else {
                     timer.invalidateLap(); // keep LAST/BEST, show ERROR and restart CURRENT
                 }
+                sectors.finishLap(valid); // commits candidates only for a valid, complete lap
                 nextGate = 0;
                 resetCoverage();
             }
@@ -134,6 +158,14 @@ public final class CheckpointLapTracker {
             return; // gates before the first valid finish crossing never count
         }
         if (crossing.gate() == nextGate) {
+            boolean sectorBoundary = crossing.gate() == sector1EndGate
+                    || crossing.gate() == sector2EndGate;
+            if (sectorBoundary && !crossing.onTrack()) {
+                return; // off-track boundary crossings never split or advance the gate
+            }
+            if (sectorBoundary) {
+                sectors.completeSector();
+            }
             nextGate++;
         }
     }
@@ -229,7 +261,7 @@ public final class CheckpointLapTracker {
         coveredCells = 0;
     }
 
-    private static void collect(List<Crossing> crossings, float x0, float y0, float x1, float y1,
+    private void collect(List<Crossing> crossings, float x0, float y0, float x1, float y1,
             int gate, TrackPoint start, TrackPoint end, TrackPoint direction) {
         float moveX = x1 - x0;
         float moveY = y1 - y0;
@@ -249,8 +281,20 @@ public final class CheckpointLapTracker {
         float onGate = ((start.x() - x0) * moveY - (start.y() - y0) * moveX) / denominator;
         // fraction in (0, 1]: a step starting exactly on a gate does not count it twice
         if (fraction > 0f && fraction <= 1f && onGate >= 0f && onGate <= 1f) {
-            crossings.add(new Crossing(fraction, gate));
+            float crossingX = x0 + moveX * fraction;
+            float crossingY = y0 + moveY * fraction;
+            boolean onTrack = surface.isAsphaltLike(crossingX, crossingY);
+            crossings.add(new Crossing(fraction, gate, onTrack));
         }
+    }
+
+    private static int gateIndex(List<TrackGate> gates, String id) {
+        for (int i = 0; i < gates.size(); i++) {
+            if (id.equals(gates.get(i).id())) {
+                return i;
+            }
+        }
+        throw new IllegalArgumentException("Track is missing sector gate " + id);
     }
 
     private static void requireFinite(float x0, float y0, float x1, float y1) {
@@ -259,6 +303,6 @@ public final class CheckpointLapTracker {
         }
     }
 
-    private record Crossing(float fraction, int gate) {
+    private record Crossing(float fraction, int gate, boolean onTrack) {
     }
 }
