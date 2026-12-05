@@ -12,13 +12,14 @@ El código vive bajo `com.davidpe.overdriverally` y se separa en:
 
 ```text
 domain/          conceptos y reglas del rally; no depende de infrastructure
-application/     coordinación global del juego y controladores de carrera
-infrastructure/  pantallas LibGDX, input, cámara, assets y adaptadores externos
+application/     coordinación global, controladores de carrera y casos de uso de récords
+infrastructure/  pantallas LibGDX, input, cámara, assets, persistencia y adaptadores externos
 boot/            launcher y configuración LWJGL3
 ```
 
 - `domain` contiene el modelo del juego y las reglas. Algunas entidades gráficas existentes usan tipos de dibujo LibGDX; mantener esa dependencia acotada y no incorporar dependencias en pantallas, cámara o stores.
 - `application` coordina estado y casos de uso; no contiene renderizado ni listeners concretos de dispositivos.
+- `domain.race` contiene el temporizador, validación de vueltas y ranking puro de entrenamiento. `application.race` coordina captura/confirmación de iniciales mediante un puerto de repositorio; los ficheros locales viven en `infrastructure.persistence`.
 - `infrastructure.gdx` implementa pantallas, cámara/viewport, input y recursos gráficos. Las pantallas son propietarias de los recursos LibGDX que crean y los liberan en `dispose()`.
 - `boot` ensambla y arranca la aplicación; no contiene reglas de carrera.
 - Las dependencias fluyen desde infraestructura hacia aplicación y dominio. `application` puede usar LibGDX para el ciclo de vida raíz (`Game`) y una fábrica de pantallas, igual que Cosmic Aces.

@@ -54,6 +54,8 @@ public final class GameInput {
   public static final int KEY_SETTINGS = Input.Keys.F1;
   public static final int KEY_UP = Input.Keys.UP;
   public static final int KEY_DOWN = Input.Keys.DOWN;
+  public static final int KEY_LEFT = Input.Keys.LEFT;
+  public static final int KEY_RIGHT = Input.Keys.RIGHT;
   public static final int KEY_CONFIRM = Input.Keys.ENTER;
 
   /** OVE-16: accelerate (held) — W or arrow up. */
@@ -73,7 +75,7 @@ public final class GameInput {
 
   private static final int[] TRACKED_KEYS = {
       KEY_START, KEY_EXIT, KEY_CAMERA_ZOOM_OUT, KEY_CAMERA_ZOOM_IN,
-      KEY_SETTINGS, KEY_UP, KEY_DOWN, KEY_CONFIRM
+      KEY_SETTINGS, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_CONFIRM
   };
 
   private static final int[] DRIVING_KEYS = {

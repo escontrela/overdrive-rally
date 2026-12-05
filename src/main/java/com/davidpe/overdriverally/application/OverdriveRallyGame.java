@@ -194,8 +194,13 @@ public final class OverdriveRallyGame extends Game {
       case START_STAGE_ONE -> showStage1Screen();
       case OPEN_SETTINGS -> showVideoSettingsScreen();
       case EXIT_SETTINGS -> showWelcomeScreen();
-      // Leaving Stage 1 -> Hall of Fame with a fresh full interval; nothing recorded.
-      case EXIT_STAGE_ONE -> showHallOfFameScreen();
+      case EXIT_HALL_OF_FAME -> showWelcomeScreen();
+      case HALL_OF_FAME_ENTRY_SAVED -> showHallOfFameScreen();
+      // Leaving Stage 1 captures the best fully completed training lap, if any.
+      case EXIT_STAGE_ONE -> {
+        screenFactory.captureTrainingResult(session);
+        showHallOfFameScreen();
+      }
     }
     return true;
   }
@@ -228,8 +233,9 @@ public final class OverdriveRallyGame extends Game {
 
   /** Shows Hall of Fame and starts a complete rest interval. */
   private void showHallOfFameScreen() {
-    restPage = AttractCycle.Page.HALL_OF_FAME;
-    attractCycle.enter(AttractCycle.Page.HALL_OF_FAME);
+    boolean enteringInitials = screenFactory.isEnteringTrainingInitials();
+    restPage = enteringInitials ? null : AttractCycle.Page.HALL_OF_FAME;
+    if (!enteringInitials) attractCycle.enter(AttractCycle.Page.HALL_OF_FAME);
     showScreen(screenFactory.createHallOfFameScreen());
   }
 

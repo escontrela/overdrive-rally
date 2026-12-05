@@ -15,7 +15,12 @@ public enum ScreenTransitionRequest {
   /** Settings Esc/Back -> Welcome with a fresh attract interval. */
   EXIT_SETTINGS,
 
-  /** Exit key on Stage 1: leave Stage 1. Creates no race results and no records.
-   * OVE-7 returns to Hall of Fame with a complete fresh attract interval. */
+  /** Hall of Fame -> Welcome. */
+  EXIT_HALL_OF_FAME,
+
+  /** Initials were saved; reopen the table and re-arm the attract interval. */
+  HALL_OF_FAME_ENTRY_SAVED,
+
+  /** Exit key on Stage 1: capture an eligible completed lap and return to Hall of Fame. */
   EXIT_STAGE_ONE
 }

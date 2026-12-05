@@ -2,12 +2,16 @@ package com.davidpe.overdriverally.infrastructure.gdx;
 
 import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.race.TrainingHallOfFameSession;
+import com.davidpe.overdriverally.application.race.TrainingHallOfFameRepository;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.HallOfFameScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionHandler;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.VideoSettingsScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.WelcomeScreen;
+import com.davidpe.overdriverally.infrastructure.persistence.LocalTrainingHallOfFameRepository;
 import java.util.function.DoubleConsumer;
 import java.util.function.BooleanSupplier;
 
@@ -28,6 +32,7 @@ public class ScreenFactory {
   private final VideoDisplaySettings videoSettings;
   private final CameraDistanceSettingsStore cameraDistanceSettings;
   private final BooleanSupplier sessionSuspended;
+  private final TrainingHallOfFameSession trainingHallOfFame;
   private CameraDistance defaultCameraDistance = CameraDistance.DEFAULT;
   private VideoDisplaySettings.ApplyResult pendingStartupRestore;
 
@@ -70,6 +75,14 @@ public class ScreenFactory {
     this(input, transitions, cameraDistance, delta -> {}, null, cameraDistanceSettings, () -> false, true);
   }
 
+  /** Test/alternate-profile seam for the local training ranking repository. */
+  public ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
+      CameraDistanceState cameraDistance,
+      TrainingHallOfFameRepository trainingHallOfFameRepository) {
+    this(input, transitions, cameraDistance, delta -> {}, null, null, () -> false,
+        true, trainingHallOfFameRepository);
+  }
+
   /** Test seam for both video and camera-default persistence boundaries. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
       CameraDistanceState cameraDistance, DoubleConsumer driving,
@@ -83,6 +96,15 @@ public class ScreenFactory {
       VideoDisplaySettings videoSettings, CameraDistanceSettingsStore cameraDistanceSettings,
       BooleanSupplier sessionSuspended,
       boolean ignored) {
+    this(input, transitions, cameraDistance, driving, videoSettings, cameraDistanceSettings,
+        sessionSuspended, ignored, null);
+  }
+
+  private ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
+      CameraDistanceState cameraDistance, DoubleConsumer driving,
+      VideoDisplaySettings videoSettings, CameraDistanceSettingsStore cameraDistanceSettings,
+      BooleanSupplier sessionSuspended, boolean ignored,
+      TrainingHallOfFameRepository trainingHallOfFameRepository) {
     this.input = input;
     this.transitions = transitions;
     this.cameraDistance = cameraDistance != null ? cameraDistance : new CameraDistanceState();
@@ -92,6 +114,9 @@ public class ScreenFactory {
     this.cameraDistanceSettings = cameraDistanceSettings != null ? cameraDistanceSettings
         : new LibGdxCameraDistanceSettingsStore();
     this.sessionSuspended = sessionSuspended != null ? sessionSuspended : () -> false;
+    TrainingHallOfFameRepository repository = trainingHallOfFameRepository != null
+        ? trainingHallOfFameRepository : new LocalTrainingHallOfFameRepository();
+    this.trainingHallOfFame = new TrainingHallOfFameSession(repository, TrackDefinition.FIRST_CIRCUIT_ID);
   }
 
   /** Startup and attract rest screen. */
@@ -150,9 +175,24 @@ public class ScreenFactory {
     return result;
   }
 
-  /** Empty Hall of Fame. */
+  /** Current completed Stage 1 result; only a qualifying completed lap opens initials entry. */
+  public boolean captureTrainingResult(Stage1Session session) {
+    trainingHallOfFame.load();
+    if (session == null) return false;
+    return trainingHallOfFame.captureBestCompletedLap(session.lapTimer().completedLaps(),
+        session.lapTimer().bestSeconds());
+  }
+
+  public boolean isEnteringTrainingInitials() {
+    trainingHallOfFame.load();
+    return trainingHallOfFame.pending().filter(record -> trainingHallOfFame.ranking()
+        .qualifies(record.durationMillis())).isPresent();
+  }
+
+  /** Top-ten training records and optional initials editor. */
   public Screen createHallOfFameScreen() {
-    return new HallOfFameScreen(input, transitions);
+    trainingHallOfFame.load();
+    return new HallOfFameScreen(input, transitions, trainingHallOfFame);
   }
 
   /** The single session camera-distance state injected into every Stage 1 entry. */

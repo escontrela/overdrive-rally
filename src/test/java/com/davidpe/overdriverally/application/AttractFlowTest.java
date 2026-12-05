@@ -127,6 +127,15 @@ class AttractFlowTest {
   }
 
   @Test
+  void exitingStage1CapturesTheCompletedSessionBeforeShowingHallOfFame() {
+    Harness h = new Harness();
+    h.player(ScreenTransitionRequest.START_STAGE_ONE);
+    h.player(ScreenTransitionRequest.EXIT_STAGE_ONE);
+    assertEquals(List.of("capture", "hall"), h.factory.lastExitEvents,
+        "the composition root captures the session before it creates the Hall of Fame view");
+  }
+
+  @Test
   void focusLossPausesCurrentScreenOnceToStopScreenOwnedAudio() {
     Harness h = new Harness();
     h.player(ScreenTransitionRequest.START_STAGE_ONE);
@@ -279,6 +288,7 @@ class AttractFlowTest {
   /** Creates fake screens; no LibGDX context. */
   private static final class FakeScreenFactory extends ScreenFactory {
     final List<FakeScreen> created = new ArrayList<>();
+    final List<String> lastExitEvents = new ArrayList<>();
 
     FakeScreenFactory(GameInput input) {
       super(input, request -> {});
@@ -292,7 +302,15 @@ class AttractFlowTest {
 
     @Override public Screen createWelcomeScreen() { return track(new FakeScreen(WELCOME)); }
     @Override public Screen createStage1Screen(Stage1Session session) { return track(new FakeScreen(STAGE_1)); }
-    @Override public Screen createHallOfFameScreen() { return track(new FakeScreen(HALL_OF_FAME)); }
+    @Override public boolean captureTrainingResult(Stage1Session session) {
+      lastExitEvents.add("capture");
+      return false;
+    }
+    @Override public boolean isEnteringTrainingInitials() { return false; }
+    @Override public Screen createHallOfFameScreen() {
+      lastExitEvents.add("hall");
+      return track(new FakeScreen(HALL_OF_FAME));
+    }
 
     private Screen track(FakeScreen screen) {
       created.add(screen);
