@@ -32,7 +32,8 @@ public final class Stage1Session {
   /** Exact fixed step in double ({@code 1/120}s); the accumulator runs in double precision. */
   private static final double STEP_SECONDS = 1.0 / 120.0;
 
-  private final com.davidpe.overdriverally.domain.race.OvalLapTracker laps;
+  private final TrackDefinition definition;
+  private final com.davidpe.overdriverally.domain.race.CheckpointLapTracker laps;
   private final Astra astra;
   private final SurfaceSampler sampler;
 
@@ -46,7 +47,8 @@ public final class Stage1Session {
   /** Builds a session at the {@link TrackDefinition} spawn on its authoritative surface. */
   public Stage1Session(TrackDefinition definition) {
     Objects.requireNonNull(definition, "definition");
-    this.laps = new com.davidpe.overdriverally.domain.race.OvalLapTracker(definition);
+    this.definition = definition;
+    this.laps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
     this.astra = new Astra(definition.spawn().position().x(), definition.spawn().position().y());
     this.astra.setHeadingDegrees(definition.spawn().orientationDegrees());
     this.sampler = new SurfaceSampler(new TrackSurface(definition.track()));
@@ -59,7 +61,8 @@ public final class Stage1Session {
 
   /** Test/integration seam with explicit {@code astra} and {@code sampler}. */
   public Stage1Session(Astra astra, SurfaceSampler sampler) {
-    this.laps = new com.davidpe.overdriverally.domain.race.OvalLapTracker(TrackDefinition.FIRST_CIRCUIT);
+    this.definition = TrackDefinition.FIRST_CIRCUIT;
+    this.laps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
     this.astra = Objects.requireNonNull(astra, "astra");
     this.sampler = Objects.requireNonNull(sampler, "sampler");
     this.sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
@@ -70,6 +73,9 @@ public final class Stage1Session {
   }
 
   public com.davidpe.overdriverally.domain.race.LapTimer lapTimer() { return laps.timer(); }
+
+  /** The single active track configuration this session was created from. */
+  public TrackDefinition definition() { return definition; }
 
   /** The authoritative physics state (read-only access for tests and integration). */
   public Astra astra() {

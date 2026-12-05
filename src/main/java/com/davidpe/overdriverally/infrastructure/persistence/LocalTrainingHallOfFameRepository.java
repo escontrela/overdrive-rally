@@ -3,6 +3,7 @@ package com.davidpe.overdriverally.infrastructure.persistence;
 import com.davidpe.overdriverally.application.race.TrainingHallOfFameRepository;
 import com.davidpe.overdriverally.domain.race.TrainingHallOfFame;
 import com.davidpe.overdriverally.domain.race.TrainingLapRecord;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -13,15 +14,39 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
-/** Versioned, bounded, atomic local-file persistence for the training Hall of Fame. */
+/**
+ * Versioned, bounded, atomic local-file persistence for the training Hall of Fame.
+ *
+ * <p><b>Format version vs layout revision.</b> {@link #FORMAT_VERSION} describes the TSV schema
+ * (header plus rows) and stays in the file header. The layout revision is the track id owned by
+ * {@link TrackDefinition}: replacing the circuit changes the id, not the format.
+ *
+ * <p><b>Paths.</b> The active Monza-like layout is stored in {@code <trackId>.hof.tsv}
+ * ({@code practice-track-monza-v2.hof.tsv}), a separate file from the oval. The legacy oval file
+ * {@link #LEGACY_FILE_NAME} ({@code practice-track-v1.tsv}) is preserved untouched and is only
+ * addressed when the legacy id {@link TrackDefinition#LEGACY_OVAL_TRACK_ID} is requested
+ * explicitly; the active game never uses that id, so old times are neither migrated nor shown.
+ * Track ids are validated against a strict kebab-case allowlist pattern and the resolved path
+ * must stay inside the repository directory (no {@code ../} or absolute paths).
+ */
 public final class LocalTrainingHallOfFameRepository implements TrainingHallOfFameRepository {
+  /** TSV schema version stored in the header; independent of the layout revision. */
   public static final int FORMAT_VERSION = 1;
+  /** Legacy oval file: preserved literally, never migrated or overwritten by the active layout. */
+  public static final String LEGACY_FILE_NAME = "practice-track-v1.tsv";
+  /** Suffix of the per-layout files. The format version is not part of the name. */
+  public static final String ACTIVE_FILE_SUFFIX = ".hof.tsv";
+
   private static final long MAX_FILE_BYTES = 16_384;
   private static final String HEADER = "OVERDRIVE_RALLY_HOF";
+  private static final int MAX_TRACK_ID_LENGTH = 64;
+  private static final Pattern SAFE_TRACK_ID = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
 
   private final Path directory;
-  private final Path file;
+  private String loadedTrackId;
+  private Path file;
   private boolean loaded;
   private boolean writable;
 
@@ -32,29 +57,44 @@ public final class LocalTrainingHallOfFameRepository implements TrainingHallOfFa
   /** Directory injection keeps persistence isolated in tests and smoke runs. */
   public LocalTrainingHallOfFameRepository(Path directory) {
     this.directory = Objects.requireNonNull(directory, "directory").toAbsolutePath().normalize();
-    this.file = this.directory.resolve("practice-track-v" + FORMAT_VERSION + ".tsv");
   }
 
-  public Path file() { return file; }
+  /**
+   * File for a track id: the preserved legacy path for {@code first-circuit}, otherwise
+   * {@code <trackId>.hof.tsv}. Rejects ids that could escape the directory.
+   */
+  public Path fileFor(String trackId) {
+    requireValidTrackId(trackId);
+    String name = TrackDefinition.LEGACY_OVAL_TRACK_ID.equals(trackId)
+        ? LEGACY_FILE_NAME
+        : trackId + ACTIVE_FILE_SUFFIX;
+    Path resolved = directory.resolve(name).normalize();
+    if (!directory.equals(resolved.getParent())) {
+      throw new IllegalArgumentException("Track id escapes the Hall of Fame directory");
+    }
+    return resolved;
+  }
 
   @Override
   public LoadResult load(String trackId) {
-    if (trackId == null || trackId.isBlank()) throw new IllegalArgumentException("Track id is required");
+    Path target = fileFor(trackId);
     TrainingHallOfFame empty = TrainingHallOfFame.empty(trackId);
     LoadResult result;
     try {
-      if (Files.notExists(file)) {
+      if (Files.notExists(target)) {
         result = LoadResult.loaded(empty);
-      } else if (!Files.isRegularFile(file) || Files.size(file) > MAX_FILE_BYTES) {
+      } else if (!Files.isRegularFile(target) || Files.size(target) > MAX_FILE_BYTES) {
         result = LoadResult.failed(empty, "Records unavailable — invalid local file");
       } else {
-        result = LoadResult.loaded(parse(Files.readString(file, StandardCharsets.UTF_8), trackId));
+        result = LoadResult.loaded(parse(Files.readString(target, StandardCharsets.UTF_8), trackId));
       }
     } catch (IOException | SecurityException failure) {
       result = LoadResult.failed(empty, "Records unavailable — local file could not be read");
     } catch (RuntimeException invalid) {
       result = LoadResult.failed(empty, "Records unavailable — local file is corrupt");
     }
+    loadedTrackId = trackId;
+    file = target;
     loaded = true;
     writable = result.writable();
     return result;
@@ -64,11 +104,14 @@ public final class LocalTrainingHallOfFameRepository implements TrainingHallOfFa
   public void save(TrainingHallOfFame ranking) {
     Objects.requireNonNull(ranking, "ranking");
     if (!loaded) throw new IllegalStateException("load() must be called before save()");
+    if (!ranking.trackId().equals(loadedTrackId)) {
+      throw new IllegalStateException("Ranking belongs to another track");
+    }
     if (!writable) throw new IllegalStateException("Refusing to overwrite unavailable Hall of Fame data");
     Path temporary = null;
     try {
       Files.createDirectories(directory);
-      temporary = Files.createTempFile(directory, "practice-track-", ".tmp");
+      temporary = Files.createTempFile(directory, "hall-of-fame-", ".tmp");
       Files.writeString(temporary, serialize(ranking), StandardCharsets.UTF_8);
       try {
         Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -81,6 +124,13 @@ public final class LocalTrainingHallOfFameRepository implements TrainingHallOfFa
       if (temporary != null) {
         try { Files.deleteIfExists(temporary); } catch (IOException ignored) { /* preserve save outcome */ }
       }
+    }
+  }
+
+  private static void requireValidTrackId(String trackId) {
+    if (trackId == null || trackId.isBlank()) throw new IllegalArgumentException("Track id is required");
+    if (trackId.length() > MAX_TRACK_ID_LENGTH || !SAFE_TRACK_ID.matcher(trackId).matches()) {
+      throw new IllegalArgumentException("Unsafe track id: " + trackId);
     }
   }
 

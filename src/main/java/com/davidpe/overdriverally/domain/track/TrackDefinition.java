@@ -15,8 +15,18 @@ import java.util.Objects;
  * {@link Spawn} for the angular convention.
  */
 public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine) {
-    /** Stable identity of Stage 1's first circuit. */
-    public static final String FIRST_CIRCUIT_ID = "first-circuit";
+    /**
+     * Stable identity of the active Practice Track layout revision (the Monza-like route). This is
+     * a layout revision, not the persistence format version: the Hall of Fame file format keeps
+     * its own {@code FORMAT_VERSION}.
+     */
+    public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v2";
+
+    /**
+     * Legacy identity of the replaced oval layout. Its Hall of Fame file is kept untouched; this
+     * id only preserves the old storage path for explicit compatibility, never the active game.
+     */
+    public static final String LEGACY_OVAL_TRACK_ID = "first-circuit";
 
     /** Distance from the finish line back to the spawn along the centerline, world units. */
     public static final float SPAWN_BEHIND_FINISH = 240f;

@@ -61,9 +61,6 @@ public final class Stage1Screen extends ScreenBase {
   private static final Color HUD_RPM_RED = new Color(1f, 0.19f, 0.12f, 1f);
   private static final Color HUD_BRAKE = new Color(1f, 0.12f, 0.10f, 1f);
 
-  private static final TrackDefinition CIRCUIT = TrackDefinition.FIRST_CIRCUIT;
-  private static final Spawn SPAWN = CIRCUIT.spawn();
-
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
   private final CameraDistanceState cameraDistance;
@@ -129,7 +126,9 @@ public final class Stage1Screen extends ScreenBase {
     this.worldCamera.setToOrtho(false, WORLD_WIDTH, WORLD_HEIGHT);
     this.worldCamera.zoom = this.cameraDistance.current().zoomFactor();
     this.worldViewport = new FitViewport(WORLD_WIDTH, WORLD_HEIGHT, worldCamera);
-    this.followCamera = new FollowCamera(worldCamera, SPAWN.position().x(), SPAWN.position().y(),
+    TrackDefinition circuit = session.definition();
+    Spawn spawn = circuit.spawn();
+    this.followCamera = new FollowCamera(worldCamera, spawn.position().x(), spawn.position().y(),
         FollowCamera.spriteHalfExtent(AstraSpriteLayout.measured()));
 
     // Astra is pure; the sprite sheet, renderer and smoke pass need a GL context. Build once, safely.
@@ -141,7 +140,7 @@ public final class Stage1Screen extends ScreenBase {
     EngineAudio createdEngineAudio = null;
     try {
       createdSprites = new AstraSpriteSheet();
-      createdRenderer = new PracticeTrackTerrainRenderer(CIRCUIT);
+      createdRenderer = new PracticeTrackTerrainRenderer(circuit);
       createdSmokeShapes = new ShapeRenderer();
       createdSmokeEffect = new AstraSmokeEffect(createdSprites.layout());
       createdGrassEffect = new AstraGrassEffect();

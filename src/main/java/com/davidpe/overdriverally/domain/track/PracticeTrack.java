@@ -1,5 +1,8 @@
 package com.davidpe.overdriverally.domain.track;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Closed Practice Track centerline: the asymmetric Monza-like route approved in OVE-64.
  *
@@ -38,6 +41,9 @@ public final class PracticeTrack {
     private static final float META_X = 1080f;
     private static final float META_Y = -1560f;
 
+    /** Lateral tolerance of each checkpoint gate (asphalt 80 + kerb 12 + 18 of grass). */
+    static final float GATE_LATERAL_TOLERANCE = 110f;
+
     /**
      * Approved control polygon from OVE-64, in design coordinates (rounded to 0.01 as published).
      * Kept in the design frame so it can be compared directly with the contract document.
@@ -54,6 +60,30 @@ public final class PracticeTrack {
         970.00f, 551.96f, 955.53f, 557.96f, 900.00f, 560.00f,
     };
 
+    /**
+     * Ordered checkpoint gates from the OVE-64 contract
+     * ({@code docs/tracks/practice-track-geometry.json}): stable id, world center of the gate and
+     * unit forward (driving direction). The centers are the contractual values, not re-projected
+     * onto the spline. Entries sit before the S03 and S07 chicanes and exits after S01, S03, S04,
+     * S05, S07, S08 and S09, so skipping a whole sector leaves a gate pending.
+     */
+    private static final String[] GATE_IDS = {
+        "CP-S01-EXIT", "CP-S03-ENTRY", "CP-S03-EXIT", "CP-S04-EXIT", "CP-S05-EXIT",
+        "CP-S07-ENTRY", "CP-S07-EXIT", "CP-S08-EXIT", "CP-S09-EXIT",
+    };
+
+    private static final float[] GATE_CENTERS_WORLD = {
+        -1309.3f, -1498.5f, -2473.0f, -242.6f, -2634.7f, 418.9f,
+        -2488.1f, 1535.8f, -1786.1f, 966.7f, -384.5f, -563.5f,
+        453.4f, -816.8f, 2639.7f, -843.1f, 2638.8f, -1548.6f,
+    };
+
+    private static final float[] GATE_FORWARD = {
+        -0.8205f, -0.5716f, -0.1414f, 0.9899f, -0.1939f, 0.9810f,
+        0.9867f, 0.1624f, 0.4417f, -0.8971f, 0.8294f, -0.5587f,
+        0.9892f, -0.1464f, 0.9984f, -0.0561f, -0.9974f, -0.0724f,
+    };
+
     /** The single active Practice Track used by Stage 1. */
     public static final PracticeTrack FIRST_CIRCUIT = firstCircuit();
 
@@ -66,6 +96,7 @@ public final class PracticeTrack {
     private final float[] ys;
     private final float[] cumulative; // length n + 1; cumulative[n] == centerlineLength
     private final TrackBounds bounds;
+    private final List<TrackGate> checkpoints;
 
     /**
      * Builds a closed track from a B-spline control polygon expressed in the OVE-64 design frame.
@@ -165,6 +196,38 @@ public final class PracticeTrack {
         }
         float half = width / 2f;
         bounds = new TrackBounds(minX - half, minY - half, maxX + half, maxY + half);
+
+        checkpoints = List.copyOf(buildCheckpoints());
+    }
+
+    private List<TrackGate> buildCheckpoints() {
+        List<TrackGate> gates = new ArrayList<>(GATE_IDS.length);
+        float previousProgress = -1f;
+        for (int i = 0; i < GATE_IDS.length; i++) {
+            float centerX = GATE_CENTERS_WORLD[i * 2];
+            float centerY = GATE_CENTERS_WORLD[i * 2 + 1];
+            // progress is only used to validate the documented order, never to move the center
+            float progress = project(centerX, centerY)[0];
+            if (progress <= previousProgress) {
+                throw new IllegalArgumentException("checkpoint gates must be ordered along the route");
+            }
+            previousProgress = progress;
+            float forwardX = GATE_FORWARD[i * 2];
+            float forwardY = GATE_FORWARD[i * 2 + 1];
+            float norm = (float) Math.hypot(forwardX, forwardY);
+            forwardX /= norm;
+            forwardY /= norm;
+            // gate segment perpendicular to forward, extending the lateral tolerance to each side
+            float leftX = -forwardY;
+            float leftY = forwardX;
+            gates.add(new TrackGate(GATE_IDS[i],
+                    new TrackPoint(centerX + leftX * GATE_LATERAL_TOLERANCE,
+                            centerY + leftY * GATE_LATERAL_TOLERANCE),
+                    new TrackPoint(centerX - leftX * GATE_LATERAL_TOLERANCE,
+                            centerY - leftY * GATE_LATERAL_TOLERANCE),
+                    new TrackPoint(forwardX, forwardY)));
+        }
+        return gates;
     }
 
     private static float designX(float[] points, int index) {
@@ -188,6 +251,11 @@ public final class PracticeTrack {
     /** Axis-aligned bounds of the asphalt band (centerline extents expanded by the half width). */
     public TrackBounds bounds() {
         return bounds;
+    }
+
+    /** Ordered checkpoint gates (immutable), from the finish direction around the loop. */
+    public List<TrackGate> checkpoints() {
+        return checkpoints;
     }
 
     /** Total centerline length, world units. */

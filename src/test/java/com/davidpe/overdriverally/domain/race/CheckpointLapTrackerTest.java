@@ -1,0 +1,311 @@
+package com.davidpe.overdriverally.domain.race;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.davidpe.overdriverally.domain.track.PracticeTrack;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackGate;
+import com.davidpe.overdriverally.domain.track.TrackPoint;
+import org.junit.jupiter.api.Test;
+
+/**
+ * OVE-68: ordered directional-gate lap validation on the Practice Track. Every test drives the
+ * real centerline through the real gates; no oval axes are assumed.
+ */
+class CheckpointLapTrackerTest {
+
+    private static final PracticeTrack TRACK = PracticeTrack.FIRST_CIRCUIT;
+    private static final TrackDefinition DEFINITION = TrackDefinition.FIRST_CIRCUIT;
+    private static final float SPEED = 600f; // world units per second
+    private static final float STEP = 8f;
+    private static final float LENGTH = TRACK.centerlineLength();
+    private static final double LAP_SECONDS = LENGTH / SPEED;
+
+    private static CheckpointLapTracker tracker() {
+        return new CheckpointLapTracker(DEFINITION);
+    }
+
+    /** Drives forward along the centerline and returns the new progress. */
+    private static float drive(CheckpointLapTracker tracker, float progress, float distance) {
+        return drive(tracker, progress, distance, STEP);
+    }
+
+    private static float drive(CheckpointLapTracker tracker, float progress, float distance, float step) {
+        float remaining = distance;
+        TrackPoint previous = TRACK.pointAt(progress);
+        while (Math.abs(remaining) > 1e-3f) {
+            float delta = Math.signum(remaining) * Math.min(step, Math.abs(remaining));
+            remaining -= delta;
+            TrackPoint current = TRACK.pointAt(progress + (distance - remaining));
+            tracker.step(previous.x(), previous.y(), current.x(), current.y(), Math.abs(delta) / SPEED);
+            previous = current;
+        }
+        return progress + distance;
+    }
+
+    private static float gateProgress(int index) {
+        TrackGate gate = TRACK.checkpoints().get(index);
+        return TRACK.progressAt(gate.center().x(), gate.center().y());
+    }
+
+    // ------------------------------------------------------------------ arming
+
+    @Test
+    void firstValidFinishCrossingOnlyArmsCurrent() {
+        CheckpointLapTracker tracker = tracker();
+        assertFalse(tracker.timer().running(), "not armed before the first crossing");
+        float progress = drive(tracker, LENGTH - 240f, 200f);
+        assertFalse(tracker.timer().running(), "no crossing yet");
+        progress = drive(tracker, progress, 80f); // crosses the meta 240 in
+        assertTrue(tracker.timer().running(), "first finish crossing arms CURRENT");
+        assertEquals(0, tracker.timer().completedLaps());
+        assertEquals(0, tracker.nextGateIndex());
+        assertEquals(40f / SPEED, tracker.timer().currentSeconds(), 1e-4, "time after the crossing only");
+    }
+
+    @Test
+    void armingRequiresTheFinishDirection() {
+        CheckpointLapTracker tracker = tracker();
+        // start past the meta and drive backwards across it: direction is rejected
+        float progress = 200f;
+        TrackPoint previous = TRACK.pointAt(progress);
+        for (int i = 0; i < 50; i++) {
+            progress -= 8f;
+            TrackPoint current = TRACK.pointAt(progress);
+            tracker.step(previous.x(), previous.y(), current.x(), current.y(), 8f / SPEED);
+            previous = current;
+        }
+        assertFalse(tracker.timer().running(), "reverse crossing never arms");
+    }
+
+    @Test
+    void gatesCrossedBeforeArmingAreNotCounted() {
+        CheckpointLapTracker tracker = tracker();
+        // one full loop from mid-track: every gate is crossed, then the finish arms at the end
+        float progress = drive(tracker, 400f, LENGTH);
+        assertTrue(tracker.timer().running());
+        assertEquals(0, tracker.nextGateIndex(), "gates before arming are discarded");
+        assertEquals(0, tracker.timer().completedLaps());
+        drive(tracker, progress, LENGTH);
+        assertEquals(1, tracker.timer().completedLaps(), "a full lap is still required");
+    }
+
+    // ------------------------------------------------------------------ complete laps
+
+    @Test
+    void threeConsecutiveLapsAreCountedInOrder() {
+        CheckpointLapTracker tracker = tracker();
+        float progress = drive(tracker, LENGTH - 240f, 240f); // arm at the meta
+        assertTrue(tracker.timer().running());
+        for (int lap = 1; lap <= 3; lap++) {
+            progress = drive(tracker, progress, LENGTH);
+            assertEquals(lap, tracker.timer().completedLaps(), "lap " + lap);
+            assertEquals(0, tracker.nextGateIndex(), "sequence resets after the lap");
+        }
+        assertEquals(LAP_SECONDS, tracker.timer().lastSeconds(), 0.05);
+        assertEquals(LAP_SECONDS, tracker.timer().bestSeconds(), 0.05);
+        assertEquals(0.0, tracker.timer().currentSeconds(), 0.05);
+    }
+
+    @Test
+    void seamCrossingIsContinuous() {
+        CheckpointLapTracker tracker = tracker();
+        // one step that starts just before the seam and ends just after it
+        TrackPoint before = TRACK.pointAt(LENGTH - 5f);
+        TrackPoint after = TRACK.pointAt(5f);
+        tracker.step(before.x(), before.y(), after.x(), after.y(), 10f / SPEED);
+        assertTrue(tracker.timer().running(), "seam crossing arms like any other crossing");
+        // and a complete loop from there still completes
+        drive(tracker, 5f, LENGTH);
+        assertEquals(1, tracker.timer().completedLaps());
+    }
+
+    // ------------------------------------------------------------------ invalid laps
+
+    @Test
+    void finishBounceAndZigzagDoNotCreateLaps() {
+        CheckpointLapTracker tracker = tracker();
+        float progress = drive(tracker, LENGTH - 240f, 240f); // arm
+        for (int i = 0; i < 3; i++) {
+            progress = drive(tracker, progress, 120f);          // forward across the meta
+            progress = drive(tracker, progress, -160f);         // reverse
+        }
+        progress = drive(tracker, progress, 120f);
+        assertEquals(0, tracker.timer().completedLaps(), "no lap from bouncing on the finish");
+        assertTrue(tracker.timer().currentSeconds() > 0);
+    }
+
+    @Test
+    void reverseDrivingDoesNotCompleteOrReset() {
+        CheckpointLapTracker tracker = tracker();
+        float progress = drive(tracker, LENGTH - 240f, 240f);
+        double armed = tracker.timer().currentSeconds();
+        progress = drive(tracker, progress, -300f); // backwards across the meta
+        assertEquals(0, tracker.timer().completedLaps());
+        assertTrue(tracker.timer().running(), "reverse does not stop the timer");
+        assertTrue(tracker.timer().currentSeconds() > armed, "timer keeps running");
+    }
+
+    @Test
+    void skippedGateStaysPendingAndBlocksTheLap() {
+        CheckpointLapTracker tracker = tracker();
+        float progress = drive(tracker, LENGTH - 240f, 240f); // arm
+        progress = drive(tracker, progress, gateProgress(2) - 40f); // just before gate 2
+        assertEquals(2, tracker.nextGateIndex());
+
+        // cut around gate 2 through the infield (grass), never crossing the gate segment
+        float gate = gateProgress(2);
+        TrackPoint onTrack = TRACK.pointAt(gate - 24f);
+        TrackPoint tangent = TRACK.tangentAt(gate - 24f);
+        float leftX = -tangent.y();
+        float leftY = tangent.x();
+        float infield = -150f; // negative lateral = infield
+        TrackPoint cutIn = new TrackPoint(onTrack.x() + leftX * infield, onTrack.y() + leftY * infield);
+        tracker.step(onTrack.x(), onTrack.y(), cutIn.x(), cutIn.y(), 0.05);
+        TrackPoint after = TRACK.pointAt(gate + 24f);
+        TrackPoint afterTangent = TRACK.tangentAt(gate + 24f);
+        TrackPoint cutOut = new TrackPoint(after.x() + (-afterTangent.y()) * infield,
+                after.y() + afterTangent.x() * infield);
+        tracker.step(cutIn.x(), cutIn.y(), cutOut.x(), cutOut.y(), 0.5);
+        tracker.step(cutOut.x(), cutOut.y(), after.x(), after.y(), 0.05);
+
+        assertEquals(2, tracker.nextGateIndex(), "omitted gate stays pending");
+        // finish the rest of the loop and cross the finish: no lap
+        progress = drive(tracker, gate + 24f, LENGTH - (gate + 24f));
+        assertEquals(0, tracker.timer().completedLaps(), "skipped gate blocks the lap");
+
+        // recomplete the sequence from the pending gate: go back and cross it in order
+        drive(tracker, progress, -(LENGTH - 24f + gate)); // back to just before the pending gate
+        assertEquals(2, tracker.nextGateIndex(), "pending gate unchanged while going back");
+        drive(tracker, gate - 24f, gate + 24f - (gate - 24f)); // cross it forward
+        assertEquals(3, tracker.nextGateIndex());
+        drive(tracker, gate + 24f, LENGTH - (gate + 24f));
+        assertEquals(1, tracker.timer().completedLaps(), "valid sequence recompleted");
+    }
+
+    @Test
+    void grassExitAndReentryKeepsTheTimerRunning() {
+        CheckpointLapTracker tracker = tracker();
+        float progress = drive(tracker, LENGTH - 240f, 240f);
+        progress = drive(tracker, progress, gateProgress(3) + 40f);
+        double beforeExit = tracker.timer().currentSeconds();
+
+        // leave the track into the grass, wander, come back without crossing any gate
+        TrackPoint p = TRACK.pointAt(progress);
+        TrackPoint t = TRACK.tangentAt(progress);
+        TrackPoint grass = new TrackPoint(p.x() - t.y() * -260f, p.y() + t.x() * -260f);
+        tracker.step(p.x(), p.y(), grass.x(), grass.y(), 0.2);
+        tracker.step(grass.x(), grass.y(), grass.x() + 100f, grass.y(), 0.5);
+        tracker.step(grass.x() + 100f, grass.y(), grass.x() + 100f, grass.y() - 60f, 0.3);
+        TrackPoint back = TRACK.pointAt(progress);
+        tracker.step(grass.x() + 100f, grass.y() - 60f, back.x(), back.y(), 0.2);
+
+        assertTrue(tracker.timer().running(), "grass does not freeze the timer");
+        assertTrue(tracker.timer().currentSeconds() > beforeExit, "grass time still counts");
+        assertEquals(4, tracker.nextGateIndex(), "no gate was skipped");
+
+        drive(tracker, progress, LENGTH - (progress % LENGTH));
+        assertEquals(1, tracker.timer().completedLaps(), "lap completes after re-entry");
+    }
+
+    @Test
+    void incompleteLapNeverProducesARecord() {
+        CheckpointLapTracker tracker = tracker();
+        float progress = drive(tracker, LENGTH - 240f, 240f);
+        progress = drive(tracker, progress, gateProgress(1) + 40f); // two gates only
+        drive(tracker, progress, LENGTH - progress); // cross the finish
+        assertEquals(0, tracker.timer().completedLaps());
+        assertTrue(Double.isNaN(tracker.timer().lastSeconds()), "no last time");
+        assertTrue(Double.isNaN(tracker.timer().bestSeconds()), "no best time");
+    }
+
+    // ------------------------------------------------------------------ timing
+
+    @Test
+    void pauseBetweenStepsDoesNotAdvanceTime() {
+        CheckpointLapTracker tracker = tracker();
+        float progress = drive(tracker, LENGTH - 240f, 240f);
+        progress = drive(tracker, progress, LENGTH / 2f);
+        double beforePause = tracker.timer().currentSeconds();
+        // the caller simply stops stepping (pause / focus loss): no time passes
+        assertEquals(beforePause, tracker.timer().currentSeconds(), 0.0);
+        drive(tracker, progress, LENGTH / 2f);
+        assertEquals(1, tracker.timer().completedLaps());
+        assertEquals(LAP_SECONDS, tracker.timer().lastSeconds(), 0.05, "pause excluded from the lap");
+    }
+
+    @Test
+    void multipleOrderedGateCrossingsInOneStepAdvanceInOrder() {
+        CheckpointLapTracker tracker = tracker();
+        float progress = drive(tracker, LENGTH - 240f, 240f);
+        progress = drive(tracker, progress, gateProgress(1) - 30f); // before S03 entry
+        assertEquals(1, tracker.nextGateIndex());
+        double before = tracker.timer().currentSeconds();
+        TrackPoint from = TRACK.pointAt(gateProgress(1) - 30f);
+        TrackPoint to = TRACK.pointAt(gateProgress(2) + 30f); // past S03 exit
+        tracker.step(from.x(), from.y(), to.x(), to.y(), 0.5);
+        assertEquals(3, tracker.nextGateIndex(), "both gates crossed in order in one step");
+        assertEquals(before + 0.5, tracker.timer().currentSeconds(), 1e-4, "time advanced exactly once");
+    }
+
+    @Test
+    void finishCrossingSplitsTheStepAtTheExactFraction() {
+        CheckpointLapTracker tracker = tracker();
+        float progress = drive(tracker, LENGTH - 240f, 240f);
+        progress = drive(tracker, progress, gateProgress(8) - 40f); // all gates except the last
+        assertEquals(8, tracker.nextGateIndex());
+        double before = tracker.timer().currentSeconds();
+
+        // A horizontal synthetic step on the bottom straight: it crosses the S09 gate and then
+        // the finish (exactly x=1080 for any y between its endpoints).
+        TrackPoint from = new TrackPoint(2700f, -1560f);
+        TrackPoint to = new TrackPoint(900f, -1560f);
+        TrackGate last = TRACK.checkpoints().get(8);
+        float gateX = last.start().x()
+                + (-1560f - last.start().y()) / (last.end().y() - last.start().y())
+                * (last.end().x() - last.start().x());
+        float gateFraction = (from.x() - gateX) / (from.x() - to.x());
+        float finishFraction = (from.x() - 1080f) / (from.x() - to.x());
+        assertTrue(gateFraction > 0f && gateFraction < finishFraction, "gate before finish");
+
+        tracker.step(from.x(), from.y(), to.x(), to.y(), 1.0);
+        assertEquals(before + finishFraction, tracker.timer().lastSeconds(), 1e-4);
+        assertEquals(1.0 - finishFraction, tracker.timer().currentSeconds(), 1e-4,
+                "the remainder stays in CURRENT");
+        assertEquals(1, tracker.timer().completedLaps());
+    }
+
+    @Test
+    void sameRouteAtThirtySixtyAndOneHundredTwentyFpsGivesTheSameLaps() {
+        double[] lastTimes = new double[3];
+        int[] fpsValues = {30, 60, 120};
+        for (int k = 0; k < fpsValues.length; k++) {
+            CheckpointLapTracker tracker = tracker();
+            float step = SPEED / fpsValues[k];
+            float progress = drive(tracker, LENGTH - 240f, 240f, step);
+            for (int lap = 0; lap < 2; lap++) {
+                progress = drive(tracker, progress, LENGTH, step);
+            }
+            assertEquals(2, tracker.timer().completedLaps(), fpsValues[k] + " FPS laps");
+            lastTimes[k] = tracker.timer().lastSeconds();
+        }
+        assertEquals(lastTimes[0], lastTimes[1], 1e-2, "30 vs 60 FPS");
+        assertEquals(lastTimes[0], lastTimes[2], 1e-2, "30 vs 120 FPS");
+        assertEquals(LAP_SECONDS, lastTimes[2], 0.05);
+    }
+
+    // ------------------------------------------------------------------ degenerate input
+
+    @Test
+    void rejectsNonFinitePositionsAndInvalidDurations() {
+        CheckpointLapTracker tracker = tracker();
+        assertThrows(IllegalArgumentException.class, () -> tracker.step(Float.NaN, 0f, 1f, 1f, 0.1));
+        assertThrows(IllegalArgumentException.class, () -> tracker.step(0f, 0f, 1f, Float.POSITIVE_INFINITY, 0.1));
+        assertThrows(IllegalArgumentException.class, () -> tracker.step(0f, 0f, 1f, 1f, Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> tracker.step(0f, 0f, 1f, 1f, -0.1));
+        assertThrows(NullPointerException.class, () -> new CheckpointLapTracker(null));
+    }
+}

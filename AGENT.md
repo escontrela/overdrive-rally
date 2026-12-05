@@ -19,7 +19,8 @@ boot/            launcher y configuración LWJGL3
 
 - `domain` contiene el modelo del juego y las reglas. Algunas entidades gráficas existentes usan tipos de dibujo LibGDX; mantener esa dependencia acotada y no incorporar dependencias en pantallas, cámara o stores.
 - `application` coordina estado y casos de uso; no contiene renderizado ni listeners concretos de dispositivos.
-- `domain.race` contiene el temporizador, validación de vueltas y ranking puro de entrenamiento. `application.race` coordina captura/confirmación de iniciales mediante un puerto de repositorio; los ficheros locales viven en `infrastructure.persistence`.
+- `domain.race` contiene el temporizador, la validación ordenada de vueltas por puertas direccionales (`CheckpointLapTracker`) y el ranking puro de entrenamiento. `application.race` coordina captura/confirmación de iniciales mediante un puerto de repositorio; los ficheros locales viven en `infrastructure.persistence`.
+- `domain.track` define el único Practice Track activo: `TrackDefinition.FIRST_CIRCUIT` combina una identidad de trazado versionada, `PracticeTrack` (eje cerrado, ancho, bounds, spawn, meta y puertas), `TrackGate` y `TrackSurface`. Superficie, contacto de ruedas, checkpoints, cámara y renderer derivan de esa misma definición; no hay segundo circuito ni selector. La identidad del trazado está separada de la versión de formato de los récords, y el fichero legacy del óvalo se conserva sin migrar.
 - `infrastructure.gdx` implementa pantallas, cámara/viewport, input y recursos gráficos. Las pantallas son propietarias de los recursos LibGDX que crean y los liberan en `dispose()`.
 - `boot` ensambla y arranca la aplicación; no contiene reglas de carrera.
 - Las dependencias fluyen desde infraestructura hacia aplicación y dominio. `application` puede usar LibGDX para el ciclo de vida raíz (`Game`) y una fábrica de pantallas, igual que Cosmic Aces.

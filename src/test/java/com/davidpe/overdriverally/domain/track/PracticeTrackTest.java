@@ -5,6 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -239,6 +244,76 @@ class PracticeTrackTest {
             }
         }
         return new float[] {bestProgress, bestLateral};
+    }
+
+    // ---- checkpoint gates ---------------------------------------------------------
+
+    /** One checkpoint object of the OVE-64 contract JSON. */
+    private static final Pattern GATE = Pattern.compile(
+            "\\{\\s*\"id\": \"([^\"]+)\",\\s*\"design\": \\[[^\\]]*\\],\\s*\"world\": "
+            + "\\[\\s*([-0-9.]+),\\s*([-0-9.]+)\\s*\\],\\s*\"forward\": "
+            + "\\[\\s*([-0-9.]+),\\s*([-0-9.]+)\\s*\\],\\s*\"lateralTolerance\": ([0-9.]+)\\s*}",
+            Pattern.DOTALL);
+
+    @Test
+    void checkpointGatesMatchTheDocumentedContract() throws Exception {
+        String json = Files.readString(Path.of("docs/tracks/practice-track-geometry.json"));
+        Matcher matcher = GATE.matcher(json);
+        List<TrackGate> gates = TRACK.checkpoints();
+        int index = 0;
+        while (matcher.find()) {
+            TrackGate gate = gates.get(index);
+            assertEquals(matcher.group(1), gate.id(), "documented order and id");
+            assertEquals(Float.parseFloat(matcher.group(2)), gate.center().x(), 1e-2f, "world center x");
+            assertEquals(Float.parseFloat(matcher.group(3)), gate.center().y(), 1e-2f, "world center y");
+            assertEquals(Float.parseFloat(matcher.group(4)), gate.crossingDirection().x(), 1e-3f, "forward x");
+            assertEquals(Float.parseFloat(matcher.group(5)), gate.crossingDirection().y(), 1e-3f, "forward y");
+            assertEquals(Float.parseFloat(matcher.group(6)), PracticeTrack.GATE_LATERAL_TOLERANCE, 0f,
+                    "lateral tolerance");
+            // perpendicular to forward, extending +-110 to each side
+            float acrossX = gate.end().x() - gate.start().x();
+            float acrossY = gate.end().y() - gate.start().y();
+            assertEquals(0f, acrossX * gate.crossingDirection().x() + acrossY * gate.crossingDirection().y(),
+                    0.1f, "gate is perpendicular to forward");
+            assertEquals(220f, gate.length(), 1e-2f);
+            assertEquals(110f, (float) Math.hypot(gate.start().x() - gate.center().x(),
+                    gate.start().y() - gate.center().y()), 1e-2f);
+            assertEquals(110f, (float) Math.hypot(gate.end().x() - gate.center().x(),
+                    gate.end().y() - gate.center().y()), 1e-2f);
+            index++;
+        }
+        assertEquals(9, index, "all 9 documented gates present");
+        assertEquals(gates.size(), index);
+    }
+
+    @Test
+    void checkpointGatesAreClearOfTheOtherArmsOfTheRoute() {
+        // A gate is 220 long; any other part of the loop must stay clear of it so the parallel
+        // arms and the U cannot trigger a gate they do not belong to.
+        float length = TRACK.centerlineLength();
+        for (TrackGate gate : TRACK.checkpoints()) {
+            float gateProgress = TRACK.progressAt(gate.center().x(), gate.center().y());
+            for (int i = 0; i < 400; i++) {
+                float progress = length * i / 400f;
+                float separation = Math.abs(progress - gateProgress);
+                separation = Math.min(separation, length - separation);
+                if (separation < 300f) {
+                    continue; // the gate's own stretch of the route
+                }
+                TrackPoint p = TRACK.pointAt(progress);
+                assertTrue(distanceToSegment(p.x(), p.y(), gate.start().x(), gate.start().y(),
+                        gate.end().x(), gate.end().y()) > 110f,
+                        gate.id() + " clear at progress " + progress);
+            }
+        }
+    }
+
+    private static float distanceToSegment(float x, float y, float ax, float ay, float bx, float by) {
+        float dx = bx - ax;
+        float dy = by - ay;
+        float t = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy);
+        t = Math.max(0f, Math.min(1f, t));
+        return (float) Math.hypot(x - (ax + dx * t), y - (ay + dy * t));
     }
 
     // ---- degenerate data ----------------------------------------------------------

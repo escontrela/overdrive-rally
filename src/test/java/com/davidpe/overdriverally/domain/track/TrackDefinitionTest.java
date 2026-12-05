@@ -24,7 +24,8 @@ class TrackDefinitionTest {
     @Test
     void stableIdentity() {
         assertEquals(TrackDefinition.FIRST_CIRCUIT_ID, CONFIG.id());
-        assertEquals("first-circuit", CONFIG.id());
+        assertEquals("practice-track-monza-v2", CONFIG.id(), "layout revision id");
+        assertEquals("first-circuit", TrackDefinition.LEGACY_OVAL_TRACK_ID, "preserved oval identity");
         assertEquals(CONFIG.id(), TrackDefinition.FIRST_CIRCUIT.id());
     }
 

@@ -12,8 +12,8 @@ La arquitectura separa cuatro responsabilidades principales:
 |---|---|---|
 | `boot` | Configurar y arrancar la aplicación de escritorio. | `DesktopLauncher`, `DesktopConfiguration`. |
 | `application` | Coordinar el ciclo de la aplicación y las sesiones de juego. | `OverdriveRallyGame`, `Stage1Session`, `AttractCycle`, `SessionSuspension`. |
-| `domain` | Modelar coche, conducción, pista, superficies y reglas de efectos. | `Astra`, `EngineTransmission`, `OvalTrack`, `TrackSurface`, `GrassTrail`. |
-| `infrastructure.gdx` | Adaptar LibGDX a pantallas, input, cámara, dibujo, audio, recursos y preferencias locales. | `Stage1Screen`, `FollowCamera`, `OvalTerrainRenderer`, `EngineAudio`. |
+| `domain` | Modelar coche, conducción, pista, superficies, vueltas y reglas de efectos. | `Astra`, `EngineTransmission`, `PracticeTrack`, `TrackSurface`, `CheckpointLapTracker`, `GrassTrail`. |
+| `infrastructure.gdx` | Adaptar LibGDX a pantallas, input, cámara, dibujo, audio, recursos y preferencias locales. | `Stage1Screen`, `FollowCamera`, `PracticeTrackTerrainRenderer`, `EngineAudio`. |
 
 La separación es por responsabilidad, no una afirmación de que todo `domain` sea independiente de LibGDX: `Astra` y `AstraSpriteSheet` también contienen operaciones de dibujo y usan tipos gráficos de LibGDX. Las reglas de conducción y los cálculos geométricos sí se prueban sin abrir una ventana. Al extender el diseño, evita introducir nuevas dependencias de dominio en pantallas, cámara o recursos; si una clase necesita dibujar, limita esa integración a la parte gráfica explícita.
 
@@ -29,15 +29,18 @@ src/main/java/com/davidpe/overdriverally/
 │   ├── Stage1Session.java
 │   ├── AttractCycle.java
 │   ├── SessionSuspension.java
-│   └── menu/           MenuModel, MenuOption, MenuAction, MenuResult
+│   ├── menu/           MenuModel, MenuOption, MenuAction, MenuResult
+│   └── race/           TrainingHallOfFameSession
 ├── domain/
 │   ├── player/       Astra, Heading, DrivingActions, DrivingTuning,
 │   │                 EngineTransmission, SurfaceSampler, layout/sprites
-│   ├── track/        OvalTrack, TrackDefinition, Spawn, FinishLine,
+│   ├── track/        PracticeTrack, TrackDefinition, TrackGate, Spawn, FinishLine,
 │   │                 TrackBounds, TrackPoint, TrackSurface
+│   ├── race/         LapTimer, CheckpointLapTracker, TrainingHallOfFame,
+│   │                 TrainingLapRecord
 │   └── effect/       SmokeTrail, GrassTrail, TireRubberTrail,
 │                     BrakingFeedback
-└── infrastructure/gdx/
+├── infrastructure/gdx/
     ├── screen/       bienvenida, Stage 1, ajustes, Hall of Fame,
     │                 layouts, HUD y adaptadores de efectos
     ├── scenery/      geometría, malla, texturas y renderer de la pista
@@ -45,6 +48,8 @@ src/main/java/com/davidpe/overdriverally/
     ├── input/        lectura de teclado y acciones de juego
     └── *.java        composición de pantallas, cámara, vídeo,
                       resolución virtual y preferencias
+└── infrastructure/persistence/
+    └── LocalTrainingHallOfFameRepository.java
 ```
 
 Las pruebas están en `src/test/java/com/davidpe/overdriverally/`, organizadas por la misma área que el código probado. Los recursos gráficos y de audio se guardan bajo `src/main/resources/assets/`.
@@ -71,7 +76,7 @@ La simulación avanza con paso fijo de 1/120 segundo y un acumulador de doble pr
 
 La vista usa interpolación entre snapshots anteriores y actuales. Posición, velocidad y ángulo de ruedas se interpolan; el rumbo toma el arco angular corto. La interpolación no modifica el estado autoritativo. El mismo snapshot visual del coche se entrega al dibujo y al seguimiento de cámara para que ambos representen la misma posición.
 
-`LapTimer` es un cronómetro reutilizable del dominio: recibe tiempo de simulación y cruces validados, conserva vuelta actual, última y mejor. `OvalLapTracker` valida meta en sentido norte y tres sectores direccionales ordenados (arriba, izquierda, abajo), también cuando el coche se sale del asfalto; el primer cruce inicia el cronómetro. `Stage1Session` lo avanza por paso fijo, por lo que las pausas no cuentan. `LapTimerHud` presenta los tiempos en `m:ss.SSS` en una placa superior izquierda, muestra CURRENT, LAST y BEST desde el inicio con `--` para marcas aún ausentes, añade indicadores verticales de color y hace parpadear brevemente los registros nuevos. Usa recursos prestados y restaura el estado de la fuente. Los tiempos se reinician al crear otra sesión.
+`LapTimer` es un cronómetro reutilizable del dominio: recibe tiempo de simulación y cruces validados, conserva vuelta actual, última y mejor. `CheckpointLapTracker` valida la meta y las puertas direccionales ordenadas del `TrackDefinition` activo: el primer cruce válido de meta arma CURRENT y una vuelta solo se completa tras cruzar todas las puertas en orden y la siguiente meta válida. Los cruces se calculan por intersección dirigida del movimiento anterior→actual con cada segmento de puerta, y varios cruces del mismo paso se procesan por fracción temporal creciente repartiendo el delta una sola vez. Reversa, rebotes sobre meta, puertas fuera de orden o saltadas y atajos no generan vuelta; salir al césped no reinicia, congela ni penaliza el cronómetro, y la puerta omitida queda pendiente hasta recompletar la secuencia. `Stage1Session` lo avanza por paso fijo, por lo que las pausas no cuentan. `LapTimerHud` presenta los tiempos en `m:ss.SSS` en una placa superior izquierda, muestra CURRENT, LAST y BEST desde el inicio con `--` para marcas aún ausentes, añade indicadores verticales de color y hace parpadear brevemente los registros nuevos. Usa recursos prestados y restaura el estado de la fuente. Los tiempos se reinician al crear otra sesión.
 
 ### Dominio del coche y la transmisión
 
@@ -83,9 +88,9 @@ La vista usa interpolación entre snapshots anteriores y actuales. Posición, ve
 
 ### Pista y superficies
 
-`TrackDefinition` reúne un `OvalTrack`, spawn y línea de meta para una pista concreta. `TrackSurface` ofrece consultas geométricas de superficie (asfalto y piano) a partir de `OvalTrack`; el muestreador decide qué contactos tiene el coche. `TrackBounds` y `TrackPoint` son datos geométricos, no objetos de pantalla.
+`TrackDefinition` reúne la identidad versionada del trazado, un `PracticeTrack`, spawn y línea de meta: es la única configuración activa del Practice Track. `PracticeTrack` representa el eje como polilínea cerrada muestreada de la B-spline cúbica uniforme aprobada (51 puntos de control), con ancho de asfalto, bounds, longitud de arco con origen en la meta y consultas de posición, tangente, progreso y distancia lateral; `TrackGate` describe cada puerta de checkpoint con su segmento y dirección de avance. `TrackSurface` clasifica asfalto y piano a partir de esa misma geometría; el muestreador decide qué contactos tiene el coche. `TrackBounds` y `TrackPoint` son datos geométricos, no objetos de pantalla.
 
-La pista seleccionada de Stage 1 se ensambla en `Stage1Screen` y `OvalTerrainRenderer`: la definición común alimenta tanto el dibujo como las consultas físicas. `OvalTrackGeometry`, `TrackMesh` y `KerbStrip` generan geometría de presentación; `TerrainTextures` y el renderer cargan y dibujan los recursos de césped, asfalto y piano. No inferir la superficie física leyendo colores de píxeles.
+La pista de Stage 1 se ensambla en `Stage1Screen` a partir de la misma `TrackDefinition` que posee la sesión, y `PracticeTrackTerrainRenderer` dibuja con ella: la definición común alimenta tanto el dibujo como las consultas físicas. `PracticeTrackGeometry`, `TrackMesh` y `KerbStrip` generan geometría de presentación (banda de asfalto continua con UVs ancladas al mundo, pianos rojo/blanco por distancia de borde y meta a cuadros perpendicular sobre la `FinishLine` del dominio); `TerrainTextures` y el renderer cargan y dibujan los recursos de césped, asfalto y piano. Los meshes se cachean al crear la pantalla y no se crean recursos nativos en `render()`. No inferir la superficie física leyendo colores de píxeles.
 
 ## Cámara, resolución y HUD
 
@@ -102,7 +107,7 @@ Stage 1 tiene dos cámaras y dos viewports independientes:
 
 ## Pantallas y ajustes
 
-`WelcomeScreen`, `HallOfFameScreen`, `VideoSettingsScreen` y `Stage1Screen` son vistas LibGDX. `WelcomeScreen` presenta las opciones compactas Practice Track y Settings, mantiene las entradas heredadas Y/F1 y permite navegar con flechas y Enter. El fondo `welcome-background-v1.png` y el wordmark transparente se cargan una vez por pantalla y se liberan con ella. `HallOfFameScreen` presenta el Top 10 local del primer circuito, permite volver al menú o iniciar Practice Track y, ante un nuevo mejor tiempo elegible, ofrece un editor de tres iniciales. Usa `MenuModel` para las opciones y consume las acciones por flanco del `GameInput`; el fondo propio `hall-of-fame-background-v1.png`, la geometría y la fuente son propiedad de la pantalla y se liberan en `dispose()`. `VideoSettingsScreen` reutiliza el fondo de Welcome y su wordmark con paneles translúcidos separados para vídeo y cámara; su navegación sigue centralizada en `VideoSettingsMenuState`. `ScreenBase` es para pantallas de menú simples; Stage 1 extiende la misma base, pero añade recursos y un pase de mundo propio.
+`WelcomeScreen`, `HallOfFameScreen`, `VideoSettingsScreen` y `Stage1Screen` son vistas LibGDX. `WelcomeScreen` presenta las opciones compactas Practice Track y Settings, mantiene las entradas heredadas Y/F1 y permite navegar con flechas y Enter. El fondo `welcome-background-v1.png` y el wordmark transparente se cargan una vez por pantalla y se liberan con ella. `HallOfFameScreen` presenta el Top 10 local del Practice Track activo, permite volver al menú o iniciar Practice Track y, ante un nuevo mejor tiempo elegible, ofrece un editor de tres iniciales. Usa `MenuModel` para las opciones y consume las acciones por flanco del `GameInput`; el fondo propio `hall-of-fame-background-v1.png`, la geometría y la fuente son propiedad de la pantalla y se liberan en `dispose()`. `VideoSettingsScreen` reutiliza el fondo de Welcome y su wordmark con paneles translúcidos separados para vídeo y cámara; su navegación sigue centralizada en `VideoSettingsMenuState`. `ScreenBase` es para pantallas de menú simples; Stage 1 extiende la misma base, pero añade recursos y un pase de mundo propio.
 
 `VideoSettingsMenuState` mantiene selección y navegación puros: catálogo de resoluciones, modo ventana/pantalla completa, distancia inicial de cámara, aplicar, refrescar y volver. `VideoSettingsScreen` traduce acciones a operaciones sobre `VideoDisplaySettings`. Este último encapsula consulta/aplicación de modos mediante su backend, y separa persistencia a través de `VideoSettingsStore`. La preferencia de distancia tiene su propio `CameraDistanceSettingsStore`. Los adaptadores LibGDX resuelven I/O y preferencias; el estado de menú no lo hace.
 
@@ -110,7 +115,12 @@ Los ajustes inválidos o inaccesibles deben degradar a valores iniciales seguros
 
 `domain.race.TrainingLapRecord` y `TrainingHallOfFame` modelan entradas inmutables y el Top 10 ascendente por circuito. El tiempo guardado se redondea a milisegundos para presentarlo como `m:ss.SSS`; los empates conservan el orden existente y una entrada nueva debe superar estrictamente el último puesto cuando la tabla está llena. `application.race.TrainingHallOfFameSession` carga una instantánea, captura únicamente el mejor tiempo de una vuelta completada, mantiene el candidato elegible mientras se editan las iniciales A–Z y publica el nuevo ranking solo después de guardar correctamente. La transición de salida de Stage 1 consulta `LapTimer.completedLaps()` y `bestSeconds()`; una vuelta incompleta no genera candidato.
 
-`TrainingHallOfFameRepository` es el puerto de persistencia. `LocalTrainingHallOfFameRepository` guarda una tabla versionada en `<user.home>/.overdrive-rally/hall-of-fame/practice-track-v1.tsv`. El fichero se lee una vez por sesión, tiene límite de tamaño, valida versión/filas y se sustituye mediante temporal y movimiento atómico cuando el sistema lo permite. Si la carga falla, la pantalla informa que los récords no están disponibles y el adaptador bloquea escrituras para no reemplazar datos válidos por una tabla vacía. `ScreenFactory` inyecta el repositorio (local en desktop, sustituible por una implementación en memoria en pruebas); `render()` solo lee snapshots.
+`TrainingHallOfFameRepository` es el puerto de persistencia. `LocalTrainingHallOfFameRepository` guarda una tabla TSV versionada bajo `<user.home>/.overdrive-rally/hall-of-fame/`, con dos rutas separadas por la identidad de trazado:
+
+* **Trazado activo** (`TrackDefinition.FIRST_CIRCUIT_ID = practice-track-monza-v2`): `practice-track-monza-v2.hof.tsv`. El nombre deriva solo de la revisión de trazado; la versión de formato (`FORMAT_VERSION = 1`) vive en la cabecera del fichero, no en el nombre.
+* **Óvalo legacy** (`TrackDefinition.LEGACY_OVAL_TRACK_ID = first-circuit`): `practice-track-v1.tsv`, conservado literalmente. El juego activo nunca pide ese ID, así que sus tiempos no se migran, no se muestran y el fichero no se sobrescribe.
+
+Revisión de trazado y versión de formato son conceptos distintos: sustituir el circuito cambia el ID (y el fichero), mientras que el esquema TSV mantiene su `FORMAT_VERSION`. Los IDs de trazado se validan con un patrón kebab-case y el path resuelto debe quedar dentro del directorio (sin `../` ni rutas absolutas). El fichero se lee una vez por sesión, tiene límite de tamaño, valida versión/filas y se sustituye mediante temporal y movimiento atómico cuando el sistema lo permite. Si la carga falla, la pantalla informa que los récords no están disponibles y el adaptador bloquea escrituras para no reemplazar datos válidos por una tabla vacía; un fallo de escritura no se reporta como guardado y no toca otros ficheros. `ScreenFactory` inyecta el repositorio (local en desktop, sustituible por una implementación en memoria en pruebas); `render()` solo lee snapshots.
 
 La captura de iniciales pausa el ciclo `AttractCycle` hasta que el registro se guarda; una confirmación fallida conserva candidato e iniciales para reintentar. Tras guardar, la tabla vuelve a abrirse con el registro destacado y el ciclo arcade se rearma desde cero. No hay sincronización en red ni datos de otros circuitos todavía.
 
