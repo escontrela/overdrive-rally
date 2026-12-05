@@ -48,15 +48,15 @@ class Stage1DrivingIntegrationTest {
     assertNotNull(first);
 
     first.step(THROTTLE, 1.0 / 60.0); // the fresh session is drivable
-    assertTrue(first.astra().y() > -80f, "car moved from spawn");
+    assertTrue(first.astra().x() < 1320f, "car moved west from spawn");
 
     h.exitStage1();
     h.startStage1();
     Stage1Session second = h.game.session();
     assertNotSame(first, second, "a new Y creates a fresh session, not a reused one");
 
-    assertEquals(450f, second.astra().x(), 0f);
-    assertEquals(-80f, second.astra().y(), 0f);
+    assertEquals(1320f, second.astra().x(), 1e-2f);
+    assertEquals(-1560f, second.astra().y(), 1e-2f);
     assertEquals(0f, second.astra().velocityX(), 0f);
     assertEquals(0f, second.astra().velocityY(), 0f);
     assertEquals(0f, second.astra().wheelAngleDegrees(), 0f, "straight wheels");
@@ -74,8 +74,8 @@ class Stage1DrivingIntegrationTest {
     }
     assertEquals(3, sessions.size());
     for (Stage1Session s : sessions) {
-      assertEquals(450f, s.astra().x(), 0f);
-      assertEquals(-80f, s.astra().y(), 0f);
+      assertEquals(1320f, s.astra().x(), 1e-2f);
+      assertEquals(-1560f, s.astra().y(), 1e-2f);
       assertEquals(0f, s.astra().velocityY(), 0f);
       assertEquals(0f, s.astra().wheelAngleDegrees(), 0f);
     }

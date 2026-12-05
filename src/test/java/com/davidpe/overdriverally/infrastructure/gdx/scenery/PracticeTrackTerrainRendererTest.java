@@ -6,23 +6,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * OVE-24: the grass UV must match the asphalt world-space convention and stay camera-invariant. The
- * test verifies the exact scalar helpers ({@code worldU}/{@code worldV}) that {@code render()} calls
+ * The grass UV must match the asphalt world-space convention and stay camera-invariant. The test
+ * verifies the exact scalar helpers ({@code worldU}/{@code worldV}) that {@code render()} calls
  * inside {@code SpriteBatch.draw}, so the coverage is not disconnected from the real render path.
  */
-class OvalTerrainRendererTest {
+class PracticeTrackTerrainRendererTest {
 
   private static final float TILE = TerrainTextures.TILE_SIZE;
 
   @Test
   void grassWorldUvMatchesAsphaltAndIsCameraInvariant() {
     // worldU(x)=x/tile, worldV(y)=-y/tile (same as the asphalt vertices u=x/tile, v=-y/tile).
-    assertEquals(0f, OvalTerrainRenderer.worldV(0f, TILE), 1e-6f);
-    assertEquals(-512f / TILE, OvalTerrainRenderer.worldV(512f, TILE), 1e-6f);
-    assertEquals(512f / TILE, OvalTerrainRenderer.worldU(512f, TILE), 1e-6f);
+    assertEquals(0f, PracticeTrackTerrainRenderer.worldV(0f, TILE), 1e-6f);
+    assertEquals(-512f / TILE, PracticeTrackTerrainRenderer.worldV(512f, TILE), 1e-6f);
+    assertEquals(512f / TILE, PracticeTrackTerrainRenderer.worldU(512f, TILE), 1e-6f);
 
     // v decreases as y grows: a vertical flip (v = +y/tile) would fail this assertion.
-    assertTrue(OvalTerrainRenderer.worldV(-50f, TILE) > OvalTerrainRenderer.worldV(50f, TILE),
+    assertTrue(PracticeTrackTerrainRenderer.worldV(-50f, TILE) > PracticeTrackTerrainRenderer.worldV(50f, TILE),
         "v must decrease as world y grows (not flipped)");
 
     // Two OVERLAPPING framings that both contain the world point (400, -50):
@@ -49,10 +49,10 @@ class OvalTerrainRendererTest {
   /** Quad corner UVs exactly as {@code render()} computes them, via the shared scalar helpers. */
   private static float[] quadUv(float left, float bottom, float size) {
     return new float[] {
-      OvalTerrainRenderer.worldU(left, TILE),
-      OvalTerrainRenderer.worldV(bottom, TILE),
-      OvalTerrainRenderer.worldU(left + size, TILE),
-      OvalTerrainRenderer.worldV(bottom + size, TILE)
+      PracticeTrackTerrainRenderer.worldU(left, TILE),
+      PracticeTrackTerrainRenderer.worldV(bottom, TILE),
+      PracticeTrackTerrainRenderer.worldU(left + size, TILE),
+      PracticeTrackTerrainRenderer.worldV(bottom + size, TILE)
     };
   }
 

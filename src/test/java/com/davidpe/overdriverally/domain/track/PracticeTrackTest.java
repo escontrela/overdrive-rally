@@ -1,0 +1,200 @@
+package com.davidpe.overdriverally.domain.track;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+/**
+ * OVE-65: pure geometry tests for the closed Practice Track centerline - closure, width, bounds,
+ * length/progression and basic line/curve/seam queries; no LibGDX / GL.
+ */
+class PracticeTrackTest {
+
+    private static final float EPS = 1.0e-2f;
+    private static final PracticeTrack TRACK = PracticeTrack.FIRST_CIRCUIT;
+
+    // ---- dimensions ---------------------------------------------------------------
+
+    @Test
+    void firstCircuitKeepsApprovedWidthAndLength() {
+        assertEquals(160f, TRACK.width(), EPS);
+        assertEquals(80f, TRACK.halfWidth(), EPS);
+        // OVE-64 approved centerline length in world units (15627.9).
+        assertEquals(15627.9f, TRACK.centerlineLength(), 15f);
+        assertEquals(51 * 24, TRACK.sampleCount(), "51 control points x 24 samples");
+    }
+
+    // ---- closure ------------------------------------------------------------------
+
+    @Test
+    void closedLoopSharesStartAndEndPointAndTangent() {
+        float length = TRACK.centerlineLength();
+        TrackPoint start = TRACK.pointAt(0f);
+        TrackPoint end = TRACK.pointAt(length);
+        assertEquals(start.x(), end.x(), EPS, "closure x");
+        assertEquals(start.y(), end.y(), EPS, "closure y");
+
+        TrackPoint tangentStart = TRACK.tangentAt(0f);
+        TrackPoint tangentEnd = TRACK.tangentAt(length);
+        assertEquals(tangentStart.x(), tangentEnd.x(), 1e-2f, "tangent continuous at seam");
+        assertEquals(tangentStart.y(), tangentEnd.y(), 1e-2f, "tangent continuous at seam");
+
+        // no visible gap just before the seam either
+        TrackPoint before = TRACK.pointAt(length - 0.5f);
+        assertTrue(Math.hypot(before.x() - start.x(), before.y() - start.y()) < 1f);
+    }
+
+    @Test
+    void arcLengthOriginIsTheFinishLine() {
+        // The OVE-64 contract puts progress 0 at the meta (1080, -1560).
+        TrackPoint origin = TRACK.pointAt(0f);
+        assertEquals(1080f, origin.x(), 1f);
+        assertEquals(-1560f, origin.y(), 1f);
+        float progress = TRACK.progressAt(1080f, -1560f);
+        assertTrue(progress < 1f || progress > TRACK.centerlineLength() - 1f, "meta at the seam");
+        assertEquals(0f, TRACK.lateralDistanceAt(1080f, -1560f), 0.5f);
+    }
+
+    // ---- progression --------------------------------------------------------------
+
+    @Test
+    void progressIsStrictlyMonotonicAndRoundTrips() {
+        float length = TRACK.centerlineLength();
+        float previous = -1f;
+        for (int i = 0; i <= 400; i++) {
+            float distance = length * i / 400f;
+            TrackPoint point = TRACK.pointAt(distance);
+            float progress = TRACK.progressAt(point.x(), point.y());
+            // round-trip: projecting an on-line point returns its own arc length (mod length)
+            float delta = Math.abs(progress - distance);
+            delta = Math.min(delta, Math.abs(delta - length));
+            assertTrue(delta < 2f, "round trip at " + distance + " -> " + progress);
+            if (i > 0 && i < 400) {
+                assertTrue(progress > previous || i == 400, "monotonic at " + distance);
+            }
+            previous = progress;
+        }
+    }
+
+    // ---- bounds -------------------------------------------------------------------
+
+    @Test
+    void boundsCoverAsphaltWithApprovedWorldExtents() {
+        TrackBounds bounds = TRACK.bounds();
+        // centerline bounds from OVE-64 (world): x [-2819.1, 2995.9], y [-1652.1, 1551.4] +- half width
+        assertEquals(-2819.1f - 80f, bounds.minX(), 6f);
+        assertEquals(2995.9f + 80f, bounds.maxX(), 6f);
+        assertEquals(-1652.1f - 80f, bounds.minY(), 6f);
+        assertEquals(1551.4f + 80f, bounds.maxY(), 6f);
+        // every sampled centerline point is inside the bounds
+        for (int i = 0; i < TRACK.sampleCount(); i++) {
+            float d = TRACK.centerlineLength() * i / TRACK.sampleCount();
+            TrackPoint p = TRACK.pointAt(d);
+            assertTrue(p.x() >= bounds.minX() && p.x() <= bounds.maxX(), "x in bounds");
+            assertTrue(p.y() >= bounds.minY() && p.y() <= bounds.maxY(), "y in bounds");
+        }
+    }
+
+    // ---- line / curve / seam queries ----------------------------------------------
+
+    @Test
+    void straightQueryAtTheMeta() {
+        // bottom straight: driving west at the finish line
+        TrackPoint tangent = TRACK.tangentAt(0f);
+        assertEquals(-1f, tangent.x(), 1e-2f);
+        assertEquals(0f, tangent.y(), 1e-2f);
+        assertTrue(TRACK.isAsphalt(1080f, -1560f), "meta on asphalt");
+    }
+
+    @Test
+    void curveQueryAtTheRightHandUTurn() {
+        // rightmost point of the U: design (1000, 500) -> world (3000, -1200); heading south there
+        float progress = TRACK.progressAt(3000f, -1200f);
+        TrackPoint tangent = TRACK.tangentAt(progress);
+        assertEquals(0f, tangent.x(), 0.1f, "U apex heads south");
+        assertEquals(-1f, tangent.y(), 0.1f);
+        // the B-spline approximates the U semicircle slightly inside the exact circle
+        assertEquals(0f, TRACK.lateralDistanceAt(3000f, -1200f), 6f);
+    }
+
+    @Test
+    void lateralSignIsNegativeTowardTheInfield() {
+        // At the meta the car drives west, so the infield is north (+Y) = right of travel.
+        assertEquals(-40f, TRACK.lateralDistanceAt(1080f, -1520f), 1f, "infield is negative");
+        assertEquals(40f, TRACK.lateralDistanceAt(1080f, -1600f), 1f, "outside is positive");
+    }
+
+    @Test
+    void asphaltEdgesAreInclusiveAndGrassJustOutside() {
+        TrackPoint center = TRACK.pointAt(0f);
+        TrackPoint tangent = TRACK.tangentAt(0f);
+        float leftX = -tangent.y();
+        float leftY = tangent.x();
+        assertTrue(TRACK.isAsphalt(center.x() + leftX * 80f, center.y() + leftY * 80f), "left edge");
+        assertTrue(TRACK.isAsphalt(center.x() - leftX * 80f, center.y() - leftY * 80f), "right edge");
+        assertFalse(TRACK.isAsphalt(center.x() + leftX * 81f, center.y() + leftY * 81f));
+        assertFalse(TRACK.isAsphalt(center.x() - leftX * 81f, center.y() - leftY * 81f));
+    }
+
+    @Test
+    void innerEdgeNeverCollapsesAgainstAnotherPartOfTheLoop() {
+        // coarse self-proximity: distant parts of the loop stay more than one asphalt width apart
+        int stride = 4;
+        float length = TRACK.centerlineLength();
+        for (int i = 0; i < TRACK.sampleCount(); i += stride) {
+            TrackPoint a = TRACK.pointAt(length * i / TRACK.sampleCount());
+            for (int j = i + stride; j < TRACK.sampleCount(); j += stride) {
+                float separation = Math.abs((length * j / TRACK.sampleCount()) - (length * i / TRACK.sampleCount()));
+                separation = Math.min(separation, length - separation);
+                if (separation < 300f) {
+                    continue; // neighbouring stretches of the same loop
+                }
+                TrackPoint b = TRACK.pointAt(length * j / TRACK.sampleCount());
+                assertTrue(Math.hypot(a.x() - b.x(), a.y() - b.y()) > TRACK.width(),
+                        "no inner-edge collapse between " + i + " and " + j);
+            }
+        }
+    }
+
+    // ---- degenerate data ----------------------------------------------------------
+
+    @Test
+    void rejectsDegenerateControlPolygonsAndDimensions() {
+        float[] square = {0f, 0f, 0f, 100f, 100f, 100f, 100f, 0f};
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(null, 160f, 8));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(new float[] {0f, 0f, 1f, 1f}, 160f, 8));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(new float[] {0f, 0f, 1f, Float.NaN, 2f, 2f, 3f, 3f}, 160f, 8));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, 0f, 8));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, -1f, 8));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, Float.NaN, 8));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, Float.POSITIVE_INFINITY, 8));
+        assertThrows(IllegalArgumentException.class, () -> new PracticeTrack(square, 160f, 0));
+        // fully collapsed polygon -> zero-length segments
+        assertThrows(IllegalArgumentException.class,
+                () -> new PracticeTrack(new float[] {5f, 5f, 5f, 5f, 5f, 5f, 5f, 5f}, 160f, 8));
+    }
+
+    @Test
+    void rejectsNonFiniteQueryCoordinates() {
+        assertThrows(IllegalArgumentException.class, () -> TRACK.pointAt(Float.NaN));
+        assertThrows(IllegalArgumentException.class, () -> TRACK.tangentAt(Float.POSITIVE_INFINITY));
+        assertThrows(IllegalArgumentException.class, () -> TRACK.progressAt(Float.NaN, 0f));
+        assertThrows(IllegalArgumentException.class, () -> TRACK.lateralDistanceAt(0f, Float.NEGATIVE_INFINITY));
+        assertThrows(IllegalArgumentException.class, () -> TRACK.isAsphalt(Float.NaN, 0f));
+    }
+
+    @Test
+    void wrapsProgressOutsideTheLoop() {
+        float length = TRACK.centerlineLength();
+        TrackPoint atZero = TRACK.pointAt(0f);
+        TrackPoint atLength = TRACK.pointAt(length);
+        TrackPoint atNegative = TRACK.pointAt(-length);
+        assertEquals(atZero.x(), atLength.x(), EPS);
+        assertEquals(atZero.y(), atLength.y(), EPS);
+        assertEquals(atZero.x(), atNegative.x(), EPS);
+        assertEquals(atZero.y(), atNegative.y(), EPS);
+    }
+}

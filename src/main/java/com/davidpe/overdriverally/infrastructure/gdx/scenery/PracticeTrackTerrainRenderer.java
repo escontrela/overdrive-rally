@@ -7,30 +7,26 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.PolygonSpriteBatch;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Disposable;
-import com.davidpe.overdriverally.domain.track.FinishLine;
-import com.davidpe.overdriverally.domain.track.OvalTrack;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Complete oval terrain renderer: repeating grass, cached asphalt strip with world-space texture
- * coordinates, kerbs ("pianos") on both edges of both curves, and a checkered finish line
- * centered on the domain {@link FinishLine}. Draw order is grass &rarr; asphalt &rarr; kerbs
- * &rarr; finish; a car is drawn afterwards by integration.
+ * Practice Track terrain renderer: repeating grass, cached asphalt band with world-space texture
+ * coordinates, kerbs ("pianos") on both sides and a checkered finish line centered on the domain
+ * finish line. Draw order is grass &rarr; asphalt &rarr; kerbs &rarr; finish; a car is drawn
+ * afterwards by integration.
  *
- * <p><b>Authoritative geometry.</b> Construct with the single {@link TrackDefinition}
- * (OVE-9); every coordinate, radius, width and the finish-line placement is derived from
- * {@code definition.track()} / {@code definition.finishLine()}; no coordinates are duplicated.
- * A convenience {@link #OvalTerrainRenderer(OvalTrack)} overload derives the finish line with
- * {@link FinishLine#acrossRightStraight(OvalTrack)}.
+ * <p><b>Authoritative geometry.</b> Construct with the single {@link TrackDefinition}; every
+ * coordinate and the finish-line placement derive from {@code definition.track()} /
+ * {@code definition.finishLine()}; no coordinates are duplicated.
  *
  * <p><b>Caching.</b> All meshes ({@link TrackMesh}) and all LibGDX resources are created once in
  * the constructor, never in {@link #render(OrthographicCamera)}. Grass uses
  * {@code TextureWrap.Repeat} + {@code TextureFilter.Linear}; asphalt keeps world-space UVs
- * {@code (x / TILE_SIZE, -y / TILE_SIZE)} continuous across segments, straights and closure;
- * kerbs/finish use a shared owned 1x1 white pixel texture with per-vertex colors.
+ * {@code (x / TILE_SIZE, -y / TILE_SIZE)} continuous along the whole loop; kerbs/finish use a
+ * shared owned 1x1 white pixel texture with per-vertex colors.
  *
  * <p><b>Ownership.</b> The renderer owns every resource it creates ({@link TerrainTextures},
  * three {@link SpriteBatch}/{@link PolygonSpriteBatch} batches, the solid pixel texture). On
@@ -39,29 +35,24 @@ import java.util.Objects;
  * outside any other batch begin/end, after {@code camera.update()}, and balances begin/end.
  *
  * <h2>Kerbs</h2>
- * Band radial width {@value #KERB_RADIAL_WIDTH}; on each semicircle, inner edge
- * {@code [innerRadius - KERB, innerRadius]} (=&nbsp;[358,370] for Stage 1) and outer edge
- * {@code [outerRadius, outerRadius + KERB]} (=&nbsp;[530,542]); kerbs never invade
- * {@code innerRadius..outerRadius}; no kerb on straights; ends tangent to curve ends; each 180&deg;
- * arc split into {@code N = max(1, round(PI * edgeRadius / KERB_BLOCK_SIZE))} integer blocks with
- * {@code deltaTheta = PI / N} so the last block closes the arc exactly; adjacent blocks share
- * boundaries; red/white alternation. {@value #KERB_BLOCK_SIZE}-unit blocks (approximate).
+ * Band width {@value #KERB_WIDTH} outside each asphalt edge; blocks of roughly
+ * {@value #KERB_BLOCK_SIZE} arc-length units with exact closure; red/white alternation. The final
+ * per-section kerb policy belongs to OVE-66.
  *
  * <h2>Finish</h2>
- * {@value #FINISH_COLUMNS} columns &times; {@value #FINISH_ROWS} rows = 20 cells; cells
- * {@code length/10} across &times; {@code FINISH_DEPTH/2} deep; total width =
- * {@link FinishLine#length()} across; total depth {@value #FINISH_DEPTH}; checkered; centered on
- * {@link FinishLine#center()}; visual depth is renderer-owned, not domain geometry.
+ * {@value #FINISH_COLUMNS} columns &times; {@value #FINISH_ROWS} rows = 20 cells; total width =
+ * the finish line length across; total depth {@value #FINISH_DEPTH}; checkered and centered on
+ * the domain finish line. Visual depth is renderer-owned, not domain geometry.
  */
-public final class OvalTerrainRenderer implements Disposable {
+public final class PracticeTrackTerrainRenderer implements Disposable {
 
-    /** Segments per semicircle for the asphalt and kerb arcs. */
-    public static final int ARC_SEGMENTS = 128;
-    /** Kerb radial width outside the asphalt edge (shared with {@link TrackSurface}, OVE-19). */
-    public static final float KERB_RADIAL_WIDTH = TrackSurface.KERB_WIDTH;
-    /** Approximate kerb block size along the arc; exact closure via {@code deltaTheta = PI / N}. */
+    /** Segments around the closed centerline for the asphalt band. */
+    public static final int ASPHALT_SEGMENTS = 1024;
+    /** Kerb band width outside the asphalt edge (shared with {@link TrackSurface}). */
+    public static final float KERB_WIDTH = TrackSurface.KERB_WIDTH;
+    /** Approximate kerb block size along the loop; exact closure via equal blocks. */
     public static final float KERB_BLOCK_SIZE = 32f;
-    /** Total checkered finish-line depth (along crossing), centered on {@link FinishLine#center()}. */
+    /** Total checkered finish-line depth (along crossing), centered on the finish line. */
     public static final float FINISH_DEPTH = 16f;
     /** Checkered finish-line cells across the line. */
     public static final int FINISH_COLUMNS = 10;
@@ -81,26 +72,19 @@ public final class OvalTerrainRenderer implements Disposable {
     private boolean disposed;
 
     /**
-     * Build from the single authoritative {@link TrackDefinition}; kerbs derive from
+     * Build from the single authoritative {@link TrackDefinition}; kerbs and asphalt derive from
      * {@code definition.track()}, finish from {@code definition.finishLine()}.
      */
-    public OvalTerrainRenderer(TrackDefinition definition) {
-        this(Objects.requireNonNull(definition, "definition").track(), definition.finishLine());
-    }
-
-    /** Build from a bare {@link OvalTrack}; finish line derived across the right straight. */
-    public OvalTerrainRenderer(OvalTrack track) {
-        this(Objects.requireNonNull(track, "track"), FinishLine.acrossRightStraight(track));
-    }
-
-    private OvalTerrainRenderer(OvalTrack track, FinishLine finishLine) {
-        Objects.requireNonNull(track, "track");
-        Objects.requireNonNull(finishLine, "finishLine");
+    public PracticeTrackTerrainRenderer(TrackDefinition definition) {
+        Objects.requireNonNull(definition, "definition");
+        var track = definition.track();
+        var finishLine = definition.finishLine();
 
         // Pure, GL-free cached geometry first.
-        asphalt = OvalTrackGeometry.asphaltMesh(track, ARC_SEGMENTS, TerrainTextures.TILE_SIZE, Color.WHITE_FLOAT_BITS);
-        kerbs = List.copyOf(OvalTrackGeometry.kerbStrips(track, KERB_RADIAL_WIDTH, KERB_BLOCK_SIZE));
-        finish = OvalTrackGeometry.finishMesh(finishLine, FINISH_DEPTH, FINISH_COLUMNS, FINISH_ROWS);
+        asphalt = PracticeTrackGeometry.asphaltMesh(track, ASPHALT_SEGMENTS,
+                TerrainTextures.TILE_SIZE, Color.WHITE_FLOAT_BITS);
+        kerbs = List.copyOf(PracticeTrackGeometry.kerbStrips(track, KERB_WIDTH, KERB_BLOCK_SIZE));
+        finish = PracticeTrackGeometry.finishMesh(finishLine, FINISH_DEPTH, FINISH_COLUMNS, FINISH_ROWS);
 
         // GL resources: robust against partial construction failure.
         TerrainTextures createdTextures = null;
@@ -158,7 +142,7 @@ public final class OvalTerrainRenderer implements Disposable {
     /** Call outside other batch begin/end blocks, after camera.update(). Balanced begin/end per batch. */
     public void render(OrthographicCamera camera) {
         Objects.requireNonNull(camera, "camera");
-        if (disposed) throw new IllegalStateException("OvalTerrainRenderer already disposed");
+        if (disposed) throw new IllegalStateException("PracticeTrackTerrainRenderer already disposed");
 
         // 1) grass, world-space repeating UVs; conservative bounds cover rotated cameras.
         float halfWidth = camera.viewportWidth * camera.zoom / 2f;
@@ -191,7 +175,7 @@ public final class OvalTerrainRenderer implements Disposable {
             road.end();
         }
 
-        // 3) kerbs then 4) finish (drawn after asphalt; finish never overlaps kerbs)
+        // 3) kerbs then 4) finish (drawn after asphalt)
         solid.setProjectionMatrix(camera.combined);
         solid.begin();
         try {

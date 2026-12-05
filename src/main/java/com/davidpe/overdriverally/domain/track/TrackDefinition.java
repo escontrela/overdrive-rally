@@ -4,18 +4,22 @@ import java.util.Objects;
 
 /**
  * Single immutable authoritative configuration for a track: stable identity, geometry
- * ({@link OvalTrack}), player {@link Spawn} and {@link FinishLine}. One instance feeds drawing,
- * surface queries, spawn and meta; constants are defined exactly once. No physics, race state,
- * results, persistence, interfaces, repositories or event bus are added here.
+ * ({@link PracticeTrack}), player {@link Spawn} and {@link FinishLine}. One instance feeds
+ * drawing, surface queries, spawn and meta; constants are defined exactly once. No physics, race
+ * state, results, persistence, interfaces, repositories or event bus are added here.
  *
- * <p>{@link #FIRST_CIRCUIT} is Stage 1: {@link OvalTrack#FIRST_CIRCUIT} (1800 × 450 × 160),
- * Astra spawning at {@code (450, -80)} nose {@code +Y}, and the finish line across the right
- * straight at {@code (370, 0)-(530, 0)} crossing {@code +Y}. Spawn sits on asphalt, on the
- * right straight, behind the finish line. See {@link Spawn} for the angular convention.
+ * <p>{@link #FIRST_CIRCUIT} is Stage 1: {@link PracticeTrack#FIRST_CIRCUIT} (asphalt width 160),
+ * Astra spawning 240 world units behind the finish line on the bottom straight, nose toward the
+ * west, and the finish line across the track at the arc-length origin
+ * {@code (1080, -1560)}. Spawn sits on asphalt behind the line in the driving direction. See
+ * {@link Spawn} for the angular convention.
  */
-public record TrackDefinition(String id, OvalTrack track, Spawn spawn, FinishLine finishLine) {
+public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine) {
     /** Stable identity of Stage 1's first circuit. */
     public static final String FIRST_CIRCUIT_ID = "first-circuit";
+
+    /** Distance from the finish line back to the spawn along the centerline, world units. */
+    public static final float SPAWN_BEHIND_FINISH = 240f;
 
     /** Stage 1 authoritative configuration. */
     public static final TrackDefinition FIRST_CIRCUIT = firstCircuit();
@@ -31,9 +35,20 @@ public record TrackDefinition(String id, OvalTrack track, Spawn spawn, FinishLin
     }
 
     private static TrackDefinition firstCircuit() {
-        OvalTrack track = OvalTrack.FIRST_CIRCUIT;
-        Spawn spawn = new Spawn(new TrackPoint(track.rightStraightX(), -track.halfWidth()), Spawn.NOSE_TOWARD_POSITIVE_Y);
-        FinishLine finishLine = FinishLine.acrossRightStraight(track);
+        PracticeTrack track = PracticeTrack.FIRST_CIRCUIT;
+        // The OVE-64 contract puts arc length 0 at the finish line.
+        FinishLine finishLine = FinishLine.acrossTrack(track, 0f);
+        float spawnProgress = track.centerlineLength() - SPAWN_BEHIND_FINISH;
+        TrackPoint position = track.pointAt(spawnProgress);
+        TrackPoint tangent = track.tangentAt(spawnProgress);
+        Spawn spawn = new Spawn(position, headingDegrees(tangent));
         return new TrackDefinition(FIRST_CIRCUIT_ID, track, spawn, finishLine);
+    }
+
+    /** Heading in degrees clockwise from {@code +Y}, matching {@link Spawn}'s convention. */
+    static float headingDegrees(TrackPoint tangent) {
+        float degrees = (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y()));
+        degrees %= 360f;
+        return degrees < 0f ? degrees + 360f : degrees;
     }
 }

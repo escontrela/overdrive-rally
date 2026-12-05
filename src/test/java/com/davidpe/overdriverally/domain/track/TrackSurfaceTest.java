@@ -1,88 +1,71 @@
 package com.davidpe.overdriverally.domain.track;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** OVE-19: pure surface classification (asphalt + kerbs treated as asphalt vs grass), no GL. */
+/**
+ * OVE-65: pure surface classification (asphalt + kerbs treated as asphalt vs grass) over the
+ * Practice Track; no GL.
+ */
 class TrackSurfaceTest {
 
-  private static final OvalTrack TRACK = OvalTrack.FIRST_CIRCUIT;
+  private static final PracticeTrack TRACK = PracticeTrack.FIRST_CIRCUIT;
   private static final TrackSurface SURFACE = new TrackSurface(TRACK);
 
   @Test
-  void asphaltOnStraightAndCurveIsAsphaltLike() {
-    assertTrue(SURFACE.isAsphaltLike(450f, 0f), "right straight centerline");
-    assertTrue(SURFACE.isAsphaltLike(0f, 900f + 450f), "top curve centerline");
-    assertTrue(SURFACE.isAsphaltLike(0f, -900f - 450f), "bottom curve centerline");
-  }
-
-  @Test
-  void grassOutsideIsNotAsphaltLike() {
-    assertFalse(SURFACE.isAsphaltLike(700f, 0f), "beyond outer edge on straight");
-    assertFalse(SURFACE.isAsphaltLike(0f, 0f), "infield center");
-  }
-
-  @Test
-  void kerbOnCurveCountsAsAsphaltLike() {
-    // outer kerb on top curve: radial (530, 542] from (0, 900)
-    assertTrue(SURFACE.isKerb(0f, 900f + 536f), "outer kerb");
-    assertTrue(SURFACE.isAsphaltLike(0f, 900f + 536f));
-    // inner kerb on top curve: radial [358, 370) from (0, 900)
-    assertTrue(SURFACE.isKerb(0f, 900f + 364f), "inner kerb");
-    assertTrue(SURFACE.isAsphaltLike(0f, 900f + 364f));
-    // beyond the kerb band -> grass
-    assertFalse(SURFACE.isAsphaltLike(0f, 900f + 600f), "beyond outer kerb");
-    assertFalse(SURFACE.isAsphaltLike(0f, 900f + 300f), "inside inner kerb (infield)");
-  }
-
-  @Test
-  void kerbDoesNotExtendOntoStraights() {
-    assertFalse(SURFACE.isKerb(542f, 0f), "no kerb on straight beyond outer radius");
-    assertFalse(SURFACE.isAsphaltLike(542f, 0f));
-  }
-
-  @Test
-  void exactEdgesAreAsphaltLike() {
-    assertTrue(SURFACE.isAsphaltLike(530f, 0f), "outer edge on straight (inclusive)");
-    assertTrue(SURFACE.isAsphaltLike(370f, 0f), "inner edge on straight (inclusive)");
-  }
-
-  @Test
-  void kerbStartsAtCurveJunction() {
-    // just above the straight top (y=900) on the outer edge: kerb band begins
-    assertTrue(SURFACE.isKerb(530f, 905f));
-    assertTrue(SURFACE.isAsphaltLike(530f, 905f));
-    // just below (still straight region): asphalt, still drivable, no kerb
-    assertFalse(SURFACE.isKerb(530f, 895f));
-    assertTrue(SURFACE.isAsphaltLike(530f, 895f));
-  }
-
-  @Test
-  void kerbEndpointsAtAllFourJunctions() {
-    // Outer kerb endpoints (radial just beyond outerRadius = 530) at the four junctions.
-    assertTrue(SURFACE.isKerb(536f, 900f), "top-right outer kerb");
-    assertTrue(SURFACE.isKerb(-536f, 900f), "top-left outer kerb");
-    assertTrue(SURFACE.isKerb(536f, -900f), "bottom-right outer kerb");
-    assertTrue(SURFACE.isKerb(-536f, -900f), "bottom-left outer kerb");
-    // Inner kerb endpoints (radial just inside innerRadius = 370) at the four junctions.
-    assertTrue(SURFACE.isKerb(364f, 900f), "top-right inner kerb");
-    assertTrue(SURFACE.isKerb(-364f, 900f), "top-left inner kerb");
-    assertTrue(SURFACE.isKerb(364f, -900f), "bottom-right inner kerb");
-    assertTrue(SURFACE.isKerb(-364f, -900f), "bottom-left inner kerb");
-    // All endpoints are asphalt-like.
-    for (float x : new float[] {536f, -536f, 364f, -364f}) {
-      assertTrue(SURFACE.isAsphaltLike(x, 900f), "top junction x=" + x);
-      assertTrue(SURFACE.isAsphaltLike(x, -900f), "bottom junction x=" + x);
+  void asphaltAlongTheWholeCenterlineIsAsphaltLike() {
+    float length = TRACK.centerlineLength();
+    for (int i = 0; i < 64; i++) {
+      TrackPoint p = TRACK.pointAt(length * i / 64f);
+      assertTrue(SURFACE.isAsphaltLike(p.x(), p.y()), "centerline at " + i);
+      assertTrue(TRACK.isAsphalt(p.x(), p.y()));
+      assertFalse(SURFACE.isKerb(p.x(), p.y()), "kerb only outside the asphalt");
     }
-    // The kerb must not leak into the straight section (just inside the junction line).
-    assertFalse(SURFACE.isKerb(536f, 899f));
-    assertFalse(SURFACE.isKerb(364f, 899f));
-    assertFalse(SURFACE.isKerb(536f, -899f));
-    assertFalse(SURFACE.isKerb(364f, -899f));
-    // The straight's own asphalt edge stays drivable right at the junction.
-    assertTrue(SURFACE.isAsphaltLike(530f, 899f));
-    assertTrue(SURFACE.isAsphaltLike(370f, 899f));
+  }
+
+  @Test
+  void grassOutsideTheKerbBandIsNotAsphaltLike() {
+    TrackPoint center = TRACK.pointAt(0f);
+    TrackPoint tangent = TRACK.tangentAt(0f);
+    float leftX = -tangent.y();
+    float leftY = tangent.x();
+    // 200 units away on both sides is grass (asphalt 80 + kerb 12)
+    assertFalse(SURFACE.isAsphaltLike(center.x() + leftX * 200f, center.y() + leftY * 200f));
+    assertFalse(SURFACE.isAsphaltLike(center.x() - leftX * 200f, center.y() - leftY * 200f));
+    assertFalse(SURFACE.isAsphaltLike(10000f, 10000f), "far outside");
+  }
+
+  @Test
+  void kerbBandSitsJustOutsideBothAsphaltEdges() {
+    TrackPoint center = TRACK.pointAt(0f);
+    TrackPoint tangent = TRACK.tangentAt(0f);
+    float leftX = -tangent.y();
+    float leftY = tangent.x();
+    for (float sign : new float[] {1f, -1f}) {
+      // inside the asphalt edge: asphalt, not kerb
+      assertTrue(SURFACE.isAsphaltLike(center.x() + sign * leftX * 79f, center.y() + sign * leftY * 79f));
+      assertFalse(SURFACE.isKerb(center.x() + sign * leftX * 79f, center.y() + sign * leftY * 79f));
+      // exact edge: still asphalt, not kerb
+      assertTrue(SURFACE.isAsphaltLike(center.x() + sign * leftX * 80f, center.y() + sign * leftY * 80f));
+      assertFalse(SURFACE.isKerb(center.x() + sign * leftX * 80f, center.y() + sign * leftY * 80f));
+      // kerb band (80, 92]
+      assertTrue(SURFACE.isKerb(center.x() + sign * leftX * 86f, center.y() + sign * leftY * 86f));
+      assertTrue(SURFACE.isAsphaltLike(center.x() + sign * leftX * 86f, center.y() + sign * leftY * 86f));
+      assertTrue(SURFACE.isKerb(center.x() + sign * leftX * 92f, center.y() + sign * leftY * 92f));
+      // beyond the kerb: grass
+      assertFalse(SURFACE.isKerb(center.x() + sign * leftX * 93f, center.y() + sign * leftY * 93f));
+      assertFalse(SURFACE.isAsphaltLike(center.x() + sign * leftX * 93f, center.y() + sign * leftY * 93f));
+    }
+  }
+
+  @Test
+  void rejectsNonFiniteCoordinates() {
+    assertThrows(IllegalArgumentException.class, () -> SURFACE.isAsphaltLike(Float.NaN, 0f));
+    assertThrows(IllegalArgumentException.class, () -> SURFACE.isAsphaltLike(0f, Float.POSITIVE_INFINITY));
+    assertThrows(IllegalArgumentException.class, () -> SURFACE.isKerb(Float.NEGATIVE_INFINITY, 0f));
+    assertThrows(NullPointerException.class, () -> new TrackSurface(null));
   }
 }

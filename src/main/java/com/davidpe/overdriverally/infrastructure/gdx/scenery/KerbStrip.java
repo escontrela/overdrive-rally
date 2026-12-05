@@ -1,42 +1,32 @@
 package com.davidpe.overdriverally.infrastructure.gdx.scenery;
 
 /**
- * One cached kerb ("piano") band on one edge of one semicircle.
+ * One cached kerb ("piano") loop on one side of the Practice Track.
  *
- * <p>A kerb strip wraps exactly one semicircular edge. It spans the radial range
- * {@code [innerRadius, outerRadius]} outside the asphalt (kerbs never invade
- * {@code track.innerRadius()..track.outerRadius()}), runs tangentially from {@link #startAngle()}
- * to {@link #endAngle()} (a 180&deg; arc, {@code endAngle - startAngle == PI}), and is split into
- * {@link #blocks()} equal angular blocks of {@code PI / blocks} ({@code deltaAngle}) so the last
- * block closes the arc exactly. Adjacent blocks share boundary angles; colors alternate
- * red/white per block (see {@link OvalTrackGeometry}). No kerb is added on the straights.
+ * <p>The strip runs along the whole closed centerline, offset outside the asphalt edge, and is
+ * split into {@link #blocks()} equal arc-length blocks so the last block closes the loop exactly.
+ * Adjacent blocks share boundary vertices; colors alternate red/white per block (see {@link
+ * PracticeTrackGeometry}).
  *
- * @param centerX arc center x
- * @param centerY arc center y
- * @param innerRadius kerb inner (smaller) radius
- * @param outerRadius kerb outer (larger) radius
- * @param startAngle arc start angle in radians
- * @param endAngle arc end angle in radians ({@code startAngle + PI})
+ * @param side 0 = left of the driving direction, 1 = right (infield side of the clockwise loop)
  * @param blocks integer block count {@code N >= 1}
+ * @param width kerb band width (asphalt edge to outer kerb edge)
  * @param mesh cached triangle mesh for all blocks of this strip
  */
-public record KerbStrip(
-        float centerX,
-        float centerY,
-        float innerRadius,
-        float outerRadius,
-        float startAngle,
-        float endAngle,
-        int blocks,
-        TrackMesh mesh) {
+public record KerbStrip(int side, int blocks, float width, TrackMesh mesh) {
 
-    /** Angular width of each block in radians: {@code PI / blocks}; the last block closes 180&deg;. */
-    public float deltaAngle() {
-        return (float) Math.PI / blocks;
-    }
-
-    /** Kerb band radial width ({@code outerRadius - innerRadius}). */
-    public float radialWidth() {
-        return outerRadius - innerRadius;
+    public KerbStrip {
+        if (side != 0 && side != 1) {
+            throw new IllegalArgumentException("side must be 0 (left) or 1 (right)");
+        }
+        if (blocks < 1) {
+            throw new IllegalArgumentException("blocks must be >= 1");
+        }
+        if (!(width > 0f) || !Float.isFinite(width)) {
+            throw new IllegalArgumentException("width must be positive finite");
+        }
+        if (mesh == null) {
+            throw new IllegalArgumentException("mesh is required");
+        }
     }
 }

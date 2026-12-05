@@ -11,7 +11,8 @@ import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
-import com.davidpe.overdriverally.domain.track.OvalTrack;
+import com.davidpe.overdriverally.domain.track.PracticeTrack;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
@@ -84,10 +85,16 @@ class SessionSuspensionTest {
   private static final class Rig {
     final FakeKeys keys = new FakeKeys();
     final GameInput input = new GameInput(keys);
-    final Stage1Session session = new Stage1Session(new Astra(450f, -80f),
-        new SurfaceSampler(new TrackSurface(OvalTrack.FIRST_CIRCUIT)));
-    final SessionSuspension suspension =
-        new SessionSuspension(() -> { input.suspend(); session.pause(); });
+    final Astra astra = new Astra(1320f, -1560f);
+    final Stage1Session session;
+    final SessionSuspension suspension;
+
+    Rig() {
+      astra.setHeadingDegrees(TrackDefinition.FIRST_CIRCUIT.spawn().orientationDegrees());
+      session = new Stage1Session(astra,
+          new SurfaceSampler(new TrackSurface(PracticeTrack.FIRST_CIRCUIT)));
+      suspension = new SessionSuspension(() -> { input.suspend(); session.pause(); });
+    }
   }
 
   @Test
@@ -299,8 +306,8 @@ class SessionSuspensionTest {
     frame(input, game, 1.0 / 60.0);
     assertFalse(input.neutralRequired());
     keys.hold(GameInput.KEY_ACCELERATE_W);
-    float beforeDrive = game.session().astra().y();
+    float beforeDrive = game.session().astra().x();
     frame(input, game, 1.0 / 60.0);
-    assertTrue(game.session().astra().y() > beforeDrive, "drives again after neutral rearm");
+    assertTrue(game.session().astra().x() < beforeDrive, "drives again after neutral rearm");
   }
 }
