@@ -8,6 +8,7 @@ import com.davidpe.overdriverally.domain.track.FinishLine;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackSurface;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import java.util.ArrayList;
 import java.util.List;
@@ -134,6 +135,29 @@ class PracticeTrackGeometryTest {
             }
             assertEquals(PracticeTrackGeometry.KERB_RED_PACKED, s.mesh().packedColor(0), 0f);
         }
+    }
+
+    @Test
+    void kerbMeshMatchesThePhysicalSurfaceLimits() {
+        TrackSurface surface = new TrackSurface(TRACK);
+        assertEquals(TrackSurface.KERB_WIDTH, PracticeTrackTerrainRenderer.KERB_WIDTH, 0f,
+                "renderer and surface share the kerb width");
+        float minLateral = Float.MAX_VALUE;
+        float maxLateral = 0f;
+        for (KerbStrip strip : kerbs()) {
+            for (int v = 0; v < strip.mesh().vertexCount(); v++) {
+                float x = vx(strip.mesh(), v);
+                float y = vy(strip.mesh(), v);
+                float lateral = Math.abs(TRACK.lateralDistanceAt(x, y));
+                minLateral = Math.min(minLateral, lateral);
+                maxLateral = Math.max(maxLateral, lateral);
+            }
+            // a mid-band point of the first block is physically a kerb
+            TrackMesh m = strip.mesh();
+            assertEquals(true, surface.isKerb((vx(m, 0) + vx(m, 1)) / 2f, (vy(m, 0) + vy(m, 1)) / 2f));
+        }
+        assertEquals(80f, minLateral, 1f, "kerb starts at the asphalt edge");
+        assertEquals(92f, maxLateral, 1f, "kerb ends one kerb width outside");
     }
 
     // ------------------------------------------------------------------ finish

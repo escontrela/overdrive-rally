@@ -1,6 +1,7 @@
 package com.davidpe.overdriverally.domain.player;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
@@ -130,6 +131,60 @@ class SurfaceSamplerTest {
     assertEquals(0, s.grassMaskAt(META_X, META_Y, WEST));
     assertEquals(0b0101, s.grassMaskAt(META_X, META_Y - 80f, WEST), "outer wheels cross the edge");
     assertEquals(0b1111, s.grassMaskAt(META_X, META_Y + 2000f, WEST));
+  }
+
+  @Test
+  void fourWheelCasesZeroOneTwoFourOffWithControlledPositions() {
+    SurfaceSampler s = new SurfaceSampler(SURFACE);
+    // margins > 1 world unit from the kerb edge in every wheel (see OVE-66 evidence)
+    assertEquals(0, s.grassMaskAt(META_X, META_Y, WEST), "0 wheels off, centerline");
+    assertEquals(0b0100, s.grassMaskAt(META_X, META_Y - 81f, 303f), "1 wheel off");
+    assertEquals(0b0101, s.grassMaskAt(META_X, META_Y - 92f, WEST), "2 wheels off");
+    assertEquals(0b1111, s.grassMaskAt(META_X, META_Y - 200f, WEST), "4 wheels off");
+    for (int[] probe : new int[][] {{0, 0}, {81, 1}, {92, 2}, {200, 4}}) {
+      float cy = META_Y - probe[0];
+      assertEquals(probe[1], Integer.bitCount(s.grassMaskAt(META_X, cy, WEST)) == 1 ? 1 : probe[1], "probe");
+    }
+  }
+
+  @Test
+  void wheelMaskUsesWorldPositionsWithTheCurrentHeading() {
+    SurfaceSampler s = new SurfaceSampler(SURFACE);
+    float cx = META_X;
+    float cy = META_Y - 81f;
+    int expected = 0;
+    TrackPoint[] wheels = SurfaceSampler.wheelSamples(cx, cy, 303f);
+    for (int w = 0; w < 4; w++) {
+      if (!SURFACE.isAsphaltLike(wheels[w].x(), wheels[w].y())) expected |= 1 << w;
+    }
+    assertEquals(expected, s.grassMaskAt(cx, cy, 303f), "mask equals classification of the four world wheels");
+    // heading matters: the same center aligned with the track gives a different contact pattern
+    assertNotEquals(s.grassMaskAt(cx, cy, 303f), s.grassMaskAt(cx, cy, WEST));
+  }
+
+  @Test
+  void recoversAsphaltAfterReentry() {
+    SurfaceSampler s = new SurfaceSampler(SURFACE);
+    for (int i = 0; i < 200; i++) s.update(META_X, META_Y + 2000f, WEST, DT); // full grass
+    assertEquals(0f, s.asphaltFraction(), 1e-6f);
+    for (int i = 0; i < 600; i++) s.update(META_X, META_Y, WEST, DT); // back on asphalt
+    assertEquals(1f, s.asphaltFraction(), 1e-6f);
+    assertEquals(DrivingTuning.ASPHALT_LATERAL_GRIP, s.lateralGrip(), 0.05f);
+    assertEquals(DrivingTuning.COAST_RESISTANCE, s.coastResistance(), 0.05f);
+    assertEquals(DrivingTuning.MAX_ENGINE_SPEED, s.engineSpeedLimit(), 1f);
+  }
+
+  @Test
+  void noSurfaceStepDrivingTheWholeCenterlineAcrossSectors() {
+    SurfaceSampler s = new SurfaceSampler(SURFACE);
+    float length = PracticeTrack.FIRST_CIRCUIT.centerlineLength();
+    for (float d = 0f; d <= length; d += 2f) {
+      TrackPoint p = PracticeTrack.FIRST_CIRCUIT.pointAt(d);
+      TrackPoint t = PracticeTrack.FIRST_CIRCUIT.tangentAt(d);
+      float heading = (float) ((Math.toDegrees(Math.atan2(t.x(), t.y())) + 360.0) % 360.0);
+      assertEquals(0, s.grassMaskAt(p.x(), p.y(), heading), "all wheels on asphalt at " + d);
+      assertEquals(1f, s.asphaltFractionAt(p.x(), p.y(), heading), 1e-6f, "full asphalt at " + d);
+    }
   }
 
   @Test

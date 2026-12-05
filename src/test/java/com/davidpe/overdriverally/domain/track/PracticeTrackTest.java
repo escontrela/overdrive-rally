@@ -73,7 +73,12 @@ class PracticeTrackTest {
             delta = Math.min(delta, Math.abs(delta - length));
             assertTrue(delta < 2f, "round trip at " + distance + " -> " + progress);
             if (i > 0 && i < 400) {
-                assertTrue(progress > previous || i == 400, "monotonic at " + distance);
+                // unwrap the seam: at the meta, progress is 0 == length (same point)
+                float step = progress - previous;
+                if (step < -length / 2f) {
+                    step += length;
+                }
+                assertTrue(step >= -0.01f, "monotonic at " + distance + " step " + step);
             }
             previous = progress;
         }

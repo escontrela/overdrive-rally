@@ -266,11 +266,28 @@ public final class PracticeTrack {
     private float[] project(float x, float y) {
         requireFinite(x, "x");
         requireFinite(y, "y");
+        int samples = xs.length;
+        // Phase 1: nearest sample with a cheap squared distance (no division).
+        int nearest = 0;
+        float nearestSquared = Float.MAX_VALUE;
+        for (int i = 0; i < samples; i++) {
+            float dx = xs[i] - x;
+            float dy = ys[i] - y;
+            float distanceSquared = dx * dx + dy * dy;
+            if (distanceSquared < nearestSquared) {
+                nearestSquared = distanceSquared;
+                nearest = i;
+            }
+        }
+        // Phase 2: exact point-to-segment projection only around that sample. The polyline is
+        // dense (about 12 world units per segment) and the loop never comes closer to itself than
+        // one asphalt width, so the closest segment is adjacent to the closest sample; a window of
+        // +-4 segments is a safe margin.
         float bestDistanceSquared = Float.MAX_VALUE;
         float bestProgress = 0f;
         float bestLateral = 0f;
-        int samples = xs.length;
-        for (int i = 0; i < samples; i++) {
+        for (int k = -4; k <= 4; k++) {
+            int i = Math.floorMod(nearest + k, samples);
             int next = (i + 1) % samples;
             float ax = xs[i];
             float ay = ys[i];
@@ -279,10 +296,8 @@ public final class PracticeTrack {
             float segmentLengthSquared = dx * dx + dy * dy;
             float t = ((x - ax) * dx + (y - ay) * dy) / segmentLengthSquared;
             t = Math.max(0f, Math.min(1f, t));
-            float px = ax + dx * t;
-            float py = ay + dy * t;
-            float ex = x - px;
-            float ey = y - py;
+            float ex = x - (ax + dx * t);
+            float ey = y - (ay + dy * t);
             float distanceSquared = ex * ex + ey * ey;
             if (distanceSquared < bestDistanceSquared) {
                 bestDistanceSquared = distanceSquared;
