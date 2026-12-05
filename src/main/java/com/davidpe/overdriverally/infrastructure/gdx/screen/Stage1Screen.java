@@ -24,6 +24,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimap;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
 
@@ -31,16 +32,18 @@ import java.util.function.DoubleConsumer;
  * Stage 1: OVE-24 integration of driving, camera and HUD.
  *
  * <p><b>Ownership.</b> {@link ScreenBase} keeps owning the single {@code SpriteBatch} and the HUD
- * text/fonts; this screen adds the world camera/viewport, its own resources ({@link AstraSpriteSheet}
- * and {@link PracticeTrackTerrainRenderer}) and the injected {@link Stage1Session} plus driving step. No
- * batch/font is duplicated and no {@link ScreenBase} resource is disposed here.
+ * text/fonts; this screen adds the world camera/viewport, its own resources ({@link AstraSpriteSheet},
+ * {@link PracticeTrackTerrainRenderer} and the OVE-75 {@link TrackMinimap}) and the injected
+ * {@link Stage1Session} plus driving step. No batch/font is duplicated and no {@link ScreenBase}
+ * resource is disposed here.
  *
  * <p><b>Per-frame order.</b> input is sampled once by the composition root; then Esc first requests
  * the exit transition and skips the simulation this frame; otherwise the driving step advances the
- * physics; a single interpolated {@link Astra.Snapshot} is read and shared by the car and the
- * north-fixed {@link FollowCamera}; the screen clears once, applies the world viewport, renders the
- * terrain, draws the OVE-28 grass disturbance and OVE-27 smoke trail between the terrain and the car,
- * then the zoom-1 compact translucent dashboard. No geometry/texture is built per frame.
+ * physics; a single interpolated {@link Astra.Snapshot} is read and shared by the car, the
+ * north-fixed {@link FollowCamera} and the minimap marker; the screen clears once, applies the world
+ * viewport, renders the terrain, draws the OVE-28 grass disturbance and OVE-27 smoke trail between
+ * the terrain and the car, then the zoom-1 compact translucent dashboard, lap times and the fixed
+ * upper-right minimap. No geometry/texture is built per frame.
  *
  * <p><b>Camera.</b> North-fixed follow camera (OVE-22) reusing the shared {@link CameraDistanceState}
  * levels; Page Up/Page Down edges change the world zoom and preserve it between Stage 1 visits. The
@@ -85,6 +88,9 @@ public final class Stage1Screen extends ScreenBase {
   private final AstraTireRubberEffect tireRubberEffect = new AstraTireRubberEffect();
   private final BrakingFeedback brakingFeedback = new BrakingFeedback();
   private final AstraBrakingAudio brakingAudio;
+
+  /** OVE-75: fixed upper-right HUD minimap; generic widget, Practice Track adapter at this seam. */
+  private final TrackMinimap minimap;
 
   /** OVE-51: reused compact dashboard buffers; no per-frame String allocation. */
   private final LapTimerHud lapTimerHud = new LapTimerHud();
@@ -134,6 +140,7 @@ public final class Stage1Screen extends ScreenBase {
     // Astra is pure; the sprite sheet, renderer and smoke pass need a GL context. Build once, safely.
     AstraSpriteSheet createdSprites = null;
     PracticeTrackTerrainRenderer createdRenderer = null;
+    TrackMinimap createdMinimap = null;
     ShapeRenderer createdSmokeShapes = null;
     AstraSmokeEffect createdSmokeEffect = null;
     AstraGrassEffect createdGrassEffect = null;
@@ -141,6 +148,8 @@ public final class Stage1Screen extends ScreenBase {
     try {
       createdSprites = new AstraSpriteSheet();
       createdRenderer = new PracticeTrackTerrainRenderer(circuit);
+      createdMinimap = new TrackMinimap(new PracticeTrackMinimapPath(circuit.track()),
+          WORLD_WIDTH, WORLD_HEIGHT);
       createdSmokeShapes = new ShapeRenderer();
       createdSmokeEffect = new AstraSmokeEffect(createdSprites.layout());
       createdGrassEffect = new AstraGrassEffect();
@@ -150,6 +159,9 @@ public final class Stage1Screen extends ScreenBase {
       if (createdGrassEffect != null) createdGrassEffect.reset();
       if (createdSmokeShapes != null) {
         try { createdSmokeShapes.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
+      if (createdMinimap != null) {
+        try { createdMinimap.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
       if (createdRenderer != null) {
         try { createdRenderer.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
@@ -161,6 +173,7 @@ public final class Stage1Screen extends ScreenBase {
     }
     this.sprites = createdSprites;
     this.renderer = createdRenderer;
+    this.minimap = createdMinimap;
     this.smokeShapes = createdSmokeShapes;
     this.smokeEffect = createdSmokeEffect;
     this.grassEffect = createdGrassEffect;
@@ -318,12 +331,17 @@ public final class Stage1Screen extends ScreenBase {
     titleFont.getData().setScale(1.28f);
     lapTimerHud.draw(session.lapTimer(), Math.max(0f, delta), batch, smokeShapes, hintFont,
         20f, WORLD_HEIGHT - 20f);
+
+    // OVE-75: the same interpolated visual snapshot drives the car, camera and minimap marker.
+    minimap.updateVehicle(snapshot.x(), snapshot.y(), snapshot.headingDegrees());
+    minimap.render(camera);
   }
 
   @Override
   public void resize(int width, int height) {
     super.resize(width, height); // HUD/text viewport
     worldViewport.update(width, height, false);
+    minimap.resize(viewport.getWorldWidth(), viewport.getWorldHeight());
   }
 
   /** Releases only the resources this screen created; safe against partial construction. */
@@ -341,6 +359,15 @@ public final class Stage1Screen extends ScreenBase {
     }
     if (tireRubberEffect != null) {
       tireRubberEffect.reset();
+    }
+    if (minimap != null) {
+      try {
+        minimap.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
+      }
     }
     if (brakingAudio != null) {
       try {

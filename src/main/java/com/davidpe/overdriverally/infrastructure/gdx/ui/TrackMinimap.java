@@ -1,0 +1,226 @@
+package com.davidpe.overdriverally.infrastructure.gdx.ui;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.utils.BufferUtils;
+import com.badlogic.gdx.utils.Disposable;
+import com.davidpe.overdriverally.domain.minimap.ClosedTrackPath;
+import com.davidpe.overdriverally.domain.minimap.MinimapProjection;
+import java.nio.IntBuffer;
+import java.util.Objects;
+
+/**
+ * Screen-space minimap widget for any closed circuit path.
+ *
+ * <p><b>Generic UI.</b> This class knows only the {@link ClosedTrackPath} contract and primitive
+ * vehicle pose values. It does not import or name Practice Track, Stage 1, the world camera or any
+ * concrete circuit. The same instance accepts another geometry through {@link #setPath} without
+ * being replaced.
+ *
+ * <p><b>Placement and projection.</b> The panel is anchored to the upper-right corner of the HUD
+ * viewport. Path and marker share one {@link MinimapProjection}: uniform scale, centered, with
+ * padding, so a 4:3 or 16:9 HUD keeps the whole closed loop visible and undeformed.
+ *
+ * <p><b>Lifecycle and per-frame cost.</b> The widget owns exactly one {@link ShapeRenderer}; it is
+ * sized for the current path and disposed once in {@link #dispose()}. Rendering reads primitive
+ * coordinates and reuses static colors, an {@link IntBuffer} for GL blend state and the projection
+ * fields; it creates no objects or arrays per frame. The previous blend enable state and blend
+ * factors are restored after drawing.
+ */
+public final class TrackMinimap implements Disposable {
+  public static final float PANEL_WIDTH = 184f;
+  public static final float PANEL_HEIGHT = 136f;
+  public static final float EDGE_MARGIN = 18f;
+  public static final float PATH_PADDING = 11f;
+
+  private static final float MARKER_TIP = 7f;
+  private static final float MARKER_BASE = 5f;
+  private static final float MARKER_HALF_WIDTH = 4f;
+  private static final int MINIMUM_SHAPE_VERTICES = 128;
+
+  private static final Color PANEL_COLOR = new Color(0.012f, 0.025f, 0.04f, 0.78f);
+  private static final Color BORDER_COLOR = new Color(0.78f, 0.88f, 0.94f, 0.72f);
+  private static final Color TRACK_COLOR = new Color(0.22f, 0.84f, 0.96f, 0.96f);
+  private static final Color MARKER_COLOR = new Color(1f, 0.66f, 0.2f, 1f);
+
+  private final IntBuffer blendFunctions = BufferUtils.newIntBuffer(4);
+  private ShapeRenderer shapes;
+  private int shapeCapacity;
+  private MinimapProjection projection;
+  private ClosedTrackPath path;
+  private float viewportWidth;
+  private float viewportHeight;
+  private float panelX;
+  private float panelY;
+  private float vehicleX;
+  private float vehicleY;
+  private float headingDegrees;
+  private boolean disposed;
+
+  public TrackMinimap(ClosedTrackPath path, float viewportWidth, float viewportHeight) {
+    this.path = Objects.requireNonNull(path, "path");
+    validateViewport(viewportWidth, viewportHeight);
+    this.viewportWidth = viewportWidth;
+    this.viewportHeight = viewportHeight;
+    this.panelX = viewportWidth - EDGE_MARGIN - PANEL_WIDTH;
+    this.panelY = viewportHeight - EDGE_MARGIN - PANEL_HEIGHT;
+    this.projection = new MinimapProjection(path.bounds());
+    layoutProjection();
+    this.shapeCapacity = capacityVertices(path.pointCount());
+    this.shapes = new ShapeRenderer(shapeCapacity);
+  }
+
+  /** Replaces geometry without replacing the widget; capacity grows only when a layout needs it. */
+  public void setPath(ClosedTrackPath path) {
+    ensureActive();
+    ClosedTrackPath replacement = Objects.requireNonNull(path, "path");
+    ensureShapeCapacity(capacityVertices(replacement.pointCount()));
+    this.path = replacement;
+    this.projection = new MinimapProjection(replacement.bounds());
+    layoutProjection();
+  }
+
+  /** Updates pose primitives directly; callers pass the shared visual snapshot without allocation. */
+  public void updateVehicle(float x, float y, float headingDegrees) {
+    ensureActive();
+    if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(headingDegrees)) {
+      throw new IllegalArgumentException("Minimap vehicle state must be finite");
+    }
+    this.vehicleX = x;
+    this.vehicleY = y;
+    this.headingDegrees = headingDegrees;
+  }
+
+  /** Resizes the HUD coordinate area and keeps the panel anchored to its upper-right corner. */
+  public void resize(float viewportWidth, float viewportHeight) {
+    ensureActive();
+    validateViewport(viewportWidth, viewportHeight);
+    this.viewportWidth = viewportWidth;
+    this.viewportHeight = viewportHeight;
+    this.panelX = viewportWidth - EDGE_MARGIN - PANEL_WIDTH;
+    this.panelY = viewportHeight - EDGE_MARGIN - PANEL_HEIGHT;
+    layoutProjection();
+  }
+
+  /** Renders in HUD/world-up coordinates; no window, camera, or track-specific globals are read. */
+  public void render(OrthographicCamera hudCamera) {
+    ensureActive();
+    Objects.requireNonNull(hudCamera, "hudCamera");
+    boolean blendWasEnabled = Gdx.gl.glIsEnabled(GL20.GL_BLEND);
+    Gdx.gl.glGetIntegerv(GL20.GL_BLEND_SRC_RGB, blendFunctions);
+    Gdx.gl.glGetIntegerv(GL20.GL_BLEND_DST_RGB, blendFunctions.position(1));
+    Gdx.gl.glGetIntegerv(GL20.GL_BLEND_SRC_ALPHA, blendFunctions.position(2));
+    Gdx.gl.glGetIntegerv(GL20.GL_BLEND_DST_ALPHA, blendFunctions.position(3));
+    blendFunctions.position(0);
+    Gdx.gl.glEnable(GL20.GL_BLEND);
+    Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+    try {
+      shapes.setProjectionMatrix(hudCamera.combined);
+      shapes.begin(ShapeRenderer.ShapeType.Filled);
+      shapes.setColor(PANEL_COLOR);
+      shapes.rect(panelX, panelY, PANEL_WIDTH, PANEL_HEIGHT);
+      shapes.end();
+
+      shapes.begin(ShapeRenderer.ShapeType.Line);
+      shapes.setColor(BORDER_COLOR);
+      shapes.rect(panelX, panelY, PANEL_WIDTH, PANEL_HEIGHT);
+      shapes.setColor(TRACK_COLOR);
+      int points = path.pointCount();
+      for (int i = 0; i < points; i++) {
+        int next = i + 1 == points ? 0 : i + 1;
+        shapes.line(projection.projectX(path.pointX(i)), projection.projectY(path.pointY(i)),
+            projection.projectX(path.pointX(next)), projection.projectY(path.pointY(next)));
+      }
+      shapes.end();
+
+      shapes.begin(ShapeRenderer.ShapeType.Filled);
+      shapes.setColor(MARKER_COLOR);
+      drawVehicleMarker();
+      shapes.end();
+    } finally {
+      if (shapes.isDrawing()) {
+        shapes.end();
+      }
+      Gdx.gl.glBlendFuncSeparate(blendFunctions.get(0), blendFunctions.get(1),
+          blendFunctions.get(2), blendFunctions.get(3));
+      if (!blendWasEnabled) {
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+      }
+    }
+  }
+
+  public float panelX() { return panelX; }
+  public float panelY() { return panelY; }
+  public float viewportWidth() { return viewportWidth; }
+  public float viewportHeight() { return viewportHeight; }
+  public float vehicleX() { return vehicleX; }
+  public float vehicleY() { return vehicleY; }
+  public float headingDegrees() { return headingDegrees; }
+  public float projectedVehicleX() { return projection.projectX(vehicleX); }
+  public float projectedVehicleY() { return projection.projectY(vehicleY); }
+  public float projectedX(float worldX) { return projection.projectX(worldX); }
+  public float projectedY(float worldY) { return projection.projectY(worldY); }
+
+  @Override
+  public void dispose() {
+    if (!disposed) {
+      disposed = true;
+      shapes.dispose();
+    }
+  }
+
+  private void drawVehicleMarker() {
+    float x = projection.projectX(vehicleX);
+    float y = projection.projectY(vehicleY);
+    float forwardX = MinimapProjection.headingForwardX(headingDegrees);
+    float forwardY = MinimapProjection.headingForwardY(headingDegrees);
+    float rightX = forwardY;
+    float rightY = -forwardX;
+    float tipX = x + forwardX * MARKER_TIP;
+    float tipY = y + forwardY * MARKER_TIP;
+    float baseX = x - forwardX * MARKER_BASE;
+    float baseY = y - forwardY * MARKER_BASE;
+    shapes.triangle(tipX, tipY,
+        baseX + rightX * MARKER_HALF_WIDTH, baseY + rightY * MARKER_HALF_WIDTH,
+        baseX - rightX * MARKER_HALF_WIDTH, baseY - rightY * MARKER_HALF_WIDTH);
+  }
+
+  private void layoutProjection() {
+    projection.layout(panelX, panelY, PANEL_WIDTH, PANEL_HEIGHT, PATH_PADDING);
+  }
+
+  private void ensureShapeCapacity(int requiredVertices) {
+    if (requiredVertices <= shapeCapacity) {
+      return;
+    }
+    ShapeRenderer replacement = new ShapeRenderer(requiredVertices);
+    shapes.dispose();
+    shapes = replacement;
+    shapeCapacity = requiredVertices;
+  }
+
+  private void ensureActive() {
+    if (disposed) {
+      throw new IllegalStateException("Minimap has been disposed");
+    }
+  }
+
+  private static int capacityVertices(int pointCount) {
+    long required = (long) pointCount * 2L + 64L;
+    if (required > Integer.MAX_VALUE) {
+      throw new IllegalArgumentException("Minimap path has too many points");
+    }
+    return (int) Math.max(MINIMUM_SHAPE_VERTICES, required);
+  }
+
+  private static void validateViewport(float viewportWidth, float viewportHeight) {
+    if (!Float.isFinite(viewportWidth) || !Float.isFinite(viewportHeight)
+        || viewportWidth < PANEL_WIDTH + EDGE_MARGIN * 2f
+        || viewportHeight < PANEL_HEIGHT + EDGE_MARGIN * 2f) {
+      throw new IllegalArgumentException("Minimap viewport is too small or non-finite");
+    }
+  }
+}
