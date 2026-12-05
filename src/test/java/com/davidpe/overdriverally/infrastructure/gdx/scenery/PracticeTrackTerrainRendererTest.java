@@ -3,6 +3,15 @@ package com.davidpe.overdriverally.infrastructure.gdx.scenery;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.PolygonSpriteBatch;
+import com.davidpe.overdriverally.domain.track.PracticeTrack;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.infrastructure.gdx.HeadlessGdx;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -13,6 +22,86 @@ import org.junit.jupiter.api.Test;
 class PracticeTrackTerrainRendererTest {
 
   private static final float TILE = TerrainTextures.TILE_SIZE;
+
+  @BeforeAll
+  static void installHeadlessGlobals() {
+    HeadlessGdx.install();
+  }
+
+  @AfterAll
+  static void restoreHeadlessGlobals() {
+    HeadlessGdx.restore();
+  }
+
+  /**
+   * Regression for the runtime AIOOBE: the 1024-segment asphalt mesh has 2048 vertices, more than
+   * the LibGDX default batch capacity of 2000. A single {@code draw(...)} call cannot be split by
+   * an internal flush, so the batch must be sized for it. This exercises the real
+   * {@link PolygonSpriteBatch} vertex copy with a no-op GL context.
+   */
+  @Test
+  void asphaltMeshOf1024SegmentsDrawsWithoutVertexBufferOverflow() {
+    PracticeTrack track = PracticeTrack.FIRST_CIRCUIT;
+    TrackMesh asphalt = PracticeTrackGeometry.asphaltMesh(track,
+        PracticeTrackTerrainRenderer.ASPHALT_SEGMENTS, TILE, Color.WHITE_FLOAT_BITS);
+
+    assertEquals(PracticeTrackTerrainRenderer.ASPHALT_SEGMENTS * 2, asphalt.vertexCount(),
+        "two vertices per asphalt segment");
+    // The LibGDX default PolygonSpriteBatch holds 2000 vertices: the crash was here.
+    assertTrue(asphalt.vertexCount() > 2000, "the default batch is too small");
+    assertTrue(asphalt.vertexCount() <= PracticeTrackTerrainRenderer.BATCH_VERTICES,
+        "batch holds one asphalt draw: " + asphalt.vertexCount());
+
+    PolygonSpriteBatch batch =
+        new PolygonSpriteBatch(PracticeTrackTerrainRenderer.BATCH_VERTICES);
+    Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+    Texture texture = new Texture(pixmap);
+    try {
+      batch.begin();
+      batch.draw(texture, asphalt.rawVertices(), 0, asphalt.rawVertices().length,
+          asphalt.rawTriangles(), 0, asphalt.rawTriangles().length);
+      batch.end();
+      // PolygonSpriteBatch counts index slots here (six per quad), not triangles.
+      assertEquals(asphalt.rawTriangles().length, batch.maxTrianglesInBatch);
+    } finally {
+      texture.dispose();
+      batch.dispose();
+      pixmap.dispose();
+    }
+  }
+
+  /** Each kerb strip and the finish line must fit one draw of the shared solid batch. */
+  @Test
+  void everySolidMeshFitsTheBatchCapacity() {
+    PracticeTrack track = PracticeTrack.FIRST_CIRCUIT;
+    PolygonSpriteBatch solid = new PolygonSpriteBatch(PracticeTrackTerrainRenderer.BATCH_VERTICES);
+    Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+    Texture pixel = new Texture(pixmap);
+    try {
+      solid.begin();
+      for (KerbStrip kerb : PracticeTrackGeometry.kerbStrips(
+          track, PracticeTrackTerrainRenderer.KERB_WIDTH,
+          PracticeTrackTerrainRenderer.KERB_BLOCK_SIZE)) {
+        TrackMesh mesh = kerb.mesh();
+        assertTrue(mesh.vertexCount() <= PracticeTrackTerrainRenderer.BATCH_VERTICES,
+            "kerb strip fits: " + mesh.vertexCount());
+        solid.draw(pixel, mesh.rawVertices(), 0, mesh.rawVertices().length,
+            mesh.rawTriangles(), 0, mesh.rawTriangles().length);
+      }
+      TrackMesh finish = PracticeTrackGeometry.finishMesh(
+          TrackDefinition.FIRST_CIRCUIT.finishLine(),
+          PracticeTrackTerrainRenderer.FINISH_DEPTH, PracticeTrackTerrainRenderer.FINISH_COLUMNS,
+          PracticeTrackTerrainRenderer.FINISH_ROWS);
+      assertTrue(finish.vertexCount() <= PracticeTrackTerrainRenderer.BATCH_VERTICES);
+      solid.draw(pixel, finish.rawVertices(), 0, finish.rawVertices().length,
+          finish.rawTriangles(), 0, finish.rawTriangles().length);
+      solid.end();
+    } finally {
+      pixel.dispose();
+      solid.dispose();
+      pixmap.dispose();
+    }
+  }
 
   @Test
   void grassWorldUvMatchesAsphaltAndIsCameraInvariant() {
