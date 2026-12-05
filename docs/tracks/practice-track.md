@@ -1,0 +1,246 @@
+# Practice Track — contrato geométrico del trazado
+
+Este documento define el trazado que sustituye al óvalo activo del Practice Track. Hay un único
+circuito de pruebas: no se añade selector ni se conserva el óvalo como opción. El óvalo queda
+sustituido a todos los efectos (dibujo, superficie, pianos, spawn, meta y checkpoints).
+
+Estado: contrato de forma aprobado en OVE-64, implementado en la rama de OVE-63, ampliado en
+OVE-72 con un único factor uniforme de escala de recorrido (`ROUTE_SCALE = 2,6`) y ajustado en
+OVE-73 para cerrar algunas curvas sin alterar ese factor ni el ancho del circuito. El código de juego consume estos datos:
+`PracticeTrack` evalúa el eje con subdivisión adaptativa, `TrackDefinition.FIRST_CIRCUIT` es la
+única configuración activa y superficie, contacto de ruedas, renderer, checkpoints y récords
+derivan de la misma definición. El óvalo queda sustituido a todos los efectos y su fichero de
+récords se conserva sin migrar.
+
+Los planos de evidencia están en `docs/tracks/plans/`:
+
+* `practice-track-plan-annotated.svg` — eje, ancho de asfalto, pianos, sectores, meta, spawn y checkpoints.
+* `practice-track-plan-clean.svg` — solo la silueta con asfalto y pianos, para comparar con la referencia.
+* `practice-track-detail-S01.svg`, `-S03.svg`, `-S04-S05.svg`, `-S07.svg`, `-S09.svg` — acercamientos.
+
+Los datos numéricos del eje están en `practice-track-geometry.json`.
+
+## Referencia y orientación
+
+Se usa el diagrama superior completo de la referencia del PO (circuito de Monza), adaptado de forma
+jugable. No se reproduce la imagen como textura ni se copian edificios, etiquetas o publicidad, y no
+se usa el anillo gris auxiliar ni el esquema inferior recortado.
+
+Convenciones:
+
+* Norte arriba, este a la derecha (`+X` del mundo hacia el este, `+Y` hacia el norte).
+* La recta de meta está en la parte inferior del plano y se conduce hacia el oeste.
+* La recta superior se conduce hacia el este.
+* La U de retorno está en el extremo derecho y devuelve al oeste.
+* El césped queda en el interior; el trazado no se cruza consigo mismo.
+
+El sentido de conducción produce un lazo **horario** visto con `+Y` hacia arriba: el interior queda a
+la derecha del sentido de avance. Área firmada del eje: ≈ −4,76 × 10⁷ unidades² de mundo.
+
+## Sistemas de coordenadas
+
+### Plano de diseño (1000 × 600)
+
+Origen arriba a la izquierda, `u` hacia la derecha y `v` hacia abajo. Se usa solo para diseñar y
+para los planos; no es una unidad de juego ni una medida real.
+
+### Mundo del juego
+
+Transformación uniforme con el factor de recorrido `ROUTE_SCALE = 2,6` (OVE-72):
+
+```text
+x = 6 × 2,6 × (u − 500) = 15,6 × (u − 500)
+y = 6 × 2,6 × (300 − v) = 15,6 × (300 − v)
+```
+
+El factor es uniforme en ambos ejes: la silueta, el orden y el sentido de los sectores no cambian;
+solo crece la longitud del recorrido. El asfalto conserva 160 unidades de ancho y el piano 12 por
+lado, igual que el óvalo actual; el coche, la física y la cámara no cambian de escala. Con el mismo
+coche y la misma conducción la vuelta pasa de ≈ 27 s humanos a ≈ 65 s.
+
+## Construcción del eje
+
+El eje es una **B-spline cúbica uniforme y cerrada** definida por un polígono de control de 51
+puntos (en `practice-track-geometry.json`, `controlPointsDesign`). Es una curva C², por lo que las
+tangentes son compartidas en todas las uniones y no hay vértices angulares ni cúspides por
+construcción. Las rectas S00 y S08 se generan con puntos de control colineales, de modo que son
+exactamente rectas en su tramo central.
+
+Cada segmento de curva entre los puntos de control `P[i]` y `P[i+1]` es la Bézier cúbica:
+
+```text
+c0 = (P[i−1] + 4·P[i]   + P[i+1]) / 6
+c1 = (4·P[i]  + 2·P[i+1]) / 6
+c2 = (2·P[i]  + 4·P[i+1]) / 6
+c3 = (P[i]    + 4·P[i+1] + P[i+2]) / 6
+```
+
+con índices circulares (el punto final coincide con el inicial, sin duplicar segmento de longitud
+cero). Esta fórmula más el polígono de control permiten reproducir el eje completo.
+
+La discretización es adaptativa en la implementación y se valida con error de cuerda máximo
+≤ 1 unidad de mundo (muy inferior al piano de 12).
+
+### Ajustes respecto a la tabla de anchors del TL
+
+Los anchors A00–A30 son guía de forma, no vértices. Para cumplir radios y separación se hicieron
+estos ajustes, documentados para revisión:
+
+* Se añadieron puntos colineales en S00, S08 y S10 para mantener las rectas planas.
+* S01 (primera chicane) se retocó: los anchors originales producían un radio mínimo de ~111
+  unidades de mundo (medida OVE-64, antes del factor 2,6), por debajo del objetivo de 120. La
+  chicane se alargó localmente conservando el doble cambio de dirección (norte y contracurva sur).
+* S07 (chicane de enlace) se retocó por el mismo motivo y para que la salida quede tangente a la
+  recta superior.
+* S04 y S05 se separaron con un enlace corto explícito: se añadieron puntos en la primera curva
+  superior, en el enlace casi horizontal y en la segunda curva, para que no se lean como una
+  semicircunferencia uniforme.
+* La U derecha se muestrea sobre el semicírculo exacto de centro diseño (940, 500) y radio 60,
+  cada 15°.
+
+## Sectores
+
+Longitud de arco medida **desde la meta** sobre el eje, en unidades de mundo (total ≈ 40 632,2).
+El muestreo interno del eje se rota para que la muestra más próxima a la meta sea el índice 0 con
+arco 0; la meta es exactamente un punto de la curva (unión de segmentos en (680, 560) de diseño),
+así que no hay offset residual. Los IDs de sector no dependen de ese origen.
+
+| Sector | Descripción | Inicio (mundo) | Arco (mundo) |
+| --- | --- | --- | --- |
+| S00 | Recta principal inferior, meta hacia el oeste | (2808.0, −4056.0) | 0,0 |
+| S01 | Primera chicane: norte y contracurva sur, recupera oeste | (−1703.7, −3988.1) | 4514,0 |
+| S02 | Barrido amplio inferior izquierdo, oeste a norte | (−3404.1, −3896.3) | 6591,7 |
+| S03 | Ascenso por el brazo izquierdo con segunda chicane | (−5935.2, −3681.6) | 9307,1 |
+| S04 | Primera curva superior izquierda, gira a derechas al este | (−6850.1, 1089.0) | 14179,7 |
+| S05 | Enlace corto y segunda curva a derechas hacia sureste | (−6469.2, 3993.0) | 17545,2 |
+| S06 | Diagonal larga de retorno | (−4643.8, 2513.5) | 20181,8 |
+| S07 | Chicane de enlace al final de la diagonal | (−999.6, −1465.0) | 25630,8 |
+| S08 | Recta superior de retorno hacia el este | (1178.7, −2123.6) | 27939,1 |
+| S09 | U de 180° en el extremo derecho, este-sur-oeste | (6863.2, −2192.1) | 33625,6 |
+| S10 | Cierre continuo sobre la recta inferior hasta meta | (6860.9, −4026.5) | 36531,1 |
+
+## Ajuste OVE-73 — curvas más cerradas
+
+OVE-73 retoca únicamente puntos de control alrededor de las curvas del lado izquierdo, la zona
+superior y la transición desde la diagonal. El cambio conserva la B-spline C², por lo que las
+curvas siguen enlazándose suavemente sin vértices. Como comprobación local de radio mínimo, los
+giros más cerrados del trazado pasan aproximadamente de 441 a 370 unidades de mundo en la
+chicane inferior, de 1 371 a 1 093 en el barrido izquierdo, de 1 349 a 1 015 en el brazo izquierdo,
+de 667 a 532 en los enlaces superiores y de 745 a 585 al salir de la diagonal. El radio mínimo
+global queda en 370,1, por encima del contrato geométrico. El resto de sistemas del coche y el
+ancho de pista no cambian.
+
+La longitud nueva del eje es ≈ 40 584,6 unidades: −0,12% frente a los 40 632,2 de OVE-72 y dentro
+del margen de ±2% acordado. `practice-track-geometry.json` contiene el polígono y los inicios de
+sector recalculados.
+
+La numeración de sectores es propia del producto (S00…S10); no se usan nombres reales de curvas ni
+se sectoriza por cuadrantes X/Y.
+
+## Dimensiones y validaciones
+
+| Magnitud | Valor |
+| --- | --- |
+| Bounds del eje en mundo | x ∈ [−7329.7, 7789.3]; y ∈ [−4295.5, 4033.6] |
+| Longitud del eje | ≈ 40 584,6 |
+| Ancho de asfalto | 160 (semiancho 80) |
+| Piano | 12 por lado |
+| Radio mínimo del eje | ≈ 370,1 (objetivo ≥ 120, holgado) |
+| Separación mínima entre tramos no vecinos | ≈ 737,4 centro a centro (objetivo > 224) |
+| Intersecciones del eje | 0 |
+
+La separación mínima se comprobó sobre muestras del eje recorrido completo, descartando pares a
+menos de 300 unidades de arco entre sí (tramos vecinos que enlazan). 737,4 > 160 + 24 + 40 = 224,
+así que el césped libre entre pianos es de al menos ≈ 513,4 unidades en el punto más apretado. Para
+el interior del lazo, la banda entre S00 y S08 es de 1872 centro a centro, muy por encima del
+mínimo.
+
+### U derecha
+
+Centro de diseño (940, 500), radio 60 → mundo (6864, −3120) con radio 936. Entrada (940, 440) →
+(6864, −2184); vértice extremo (1000, 500) → (7800, −3120); salida (940, 560) → (6864, −4056), con
+tangente al oeste que continúa hacia la meta. Radio interior del asfalto: 936 − 80 = 856, sin
+colapso.
+
+## Meta, spawn y sentido
+
+| Elemento | Diseño | Mundo |
+| --- | --- | --- |
+| Meta (centro) | (680, 560) | (2808.0, −4056.0) |
+| Puerta de meta | — | de (2808.0, −4136.0) a (2808.0, −3976.0), vertical |
+| Dirección de cruce | — | (−1.0, 0.0), hacia el oeste |
+| Spawn | (720, 560) | (3432.0, −4056.0), 624 antes de la meta |
+| Heading del coche | — | 270° (`Heading.WEST`), mirando al oeste |
+
+`Heading` mide en grados horarios desde `+Y` (norte): 0° norte, 90° este, 180° sur, 270° oeste.
+
+## Puertas de progreso (checkpoints)
+
+IDs estables, normales de avance en mundo y tolerancia lateral explícita de 110 unidades (asfalto
+80 + piano 12 + 18 de césped recuperable). Las puertas son perpendiculares al eje local.
+
+| ID | Mundo (centro) | Normal de avance |
+| --- | --- | --- |
+| CP-S01-EXIT | (−3404.1, −3896.3) | (−0.8205, −0.5716) |
+| CP-S03-ENTRY | (−6429.9, −630.7) | (−0.1414, 0.9899) |
+| CP-S03-EXIT | (−6850.1, 1089.0) | (−0.1939, 0.9810) |
+| CP-S04-EXIT | (−6469.2, 3993.0) | (0.9867, 0.1624) |
+| CP-S05-EXIT | (−4643.8, 2513.5) | (0.4417, −0.8971) |
+| CP-S07-ENTRY | (−999.6, −1465.0) | (0.8294, −0.5587) |
+| CP-S07-EXIT | (1178.7, −2123.6) | (0.9892, −0.1464) |
+| CP-S08-EXIT | (6863.2, −2192.1) | (0.9984, −0.0561) |
+| CP-S09-EXIT | (6860.9, −4026.5) | (−0.9974, −0.0724) |
+
+Política de vuelta:
+
+* La meta no es checkpoint de sector intermedio.
+* El primer cruce de meta inicia el cronómetro.
+* Los cruces posteriores solo cierran vuelta tras la secuencia completa y en orden.
+* Una excursión breve al césped no invalida la vuelta: se puede reentrar y continuar los
+  checkpoints pendientes en orden.
+* Marcha atrás, rebotes sobre la meta o atajos que omitan checkpoints no completan vuelta.
+
+## Comparación con la referencia
+
+Rasgos confirmados sobre los planos:
+
+1. Dos rectas paralelas largas en el lado derecho (S00 y S08) separadas por césped visible.
+2. U de retorno solo en el extremo derecho (S09), entrada al este y salida al oeste.
+3. Brazo alto y estrecho en la zona izquierda (S03/S04).
+4. Dos curvas superiores distintas (S04 y S05) con enlace corto entre ellas.
+5. Diagonal larga de retorno (S06) distinta de ambas rectas.
+
+## Regeneración
+
+Los planos se generan desde el polígono de control del JSON con la fórmula Bézier de arriba y una
+muestra densa por segmento; el asfalto y el piano se dibujan como bandas de ancho constante 160 y
+12 (mundo) alrededor del eje. Las métricas de radio, separación e intersecciones se calculan sobre
+esas muestras, no solo sobre los anchors.
+
+En el juego, `PracticeTrack` no usa un número fijo de muestras por segmento: cada Bézier cúbica se
+subdivide recursiva y determinísticamente por de Casteljau hasta que sus dos puntos de control
+quedan a ≤ 0.25 unidades de mundo de la cuerda (el error real curva-cuerda es como máximo 3/4 de
+esa distancia, ≤ 0.1875, por debajo del límite de 1 del contrato). La recursión está acotada a
+profundidad 14 y a un máximo de muestras; si no alcanza la tolerancia, falla en vez de devolver una
+polilínea con error mayor.
+
+El encuadre de los dos planos generales añade 40 unidades de diseño de margen alrededor de los
+bounds del eje: cubre el borde exterior de asfalto+piano (5,9 por lado con el factor 2,6) y deja
+espacio para etiquetas, flecha norte, meta y spawn. Las láminas de detalle usan ventanas propias
+ampliadas por el mismo motivo. Los overview se dibujan en el marco de diseño, así que el eje no
+cambia de forma y solo el ancho dibujado de asfalto/piano se divide por `ROUTE_SCALE`.
+
+El overview anotado usa marcadores cortos sobre la pista y una leyenda ordenada separada del
+trazado, dentro de las bandas vacías del canvas cuadrado: círculos de color numerados para los
+sectores (0–10) y cuadrados negros numerados para los checkpoints (1–9), con la lista completa de
+IDs en la leyenda inferior junto a los símbolos de meta y spawn. No se escribe texto encima de la
+pista. Los marcadores se colocan desplazados hacia el exterior y se verifica que no se solapan
+entre sí (separación mínima entre marcadores > suma de radios) ni con el asfalto (separación mínima
+al eje > 15,33 + radio).
+
+El viewBox es **cuadrado** (se amplía el lado corto, centrado) y el eje se emite como `<path>`
+directos, sin `<defs>/<use>`. Es un requisito del renderizador de evidencia: `qlmanage` produce
+miniaturas cuadradas y, con un SVG apaisado, escala por alto y recorta el ancho, ocultando la U
+del extremo derecho. Con lienzo cuadrado la forma completa cabe en un solo overview. Los PNG de
+evidencia se generan con `qlmanage -t -s 1200` sobre el SVG commiteado y se inspeccionan
+visualmente; no se usa la lámina de detalle como sustituto del overview.

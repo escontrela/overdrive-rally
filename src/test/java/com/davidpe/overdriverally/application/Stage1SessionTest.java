@@ -8,7 +8,9 @@ import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.DrivingTuning;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
-import com.davidpe.overdriverally.domain.track.OvalTrack;
+import com.davidpe.overdriverally.domain.track.PracticeTrack;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import org.junit.jupiter.api.Test;
 
@@ -18,12 +20,16 @@ class Stage1SessionTest {
   /** Exact fixed step used by the accumulator and the test timeline. */
   private static final double H = 1.0 / 120.0;
 
+  /** Stage 1 spawn, derived from the authoritative definition (scaled with the route). */
+  private static final TrackPoint SPAWN = TrackDefinition.FIRST_CIRCUIT.spawn().position();
+
   private static final DrivingActions THROTTLE = new DrivingActions(1f, 0f, 0f, false);
   private static final DrivingActions THROTTLE_RIGHT = new DrivingActions(1f, 0f, 1f, false);
 
   private static Stage1Session newSession() {
-    Astra astra = new Astra(450f, -80f); // Stage 1 spawn
-    return new Stage1Session(astra, new SurfaceSampler(new TrackSurface(OvalTrack.FIRST_CIRCUIT)));
+    Astra astra = new Astra(SPAWN.x(), SPAWN.y());
+    astra.setHeadingDegrees(TrackDefinition.FIRST_CIRCUIT.spawn().orientationDegrees());
+    return new Stage1Session(astra, new SurfaceSampler(new TrackSurface(PracticeTrack.FIRST_CIRCUIT)));
   }
 
   private static Astra runAtFps(DrivingActions actions, int fps, double seconds) {
@@ -58,7 +64,7 @@ class Stage1SessionTest {
   /** OVE-26: coasts from 650 u/s through the real fixed-step path at a given frame rate. */
   private static Astra coastAtFps(int fps, double seconds) {
     Stage1Session session = newSession();
-    session.astra().setVelocity(0f, DrivingTuning.MAX_ENGINE_SPEED);
+    session.astra().setVelocity(-DrivingTuning.MAX_ENGINE_SPEED, 0f); // along the bottom straight, west
     double dt = 1.0 / fps;
     int frames = (int) Math.round(seconds * fps);
     for (int i = 0; i < frames; i++) {
@@ -100,7 +106,7 @@ class Stage1SessionTest {
 
     assertEquals(reference.astra().x(), hitch.astra().x(), 1e-3f);
     assertEquals(reference.astra().y(), hitch.astra().y(), 1e-3f);
-    assertEquals(reference.astra().velocityY(), hitch.astra().velocityY(), 1e-3f);
+    assertEquals(reference.astra().velocityX(), hitch.astra().velocityX(), 1e-3f);
     assertEquals(reference.astra().engineSnapshot().gear(), hitch.astra().engineSnapshot().gear());
     assertEquals(reference.astra().engineSnapshot().rpm(), hitch.astra().engineSnapshot().rpm(), 1e-3f);
   }
@@ -108,7 +114,7 @@ class Stage1SessionTest {
   @Test
   void aLongFrameCannotSkipSeveralTransmissionChanges() {
     Stage1Session session = newSession();
-    session.astra().setVelocity(0f, 500f);
+    session.astra().setVelocity(-500f, 0f); // along the track, west
     session.reset();
     session.step(THROTTLE, 0.5); // clamped to 0.10 s and exactly twelve fixed steps
     EngineTransmission.Snapshot motor = session.astra().engineSnapshot();
@@ -121,9 +127,9 @@ class Stage1SessionTest {
   void zeroDeltaDoesNotAdvance() {
     Stage1Session session = newSession();
     session.step(THROTTLE, 0.0);
-    assertEquals(0f, session.astra().velocityY(), 0f);
-    assertEquals(450f, session.astra().x(), 0f);
-    assertEquals(-80f, session.astra().y(), 0f);
+    assertEquals(0f, session.astra().velocityX(), 0f);
+    assertEquals(SPAWN.x(), session.astra().x(), 1e-2f);
+    assertEquals(SPAWN.y(), session.astra().y(), 1e-2f);
   }
 
   @Test
@@ -132,9 +138,9 @@ class Stage1SessionTest {
     session.step(THROTTLE, Double.NaN);
     session.step(THROTTLE, Double.POSITIVE_INFINITY);
     session.step(THROTTLE, -1.0);
-    assertEquals(0f, session.astra().velocityY(), 0f);
-    assertEquals(450f, session.astra().x(), 0f);
-    assertEquals(-80f, session.astra().y(), 0f);
+    assertEquals(0f, session.astra().velocityX(), 0f);
+    assertEquals(SPAWN.x(), session.astra().x(), 1e-2f);
+    assertEquals(SPAWN.y(), session.astra().y(), 1e-2f);
   }
 
   @Test
@@ -175,36 +181,37 @@ class Stage1SessionTest {
     Stage1Session session = newSession();
     session.step(THROTTLE, H); // one full step
     assertEquals(0f, session.alpha(), 1e-4f);
-    float afterStepY = session.astra().y();
+    float afterStepX = session.astra().x();
 
     session.step(THROTTLE, H / 2.0); // half step -> alpha 0.5
     assertEquals(0.5f, session.alpha(), 1e-2f);
 
-    float expected = -80f + (afterStepY - -80f) * 0.5f;
-    assertEquals(expected, session.visualSnapshot().y(), 1e-3f);
+    float expected = SPAWN.x() + (afterStepX - SPAWN.x()) * 0.5f;
+    assertEquals(expected, session.visualSnapshot().x(), 1e-3f);
     // physics state is untouched by interpolation
-    assertEquals(afterStepY, session.astra().y(), 1e-3f);
+    assertEquals(afterStepX, session.astra().x(), 1e-3f);
   }
 
   @Test
   void interpolationHasOneTickLatencyAtAlphaZero() {
     Stage1Session session = newSession();
-    float startY = session.astra().y(); // spawn y = -80
+    float startX = session.astra().x(); // spawn x
     session.step(THROTTLE, H); // one full step
     assertEquals(0f, session.alpha(), 1e-4f);
 
     // alpha == 0 -> snapshot is the previous state (one tick behind the physics)
-    assertEquals(startY, session.visualSnapshot().y(), 1e-3f);
-    assertTrue(session.astra().y() > startY, "physics advanced one step");
+    assertEquals(startX, session.visualSnapshot().x(), 1e-3f);
+    assertTrue(session.astra().velocityX() < 0f, "physics advanced one step, west");
+    assertTrue(session.astra().x() <= startX);
 
     // reading the snapshot never mutates the physics state
     float beforeX = session.astra().x();
     float beforeY = session.astra().y();
-    float beforeV = session.astra().velocityY();
+    float beforeV = session.astra().velocityX();
     session.visualSnapshot();
     assertEquals(beforeX, session.astra().x(), 0f);
     assertEquals(beforeY, session.astra().y(), 0f);
-    assertEquals(beforeV, session.astra().velocityY(), 0f);
+    assertEquals(beforeV, session.astra().velocityX(), 0f);
   }
 
   @Test

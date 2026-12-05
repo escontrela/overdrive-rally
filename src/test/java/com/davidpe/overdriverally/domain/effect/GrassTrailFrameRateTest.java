@@ -7,7 +7,9 @@ import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
-import com.davidpe.overdriverally.domain.track.OvalTrack;
+import com.davidpe.overdriverally.domain.track.PracticeTrack;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import org.junit.jupiter.api.Test;
 
@@ -93,10 +95,11 @@ class GrassTrailFrameRateTest {
   }
 
   private static Run run(int fps) {
-    Astra car = new Astra(450f, 0f);
-    car.setHeadingDegrees(0f); // right straight, northbound
+    TrackPoint spawn = TrackDefinition.FIRST_CIRCUIT.spawn().position();
+    Astra car = new Astra(spawn.x(), spawn.y());
+    car.setHeadingDegrees(270f); // bottom straight, westbound from the spawn
     Stage1Session session = new Stage1Session(car,
-        new SurfaceSampler(new TrackSurface(OvalTrack.FIRST_CIRCUIT)));
+        new SurfaceSampler(new TrackSurface(PracticeTrack.FIRST_CIRCUIT)));
     GrassTrail trail = new GrassTrail();
     float dt = 1f / fps;
     int frames = Math.round(TOTAL_SECONDS * fps);
