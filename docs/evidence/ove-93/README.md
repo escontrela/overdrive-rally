@@ -18,10 +18,19 @@ contexto OpenGL real (Apple M1, GL 2.1 Metal); no son composiciones ni imágenes
 - `GrandstandRenderer`: meshes cacheados en chunks, filas/ asientos vacíos, pasillos, bordes,
   culling y blending restaurado; sin texturas ni personas.
 - `TrackDefinition`: `obstacles()`/`grandstands()`, lista vacía compatible e identidad
-  `practice-track-monza-v4`.
+  `practice-track-monza-v5`.
 
 No se ha cambiado el eje, el ancho 194, el tuning libre, la cámara, el HUD flotante ni el
 cronometraje.
+
+### Identidad de trazado
+
+El cambio de tamaño de las gradas altera las huellas sólidas y, con ellas, el espacio recuperable y
+la dificultad. Por eso la identidad activa sube de `practice-track-monza-v4` a
+`practice-track-monza-v5`: los récords antiguos de obstáculos de tamaño previo no se mezclan con la
+geometría nueva. Los ficheros `practice-track-monza-v4.hof.tsv`, `practice-track-monza-v3.hof.tsv` y
+`practice-track-monza-v2.hof.tsv` se conservan intactos; no se migran, no se borran y no se leen desde
+el juego activo.
 
 ## Tabla de módulos
 

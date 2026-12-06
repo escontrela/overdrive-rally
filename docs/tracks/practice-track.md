@@ -359,8 +359,9 @@ artificial. En un paso con impacto el snapshot visual se sincroniza con la pose 
 interpolar a través del sólido. Pausa/reset no conservan contactos porque el solver es sin estado.
 
 Los obstáculos cambian la dificultad (espacio recuperable), así que la identidad activa sube a
-`practice-track-monza-v4`. El fichero `practice-track-monza-v3.hof.tsv` se conserva intacto y no se
-migra ni se compara; tampoco se toca el óvalo legacy.
+`practice-track-monza-v5` tras ampliar las huellas de las gradas. Los ficheros
+`practice-track-monza-v4.hof.tsv` y `practice-track-monza-v3.hof.tsv` se conservan intactos y no se
+migran ni se comparan; tampoco se toca el óvalo legacy.
 
 La evidencia real está en `docs/evidence/ove-93/`: capturas a 800×600 y 1280×720 de recta y curva
 en los cuatro zooms, la panorámica `panorama-s00-three-groups-*` que muestra los tres grupos de S00
@@ -380,12 +381,13 @@ Rasgos confirmados sobre los planos:
 ## Identidad de trazado y récords
 
 OVE-87 cambió la dificultad al ensanchar la calzada y OVE-93 la vuelve a cambiar al añadir gradas
-sólidas en el césped, aunque el eje sea idéntico. Por eso la revisión activa de identidad es
-**`practice-track-monza-v4`**. El Hall of Fame usa un fichero por revisión
-(`practice-track-monza-v4.hof.tsv`) con el mismo `FORMAT_VERSION = 1`; los ficheros anteriores
-`practice-track-monza-v3.hof.tsv` y `practice-track-monza-v2.hof.tsv` se conservan intactos y no se
-migran ni se comparan con las marcas nuevas. El óvalo legacy `practice-track-v1.tsv` sigue también
-sin tocar. No se añaden pantallas ni se cambia el formato de persistencia.
+sólidas en el césped y después ampliar sus huellas, aunque el eje sea idéntico. Por eso la revisión
+activa de identidad es **`practice-track-monza-v5`**. El Hall of Fame usa un fichero por revisión
+(`practice-track-monza-v5.hof.tsv`) con el mismo `FORMAT_VERSION = 1`; los ficheros anteriores
+`practice-track-monza-v4.hof.tsv`, `practice-track-monza-v3.hof.tsv` y
+`practice-track-monza-v2.hof.tsv` se conservan intactos y no se migran ni se comparan con las marcas
+nuevas. El óvalo legacy `practice-track-v1.tsv` sigue también sin tocar. No se añaden pantallas ni se
+cambia el formato de persistencia.
 
 ## Regeneración
 

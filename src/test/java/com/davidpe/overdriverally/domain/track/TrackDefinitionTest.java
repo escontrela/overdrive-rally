@@ -24,7 +24,7 @@ class TrackDefinitionTest {
     @Test
     void stableIdentity() {
         assertEquals(TrackDefinition.FIRST_CIRCUIT_ID, CONFIG.id());
-        assertEquals("practice-track-monza-v4", CONFIG.id(), "layout revision after adding solid stands");
+        assertEquals("practice-track-monza-v5", CONFIG.id(), "layout revision after enlarging solid stands");
         assertEquals("first-circuit", TrackDefinition.LEGACY_OVAL_TRACK_ID, "preserved oval identity");
         assertEquals(CONFIG.id(), TrackDefinition.FIRST_CIRCUIT.id());
     }

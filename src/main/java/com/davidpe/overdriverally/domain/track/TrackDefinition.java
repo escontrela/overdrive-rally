@@ -28,13 +28,14 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
      * a layout revision, not the persistence format version: the Hall of Fame file format keeps
      * its own {@code FORMAT_VERSION}.
      *
-     * <p>OVE-87 changed the width from 160 to 194. OVE-93 adds solid grass grandstands, which
-     * changes the recoverable space and therefore the difficulty again. The revision id is
-     * {@code practice-track-monza-v4}. Previous files {@code practice-track-monza-v3.hof.tsv} and
+     * <p>OVE-87 changed the width from 160 to 194. OVE-93 adds solid grass grandstands and then
+     * enlarges their footprints, so the recoverable space and therefore the difficulty change
+     * again in each revision. The active revision id is {@code practice-track-monza-v5}. Previous
+     * files {@code practice-track-monza-v4.hof.tsv}, {@code practice-track-monza-v3.hof.tsv} and
      * {@code practice-track-monza-v2.hof.tsv} are kept untouched and are never read, migrated or
      * compared with new times.
      */
-    public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v4";
+    public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v5";
 
     /**
      * Legacy identity of the replaced oval layout. Its Hall of Fame file is kept untouched; this
