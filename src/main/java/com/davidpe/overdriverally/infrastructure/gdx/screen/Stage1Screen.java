@@ -23,6 +23,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.FollowCamera;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.BrakingPanelRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimap;
@@ -81,6 +82,7 @@ public final class Stage1Screen extends ScreenBase {
   /** Resources created and owned by this screen (released in {@link #disposeExtra()}). */
   private final AstraSpriteSheet sprites;
   private final PracticeTrackTerrainRenderer renderer;
+  private final BrakingPanelRenderer brakingPanels;
 
   /** OVE-27: one owned {@link ShapeRenderer} for the smoke pass and the bounded trail adapter. */
   private final ShapeRenderer smokeShapes;
@@ -141,6 +143,7 @@ public final class Stage1Screen extends ScreenBase {
     // Astra is pure; the sprite sheet, renderer and smoke pass need a GL context. Build once, safely.
     AstraSpriteSheet createdSprites = null;
     PracticeTrackTerrainRenderer createdRenderer = null;
+    BrakingPanelRenderer createdBrakingPanels = null;
     TrackMinimap createdMinimap = null;
     ShapeRenderer createdSmokeShapes = null;
     AstraSmokeEffect createdSmokeEffect = null;
@@ -149,6 +152,7 @@ public final class Stage1Screen extends ScreenBase {
     try {
       createdSprites = new AstraSpriteSheet();
       createdRenderer = new PracticeTrackTerrainRenderer(circuit, TerrainMaterial.RALLY_FINE);
+      createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdMinimap = new TrackMinimap(new PracticeTrackMinimapPath(circuit.track()),
           WORLD_WIDTH, WORLD_HEIGHT);
       createdSmokeShapes = new ShapeRenderer();
@@ -164,6 +168,9 @@ public final class Stage1Screen extends ScreenBase {
       if (createdMinimap != null) {
         try { createdMinimap.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
+      if (createdBrakingPanels != null) {
+        try { createdBrakingPanels.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
       if (createdRenderer != null) {
         try { createdRenderer.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
@@ -174,6 +181,7 @@ public final class Stage1Screen extends ScreenBase {
     }
     this.sprites = createdSprites;
     this.renderer = createdRenderer;
+    this.brakingPanels = createdBrakingPanels;
     this.minimap = createdMinimap;
     this.smokeShapes = createdSmokeShapes;
     this.smokeEffect = createdSmokeEffect;
@@ -300,6 +308,8 @@ public final class Stage1Screen extends ScreenBase {
     // World viewport + terrain + smoke (under the car) + rotated sprite.
     worldViewport.apply();
     renderer.render(worldCamera);
+    // OVE-91: cached world-space braking signs, under the car and effects, on the grass only.
+    brakingPanels.render(worldCamera);
     grassEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     smokeEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     tireRubberEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
@@ -384,6 +394,15 @@ public final class Stage1Screen extends ScreenBase {
         smokeShapes.dispose();
       } catch (RuntimeException e) {
         first = e;
+      }
+    }
+    if (brakingPanels != null) {
+      try {
+        brakingPanels.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
       }
     }
     if (renderer != null) {

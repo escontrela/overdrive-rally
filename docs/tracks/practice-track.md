@@ -5,8 +5,11 @@ circuito de pruebas: no se añade selector ni se conserva el óvalo como opción
 sustituido a todos los efectos (dibujo, superficie, pianos, spawn, meta y checkpoints).
 
 Estado: contrato de forma aprobado en OVE-64, implementado en la rama de OVE-63, ampliado en
-OVE-72 con un único factor uniforme de escala de recorrido (`ROUTE_SCALE = 2,6`) y ajustado en
-OVE-73 para cerrar algunas curvas sin alterar ese factor ni el ancho del circuito. El código de juego consume estos datos:
+OVE-72 con un único factor uniforme de escala de recorrido (`ROUTE_SCALE = 2,6`), ajustado en
+OVE-73 para cerrar algunas curvas sin alterar ese factor, y ensanchado en OVE-87 de 160 a 194
+unidades (un coche visible más, 17 por lado) sin tocar eje, longitud, muestreo, radios, spawn ni
+progresos de meta/checkpoints/sectores. OVE-87 añade además paneles de frenada 150/100/50 m como
+elementos del mundo. El código de juego consume estos datos:
 `PracticeTrack` evalúa el eje con subdivisión adaptativa, `TrackDefinition.FIRST_CIRCUIT` es la
 única configuración activa y superficie, contacto de ruedas, renderer, checkpoints y récords
 derivan de la misma definición. El óvalo queda sustituido a todos los efectos y su fichero de
@@ -54,9 +57,11 @@ y = 6 × 2,6 × (300 − v) = 15,6 × (300 − v)
 ```
 
 El factor es uniforme en ambos ejes: la silueta, el orden y el sentido de los sectores no cambian;
-solo crece la longitud del recorrido. El asfalto conserva 160 unidades de ancho y el piano 12 por
-lado, igual que el óvalo actual; el coche, la física y la cámara no cambian de escala. Con el mismo
-coche y la misma conducción la vuelta pasa de ≈ 27 s humanos a ≈ 65 s.
+solo crece la longitud del recorrido. Desde OVE-87 el asfalto mide 194 unidades de ancho
+(semiancho 97) y el piano 12 por lado; el eje y la longitud no cambian. El coche visible mide
+≈ 34 de ancho, por lo que el ensanche total es exactamente un coche (160 + 34 = 194), repartido
+17 por lado. El coche, la física y la cámara no cambian de escala. Con el mismo coche y la misma
+conducción la vuelta sigue en ≈ 65 s.
 
 ## Construcción del eje
 
@@ -143,23 +148,25 @@ se sectoriza por cuadrantes X/Y.
 | --- | --- |
 | Bounds del eje en mundo | x ∈ [−7329.7, 7789.3]; y ∈ [−4295.5, 4033.6] |
 | Longitud del eje | ≈ 40 584,6 |
-| Ancho de asfalto | 160 (semiancho 80) |
+| Ancho de asfalto | 194 (semiancho 97) |
+| Coche visible de referencia | ≈ 64 de largo × ≈ 34 de ancho |
 | Piano | 12 por lado |
 | Radio mínimo del eje | ≈ 370,1 (objetivo ≥ 120, holgado) |
-| Separación mínima entre tramos no vecinos | ≈ 737,4 centro a centro (objetivo > 224) |
+| Separación mínima entre tramos no vecinos | ≈ 737,4 centro a centro (objetivo > 258) |
 | Intersecciones del eje | 0 |
 
 La separación mínima se comprobó sobre muestras del eje recorrido completo, descartando pares a
-menos de 300 unidades de arco entre sí (tramos vecinos que enlazan). 737,4 > 160 + 24 + 40 = 224,
-así que el césped libre entre pianos es de al menos ≈ 513,4 unidades en el punto más apretado. Para
+menos de 300 unidades de arco entre sí (tramos vecinos que enlazan). 737,4 > 194 + 24 + 40 = 258,
+así que el césped libre entre pianos es de al menos ≈ 479,4 unidades en el punto más apretado. Para
 el interior del lazo, la banda entre S00 y S08 es de 1872 centro a centro, muy por encima del
-mínimo.
+mínimo. El eje, los radios y las intersecciones no cambian respecto a OVE-73: solo crece la banda
+lateral.
 
 ### U derecha
 
 Centro de diseño (940, 500), radio 60 → mundo (6864, −3120) con radio 936. Entrada (940, 440) →
 (6864, −2184); vértice extremo (1000, 500) → (7800, −3120); salida (940, 560) → (6864, −4056), con
-tangente al oeste que continúa hacia la meta. Radio interior del asfalto: 936 − 80 = 856, sin
+tangente al oeste que continúa hacia la meta. Radio interior del asfalto: 936 − 97 = 839, sin
 colapso.
 
 ## Meta, spawn y sentido
@@ -167,7 +174,7 @@ colapso.
 | Elemento | Diseño | Mundo |
 | --- | --- | --- |
 | Meta (centro) | (680, 560) | (2808.0, −4056.0) |
-| Puerta de meta | — | de (2808.0, −4136.0) a (2808.0, −3976.0), vertical |
+| Puerta de meta | — | de (2808.0, −4153.0) a (2808.0, −3959.0), vertical (194 de ancho) |
 | Dirección de cruce | — | (−1.0, 0.0), hacia el oeste |
 | Spawn | (720, 560) | (3432.0, −4056.0), 624 antes de la meta |
 | Heading del coche | — | 270° (`Heading.WEST`), mirando al oeste |
@@ -176,8 +183,10 @@ colapso.
 
 ## Puertas de progreso (checkpoints)
 
-IDs estables, normales de avance en mundo y tolerancia lateral explícita de 110 unidades (asfalto
-80 + piano 12 + 18 de césped recuperable). Las puertas son perpendiculares al eje local.
+IDs estables, normales de avance en mundo y tolerancia lateral explícita de 127 unidades (asfalto
+97 + piano 12 + 18 de césped recuperable). La tolerancia se deriva en código del semiancho
+autoritativo y del ancho de piano compartido, no de una constante duplicada. Las puertas son
+perpendiculares al eje local y miden 254 unidades (2 × 127); los centros y normales no cambian.
 
 | ID | Mundo (centro) | Normal de avance |
 | --- | --- | --- |
@@ -203,6 +212,66 @@ Política de vuelta:
   trazado sin cubrir no completan una vuelta válida. Al cruzar la meta con cobertura insuficiente,
   LAST muestra ERROR, se conservan LAST/BEST válidos y el cronómetro reinicia para la siguiente vuelta.
 
+## Paneles de distancia de frenada (OVE-87)
+
+Los paneles 150/100/50 son elementos del mundo colocados en el césped, no HUD. El dominio
+`BrakingZone` describe cada aproximación (id, progreso de entrada de la curva, sentido de giro,
+lado opcional y distancias); `BrakingPanelPlanner` calcula posiciones y orientaciones una sola vez
+usando la misma geometría autoritativa. `infrastructure.gdx.scenery.BrakingPanelRenderer` dibuja
+la lista resultante con la cámara del mundo, con meshes cacheados y culling por bounds.
+
+### Conversión de metros
+
+La velocidad del HUD está calibrada a **0,22 km/h por unidad de mundo/s** (el límite de asfalto de
+909,1 unidades/s se muestra como 200 km/h). La conversión se centraliza en
+`TrackDistanceScale`:
+
+```text
+unidades de mundo por metro = 3,6 / 0,22 = 16,363636…
+s_panel = wrap(s_entrada − d × 16,363636, longitud)
+```
+
+No se interpreta ninguna distancia de 100 unidades como 100 metros y no se altera la física ni la
+velocidad para acomodar un cartel. La distancia es siempre de arco, nunca euclídea, e incluye el
+cierre circular de la meta.
+
+### Zonas y tabla de frenada
+
+Las entradas usan los inicios de sector ya documentados, no coordenadas nuevas. La política de
+aproximación útil exige que la desviación máxima de rumbo entre el panel y la entrada no supere
+12°; una distancia que cae dentro de la curva anterior se omite con motivo, sin inventar la cifra.
+La separación mínima entre paneles es 80 unidades de arco. El lado inicial es el exterior del
+giro; si el rectángulo completo (44 × 26 unidades, alineado a los ejes del mundo) invade asfalto o
+piano, se prueba el lado contrario y se registra una omisión si tampoco cabe. El HUD es una capa
+flotante sobre el mundo: puede tapar parcialmente un panel según cámara y zoom, y eso es
+comportamiento normal, no un motivo para cambiar el lado del cartel. La revisión válida se centra
+en que el panel esté en césped, fuera de asfalto/piano, en orden y a la distancia correcta, y en que
+no lo recorte el propio viewport en los encuadres de evidencia.
+
+| Zona | Entrada s | Giro | 150 m | 100 m | 50 m | Lado / motivo |
+| --- | --- | --- | --- | --- | --- | --- |
+| S01-chicane | 4 514,0 | derecha | sí | sí | sí | exterior izquierdo |
+| S02-lower-sweep | 6 591,7 | derecha | no | no | no | aproximación no recta: cae en S01 |
+| S03-arm-chicane | 9 307,1 | derecha | no | no | no | aproximación no recta: cae en S02 |
+| S04-upper-left | 14 179,7 | izquierda | sí | sí | sí | exterior derecho |
+| S05-linked-upper | 17 545,2 | derecha | no | no | no | aproximación no recta: cae en S04 |
+| S07-link-chicane | 25 630,8 | izquierda | sí | sí | sí | exterior derecho |
+| S09-u-turn | 33 625,6 | derecha | sí | sí | sí | exterior izquierdo |
+
+Las zonas S06 (diagonal), S08 (recta superior) y S10 (recta de cierre) no son entradas de curva y
+no generan paneles. En las zonas con secuencia completa, el orden de avance es siempre
+150 → 100 → 50 → entrada. Los errores longitudinales son ≤ 1 unidad de mundo en las pruebas.
+
+### Orientación y tamaño
+
+La cámara es cenital con norte arriba. Por eso la placa y las cifras se alinean a los ejes del
+mundo (texto legible en pantalla), en vez de girar con el rumbo del coche, que dejaría los números
+de lado en la vista cenital. La placa mide 44 unidades en horizontal y 26 en vertical, con borde
+oscuro fino y dígitos negros de siete segmentos; no se usa fuente ni textura por panel. Se dibuja
+después del terreno y antes del coche/efectos. El HUD flotante puede tapar la placa según cámara y
+zoom; esa superposición es aceptada y no altera la colocación en el mundo. La evidencia real de
+aproximación y paso, a 800×600 y 1280×720 en los cuatro zooms, está en `docs/evidence/ove-87/`.
+
 ## Comparación con la referencia
 
 Rasgos confirmados sobre los planos:
@@ -213,12 +282,22 @@ Rasgos confirmados sobre los planos:
 4. Dos curvas superiores distintas (S04 y S05) con enlace corto entre ellas.
 5. Diagonal larga de retorno (S06) distinta de ambas rectas.
 
+## Identidad de trazado y récords
+
+OVE-87 cambia la dificultad al ensanchar la calzada aunque el eje sea idéntico. Por eso la revisión
+activa de identidad es **`practice-track-monza-v3`**. El Hall of Fame usa un fichero por revisión
+(`practice-track-monza-v3.hof.tsv`) con el mismo `FORMAT_VERSION = 1`; el fichero anterior
+`practice-track-monza-v2.hof.tsv` se conserva intacto y no se migra ni se compara con las marcas
+nuevas. El óvalo legacy `practice-track-v1.tsv` sigue también sin tocar. No se añaden pantallas ni
+se cambia el formato de persistencia.
+
 ## Regeneración
 
 Los planos se generan desde el polígono de control del JSON con la fórmula Bézier de arriba y una
-muestra densa por segmento; el asfalto y el piano se dibujan como bandas de ancho constante 160 y
+muestra densa por segmento; el asfalto y el piano se dibujan como bandas de ancho constante 194 y
 12 (mundo) alrededor del eje. Las métricas de radio, separación e intersecciones se calculan sobre
-esas muestras, no solo sobre los anchors.
+esas muestras, no solo sobre los anchors. Los paneles de frenada se generan por arco desde las
+entradas de la tabla anterior, no desde coordenadas copiadas de una imagen.
 
 En el juego, `PracticeTrack` no usa un número fijo de muestras por segmento: cada Bézier cúbica se
 subdivide recursiva y determinísticamente por de Casteljau hasta que sus dos puntos de control

@@ -1,25 +1,35 @@
 package com.davidpe.overdriverally.domain.track;
 
+import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Single immutable authoritative configuration for a track: stable identity, geometry
- * ({@link PracticeTrack}), player {@link Spawn} and {@link FinishLine}. One instance feeds
- * drawing, surface queries, spawn and meta; constants are defined exactly once. No physics, race
- * state, results, persistence, interfaces, repositories or event bus are added here.
+ * ({@link PracticeTrack}), player {@link Spawn}, {@link FinishLine} and the pure braking-zone
+ * definitions. One instance feeds drawing, surface queries, spawn, meta and world signage;
+ * constants are defined exactly once. No physics, race state, results, persistence, interfaces,
+ * repositories or event bus are added here.
  *
- * <p>{@link #FIRST_CIRCUIT} is Stage 1: {@link PracticeTrack#FIRST_CIRCUIT} (asphalt width 160),
- * Astra spawning behind the finish line on the bottom straight, nose toward the west, and the
- * finish line across the track at the arc-length origin. Spawn sits on asphalt behind the line in
- * the driving direction. See {@link Spawn} for the angular convention.
+ * <p>{@link #FIRST_CIRCUIT} is Stage 1: {@link PracticeTrack#FIRST_CIRCUIT} (asphalt width 194,
+ * widened by one car in OVE-87), Astra spawning behind the finish line on the bottom straight,
+ * nose toward the west, and the finish line across the full new width at the arc-length origin.
+ * Spawn sits on asphalt behind the line in the driving direction. See {@link Spawn} for the
+ * angular convention.
  */
-public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine) {
+public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
+        List<BrakingZone> brakingZones) {
     /**
      * Stable identity of the active Practice Track layout revision (the Monza-like route). This is
      * a layout revision, not the persistence format version: the Hall of Fame file format keeps
      * its own {@code FORMAT_VERSION}.
+     *
+     * <p>OVE-87 changes the width from 160 to 194 (same centerline), which changes difficulty. A
+     * new revision id is therefore used. The previous {@code practice-track-monza-v2.hof.tsv}
+     * file is kept untouched and is never read or migrated; old times are not comparable.
      */
-    public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v2";
+    public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v3";
 
     /**
      * Legacy identity of the replaced oval layout. Its Hall of Fame file is kept untouched; this
@@ -37,6 +47,11 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
     /** Stage 1 authoritative configuration. */
     public static final TrackDefinition FIRST_CIRCUIT = firstCircuit();
 
+    /** Convenience for circuits/tests without braking signage. */
+    public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine) {
+        this(id, track, spawn, finishLine, List.of());
+    }
+
     public TrackDefinition {
         Objects.requireNonNull(id, "id");
         if (id.isBlank()) {
@@ -45,6 +60,15 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(spawn, "spawn");
         Objects.requireNonNull(finishLine, "finishLine");
+        Objects.requireNonNull(brakingZones, "brakingZones");
+        brakingZones = List.copyOf(brakingZones);
+        Set<String> ids = new HashSet<>();
+        for (BrakingZone zone : brakingZones) {
+            Objects.requireNonNull(zone, "braking zone");
+            if (!ids.add(zone.id())) {
+                throw new IllegalArgumentException("Duplicate braking zone id: " + zone.id());
+            }
+        }
     }
 
     private static TrackDefinition firstCircuit() {
@@ -55,7 +79,13 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         TrackPoint position = track.pointAt(spawnProgress);
         TrackPoint tangent = track.tangentAt(spawnProgress);
         Spawn spawn = new Spawn(position, headingDegrees(tangent));
-        return new TrackDefinition(FIRST_CIRCUIT_ID, track, spawn, finishLine);
+        return new TrackDefinition(FIRST_CIRCUIT_ID, track, spawn, finishLine,
+                PracticeTrackBrakingZones.ZONES);
+    }
+
+    /** Pre-planned braking panels for this circuit; deterministic and safe to cache per screen. */
+    public BrakingPlan planBrakingPanels() {
+        return BrakingPanelPlanner.plan(track, brakingZones);
     }
 
     /** Heading in degrees clockwise from {@code +Y}, matching {@link Spawn}'s convention. */

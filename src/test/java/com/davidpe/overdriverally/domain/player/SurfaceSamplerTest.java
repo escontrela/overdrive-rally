@@ -42,18 +42,20 @@ class SurfaceSamplerTest {
   @Test
   void partialCrossingIsFractionHalf() {
     SurfaceSampler s = new SurfaceSampler(SURFACE);
-    // straddling the outer edge: center at lateral +80, wheels at +93 (grass) and +67 (asphalt)
-    assertEquals(0.5f, s.asphaltFractionAt(META_X, META_Y - 80f, WEST), 1e-6f);
-    assertEquals(0b0101, s.grassMaskAt(META_X, META_Y - 80f, WEST));
+    // keeping the car centre on the outer asphalt edge puts the outer wheels past the kerb
+    float centerY = META_Y - (PracticeTrack.FIRST_CIRCUIT.halfWidth() + 2f);
+    assertEquals(0.5f, s.asphaltFractionAt(META_X, centerY, WEST), 1e-6f);
+    assertEquals(0b0101, s.grassMaskAt(META_X, centerY, WEST));
   }
 
   @Test
   void diagonalCrossingGivesPartialFractions() {
     SurfaceSampler s = new SurfaceSampler(SURFACE);
     // 45 degrees to the track: wheels spread laterally, so some cross the edge before others
-    float fraction = s.asphaltFractionAt(META_X, META_Y - 70f, WEST + 45f);
+    float centerY = META_Y - (PracticeTrack.FIRST_CIRCUIT.halfWidth() - 10f);
+    float fraction = s.asphaltFractionAt(META_X, centerY, WEST + 45f);
     assertTrue(fraction > 0f && fraction < 1f, "partially off the asphalt: " + fraction);
-    assertEquals((4 - Integer.bitCount(s.grassMaskAt(META_X, META_Y - 70f, WEST + 45f))) / 4f,
+    assertEquals((4 - Integer.bitCount(s.grassMaskAt(META_X, centerY, WEST + 45f))) / 4f,
         fraction, 1e-6f);
     assertEquals(0f, s.asphaltFractionAt(META_X, META_Y - 200f, WEST + 45f), 1e-6f);
   }
@@ -130,18 +132,21 @@ class SurfaceSamplerTest {
   @Test
   void grassMaskIdentifiesPartialAndFullWheelContactsWithoutAllocatingContactArrays() {
     SurfaceSampler s = new SurfaceSampler(SURFACE);
+    float half = PracticeTrack.FIRST_CIRCUIT.halfWidth();
     assertEquals(0, s.grassMaskAt(META_X, META_Y, WEST));
-    assertEquals(0b0101, s.grassMaskAt(META_X, META_Y - 80f, WEST), "outer wheels cross the edge");
+    assertEquals(0b0101, s.grassMaskAt(META_X, META_Y - (half + 2f), WEST),
+        "outer wheels cross the edge");
     assertEquals(0b1111, s.grassMaskAt(META_X, META_Y + 2000f, WEST));
   }
 
   @Test
   void fourWheelCasesZeroOneTwoFourOffWithControlledPositions() {
     SurfaceSampler s = new SurfaceSampler(SURFACE);
+    float half = PracticeTrack.FIRST_CIRCUIT.halfWidth();
     // margins > 1 world unit from the kerb edge in every wheel (see OVE-66 evidence)
     assertEquals(0, s.grassMaskAt(META_X, META_Y, WEST), "0 wheels off, centerline");
-    assertEquals(0b0100, s.grassMaskAt(META_X, META_Y - 81f, 303f), "1 wheel off");
-    assertEquals(0b0101, s.grassMaskAt(META_X, META_Y - 92f, WEST), "2 wheels off");
+    assertEquals(0b0100, s.grassMaskAt(META_X, META_Y - (half - 7f), 303f), "1 wheel off");
+    assertEquals(0b0101, s.grassMaskAt(META_X, META_Y - (half + 2f), WEST), "2 wheels off");
     assertEquals(0b1111, s.grassMaskAt(META_X, META_Y - 200f, WEST), "4 wheels off");
   }
 
@@ -149,7 +154,7 @@ class SurfaceSamplerTest {
   void wheelMaskUsesWorldPositionsWithTheCurrentHeading() {
     SurfaceSampler s = new SurfaceSampler(SURFACE);
     float cx = META_X;
-    float cy = META_Y - 81f;
+    float cy = META_Y - (PracticeTrack.FIRST_CIRCUIT.halfWidth() - 7f);
     int expected = 0;
     TrackPoint[] wheels = SurfaceSampler.wheelSamples(cx, cy, 303f);
     for (int w = 0; w < 4; w++) {

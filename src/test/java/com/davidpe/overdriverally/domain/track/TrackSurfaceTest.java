@@ -33,9 +33,10 @@ class TrackSurfaceTest {
     TrackPoint tangent = TRACK.tangentAt(0f);
     float leftX = -tangent.y();
     float leftY = tangent.x();
-    // 200 units away on both sides is grass (asphalt 80 + kerb 12)
-    assertFalse(SURFACE.isAsphaltLike(center.x() + leftX * 200f, center.y() + leftY * 200f));
-    assertFalse(SURFACE.isAsphaltLike(center.x() - leftX * 200f, center.y() - leftY * 200f));
+    // beyond the newer asphalt 97 + kerb 12 band is grass
+    float beyond = TRACK.halfWidth() + TrackSurface.KERB_WIDTH + 100f;
+    assertFalse(SURFACE.isAsphaltLike(center.x() + leftX * beyond, center.y() + leftY * beyond));
+    assertFalse(SURFACE.isAsphaltLike(center.x() - leftX * beyond, center.y() - leftY * beyond));
     assertFalse(SURFACE.isAsphaltLike(10000f, 10000f), "far outside");
   }
 
@@ -45,25 +46,35 @@ class TrackSurfaceTest {
     TrackPoint tangent = TRACK.tangentAt(0f);
     float leftX = -tangent.y();
     float leftY = tangent.x();
+    float half = TRACK.halfWidth();
+    float kerb = TrackSurface.KERB_WIDTH;
     for (float sign : new float[] {1f, -1f}) {
       // inside the asphalt edge: asphalt, not kerb
-      assertTrue(SURFACE.isAsphaltLike(center.x() + sign * leftX * 79f, center.y() + sign * leftY * 79f));
-      assertFalse(SURFACE.isKerb(center.x() + sign * leftX * 79f, center.y() + sign * leftY * 79f));
+      assertTrue(SURFACE.isAsphaltLike(center.x() + sign * leftX * (half - 1f),
+          center.y() + sign * leftY * (half - 1f)));
+      assertFalse(SURFACE.isKerb(center.x() + sign * leftX * (half - 1f),
+          center.y() + sign * leftY * (half - 1f)));
       // exact edge: asphalt-like, laterally within the documented <= 1 unit tolerance
-      float edgeX = center.x() + sign * leftX * 80f;
-      float edgeY = center.y() + sign * leftY * 80f;
+      float edgeX = center.x() + sign * leftX * half;
+      float edgeY = center.y() + sign * leftY * half;
       assertTrue(SURFACE.isAsphaltLike(edgeX, edgeY));
-      assertEquals(80f, Math.abs(TRACK.lateralDistanceAt(edgeX, edgeY)), 1f);
-      // kerb band (80, 92]
-      assertTrue(SURFACE.isKerb(center.x() + sign * leftX * 86f, center.y() + sign * leftY * 86f));
-      assertTrue(SURFACE.isAsphaltLike(center.x() + sign * leftX * 86f, center.y() + sign * leftY * 86f));
-      // outer kerb edge: within the documented <= 1 unit tolerance of 92
-      float outerX = center.x() + sign * leftX * 92f;
-      float outerY = center.y() + sign * leftY * 92f;
-      assertEquals(92f, Math.abs(TRACK.lateralDistanceAt(outerX, outerY)), 1f);
+      assertEquals(half, Math.abs(TRACK.lateralDistanceAt(edgeX, edgeY)), 1f);
+      // kerb band (half, half + kerb]
+      float kerbMiddle = half + kerb / 2f;
+      assertTrue(SURFACE.isKerb(center.x() + sign * leftX * kerbMiddle,
+          center.y() + sign * leftY * kerbMiddle));
+      assertTrue(SURFACE.isAsphaltLike(center.x() + sign * leftX * kerbMiddle,
+          center.y() + sign * leftY * kerbMiddle));
+      // outer kerb edge: within the documented <= 1 unit tolerance of half + kerb
+      float outer = half + kerb;
+      float outerX = center.x() + sign * leftX * outer;
+      float outerY = center.y() + sign * leftY * outer;
+      assertEquals(outer, Math.abs(TRACK.lateralDistanceAt(outerX, outerY)), 1f);
       // beyond the kerb: grass
-      assertFalse(SURFACE.isKerb(center.x() + sign * leftX * 93f, center.y() + sign * leftY * 93f));
-      assertFalse(SURFACE.isAsphaltLike(center.x() + sign * leftX * 93f, center.y() + sign * leftY * 93f));
+      float beyond = outer + 1f;
+      assertFalse(SURFACE.isKerb(center.x() + sign * leftX * beyond, center.y() + sign * leftY * beyond));
+      assertFalse(SURFACE.isAsphaltLike(center.x() + sign * leftX * beyond,
+          center.y() + sign * leftY * beyond));
     }
   }
 
@@ -72,23 +83,29 @@ class TrackSurfaceTest {
     float length = TRACK.centerlineLength();
     // meta/straight, S01 chicane, S03 arm, U turn, top straight and the closure itself
     float[] progresses = {0f, 1736f + 100f, 3541f + 60f, 12951f + 500f, 10764f + 200f, length - 1f, length};
+    float half = TRACK.halfWidth();
+    float kerb = TrackSurface.KERB_WIDTH;
     for (float progress : progresses) {
       TrackPoint center = TRACK.pointAt(progress);
       TrackPoint tangent = TRACK.tangentAt(progress);
       float leftX = -tangent.y();
       float leftY = tangent.x();
       for (float sign : new float[] {1f, -1f}) {
-        // tolerance <= 1: asphalt edge at exactly 80, kerb edge at exactly 92
-        assertTrue(SURFACE.isAsphaltLike(center.x() + sign * leftX * 80f, center.y() + sign * leftY * 80f),
-            "asphalt edge at progress " + progress);
-        assertFalse(SURFACE.isKerb(center.x() + sign * leftX * 79f, center.y() + sign * leftY * 79f));
-        assertTrue(SURFACE.isKerb(center.x() + sign * leftX * 86f, center.y() + sign * leftY * 86f),
+        // tolerance <= 1: asphalt edge at exactly half, kerb edge at exactly half + kerb
+        assertTrue(SURFACE.isAsphaltLike(center.x() + sign * leftX * half,
+            center.y() + sign * leftY * half), "asphalt edge at progress " + progress);
+        assertFalse(SURFACE.isKerb(center.x() + sign * leftX * (half - 1f),
+            center.y() + sign * leftY * (half - 1f)));
+        assertTrue(SURFACE.isKerb(center.x() + sign * leftX * (half + kerb / 2f),
+            center.y() + sign * leftY * (half + kerb / 2f)),
             "kerb band at progress " + progress);
-        // the lateral distance is measured to the discrete polyline, so the exact 92 boundary
+        // the lateral distance is measured to the discrete polyline, so the exact boundary
         // is only asserted within the agreed <= 1 world unit tolerance
-        assertTrue(SURFACE.isKerb(center.x() + sign * leftX * 91f, center.y() + sign * leftY * 91f),
+        assertTrue(SURFACE.isKerb(center.x() + sign * leftX * (half + kerb - 1f),
+            center.y() + sign * leftY * (half + kerb - 1f)),
             "kerb just inside its outer edge at progress " + progress);
-        assertFalse(SURFACE.isAsphaltLike(center.x() + sign * leftX * 93f, center.y() + sign * leftY * 93f),
+        assertFalse(SURFACE.isAsphaltLike(center.x() + sign * leftX * (half + kerb + 1f),
+            center.y() + sign * leftY * (half + kerb + 1f)),
             "grass just beyond the kerb at progress " + progress);
       }
     }
@@ -107,10 +124,10 @@ class TrackSurfaceTest {
   @Test
   void classificationIsAPureFunctionOfWorldPosition() {
     // The API receives only world coordinates - no camera or zoom state - so the same point
-    // classifies identically on every query. Just outside the asphalt edge (81 units, unscaled).
+    // classifies identically on every query. Just outside the asphalt edge, within the kerb.
     TrackPoint meta = TRACK.pointAt(0f);
     float x = meta.x();
-    float y = meta.y() - 81f;
+    float y = meta.y() - (TRACK.halfWidth() + 1f);
     boolean first = SURFACE.isAsphaltLike(x, y);
     for (int i = 0; i < 10; i++) {
       assertEquals(first, SURFACE.isAsphaltLike(x, y));

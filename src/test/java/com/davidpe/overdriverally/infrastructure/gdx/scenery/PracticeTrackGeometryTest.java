@@ -49,7 +49,7 @@ class PracticeTrackGeometryTest {
             int right = left + 1;
             float dx = vx(m, right) - vx(m, left);
             float dy = vy(m, right) - vy(m, left);
-            assertEquals(160f, (float) Math.hypot(dx, dy), 0.05f, "asphalt width at sample " + i);
+            assertEquals(TRACK.width(), (float) Math.hypot(dx, dy), 0.05f, "asphalt width at sample " + i);
             // edges are symmetric around the centerline point
             TrackPoint center = TRACK.pointAt(length * i / SEGMENTS);
             assertEquals(center.x(), (vx(m, left) + vx(m, right)) / 2f, 0.05f);
@@ -277,8 +277,9 @@ class PracticeTrackGeometryTest {
             // every kerb vertex is outside the asphalt edge and at most one kerb width beyond it
             for (int v = 0; v < s.mesh().vertexCount(); v++) {
                 float lateral = Math.abs(TRACK.lateralDistanceAt(vx(s.mesh(), v), vy(s.mesh(), v)));
-                assertTrue(lateral >= 80f - 0.5f, "kerb outside asphalt: " + lateral);
-                assertTrue(lateral <= 80f + 12f + 0.5f, "kerb within the band: " + lateral);
+                assertTrue(lateral >= TRACK.halfWidth() - 0.5f, "kerb outside asphalt: " + lateral);
+                assertTrue(lateral <= TRACK.halfWidth() + TrackSurface.KERB_WIDTH + 0.5f,
+                        "kerb within the band: " + lateral);
             }
             // exact loop closure: last block's end boundary is the first block's start
             int lastBlock = s.blocks() - 1;
@@ -560,8 +561,9 @@ class PracticeTrackGeometryTest {
             TrackMesh m = strip.mesh();
             assertEquals(true, surface.isKerb((vx(m, 0) + vx(m, 1)) / 2f, (vy(m, 0) + vy(m, 1)) / 2f));
         }
-        assertEquals(80f, minLateral, 1f, "kerb starts at the asphalt edge");
-        assertEquals(92f, maxLateral, 1f, "kerb ends one kerb width outside");
+        assertEquals(TRACK.halfWidth(), minLateral, 1f, "kerb starts at the asphalt edge");
+        assertEquals(TRACK.halfWidth() + TrackSurface.KERB_WIDTH, maxLateral, 1f,
+                "kerb ends one kerb width outside");
     }
 
     // ------------------------------------------------------------------ finish
@@ -579,30 +581,31 @@ class PracticeTrackGeometryTest {
             minX = Math.min(minX, vx(m, v)); maxX = Math.max(maxX, vx(m, v));
             minY = Math.min(minY, vy(m, v)); maxY = Math.max(maxY, vy(m, v));
         }
-        // meta at the finish center, depth 16 along the crossing (-1,0); 160 across in y
+        // meta at the finish center, depth 16 along the crossing (-1,0); full new width across y
         float metaX = line.center().x();
         float metaY = line.center().y();
         assertEquals(metaX - 8f, minX, EPS);
         assertEquals(metaX + 8f, maxX, EPS);
-        assertEquals(metaY - 80f, minY, EPS);
-        assertEquals(metaY + 80f, maxY, EPS);
-        assertEquals(160f, maxY - minY, EPS, "width from FinishLine.length");
+        assertEquals(metaY - TRACK.halfWidth(), minY, EPS);
+        assertEquals(metaY + TRACK.halfWidth(), maxY, EPS);
+        assertEquals(TRACK.width(), maxY - minY, EPS, "width from FinishLine.length");
         assertEquals(16f, maxX - minX, EPS, "renderer depth");
 
         double area = 0;
+        float cellAcross = TRACK.width() / 10f;
         for (int cell = 0; cell < 20; cell++) {
             int base = cell * 4;
             float cx = (vx(m, base) + vx(m, base + 2)) / 2f;
             float cy = (vy(m, base) + vy(m, base + 2)) / 2f;
-            // across runs from minY with cells of 16; depth runs westward from maxX
-            int col = Math.round((cy - (minY + 8f)) / 16f);
+            // across runs from minY with cells of width/10; depth runs westward from maxX
+            int col = Math.round((cy - (minY + 8f)) / cellAcross);
             int row = Math.round(((maxX - 4f) - cx) / 8f);
             float expected = ((col + row) % 2 == 0)
                     ? PracticeTrackGeometry.FINISH_DARK_PACKED : PracticeTrackGeometry.FINISH_LIGHT_PACKED;
             assertEquals(expected, m.packedColor(base), 0f, "checkered parity col=" + col + " row=" + row);
-            area += 16.0 * 8.0;
+            area += cellAcross * 8.0;
         }
-        assertEquals(160.0 * 16.0, area, 1e-3, "cells cover the rectangle");
+        assertEquals(TRACK.width() * 16.0, area, 1e-3, "cells cover the rectangle");
     }
 
     @Test
