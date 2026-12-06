@@ -24,7 +24,7 @@ class TrackDefinitionTest {
     @Test
     void stableIdentity() {
         assertEquals(TrackDefinition.FIRST_CIRCUIT_ID, CONFIG.id());
-        assertEquals("practice-track-monza-v3", CONFIG.id(), "layout revision id after the width change");
+        assertEquals("practice-track-monza-v5", CONFIG.id(), "layout revision after enlarging solid stands");
         assertEquals("first-circuit", TrackDefinition.LEGACY_OVAL_TRACK_ID, "preserved oval identity");
         assertEquals(CONFIG.id(), TrackDefinition.FIRST_CIRCUIT.id());
     }
@@ -121,7 +121,7 @@ class TrackDefinitionTest {
     void recordsAreImmutableValueTypes() {
         TrackDefinition copy = new TrackDefinition(
                 CONFIG.id(), CONFIG.track(), CONFIG.spawn(), CONFIG.finishLine(),
-                CONFIG.brakingZones());
+                CONFIG.brakingZones(), CONFIG.obstacles());
         assertEquals(CONFIG, copy);
         assertEquals(CONFIG.hashCode(), copy.hashCode());
     }

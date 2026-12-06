@@ -1,0 +1,503 @@
+package com.davidpe.overdriverally.domain.collision;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Pure continuous collision solver for a moving oriented box against static convex obstacles.
+ *
+ * <p><b>Scope.</b> The solver knows only {@link TrackObstacle} and {@link BodyShape}; it has no
+ * grandstand, Practice Track, screen or LibGDX knowledge. It resolves the first impact of a fixed
+ * simulation step, advances the remaining time with the corrected velocity, and repeats with a
+ * bounded iteration count. Obstacles are processed in id order so contacts are deterministic.
+ *
+ * <p><b>Continuous detection.</b> The motion is subdivided adaptively from the body's smallest
+ * thickness, the obstacle's smallest thickness, the translation length and the angular sweep. A
+ * binary search between the last free sample and the first overlapping sample finds the impact
+ * time. This prevents translation and rotation tunnelling at maximum speed without a magic step
+ * count. The conservative lower bound on a substep is half the smallest thickness.
+ *
+ * <p><b>Response.</b> For each contact, {@code vn = v · n} uses the normal pointing from the
+ * obstacle toward the car. A velocity impulse is applied only when {@code vn < 0}, as
+ * {@code v' = v - (1 + e) vn n}, with restitution {@code e in [0,1]}. Tangential speed is reduced
+ * by at most {@code friction · (1 + e) · |vn|} without reversing the tangent, so grazing contact
+ * keeps most of its motion and no collision adds energy. Very small normal speeds use a rest
+ * threshold and no bounce. Positions are corrected by the minimum translation vector plus a small
+ * skin; heading is never rotated by the solver.
+ *
+ * <p><b>Interpolation.</b> The returned path contains the resolved segments and their time
+ * fractions. The caller can feed those segments to lap tracking instead of a false start→end chord
+ * when a bounce has folded the trajectory inside one step.
+ */
+public final class CollisionSolver {
+
+    /** Separation left after a positional correction, world units. */
+    public static final float SKIN = 0.01f;
+
+    /** Normal speed below which a contact is treated as resting and does not bounce. */
+    public static final float REST_NORMAL_SPEED = 4f;
+
+    private static final int MAX_ITERATIONS = 64;
+    private static final int MAX_PENETRATION_PASSES = 12;
+    private static final int MAX_SUBSTEPS = 64;
+    private static final int BINARY_SEARCH_STEPS = 14;
+    private static final float TIME_EPSILON = 1e-6f;
+    private static final float MIN_SUBSTEP = 0.25f;
+
+    /** Oriented box footprint; half extents in world units. */
+    public record BodyShape(float halfLength, float halfWidth) {
+
+        public BodyShape {
+            if (!Float.isFinite(halfLength) || !Float.isFinite(halfWidth)
+                    || halfLength <= 0f || halfWidth <= 0f) {
+                throw new IllegalArgumentException("BodyShape needs finite positive half extents");
+            }
+        }
+
+        /** Smallest full thickness of the box. */
+        public float minimumThickness() {
+            return 2f * Math.min(halfLength, halfWidth);
+        }
+
+        /** Radius of the circle that contains the box. */
+        public float circumradius() {
+            return (float) Math.hypot(halfLength, halfWidth);
+        }
+    }
+
+    /** World pose of the moving body. The heading follows the car convention (clockwise from +Y). */
+    public record Pose(float x, float y, float headingDegrees) {
+
+        public Pose {
+            if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(headingDegrees)) {
+                throw new IllegalArgumentException("Pose values must be finite");
+            }
+        }
+    }
+
+    /** One resolved contact, with the normal pointing from the obstacle toward the car. */
+    public record Contact(String obstacleId, float normalX, float normalY, float penetration,
+            float timeFraction) {
+
+        public Contact {
+            if (obstacleId == null || obstacleId.isBlank()) {
+                throw new IllegalArgumentException("Contact requires an obstacle id");
+            }
+            if (!Float.isFinite(normalX) || !Float.isFinite(normalY)
+                    || !Float.isFinite(penetration) || !Float.isFinite(timeFraction)) {
+                throw new IllegalArgumentException("Contact values must be finite");
+            }
+        }
+    }
+
+    /** A resolved path point at a fraction of the fixed step (monotonic, ending at 1). */
+    public record PathPoint(float x, float y, float timeFraction) {
+
+        public PathPoint {
+            if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(timeFraction)
+                    || timeFraction < 0f || timeFraction > 1f) {
+                throw new IllegalArgumentException("PathPoint needs finite values in [0, 1]");
+            }
+        }
+    }
+
+    /** Corrected pose/velocity plus the resolved path and contacts of one fixed step. */
+    public record Result(Pose pose, float velocityX, float velocityY, List<Contact> contacts,
+            List<PathPoint> path, int iterations) {
+
+        public Result {
+            Objects.requireNonNull(pose, "pose");
+            if (!Float.isFinite(velocityX) || !Float.isFinite(velocityY)) {
+                throw new IllegalArgumentException("Result velocity must be finite");
+            }
+            contacts = List.copyOf(contacts);
+            path = List.copyOf(path);
+            if (path.size() < 2) {
+                throw new IllegalArgumentException("Result path needs at least two points");
+            }
+        }
+
+        public boolean collided() {
+            return !contacts.isEmpty();
+        }
+    }
+
+    private record Overlap(TrackObstacle obstacle, float normalX, float normalY,
+            float penetration) {
+    }
+
+    private record Impact(float fraction, Pose pose) {
+    }
+
+    /** Resolves one fixed step from {@code start} toward {@code candidate}. */
+    public Result resolve(Pose start, Pose candidate, float velocityX, float velocityY,
+            BodyShape body, List<? extends TrackObstacle> obstacles, float dtSeconds) {
+        Objects.requireNonNull(start, "start");
+        Objects.requireNonNull(candidate, "candidate");
+        Objects.requireNonNull(body, "body");
+        Objects.requireNonNull(obstacles, "obstacles");
+        if (!Float.isFinite(velocityX) || !Float.isFinite(velocityY)) {
+            throw new IllegalArgumentException("Velocity must be finite");
+        }
+        if (!Float.isFinite(dtSeconds) || dtSeconds <= 0f) {
+            throw new IllegalArgumentException("dtSeconds must be positive finite");
+        }
+
+        float reach = (float) Math.hypot(velocityX, velocityY) * dtSeconds;
+        List<TrackObstacle> candidates = broadPhase(start, candidate, body, obstacles, reach);
+        if (candidates.isEmpty()) {
+            return unchanged(start, candidate, velocityX, velocityY);
+        }
+
+        List<Contact> contacts = new ArrayList<>();
+        List<PathPoint> path = new ArrayList<>();
+        path.add(new PathPoint(start.x(), start.y(), 0f));
+
+        float x = start.x();
+        float y = start.y();
+        float heading = start.headingDegrees();
+        float vx = velocityX;
+        float vy = velocityY;
+        float elapsed = 0f;
+        float timeLeft = dtSeconds;
+        int iterations = 0;
+        boolean collided = false;
+
+        // Recover a spawn or external reset that already overlaps a solid, without teleporting.
+        for (int pass = 0; pass < MAX_PENETRATION_PASSES; pass++) {
+            Overlap overlap = deepestOverlap(x, y, heading, body, candidates);
+            if (overlap == null) {
+                break;
+            }
+            collided = true;
+            float push = overlap.penetration() + SKIN;
+            x += overlap.normalX() * push;
+            y += overlap.normalY() * push;
+            float[] nextVelocity = respond(vx, vy, overlap);
+            vx = nextVelocity[0];
+            vy = nextVelocity[1];
+            contacts.add(new Contact(overlap.obstacle().id(), overlap.normalX(),
+                    overlap.normalY(), overlap.penetration(), 0f));
+            path.add(new PathPoint(x, y, 0f));
+            iterations++;
+        }
+
+        float targetHeading = candidate.headingDegrees();
+        while (timeLeft > TIME_EPSILON && iterations < MAX_ITERATIONS) {
+            float speed = (float) Math.hypot(vx, vy);
+            if (speed < 1e-5f) {
+                break;
+            }
+            Pose from = new Pose(x, y, heading);
+            Pose target = new Pose(x + vx * timeLeft, y + vy * timeLeft, targetHeading);
+            Impact impact = firstImpact(from, target, body, candidates);
+            if (impact == null) {
+                x = target.x();
+                y = target.y();
+                heading = target.headingDegrees();
+                elapsed += timeLeft;
+                timeLeft = 0f;
+                break;
+            }
+
+            float travel = timeLeft * impact.fraction();
+            Pose contact = impact.pose();
+            x = contact.x();
+            y = contact.y();
+            heading = contact.headingDegrees();
+            elapsed += travel;
+            timeLeft -= travel;
+            collided = true;
+            float contactFraction = clamp01(elapsed / dtSeconds);
+            path.add(new PathPoint(x, y, contactFraction));
+
+            // Resolve every overlap at the contact pose, including a second face of a corner.
+            for (int pass = 0; pass < MAX_PENETRATION_PASSES; pass++) {
+                Overlap overlap = deepestOverlap(x, y, targetHeading, body, candidates);
+                if (overlap == null) {
+                    break;
+                }
+                float push = overlap.penetration() + SKIN;
+                x += overlap.normalX() * push;
+                y += overlap.normalY() * push;
+                float[] nextVelocity = respond(vx, vy, overlap);
+                vx = nextVelocity[0];
+                vy = nextVelocity[1];
+                contacts.add(new Contact(overlap.obstacle().id(), overlap.normalX(),
+                        overlap.normalY(), overlap.penetration(), contactFraction));
+                path.add(new PathPoint(x, y, contactFraction));
+                iterations++;
+            }
+            heading = targetHeading;
+            // The solver never rotates heading; the authoritative step result is kept.
+        }
+
+        if (!collided) {
+            return unchanged(start, candidate, velocityX, velocityY);
+        }
+        float lastFraction = path.get(path.size() - 1).timeFraction();
+        if (lastFraction < 1f) {
+            path.add(new PathPoint(x, y, 1f));
+        }
+        return new Result(new Pose(x, y, targetHeading), vx, vy, contacts, path, iterations);
+    }
+
+    private static Result unchanged(Pose start, Pose candidate, float vx, float vy) {
+        return new Result(candidate, vx, vy, List.of(),
+                List.of(new PathPoint(start.x(), start.y(), 0f),
+                        new PathPoint(candidate.x(), candidate.y(), 1f)), 0);
+    }
+
+    private static List<TrackObstacle> broadPhase(Pose start, Pose candidate, BodyShape body,
+            List<? extends TrackObstacle> obstacles, float travel) {
+        // A bounce may redirect the remaining motion sideways. Because the response never adds
+        // energy, every post-impact point stays within the step travel distance of the start; the
+        // expanded box covers that circle so a second obstacle is not missed.
+        Aabb swept = bodyBounds(start, body).union(bodyBounds(candidate, body))
+                .expanded(2f + travel);
+        List<TrackObstacle> candidates = new ArrayList<>();
+        for (TrackObstacle obstacle : obstacles) {
+            TrackObstacle validated = Objects.requireNonNull(obstacle, "obstacle");
+            if (swept.intersects(validated.bounds())) {
+                candidates.add(validated);
+            }
+        }
+        candidates.sort(Comparator.comparing(TrackObstacle::id));
+        return candidates;
+    }
+
+    private static Aabb bodyBounds(Pose pose, BodyShape body) {
+        float radians = (float) Math.toRadians(pose.headingDegrees());
+        float forwardX = (float) Math.sin(radians);
+        float forwardY = (float) Math.cos(radians);
+        float rightX = (float) Math.cos(radians);
+        float rightY = (float) -Math.sin(radians);
+        float extentX = body.halfLength() * Math.abs(forwardX)
+                + body.halfWidth() * Math.abs(rightX);
+        float extentY = body.halfLength() * Math.abs(forwardY)
+                + body.halfWidth() * Math.abs(rightY);
+        return new Aabb(pose.x() - extentX, pose.y() - extentY,
+                pose.x() + extentX, pose.y() + extentY);
+    }
+
+    private static Impact firstImpact(Pose start, Pose target, BodyShape body,
+            List<TrackObstacle> obstacles) {
+        float translation = (float) Math.hypot(target.x() - start.x(), target.y() - start.y());
+        float angularDegrees = Math.abs(shortestArcDegrees(start.headingDegrees(),
+                target.headingDegrees()));
+        float angularTravel = (float) Math.toRadians(angularDegrees) * body.circumradius();
+        float minimumThickness = body.minimumThickness();
+        for (TrackObstacle obstacle : obstacles) {
+            minimumThickness = Math.min(minimumThickness, obstacle.minimumThickness());
+        }
+        float substepLimit = Math.max(MIN_SUBSTEP, minimumThickness * 0.5f);
+        int steps = Math.max(1, (int) Math.ceil(Math.max(translation, angularTravel) / substepLimit));
+        steps = Math.min(steps, MAX_SUBSTEPS);
+
+        float previousFraction = 0f;
+        for (int i = 1; i <= steps; i++) {
+            float fraction = i / (float) steps;
+            Pose sample = interpolate(start, target, fraction);
+            if (!overlapsAny(sample, body, obstacles)) {
+                previousFraction = fraction;
+                continue;
+            }
+            float low = previousFraction;
+            float high = fraction;
+            for (int search = 0; search < BINARY_SEARCH_STEPS; search++) {
+                float middle = (low + high) * 0.5f;
+                if (overlapsAny(interpolate(start, target, middle), body, obstacles)) {
+                    high = middle;
+                } else {
+                    low = middle;
+                }
+            }
+            return new Impact(high, interpolate(start, target, high));
+        }
+        return null;
+    }
+
+    private static boolean overlapsAny(Pose pose, BodyShape body, List<TrackObstacle> obstacles) {
+        for (TrackObstacle obstacle : obstacles) {
+            for (ConvexPolygon piece : obstacle.pieces()) {
+                if (satOverlap(pose, body, piece) != null) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static Overlap deepestOverlap(float x, float y, float heading, BodyShape body,
+            List<TrackObstacle> obstacles) {
+        Pose pose = new Pose(x, y, heading);
+        Overlap deepest = null;
+        for (TrackObstacle obstacle : obstacles) {
+            for (ConvexPolygon piece : obstacle.pieces()) {
+                Overlap overlap = satOverlap(pose, body, piece);
+                if (overlap == null) {
+                    continue;
+                }
+                Overlap withObstacle = new Overlap(obstacle, overlap.normalX(), overlap.normalY(),
+                        overlap.penetration());
+                if (deepest == null || withObstacle.penetration() > deepest.penetration()) {
+                    deepest = withObstacle;
+                }
+            }
+        }
+        return deepest;
+    }
+
+    /**
+     * Separating-axis test for an oriented box (car) against one convex piece. Returns the minimum
+     * translation that pushes the car out, with the normal pointing from the obstacle to the car.
+     */
+    private static Overlap satOverlap(Pose pose, BodyShape body, ConvexPolygon piece) {
+        float radians = (float) Math.toRadians(pose.headingDegrees());
+        float forwardX = (float) Math.sin(radians);
+        float forwardY = (float) Math.cos(radians);
+        float rightX = (float) Math.cos(radians);
+        float rightY = (float) -Math.sin(radians);
+        float centreProjection;
+        float radius;
+        float minimum = Float.MAX_VALUE;
+        float minimumNormalX = 0f;
+        float minimumNormalY = 0f;
+
+        // Test the two box axes first.
+        for (int axisIndex = 0; axisIndex < 2; axisIndex++) {
+            float axisX = axisIndex == 0 ? forwardX : rightX;
+            float axisY = axisIndex == 0 ? forwardY : rightY;
+            centreProjection = pose.x() * axisX + pose.y() * axisY;
+            radius = body.halfLength() * Math.abs(forwardX * axisX + forwardY * axisY)
+                    + body.halfWidth() * Math.abs(rightX * axisX + rightY * axisY);
+            float overlap = axisOverlap(centreProjection, radius, piece, axisX, axisY);
+            if (overlap < 0f) {
+                return null;
+            }
+            if (overlap < minimum) {
+                minimum = overlap;
+                float[] normal = pushNormal(centreProjection, radius, piece, axisX, axisY);
+                minimumNormalX = normal[0];
+                minimumNormalY = normal[1];
+            }
+        }
+
+        // Then every polygon edge axis.
+        for (int edge = 0; edge < piece.vertexCount(); edge++) {
+            Vec2 axis = piece.axis(edge);
+            float axisX = axis.x();
+            float axisY = axis.y();
+            centreProjection = pose.x() * axisX + pose.y() * axisY;
+            radius = body.halfLength() * Math.abs(forwardX * axisX + forwardY * axisY)
+                    + body.halfWidth() * Math.abs(rightX * axisX + rightY * axisY);
+            float overlap = axisOverlap(centreProjection, radius, piece, axisX, axisY);
+            if (overlap < 0f) {
+                return null;
+            }
+            if (overlap < minimum) {
+                minimum = overlap;
+                float[] normal = pushNormal(centreProjection, radius, piece, axisX, axisY);
+                minimumNormalX = normal[0];
+                minimumNormalY = normal[1];
+            }
+        }
+        return new Overlap(null, minimumNormalX, minimumNormalY, minimum);
+    }
+
+    /** Minimum push distance along {@code axis} to separate the box interval from the polygon. */
+    private static float axisOverlap(float centreProjection, float radius, ConvexPolygon piece,
+            float axisX, float axisY) {
+        float bodyMin = centreProjection - radius;
+        float bodyMax = centreProjection + radius;
+        float pieceMin = Float.MAX_VALUE;
+        float pieceMax = -Float.MAX_VALUE;
+        for (int vertex = 0; vertex < piece.vertexCount(); vertex++) {
+            float projection = piece.x(vertex) * axisX + piece.y(vertex) * axisY;
+            pieceMin = Math.min(pieceMin, projection);
+            pieceMax = Math.max(pieceMax, projection);
+        }
+        float pushPositive = pieceMax - bodyMin;
+        float pushNegative = bodyMax - pieceMin;
+        if (pushPositive < 0f || pushNegative < 0f) {
+            return -1f;
+        }
+        return Math.min(pushPositive, pushNegative);
+    }
+
+    /** Unit normal that pushes the car out along {@code axis}. */
+    private static float[] pushNormal(float centreProjection, float radius, ConvexPolygon piece,
+            float axisX, float axisY) {
+        float bodyMin = centreProjection - radius;
+        float bodyMax = centreProjection + radius;
+        float pieceMin = Float.MAX_VALUE;
+        float pieceMax = -Float.MAX_VALUE;
+        for (int vertex = 0; vertex < piece.vertexCount(); vertex++) {
+            float projection = piece.x(vertex) * axisX + piece.y(vertex) * axisY;
+            pieceMin = Math.min(pieceMin, projection);
+            pieceMax = Math.max(pieceMax, projection);
+        }
+        float pushPositive = pieceMax - bodyMin;
+        float pushNegative = bodyMax - pieceMin;
+        // Moving the body toward +axis resolves the pair when pushPositive is smaller.
+        float sign = pushPositive < pushNegative ? 1f : -1f;
+        return new float[] {axisX * sign, axisY * sign};
+    }
+
+    private static float[] respond(float vx, float vy, Overlap overlap) {
+        float normalX = overlap.normalX();
+        float normalY = overlap.normalY();
+        float normalSpeed = vx * normalX + vy * normalY;
+        if (normalSpeed >= 0f) {
+            return new float[] {vx, vy}; // already separating: never add an impulse
+        }
+        float restitution = overlap.obstacle().material().restitution();
+        if (-normalSpeed < REST_NORMAL_SPEED) {
+            restitution = 0f;
+        }
+        float normalAfter = -restitution * normalSpeed;
+        float tangentX = vx - normalSpeed * normalX;
+        float tangentY = vy - normalSpeed * normalY;
+        float tangentSpeed = (float) Math.hypot(tangentX, tangentY);
+        if (tangentSpeed < 1e-6f) {
+            return new float[] {normalAfter * normalX, normalAfter * normalY};
+        }
+        float maximumReduction = overlap.obstacle().material().friction()
+                * (-normalSpeed) * (1f + restitution);
+        float tangentAfter = Math.max(0f, tangentSpeed - maximumReduction);
+        return new float[] {
+            normalAfter * normalX + tangentX / tangentSpeed * tangentAfter,
+            normalAfter * normalY + tangentY / tangentSpeed * tangentAfter
+        };
+    }
+
+    private static Pose interpolate(Pose start, Pose target, float fraction) {
+        float x = start.x() + (target.x() - start.x()) * fraction;
+        float y = start.y() + (target.y() - start.y()) * fraction;
+        float heading = normalizeDegrees(start.headingDegrees()
+                + shortestArcDegrees(start.headingDegrees(), target.headingDegrees()) * fraction);
+        return new Pose(x, y, heading);
+    }
+
+    private static float clamp01(float value) {
+        return Math.max(0f, Math.min(1f, value));
+    }
+
+    private static float shortestArcDegrees(float from, float to) {
+        float delta = (to - from) % 360f;
+        if (delta > 180f) {
+            delta -= 360f;
+        }
+        if (delta <= -180f) {
+            delta += 360f;
+        }
+        return delta;
+    }
+
+    private static float normalizeDegrees(float degrees) {
+        float value = degrees % 360f;
+        return value < 0f ? value + 360f : value;
+    }
+}

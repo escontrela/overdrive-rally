@@ -9,7 +9,10 @@ OVE-72 con un único factor uniforme de escala de recorrido (`ROUTE_SCALE = 2,6`
 OVE-73 para cerrar algunas curvas sin alterar ese factor, y ensanchado en OVE-87 de 160 a 194
 unidades (un coche visible más, 17 por lado) sin tocar eje, longitud, muestreo, radios, spawn ni
 progresos de meta/checkpoints/sectores. OVE-87 añade además paneles de frenada 150/100/50 m como
-elementos del mundo. El código de juego consume estos datos:
+elementos del mundo. OVE-93 añade seis módulos de gradas vacías en el césped (tres grupos separados
+en S00, uno en S08 y dos curvas) y un solver genérico de colisión para obstáculos estáticos, sin
+tocar eje, ancho 194, física libre, cámara, HUD ni cronometraje. El código de juego consume estos
+datos:
 `PracticeTrack` evalúa el eje con subdivisión adaptativa, `TrackDefinition.FIRST_CIRCUIT` es la
 única configuración activa y superficie, contacto de ruedas, renderer, checkpoints y récords
 derivan de la misma definición. El óvalo queda sustituido a todos los efectos y su fichero de
@@ -272,6 +275,99 @@ después del terreno y antes del coche/efectos. El HUD flotante puede tapar la p
 zoom; esa superposición es aceptada y no altera la colocación en el mundo. La evidencia real de
 aproximación y paso, a 800×600 y 1280×720 en los cuatro zooms, está en `docs/evidence/ove-87/`.
 
+## Gradas vacías y colisiones sólidas (OVE-93)
+
+Las gradas son módulos de entrenamiento sin espectadores ni publicidad, inspirados solo en la
+composición de las referencias del PO: estructura gris clara, filas escalonadas de asientos vacíos,
+pasillos y bordes. No copian personas, marcas ni recursos de la imagen. Se colocan en el césped
+exterior y no alteran el eje ni el ancho de 194.
+
+### Modelo y contrato
+
+`domain.collision` define el contrato genérico de obstáculos estáticos: `Vec2`, `Aabb`,
+`ConvexPolygon` (convexo estricto, winding normalizado, ejes y bounds cacheados),
+`ObstacleMaterial` (restitución y fricción en `[0,1]`), `TrackObstacle` y `StaticObstacle`. Cualquier
+objeto estático rectangular o poligonal puede consumir el mismo contrato; el solver no conoce las
+gradas ni el circuito.
+
+`domain.track.StraightGrandstand` y `CurvedGrandstand` implementan `TrackObstacle` y comparten el
+mismo contrato de render y colisión. La recta es un rectángulo orientado (`length × depth`); la
+curva es una banda anular entre `innerRadius` y `outerRadius`, con ángulo inicial y barrido,
+subdividida en piezas convexas de como máximo 5° que comparten sus aristas radiales (error de cuerda
+≈1,1 unidades frente a los ≈34 del coche). La curva no se representa como un disco sólido: su
+interior queda libre. Las piezas, bounds y espesor mínimo se calculan una vez.
+
+`TrackDefinition.FIRST_CIRCUIT` expone `obstacles()` (lista vacía compatible con circuitos de
+pruebas) y `grandstands()` (los módulos filtrados para el renderer). El footprint físico de Astra
+deriva de las dimensiones visibles de `AstraSpriteLayout` (≈33,9 × 64 unidades), no del padding
+transparente del PNG, con una tolerancia de 0,5 unidades; es un OBB orientado, no un punto ni un
+círculo enorme.
+
+### Tabla de módulos
+
+Progreso de arco desde la meta; lateral positivo = exterior del lazo (izquierda del sentido de
+marcha). «Margen» es el hueco entre el borde exterior del piano y el borde interior del módulo.
+
+| id | tramo | progreso | lado | longitud / radio | profundidad | radio interior→exterior | barrido | margen |
+| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| `GS-S00-A` | S00, recta principal | 680,0 | exterior (sur) | 290 | 100 | — | — | 90 |
+| `GS-S00-B` | S00, recta principal | 1 060,0 | exterior (sur) | 290 | 100 | — | — | 90 |
+| `GS-S00-C` | S00, recta principal | 1 440,0 | exterior (sur) | 290 | 100 | — | — | 90 |
+| `GS-S08-A` | S08, recta de retorno | 30 500,0 | exterior (norte) | 580 | 100 | — | — | 90 |
+| `GS-S04-CURVE` | S04, curva superior izquierda | 16 800,0 | exterior | arco | 100 | 1 140,6 → 1 240,6 | 56° | 80 |
+| `GS-S09-CURVE` | S09, U derecha | 35 000,0 | exterior (este) | arco | 100 | 1 174,6 → 1 274,6 | 56° | 140 |
+
+Todas las gradas tienen 6 filas y 5 pasillos. El ajuste visual posterior del PO escala todos los
+módulos ~11–12 % manteniendo su jerarquía (S00 290, S08 580, curvas 56°). Los tres grupos de S00 son
+módulos de 290 separados por 90 unidades de césped: ocupan en conjunto 1 050 unidades de ancho,
+caben completos en la vista más lejana (1100 × 825 unidades de mundo a 800 × 600) con margen de 20
+unidades a cada lado y se ven simultáneamente en la panorámica de evidencia. La orientación recta
+sale de la tangente autoritativa; la curva usa un círculo ajustado a tres muestras del eje y un
+radio conservador que cubre la variación real del tramo. La configuración es determinista y se
+valida contra toda la calzada/piano (no solo el eje local), no solo contra el progreso nominal.
+
+### Seguridad y colocación
+
+`PracticeTrackGrandstands.create(track)` comprueba cada vértice, punto medio de arista y centroide
+de cada pieza contra `TrackSurface`. Se exige al menos 30 unidades adicionales sobre el borde
+exterior del piano; los márgenes reales de la tabla son mayores. Las pruebas comprueban además que
+ningún módulo cubre un panel 150/100/50, que las gradas no se solapan, que los tres grupos de S00
+dejan 90 unidades de césped entre sí, que caben juntos en la vista más lejana y que no se forma una
+barrera continua alrededor del circuito. Spawn, meta, puertas y escapatorias quedan lejos de las
+gradas: la distancia mínima entre piano y grada es de 80–140 unidades más el ancho del módulo,
+suficiente para volver a pista sin encerrar el coche.
+
+### Colisión y cronometraje
+
+`domain.collision.CollisionSolver` resuelve un paso fijo de 1/120 contra el OBB del coche y las
+piezas convexas. La fase ancha usa AABB barrido; la fina usa SAT con el mínimo vector de traslación.
+La detección continua subdivide según el menor espesor del coche/obstáculo, el desplazamiento y el
+barrido angular, con búsqueda binaria del primer impacto; así no hay tunneling a 200 km/h (909
+unidades/s), ni siquiera contra un muro de 1 unidad. Los contactos se ordenan por id, se corrigen
+con un skin pequeño y se iteran de forma acotada.
+
+La respuesta usa la normal del obstáculo hacia el coche. Solo aplica impulso si `vn = v·n < 0`:
+`v' = v - (1+e)·vn·n`, con `e ∈ [0,1]`, y reduce la tangente como máximo
+`friction·(1+e)·|vn|` sin invertirla. Un umbral de reposo evita rebotes perpetuos y nunca se añade
+energía. No se cambia el heading ni se inventa torque.
+
+`Stage1Session` guarda la pose anterior, avanza Astra una sola vez, resuelve el paso y aplica
+posición/velocidad antes de crear el snapshot y avanzar el cronometraje. No hay un segundo avance de
+motor por subpasos. El tracker recibe los segmentos resueltos con sus fracciones de tiempo, no la
+cuerda falsa inicio→fin, de modo que un rebote dentro del paso no cruza meta/puertas de forma
+artificial. En un paso con impacto el snapshot visual se sincroniza con la pose resuelta para no
+interpolar a través del sólido. Pausa/reset no conservan contactos porque el solver es sin estado.
+
+Los obstáculos cambian la dificultad (espacio recuperable), así que la identidad activa sube a
+`practice-track-monza-v5` tras ampliar las huellas de las gradas. Los ficheros
+`practice-track-monza-v4.hof.tsv` y `practice-track-monza-v3.hof.tsv` se conservan intactos y no se
+migran ni se comparan; tampoco se toca el óvalo legacy.
+
+La evidencia real está en `docs/evidence/ove-93/`: capturas a 800×600 y 1280×720 de recta y curva
+en los cuatro zooms, la panorámica `panorama-s00-three-groups-*` que muestra los tres grupos de S00
+a la vez, capturas de Stage 1, choque frontal contra grada y `collisions.log` con casos frontal,
+oblicuo, esquina y máxima velocidad.
+
 ## Comparación con la referencia
 
 Rasgos confirmados sobre los planos:
@@ -284,12 +380,14 @@ Rasgos confirmados sobre los planos:
 
 ## Identidad de trazado y récords
 
-OVE-87 cambia la dificultad al ensanchar la calzada aunque el eje sea idéntico. Por eso la revisión
-activa de identidad es **`practice-track-monza-v3`**. El Hall of Fame usa un fichero por revisión
-(`practice-track-monza-v3.hof.tsv`) con el mismo `FORMAT_VERSION = 1`; el fichero anterior
-`practice-track-monza-v2.hof.tsv` se conserva intacto y no se migra ni se compara con las marcas
-nuevas. El óvalo legacy `practice-track-v1.tsv` sigue también sin tocar. No se añaden pantallas ni
-se cambia el formato de persistencia.
+OVE-87 cambió la dificultad al ensanchar la calzada y OVE-93 la vuelve a cambiar al añadir gradas
+sólidas en el césped y después ampliar sus huellas, aunque el eje sea idéntico. Por eso la revisión
+activa de identidad es **`practice-track-monza-v5`**. El Hall of Fame usa un fichero por revisión
+(`practice-track-monza-v5.hof.tsv`) con el mismo `FORMAT_VERSION = 1`; los ficheros anteriores
+`practice-track-monza-v4.hof.tsv`, `practice-track-monza-v3.hof.tsv` y
+`practice-track-monza-v2.hof.tsv` se conservan intactos y no se migran ni se comparan con las marcas
+nuevas. El óvalo legacy `practice-track-v1.tsv` sigue también sin tocar. No se añaden pantallas ni se
+cambia el formato de persistencia.
 
 ## Regeneración
 

@@ -1,6 +1,9 @@
 package com.davidpe.overdriverally.application;
 
+import com.davidpe.overdriverally.domain.collision.CollisionSolver;
+import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import com.davidpe.overdriverally.domain.player.Astra;
+import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.DrivingTuning;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
@@ -9,6 +12,7 @@ import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.race.SectorTiming;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -33,10 +37,19 @@ public final class Stage1Session {
   /** Exact fixed step in double ({@code 1/120}s); the accumulator runs in double precision. */
   private static final double STEP_SECONDS = 1.0 / 120.0;
 
+  /**
+   * Physical footprint of the visible Astra sprite, not the transparent PNG cell: the straight
+   * pose is 33.9 × 64 world units (see {@link AstraSpriteLayout}). A half-unit tolerance covers
+   * anti-aliased edges without making a circle or a point collider.
+   */
+  private static final CollisionSolver.BodyShape ASTRA_FOOTPRINT = astraFootprint();
+
   private final TrackDefinition definition;
   private final com.davidpe.overdriverally.domain.race.CheckpointLapTracker laps;
   private final Astra astra;
   private final SurfaceSampler sampler;
+  private final List<TrackObstacle> obstacles;
+  private final CollisionSolver collisions = new CollisionSolver();
 
   private double accumulator;
   private float alpha;
@@ -50,6 +63,7 @@ public final class Stage1Session {
     Objects.requireNonNull(definition, "definition");
     this.definition = definition;
     this.laps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
+    this.obstacles = List.copyOf(definition.obstacles());
     this.astra = new Astra(definition.spawn().position().x(), definition.spawn().position().y());
     this.astra.setHeadingDegrees(definition.spawn().orientationDegrees());
     this.sampler = new SurfaceSampler(new TrackSurface(definition.track()));
@@ -64,6 +78,7 @@ public final class Stage1Session {
   public Stage1Session(Astra astra, SurfaceSampler sampler) {
     this.definition = TrackDefinition.FIRST_CIRCUIT;
     this.laps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
+    this.obstacles = List.copyOf(definition.obstacles());
     this.astra = Objects.requireNonNull(astra, "astra");
     this.sampler = Objects.requireNonNull(sampler, "sampler");
     this.sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
@@ -174,13 +189,46 @@ public final class Stage1Session {
 
     int steps = 0;
     while (accumulator >= STEP_SECONDS && steps < DrivingTuning.MAX_STEPS_PER_FRAME) {
-      previousState = currentState;
+      Astra.Snapshot before = currentState;
+      previousState = before;
       previousEngineState = currentEngineState;
       sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
       astra.advance(actions, dt, sampler.lateralGrip(), sampler.coastResistance(),
           sampler.engineSpeedLimit());
-      currentState = astra.snapshot();
-      laps.step(previousState.x(), previousState.y(), currentState.x(), currentState.y(), STEP_SECONDS);
+      Astra.Snapshot candidate = astra.snapshot();
+      List<CollisionSolver.PathPoint> path;
+      if (obstacles.isEmpty()) {
+        currentState = candidate;
+        path = List.of(
+            new CollisionSolver.PathPoint(before.x(), before.y(), 0f),
+            new CollisionSolver.PathPoint(candidate.x(), candidate.y(), 1f));
+      } else {
+        CollisionSolver.Result resolved = collisions.resolve(
+            new CollisionSolver.Pose(before.x(), before.y(), before.headingDegrees()),
+            new CollisionSolver.Pose(candidate.x(), candidate.y(), candidate.headingDegrees()),
+            candidate.velocityX(), candidate.velocityY(), ASTRA_FOOTPRINT, obstacles, dt);
+        if (resolved.collided()) {
+          astra.setPosition(resolved.pose().x(), resolved.pose().y());
+          astra.setVelocity(resolved.velocityX(), resolved.velocityY());
+          currentState = astra.snapshot();
+          // Do not lerp from the pre-impact pose to the post-bounce pose: that would draw the car
+          // through the solid for this tick. The resolved pose is authoritative immediately.
+          previousState = currentState;
+        } else {
+          currentState = candidate;
+        }
+        path = resolved.path();
+      }
+      // Feed the actual resolved polyline, split by its own time fractions, so a bounce inside one
+      // step cannot manufacture a false chord across the finish line or a checkpoint gate.
+      for (int segment = 1; segment < path.size(); segment++) {
+        CollisionSolver.PathPoint from = path.get(segment - 1);
+        CollisionSolver.PathPoint to = path.get(segment);
+        double seconds = STEP_SECONDS * (to.timeFraction() - from.timeFraction());
+        if (seconds > 0.0) {
+          laps.step(from.x(), from.y(), to.x(), to.y(), seconds);
+        }
+      }
       currentEngineState = astra.engineSnapshot();
       accumulator -= STEP_SECONDS;
       steps++;
@@ -228,6 +276,13 @@ public final class Stage1Session {
       delta += 360f;
     }
     return delta;
+  }
+
+  private static CollisionSolver.BodyShape astraFootprint() {
+    AstraSpriteLayout layout = AstraSpriteLayout.measured();
+    float length = layout.visibleLengthWorld(Astra.SteeringPose.STRAIGHT);
+    float width = layout.visibleWidthWorld(Astra.SteeringPose.STRAIGHT);
+    return new CollisionSolver.BodyShape(length / 2f + 0.5f, width / 2f + 0.5f);
   }
 
   private static float lerp(float a, float b, float alpha) {
