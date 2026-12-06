@@ -1,0 +1,51 @@
+OVE-99 GL_VERSION=2.1 Metal - 90.5
+OVE-99 GL_RENDERER=Apple M1
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-on-near-800x600.png (800x600)
+OVE-99 straight-on-near: braking=true pose=STRAIGHT heading=0 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-off-near-800x600.png (800x600)
+OVE-99 straight-off-near: braking=false pose=STRAIGHT heading=0 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-left-handbrake-on-near-800x600.png (800x600)
+OVE-99 left-handbrake-on-near: braking=true pose=LEFT heading=0 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-left-off-near-800x600.png (800x600)
+OVE-99 left-off-near: braking=false pose=LEFT heading=0 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-right-on-near-800x600.png (800x600)
+OVE-99 right-on-near: braking=true pose=RIGHT heading=0 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-right-off-near-800x600.png (800x600)
+OVE-99 right-off-near: braking=false pose=RIGHT heading=0 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-on-far-800x600.png (800x600)
+OVE-99 straight-on-far: braking=true pose=STRAIGHT heading=0 zoom=LEJANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-off-far-800x600.png (800x600)
+OVE-99 straight-off-far: braking=false pose=STRAIGHT heading=0 zoom=LEJANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-left-on-far-800x600.png (800x600)
+OVE-99 left-on-far: braking=true pose=LEFT heading=0 zoom=LEJANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-right-on-far-800x600.png (800x600)
+OVE-99 right-on-far: braking=true pose=RIGHT heading=0 zoom=LEJANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-on-rot045-near-800x600.png (800x600)
+OVE-99 straight-on-rot045-near: braking=true pose=STRAIGHT heading=45 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-on-rot090-near-800x600.png (800x600)
+OVE-99 straight-on-rot090-near: braking=true pose=STRAIGHT heading=90 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-on-rot180-near-800x600.png (800x600)
+OVE-99 straight-on-rot180-near: braking=true pose=STRAIGHT heading=180 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-on-rot270-near-800x600.png (800x600)
+OVE-99 straight-on-rot270-near: braking=true pose=STRAIGHT heading=270 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-moving-on-near-800x600.png (800x600)
+OVE-99 straight-moving-on-near: braking=true pose=STRAIGHT heading=0 zoom=CERCANA speed=83,7
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-moving-off-near-800x600.png (800x600)
+OVE-99 straight-moving-off-near: braking=false pose=STRAIGHT heading=0 zoom=CERCANA speed=211,8
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-on-near-hd-1280x720.png (1280x720)
+OVE-99 straight-on-near-hd: braking=true pose=STRAIGHT heading=0 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-off-near-hd-1280x720.png (1280x720)
+OVE-99 straight-off-near-hd: braking=false pose=STRAIGHT heading=0 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-on-near-large-1600x1200.png (1600x1200)
+OVE-99 straight-on-near-large: braking=true pose=STRAIGHT heading=0 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-off-near-large-1600x1200.png (1600x1200)
+OVE-99 straight-off-near-large: braking=false pose=STRAIGHT heading=0 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-left-handbrake-on-near-large-1600x1200.png (1600x1200)
+OVE-99 left-handbrake-on-near-large: braking=true pose=LEFT heading=0 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-right-on-near-large-1600x1200.png (1600x1200)
+OVE-99 right-on-near-large: braking=true pose=RIGHT heading=0 zoom=CERCANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-on-far-large-1600x1200.png (1600x1200)
+OVE-99 straight-on-far-large: braking=true pose=STRAIGHT heading=0 zoom=LEJANA speed=0,0
+OVE-99 wrote docs/evidence/ove-99/stage1-brakes-straight-off-far-large-1600x1200.png (1600x1200)
+OVE-99 straight-off-far-large: braking=false pose=STRAIGHT heading=0 zoom=LEJANA speed=0,0
+OVE-99 evidence captures written: 24
