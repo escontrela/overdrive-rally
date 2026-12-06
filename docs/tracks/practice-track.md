@@ -9,7 +9,7 @@ OVE-72 con un único factor uniforme de escala de recorrido (`ROUTE_SCALE = 2,6`
 OVE-73 para cerrar algunas curvas sin alterar ese factor, y ensanchado en OVE-87 de 160 a 194
 unidades (un coche visible más, 17 por lado) sin tocar eje, longitud, muestreo, radios, spawn ni
 progresos de meta/checkpoints/sectores. OVE-87 añade además paneles de frenada 150/100/50 m como
-elementos del mundo. OVE-93 añade seis módulos de gradas vacías en el césped (tres grupos compactos
+elementos del mundo. OVE-93 añade seis módulos de gradas vacías en el césped (tres grupos separados
 en S00, uno en S08 y dos curvas) y un solver genérico de colisión para obstáculos estáticos, sin
 tocar eje, ancho 194, física libre, cámara, HUD ni cronometraje. El código de juego consume estos
 datos:
@@ -310,20 +310,21 @@ marcha). «Margen» es el hueco entre el borde exterior del piano y el borde int
 
 | id | tramo | progreso | lado | longitud / radio | profundidad | radio interior→exterior | barrido | margen |
 | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| `GS-S00-A` | S00, recta principal | 680,0 | exterior (sur) | 260 | 90 | — | — | 90 |
-| `GS-S00-B` | S00, recta principal | 1 040,0 | exterior (sur) | 260 | 90 | — | — | 90 |
-| `GS-S00-C` | S00, recta principal | 1 400,0 | exterior (sur) | 260 | 90 | — | — | 90 |
-| `GS-S08-A` | S08, recta de retorno | 30 500,0 | exterior (norte) | 520 | 90 | — | — | 90 |
-| `GS-S04-CURVE` | S04, curva superior izquierda | 16 800,0 | exterior | arco | 90 | 1 140,6 → 1 230,6 | 50° | 80 |
-| `GS-S09-CURVE` | S09, U derecha | 35 000,0 | exterior (este) | arco | 90 | 1 174,6 → 1 264,6 | 50° | 140 |
+| `GS-S00-A` | S00, recta principal | 680,0 | exterior (sur) | 290 | 100 | — | — | 90 |
+| `GS-S00-B` | S00, recta principal | 1 060,0 | exterior (sur) | 290 | 100 | — | — | 90 |
+| `GS-S00-C` | S00, recta principal | 1 440,0 | exterior (sur) | 290 | 100 | — | — | 90 |
+| `GS-S08-A` | S08, recta de retorno | 30 500,0 | exterior (norte) | 580 | 100 | — | — | 90 |
+| `GS-S04-CURVE` | S04, curva superior izquierda | 16 800,0 | exterior | arco | 100 | 1 140,6 → 1 240,6 | 56° | 80 |
+| `GS-S09-CURVE` | S09, U derecha | 35 000,0 | exterior (este) | arco | 100 | 1 174,6 → 1 274,6 | 56° | 140 |
 
-Todas las gradas tienen 6 filas y 5 pasillos. Los tres grupos de S00 son módulos de 260 separados
-por 100 unidades de césped: ocupan en conjunto 980 unidades de ancho, caben completos en la vista
-más lejana (1100 × 825 unidades de mundo a 800 × 600) y se ven simultáneamente en la panorámica de
-evidencia. La orientación recta sale de la tangente autoritativa; la curva usa un círculo ajustado a
-tres muestras del eje y un radio conservador que cubre la variación real del tramo. La configuración
-es determinista y se valida contra toda la calzada/piano (no solo el eje local), no solo contra el
-progreso nominal.
+Todas las gradas tienen 6 filas y 5 pasillos. El ajuste visual posterior del PO escala todos los
+módulos ~11–12 % manteniendo su jerarquía (S00 290, S08 580, curvas 56°). Los tres grupos de S00 son
+módulos de 290 separados por 90 unidades de césped: ocupan en conjunto 1 050 unidades de ancho,
+caben completos en la vista más lejana (1100 × 825 unidades de mundo a 800 × 600) con margen de 20
+unidades a cada lado y se ven simultáneamente en la panorámica de evidencia. La orientación recta
+sale de la tangente autoritativa; la curva usa un círculo ajustado a tres muestras del eje y un
+radio conservador que cubre la variación real del tramo. La configuración es determinista y se
+valida contra toda la calzada/piano (no solo el eje local), no solo contra el progreso nominal.
 
 ### Seguridad y colocación
 
@@ -331,7 +332,7 @@ progreso nominal.
 de cada pieza contra `TrackSurface`. Se exige al menos 30 unidades adicionales sobre el borde
 exterior del piano; los márgenes reales de la tabla son mayores. Las pruebas comprueban además que
 ningún módulo cubre un panel 150/100/50, que las gradas no se solapan, que los tres grupos de S00
-dejan 100 unidades de césped entre sí, que caben juntos en la vista más lejana y que no se forma una
+dejan 90 unidades de césped entre sí, que caben juntos en la vista más lejana y que no se forma una
 barrera continua alrededor del circuito. Spawn, meta, puertas y escapatorias quedan lejos de las
 gradas: la distancia mínima entre piano y grada es de 80–140 unidades más el ancho del módulo,
 suficiente para volver a pista sin encerrar el coche.

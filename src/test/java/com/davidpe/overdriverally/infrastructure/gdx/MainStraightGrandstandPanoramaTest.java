@@ -19,6 +19,8 @@ class MainStraightGrandstandPanoramaTest {
 
     private static final int[][] RESOLUTIONS = {{800, 600}, {1280, 720}};
     private static final float SCREEN_MARGIN = 20f;
+    /** PO follow-up: the three wider groups must still leave a clearly visible grass gap. */
+    private static final float MIN_GAP_PIXELS = 60f;
 
     @Test
     void threeMainStraightGroupsFitTogetherAtTheFarthestZoom() {
@@ -58,8 +60,8 @@ class MainStraightGrandstandPanoramaTest {
             for (int i = 0; i + 1 < groups.size(); i++) {
                 float gapWorld = gapX(groups.get(i).bounds(), groups.get(i + 1).bounds());
                 float gapPixels = gapWorld / visibleWidth * width;
-                assertTrue(gapPixels >= 40f,
-                        "grass gap between main-straight groups stays visible on screen");
+                assertTrue(gapPixels >= MIN_GAP_PIXELS,
+                        "grass gap between main-straight groups stays clearly visible on screen");
             }
         }
     }

@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * OVE-98: the configured stands are safe, reusable data derived from the single track geometry.
- * OVE-93 follow-up: the main straight carries three separate groups that fit in one panorama.
+ * OVE-93 follow-up: the main straight carries three separate groups that fit in one panorama and
+ * each module was scaled up modestly without losing its grass clearance.
  */
 class PracticeTrackGrandstandsTest {
 
@@ -46,6 +47,44 @@ class PracticeTrackGrandstandsTest {
         }
         assertTrue(curveIds.contains("GS-S04-CURVE"));
         assertTrue(curveIds.contains("GS-S09-CURVE"));
+    }
+
+    @Test
+    void poFollowUpScalesEveryModuleProportionallyWithoutReducingClearance() {
+        assertTrue(PracticeTrackGrandstands.MAIN_STRAIGHT_LENGTH >= 290f
+                        && PracticeTrackGrandstands.MAIN_STRAIGHT_LENGTH <= 300f,
+                "S00 modules stay in the requested 290–300 range");
+        assertTrue(PracticeTrackGrandstands.MAIN_STRAIGHT_GAP >= 80f,
+                "the grass gap remains clearly visible");
+        assertTrue(PracticeTrackGrandstands.RETURN_STRAIGHT_LENGTH
+                        > PracticeTrackGrandstands.MAIN_STRAIGHT_LENGTH,
+                "S08 keeps its larger proportional size");
+        assertTrue(PracticeTrackGrandstands.DEPTH >= 100f,
+                "all modules share the modestly deeper footprint");
+
+        for (Grandstand stand : STANDS) {
+            assertEquals(PracticeTrackGrandstands.DEPTH, stand.depth(), 1e-3f,
+                    stand.id() + " uses the shared scaled depth");
+        }
+        List<Grandstand> main = mainStraightStands();
+        for (Grandstand stand : main) {
+            assertEquals(90f, stand.clearanceFromKerb(), 1e-3f,
+                    "S00 keeps the original run-off after scaling");
+        }
+        Grandstand returnStraight = STANDS.stream()
+                .filter(stand -> stand.id().equals("GS-S08-A"))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(PracticeTrackGrandstands.RETURN_STRAIGHT_LENGTH,
+                ((StraightGrandstand) returnStraight).length(), 1e-3f);
+        assertEquals(90f, returnStraight.clearanceFromKerb(), 1e-3f,
+                "S08 keeps the original run-off after scaling");
+        for (Grandstand stand : STANDS) {
+            if (stand instanceof CurvedGrandstand curve) {
+                assertEquals(PracticeTrackGrandstands.CURVE_SWEEP_DEGREES,
+                        curve.sweepDegrees(), 1e-3f);
+            }
+        }
     }
 
     @Test

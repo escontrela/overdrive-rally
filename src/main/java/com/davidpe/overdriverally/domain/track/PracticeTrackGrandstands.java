@@ -12,8 +12,9 @@ import java.util.Objects;
  *
  * <p>Four straight modules sit on two significant straights: three separate groups on the main
  * straight S00 and one group on the return straight S08. Two curved modules follow two different
- * broad curves (S04 and the S09 U-turn). The three S00 groups are deliberately compact so that a
- * single farthest-zoom panorama shows all three at once with visible grass gaps between them.
+ * broad curves (S04 and the S09 U-turn). The three S00 groups are individually larger than the
+ * first OVE-93 revision but still compact enough that a single farthest-zoom panorama shows all
+ * three at once with visible grass gaps between them.
  * Every module is placed from arc progress and a lateral offset; the orientation comes from the
  * authoritative tangent (straight) or from a circle fitted to three authoritative centreline
  * samples (curve). Nothing changes the centreline, width, kerbs, physics, camera, HUD or timing.
@@ -26,16 +27,35 @@ public final class PracticeTrackGrandstands {
 
     /** Number of separate straight groups on the main straight S00. */
     public static final int MAIN_STRAIGHT_GROUPS = 3;
-    /** Compact main-straight module length, world units (about four car lengths). */
-    public static final float MAIN_STRAIGHT_LENGTH = 260f;
-    /** Visible grass gap between consecutive main-straight groups, world units. */
-    public static final float MAIN_STRAIGHT_GAP = 100f;
+    /**
+     * Compact main-straight module length, world units. OVE-93 PO follow-up: raised from 260 to
+     * 290 (+11.5%) so the individual stands read clearly at the farthest gameplay zoom.
+     */
+    public static final float MAIN_STRAIGHT_LENGTH = 290f;
+    /**
+     * Visible grass gap between consecutive main-straight groups, world units. Narrowed from 100 to
+     * 90 only to keep the wider three-group union inside the real ULTRA_LEJANA panorama with margin;
+     * the gap still spans well over 60 screen pixels at both evidence resolutions.
+     */
+    public static final float MAIN_STRAIGHT_GAP = 90f;
     /** Arc progress of the first main-straight group; the others follow at pitch length+gap. */
     public static final float MAIN_STRAIGHT_FIRST_PROGRESS = 680f;
-    /** Return-straight module length, world units (about eight car lengths). */
-    public static final float RETURN_STRAIGHT_LENGTH = 520f;
-    /** Stand depth from inner to outer edge, world units. */
-    public static final float DEPTH = 90f;
+    /**
+     * Return-straight module length, world units. Scaled proportionally with S00 in the PO
+     * follow-up (520 → 580, about 11.5%) after verifying its clearance remains safe.
+     */
+    public static final float RETURN_STRAIGHT_LENGTH = 580f;
+    /**
+     * Stand depth from inner to outer edge, world units. Scaled proportionally with the module
+     * length (90 → 100, about 11%) for all straight and curved stands; the inner edge stays at the
+     * same cleared offset because placement adds half the depth.
+     */
+    public static final float DEPTH = 100f;
+    /**
+     * Curved-module sweep, degrees. Scaled proportionally with the straight modules (50° → 56°)
+     * after the conservative clearance probe confirmed the wider arc still clears the track.
+     */
+    public static final float CURVE_SWEEP_DEGREES = 56f;
     /** Stepped rows visible from above. */
     public static final int ROWS = 6;
     /** Aisles dividing the seats. */
@@ -70,10 +90,10 @@ public final class PracticeTrackGrandstands {
         }
         stands.add(straight(track, "GS-S08-A", 30_500f, RETURN_STRAIGHT_LENGTH,
                 STRAIGHT_CLEARANCE));
-        stands.add(curve(track, "GS-S04-CURVE", 16_200f, 16_800f, 17_400f, 50f,
-                CURVE_CLEARANCE_S04));
-        stands.add(curve(track, "GS-S09-CURVE", 34_200f, 35_000f, 35_800f, 50f,
-                CURVE_CLEARANCE_S09));
+        stands.add(curve(track, "GS-S04-CURVE", 16_200f, 16_800f, 17_400f,
+                CURVE_SWEEP_DEGREES, CURVE_CLEARANCE_S04));
+        stands.add(curve(track, "GS-S09-CURVE", 34_200f, 35_000f, 35_800f,
+                CURVE_SWEEP_DEGREES, CURVE_CLEARANCE_S09));
         List<Grandstand> immutable = List.copyOf(stands);
         validateClearOfTrack(track, immutable, MIN_TRACK_CLEARANCE);
         return immutable;

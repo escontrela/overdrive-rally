@@ -119,12 +119,14 @@ aplica impulso si `vn<0`; la componente normal usa restitución en `[0,1]`, la t
 mucho por fricción sin invertirse, hay umbral de reposo y nunca se gana energía. No cambia el
 heading. La colocación de los tres grupos de S00 se fija con huecos de césped visibles y una prueba
 de presentación comprueba que todos sus bounds caben a la vez en el zoom más lejano real
-(`CameraDistance.ULTRA_LEJANA`) a 800×600 y 1280×720.
+(`CameraDistance.ULTRA_LEJANA`) a 800×600 y 1280×720. El ajuste visual posterior del PO escala todos
+los módulos ~11–12 % (S00 290 × 100, S08 580 × 100 y curvas de 56° con 100 de profundidad) sin
+reducir los márgenes laterales.
 
 `domain.track.StraightGrandstand` es un rectángulo orientado y `CurvedGrandstand` una banda anular
 subdividida en piezas convexas de ≤5° (error de cuerda ≈1,1 unidades) que comparten aristas
 radiales; el interior de la curva queda libre. Ambos implementan `TrackObstacle`, de modo que render y colisión comparten dimensiones y
-bounds. `PracticeTrackGrandstands` coloca cuatro módulos rectos (tres grupos compactos y separados
+bounds. `PracticeTrackGrandstands` coloca cuatro módulos rectos (tres grupos separados y visibles
 en S00 y el grupo de S08) y dos curvos en S04/S09 a partir de progreso, tangente/círculo ajustado y
 margen lateral; los tres grupos de S00 caben juntos en la vista más lejana y se validan contra la
 clasificación de asfalto/piano de toda la pista. El footprint físico de Astra deriva de las
