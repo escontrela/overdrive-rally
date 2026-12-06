@@ -44,7 +44,7 @@ final class AstraGrassEffect {
       try {
         for (int index = 0; index < trail.moteCount(); index++) {
           GrassTrail.Mote mote = trail.mote(index);
-          shapes.setColor(MOTE_COLOR);
+          shapes.setColor(MOTE_COLOR.r, MOTE_COLOR.g, MOTE_COLOR.b, mote.alpha());
           shapes.circle(mote.x(), mote.y(), mote.radius(), 8);
         }
         for (int index = 0; index < trail.particleCount(); index++) {

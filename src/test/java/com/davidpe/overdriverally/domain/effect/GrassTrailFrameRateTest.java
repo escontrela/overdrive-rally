@@ -61,10 +61,20 @@ class GrassTrailFrameRateTest {
     assertEquals(0, at30.particlesAfterExpiry, "30 FPS particles expire by elapsed time");
     assertEquals(0, at60.particlesAfterExpiry, "60 FPS particles expire by elapsed time");
     assertEquals(0, at120.particlesAfterExpiry, "120 FPS particles expire by elapsed time");
-    assertEquals(at30.moteCount, at30.motesAfterExpiry, "persistent motes survive expiry");
-    assertEquals(at60.moteCount, at60.motesAfterExpiry, "persistent motes survive expiry");
-    assertEquals(at120.moteCount, at120.motesAfterExpiry, "persistent motes survive expiry");
+    assertRecentMarksSurviveExpiry(at30, "30 FPS");
+    assertRecentMarksSurviveExpiry(at60, "60 FPS");
+    assertRecentMarksSurviveExpiry(at120, "120 FPS");
+  }
 
+  private static void assertRecentMarksSurviveExpiry(Run run, String label) {
+    assertTrue(run.oldestMoteAgeSeconds < GrassTrail.MOTE_LIFETIME_SECONDS,
+        label + " oldest live mark is inside its TTL: " + run.oldestMoteAgeSeconds);
+    assertTrue(run.motesAfterExpiry > 0,
+        label + " recent persistent motes survive the short volatile expiry window");
+    assertTrue(run.motesAfterExpiry <= run.moteCount,
+        label + " TTL may release old marks but never creates marks during expiry");
+    assertTrue(run.moteCount <= GrassTrail.MOTE_HIGH_WATER_MARK,
+        label + " active count stays at or below the high-water mark");
   }
 
   private static void assertCarClose(Run expected, Run actual, String label) {
@@ -133,9 +143,11 @@ class GrassTrailFrameRateTest {
     int moteCount = trail.moteCount();
     float[] xs = new float[moteCount];
     float[] ys = new float[moteCount];
+    float oldestMoteAgeSeconds = 0f;
     for (int i = 0; i < moteCount; i++) {
       xs[i] = trail.mote(i).x();
       ys[i] = trail.mote(i).y();
+      if (i == 0) oldestMoteAgeSeconds = trail.mote(i).ageSeconds();
     }
 
     int expiryFrames = Math.max(1,
@@ -143,8 +155,8 @@ class GrassTrailFrameRateTest {
     for (int i = 0; i < expiryFrames; i++) {
       trail.update(dt, 0, finalCar.x(), finalCar.y(), finalCar.headingDegrees(), 0f);
     }
-    return new Run(finalCar, moteCount, xs, ys, trail.moteCount(), trail.particleCount(),
-        sawAsphalt, sawPartialGrass, sawFullGrass, returnedToAsphalt);
+    return new Run(finalCar, moteCount, xs, ys, oldestMoteAgeSeconds, trail.moteCount(),
+        trail.particleCount(), sawAsphalt, sawPartialGrass, sawFullGrass, returnedToAsphalt);
   }
 
   private static DrivingActions actionsAt(float time) {
@@ -155,13 +167,14 @@ class GrassTrailFrameRateTest {
   }
 
   private static void printRun(int fps, Run run) {
-    System.out.printf("OVE28_FPS fps=%d car=(%.2f,%.2f) speed=%.2f motes=%d particlesAfterExpiry=%d motesAfterExpiry=%d asphalt=%s partial=%s full=%s return=%s%n",
+    System.out.printf("OVE28_FPS fps=%d car=(%.2f,%.2f) speed=%.2f motes=%d oldestAge=%.3f particlesAfterExpiry=%d motesAfterExpiry=%d asphalt=%s partial=%s full=%s return=%s%n",
         fps, run.car.x(), run.car.y(), run.car.speed(), run.moteCount,
-        run.particlesAfterExpiry, run.motesAfterExpiry, run.sawAsphalt, run.sawPartialGrass,
-        run.sawFullGrass, run.returnedToAsphalt);
+        run.oldestMoteAgeSeconds, run.particlesAfterExpiry, run.motesAfterExpiry,
+        run.sawAsphalt, run.sawPartialGrass, run.sawFullGrass, run.returnedToAsphalt);
   }
 
   private record Run(Astra.Snapshot car, int moteCount, float[] moteXs, float[] moteYs,
-      int motesAfterExpiry, int particlesAfterExpiry, boolean sawAsphalt,
-      boolean sawPartialGrass, boolean sawFullGrass, boolean returnedToAsphalt) {}
+      float oldestMoteAgeSeconds, int motesAfterExpiry, int particlesAfterExpiry,
+      boolean sawAsphalt, boolean sawPartialGrass, boolean sawFullGrass,
+      boolean returnedToAsphalt) {}
 }
