@@ -70,6 +70,16 @@ public final class Astra {
     }
   }
 
+  /**
+   * OVE-111 presentation light state. Precedence is explicit and documented: handbrake red first,
+   * then reverse white while R is engaged, then ordinary service-brake red. The reverse accelerator
+   * is the same S/Down control that brakes forward, so it must not keep the red sheet lit during
+   * normal reversing; only the handbrake overrides the white reverse lamps.
+   */
+  public enum LightState {
+    NORMAL, BRAKING, REVERSE
+  }
+
   /** Straight orientation in degrees; no inversion. Rotation, if any, is around the shared pivot. */
   public static final float ORIENTATION_UP_SCREEN_DEGREES = AstraSpriteLayout.ORIENTATION_UP_SCREEN_DEGREES;
 
@@ -82,6 +92,8 @@ public final class Astra {
   private float targetWheelAngleDegrees;
   private float handbrakeGripFactor = 1f;
   private boolean brakingLights;
+  private boolean handbrakeHeld;
+  private final ReverseGear reverseGear = new ReverseGear();
   private final EngineTransmission engine = new EngineTransmission();
 
   public Astra(float x, float y) {
@@ -215,9 +227,37 @@ public final class Astra {
     return brakingLights;
   }
 
+  /** OVE-111: R is engaged (reverse selection, not merely a negative speed). */
+  public boolean reverseEngaged() {
+    return reverseGear.engaged();
+  }
+
+  /** OVE-111: presentation light selection with the documented handbrake &gt; R &gt; brake priority. */
+  public LightState lightState() {
+    if (handbrakeHeld) {
+      return LightState.BRAKING;
+    }
+    if (reverseGear.engaged()) {
+      return LightState.REVERSE;
+    }
+    return brakingLights ? LightState.BRAKING : LightState.NORMAL;
+  }
+
   /** Clears the presentation-only brake-light state without touching physics (pause/reset). */
   public void clearBrakingLights() {
     brakingLights = false;
+    handbrakeHeld = false;
+  }
+
+  /** Cancels a pending R request/transition while keeping the currently selected gear. */
+  public void cancelTransientReverseRequests() {
+    reverseGear.cancelTransientRequests();
+  }
+
+  /** Real restart: returns to forward gear and clears every temporary reverse timer. */
+  public void resetReverseGear() {
+    reverseGear.reset();
+    engine.reset();
   }
 
   /** Advances Astra using asphalt-default surface coefficients (convenience). */
@@ -265,6 +305,7 @@ public final class Astra {
     // Presentation-only: brake lights follow the real held actions, independent of speed, gear,
     // audio or slip. Either service brake or handbrake keeps them on until both are released.
     brakingLights = actions.brake() > 0f || actions.handbrake();
+    handbrakeHeld = actions.handbrake();
 
     if (dtSeconds == 0f) {
       return;
@@ -283,10 +324,15 @@ public final class Astra {
     float vLong = velocityX * fx + velocityY * fy;
     float vLat = velocityX * rx + velocityY * ry;
 
-    // 3. Longitudinal dynamics once (OVE-17/34), using transmission force and surface drag.
-    float effectiveThrottle = actions.brake() > 0f || actions.handbrake() ? 0f : actions.throttle();
-    float nextVLong = stepLongitudinal(vLong, actions, dtSeconds, coastResistance, engineSpeedLimit,
-        engine.driveForceMultiplier());
+    // 2b. OVE-111: select forward/reverse with the pure documented state machine. It only reads
+    // the pre-step signed longitudinal speed and the real held actions.
+    ReverseGear.DriveMode driveMode = reverseGear.update(actions, vLong, dtSeconds);
+
+    // 3. Signed longitudinal dynamics once (OVE-17/34/111), using transmission force and surface
+    // drag. Reverse uses its own moderate acceleration and 25 km/h ceiling.
+    float effectiveThrottle = engineThrottle(actions, driveMode);
+    float nextVLong = stepLongitudinal(vLong, actions, driveMode, dtSeconds, coastResistance,
+        engineSpeedLimit, engine.driveForceMultiplier());
 
     // 4. Smooth the handbrake grip factor toward its target (no jump on activate/release).
     float handbrakeTarget = actions.handbrake() ? DrivingTuning.HANDBRAKE_GRIP_MULTIPLIER : 1f;
@@ -323,13 +369,29 @@ public final class Astra {
     this.x = nextX;
     this.y = nextY;
     this.heading = new Heading(nextHeading);
-    engine.advance(nextVLong, effectiveThrottle, dtSeconds);
+    engine.advance(nextVLong, effectiveThrottle, dtSeconds, driveMode == ReverseGear.DriveMode.REVERSE);
+  }
+
+  /**
+   * Audio/transmission load follows the control that is actually driving: the throttle while
+   * forward (unless a brake/handbrake overrides it) and the brake/reverse control while R is engaged
+   * (unless the handbrake is the active brake). It never creates a second engine integration.
+   */
+  private static float engineThrottle(DrivingActions actions, ReverseGear.DriveMode mode) {
+    if (actions.handbrake()) {
+      return 0f;
+    }
+    if (mode == ReverseGear.DriveMode.REVERSE) {
+      return actions.throttle() > 0f && actions.brake() <= 0f ? 0f : actions.brake();
+    }
+    return actions.brake() > 0f ? 0f : actions.throttle();
   }
 
   /** Immutable read view of the current state, for simulation and presentation. */
   public Snapshot snapshot() {
     return new Snapshot(x, y, heading, velocityX, velocityY,
-        wheelAngleDegrees, targetWheelAngleDegrees, steeringPose(), brakingLights);
+        wheelAngleDegrees, targetWheelAngleDegrees, steeringPose(), brakingLights,
+        reverseGear.engaged(), handbrakeHeld);
   }
 
   /** Draws the selected pose anchored so the visible center sits on Astra's world position. */
@@ -343,7 +405,7 @@ public final class Astra {
    * loaded here.
    */
   public void draw(SpriteBatch batch, AstraSpriteSheet sprites, float orientationDegrees) {
-    drawPose(batch, sprites, steeringPose(), x, y, orientationDegrees, brakingLights);
+    drawPose(batch, sprites, steeringPose(), x, y, orientationDegrees, lightState());
   }
 
   /**
@@ -353,19 +415,27 @@ public final class Astra {
    */
   public static void drawPose(SpriteBatch batch, AstraSpriteSheet sprites, SteeringPose pose,
       float x, float y, float orientationDegrees) {
-    drawPose(batch, sprites, pose, x, y, orientationDegrees, false);
+    drawPose(batch, sprites, pose, x, y, orientationDegrees, LightState.NORMAL);
   }
 
   /** Brake-light-aware draw; layout, pivot and rotation are identical to the normal pose. */
   public static void drawPose(SpriteBatch batch, AstraSpriteSheet sprites, SteeringPose pose,
       float x, float y, float orientationDegrees, boolean brakingLights) {
+    drawPose(batch, sprites, pose, x, y, orientationDegrees,
+        brakingLights ? LightState.BRAKING : LightState.NORMAL);
+  }
+
+  /** OVE-111: explicit normal/braking/reverse light selection with the same shared layout. */
+  public static void drawPose(SpriteBatch batch, AstraSpriteSheet sprites, SteeringPose pose,
+      float x, float y, float orientationDegrees, LightState lightState) {
     Objects.requireNonNull(batch, "batch");
     Objects.requireNonNull(sprites, "sprites");
     Objects.requireNonNull(pose, "pose");
+    Objects.requireNonNull(lightState, "lightState");
     if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(orientationDegrees)) {
       throw new IllegalArgumentException("Draw parameters must be finite");
     }
-    TextureRegion region = sprites.region(pose, brakingLights);
+    TextureRegion region = sprites.region(pose, lightState);
     AstraSpriteLayout layout = sprites.layout();
     float width = layout.drawnCellWidthWorld();
     float height = layout.drawnCellHeightWorld();
@@ -386,7 +456,9 @@ public final class Astra {
       float wheelAngleDegrees,
       float targetWheelAngleDegrees,
       SteeringPose steeringPose,
-      boolean brakingLights) {
+      boolean brakingLights,
+      boolean reverseEngaged,
+      boolean handbrakeHeld) {
 
     public Snapshot {
       if (!Float.isFinite(x) || !Float.isFinite(y)
@@ -398,14 +470,33 @@ public final class Astra {
       Objects.requireNonNull(steeringPose, "steeringPose");
     }
 
-    /** Compatibility view with brake lights off. */
+    /** Compatibility view with brake lights off and no reverse/handbrake state. */
     public Snapshot(float x, float y, Heading heading, float velocityX, float velocityY,
         float wheelAngleDegrees, float targetWheelAngleDegrees, SteeringPose steeringPose) {
       this(x, y, heading, velocityX, velocityY, wheelAngleDegrees, targetWheelAngleDegrees,
-          steeringPose, false);
+          steeringPose, false, false, false);
+    }
+
+    /** Compatibility view with a brake-light flag and no reverse/handbrake state. */
+    public Snapshot(float x, float y, Heading heading, float velocityX, float velocityY,
+        float wheelAngleDegrees, float targetWheelAngleDegrees, SteeringPose steeringPose,
+        boolean brakingLights) {
+      this(x, y, heading, velocityX, velocityY, wheelAngleDegrees, targetWheelAngleDegrees,
+          steeringPose, brakingLights, false, false);
     }
 
     public float headingDegrees() { return heading.degrees(); }
+
+    /** OVE-111: presentation light selection with handbrake &gt; reverse &gt; service brake. */
+    public LightState lightState() {
+      if (handbrakeHeld) {
+        return LightState.BRAKING;
+      }
+      if (reverseEngaged) {
+        return LightState.REVERSE;
+      }
+      return brakingLights ? LightState.BRAKING : LightState.NORMAL;
+    }
 
     /** Speed magnitude, in world units per second. */
     public float speed() { return (float) Math.hypot(velocityX, velocityY); }
@@ -429,9 +520,9 @@ public final class Astra {
     /** LibGDX {@code SpriteBatch} rotation for the snapshotted heading. */
     public float spriteRotationDegrees() { return heading.spriteRotationDegrees(); }
 
-    /** Draws this snapshot's pose and brake-light state at its heading (LibGDX rotation). */
+    /** Draws this snapshot's pose and light state at its heading (LibGDX rotation). */
     public void draw(SpriteBatch batch, AstraSpriteSheet sprites) {
-      drawPose(batch, sprites, steeringPose, x, y, spriteRotationDegrees(), brakingLights);
+      drawPose(batch, sprites, steeringPose, x, y, spriteRotationDegrees(), lightState());
     }
   }
 
@@ -462,21 +553,58 @@ public final class Astra {
   }
 
   /**
-   * Advances the chassis-forward speed {@code vLong} by {@code dtSeconds} for one step, using only
-   * the longitudinal rules and the surface {@code coastResistance}. Engine thrust is forward-only and
-   * capped at the motor ceiling; brake and coast dissipate energy toward zero without inverting sign;
-   * a residual negative component (from drift) dissipates without inverse thrust; near-zero speed
-   * snaps to rest. The lateral component is never touched here.
+   * Advances the signed chassis-forward speed {@code vLong} by {@code dtSeconds} for one step.
+   *
+   * <p><b>OVE-111 signed contract.</b> Forward drive only adds positive thrust when the car is not
+   * already moving backward; a residual negative component is braked to zero first. Reverse drive
+   * only adds negative thrust when the car is not already moving forward. Neither direction can
+   * invert the velocity sign inside a step, so there is never an instantaneous flip. Brake and
+   * handbrake dissipate either sign toward zero; coast resistance does the same. Reverse is capped
+   * at {@link DrivingTuning#REVERSE_MAX_SPEED}. The lateral component is never touched here.
    */
-  private float stepLongitudinal(float vLong, DrivingActions actions, float dtSeconds,
-      float coastResistance, float engineSpeedLimit, float driveForceMultiplier) {
+  private static float stepLongitudinal(float vLong, DrivingActions actions,
+      ReverseGear.DriveMode mode, float dtSeconds, float coastResistance, float engineSpeedLimit,
+      float driveForceMultiplier) {
     boolean throttle = actions.throttle() > 0f;
     boolean brake = actions.brake() > 0f;
     boolean handbrake = actions.handbrake();
+    boolean simultaneous = throttle && brake;
 
-    if (throttle && !brake && !handbrake) {
+    if (handbrake || simultaneous) {
+      float deceleration = (brake ? DrivingTuning.SERVICE_BRAKE : 0f)
+          + (handbrake ? DrivingTuning.HANDBRAKE_EXTRA_BRAKE : 0f);
+      return decelerateTowardZero(vLong, Math.max(deceleration, DrivingTuning.REST_EPSILON),
+          dtSeconds);
+    }
+
+    if (mode == ReverseGear.DriveMode.REVERSE) {
+      if (brake && !throttle) {
+        if (vLong > 0f) {
+          return decelerateTowardZero(vLong, DrivingTuning.SERVICE_BRAKE, dtSeconds);
+        }
+        float reverseCeiling = Math.min(DrivingTuning.REVERSE_MAX_SPEED, engineSpeedLimit);
+        // Surface materials also moderate reverse acceleration. The blended motor ceiling is the
+        // existing surface signal; it never reaches zero, so reverse can always creep off grass.
+        float surfaceScale = Math.min(1f,
+            engineSpeedLimit / DrivingTuning.MAX_ENGINE_SPEED);
+        float next = vLong - DrivingTuning.REVERSE_ACCELERATION * surfaceScale
+            * actions.brake() * dtSeconds;
+        return Math.max(-reverseCeiling, next);
+      }
+      if (throttle && !brake) {
+        return decelerateTowardZero(vLong, DrivingTuning.SERVICE_BRAKE, dtSeconds);
+      }
+      return decelerateTowardZero(vLong, coastResistance, dtSeconds);
+    }
+
+    if (throttle && !brake) {
+      if (vLong < 0f) {
+        // W/Up at nonzero reverse (for example a rebound) brakes that motion before forward thrust.
+        return decelerateTowardZero(vLong, DrivingTuning.SERVICE_BRAKE, dtSeconds);
+      }
       if (vLong < engineSpeedLimit) {
-        float driveAcceleration = DrivingTuning.ACCELERATION * actions.throttle() * driveForceMultiplier;
+        float driveAcceleration = DrivingTuning.ACCELERATION * actions.throttle()
+            * driveForceMultiplier;
         return Math.min(engineSpeedLimit, vLong + driveAcceleration * dtSeconds);
       }
       if (vLong > engineSpeedLimit) {
@@ -485,31 +613,24 @@ public final class Astra {
       return vLong; // at the surface ceiling
     }
 
-    float deceleration = 0f;
     if (brake) {
-      deceleration += DrivingTuning.SERVICE_BRAKE;
+      return decelerateTowardZero(vLong, DrivingTuning.SERVICE_BRAKE, dtSeconds);
     }
-    if (handbrake) {
-      deceleration += DrivingTuning.HANDBRAKE_EXTRA_BRAKE;
-    }
+    return decelerateTowardZero(vLong, coastResistance, dtSeconds);
+  }
 
+  /** Reduces either sign of {@code speed} toward zero without crossing it; snaps small values. */
+  private static float decelerateTowardZero(float speed, float deceleration, float dtSeconds) {
     float next;
-    if (deceleration > 0f) {
-      // Brake (and handbrake) dissipate toward zero without inverting sign: positive decreases
-      // toward zero, a residual negative component from drift dissipates without inverse thrust.
-      next = vLong > 0f
-          ? Math.max(0f, vLong - deceleration * dtSeconds)
-          : Math.min(0f, vLong + coastResistance * dtSeconds);
+    if (speed > 0f) {
+      next = Math.max(0f, speed - deceleration * dtSeconds);
+    } else if (speed < 0f) {
+      next = Math.min(0f, speed + deceleration * dtSeconds);
     } else {
-      // Coast: drag reduces |vLong| toward zero (surface-dependent).
-      next = vLong > 0f
-          ? Math.max(0f, vLong - coastResistance * dtSeconds)
-          : Math.min(0f, vLong + coastResistance * dtSeconds);
-    }
-
-    // Stable rest: snap near-zero longitudinal speed to exactly zero when not under engine thrust.
-    if (Math.abs(next) < DrivingTuning.REST_EPSILON) {
       next = 0f;
+    }
+    if (Math.abs(next) < DrivingTuning.REST_EPSILON) {
+      return 0f;
     }
     return next;
   }

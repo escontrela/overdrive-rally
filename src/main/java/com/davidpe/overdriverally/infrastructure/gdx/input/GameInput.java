@@ -25,7 +25,8 @@ import java.util.Set;
  * and D/RIGHT steer, SPACE handbrake) are translated once per frame into an immutable
  * {@link DrivingActions} snapshot ({@link #drivingActions()}), separate from any physics effect.
  * Alias keys combine by OR without doubling intensity; simultaneous left+right is neutral;
- * throttle+brake removes engine thrust and keeps the brake; handbrake and brake combine. Screens
+ * throttle+brake keeps both flags for the domain, which brakes and never engages R; handbrake and
+ * brake combine. Screens
  * read the snapshot and never read hardware or key codes. Driving keys are held-only (no edge), and
  * a neutralization gate suppresses both the held state ({@link #isDown(int)}) and the actions after
  * {@link #reset()} or {@link #suspend()} until a neutral sample is observed.
@@ -199,9 +200,8 @@ public final class GameInput {
     boolean left = held.contains(KEY_STEER_LEFT_A) || held.contains(KEY_STEER_LEFT_ARROW);
     boolean right = held.contains(KEY_STEER_RIGHT_D) || held.contains(KEY_STEER_RIGHT_ARROW);
     boolean handbrake = held.contains(KEY_HANDBRAKE);
-    if (brake) {
-      throttle = false; // brake priority: no engine thrust while braking
-    }
+    // OVE-111: keep both held flags so the domain can distinguish "brake only" from simultaneous
+    // W+S. Astra already gives brake priority and never requests R while both are held.
     float steering = (right ? 1f : 0f) - (left ? 1f : 0f);
     return new DrivingActions(throttle ? 1f : 0f, brake ? 1f : 0f, steering, handbrake);
   }

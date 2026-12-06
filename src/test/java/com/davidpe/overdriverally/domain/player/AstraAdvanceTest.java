@@ -1,6 +1,7 @@
 package com.davidpe.overdriverally.domain.player;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -69,18 +70,30 @@ class AstraAdvanceTest {
   }
 
   @Test
-  void brakeToRestIsStableAndPermanent() {
+  void brakeStopsForwardThenSustainedHoldEngagesReverseAfterTheDelay() {
     Astra astra = new Astra(0f, 0f);
     astra.setVelocity(0f, 100f);
-    for (int i = 0; i < 1000; i++) {
+    int safety = 0;
+    while (astra.velocityY() > 0f && safety++ < 1_000) {
       astra.advance(brake(), DT);
-      assertTrue(astra.velocityY() >= 0f, "brake must never invert sign");
+      assertTrue(astra.velocityY() >= 0f, "forward braking must never invert sign");
     }
     assertEquals(0f, astra.velocityY(), 1e-6f);
-    float yAtRest = astra.y();
-    astra.advance(brake(), DT);
-    assertEquals(0f, astra.velocityY(), 1e-6f, "remains at rest");
-    assertEquals(yAtRest, astra.y(), 1e-6f, "position frozen at rest");
+
+    // Just under the 0.35 s request: still at rest and still in forward gear.
+    int underRequest = (int) Math.floor((DrivingTuning.REVERSE_ENGAGE_SECONDS - 0.02f) / DT);
+    for (int i = 0; i < underRequest; i++) {
+      astra.advance(brake(), DT);
+    }
+    assertEquals(0f, astra.velocityY(), 1e-6f);
+    assertFalse(astra.reverseEngaged());
+
+    // A small extra hold crosses 0.35 s: R engages and acceleration is negative from rest.
+    for (int i = 0; i < 4; i++) {
+      astra.advance(brake(), DT);
+    }
+    assertTrue(astra.reverseEngaged(), "sustained S at rest selects R");
+    assertTrue(astra.velocityY() < 0f, "reverse thrust starts only after the selection delay");
   }
 
   @Test

@@ -63,6 +63,19 @@ class BrakingFeedbackTest {
   }
 
   @Test
+  void reverseThrustDoesNotTriggerTheForwardBrakeCueButHandbrakeStillDoes() {
+    BrakingFeedback reverse = new BrakingFeedback();
+    for (int frame = 0; frame < 30; frame++) {
+      assertFalse(reverse.update(BRAKE, 80f, 0.1f, true));
+      assertFalse(reverse.isActive());
+    }
+
+    BrakingFeedback reverseHandbrake = new BrakingFeedback();
+    assertTrue(reverseHandbrake.update(HANDBRAKE, 80f, 1f / 60f, true));
+    assertTrue(reverseHandbrake.isActive());
+  }
+
+  @Test
   void resetClearsActiveEpisodeAndCooldown() {
     BrakingFeedback feedback = new BrakingFeedback();
     assertTrue(feedback.update(HANDBRAKE, 100f, 1f / 60f));

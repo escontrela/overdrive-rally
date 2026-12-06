@@ -6,46 +6,57 @@ import com.badlogic.gdx.utils.Disposable;
 import java.util.Objects;
 
 /**
- * Loads and owns Astra's normal and brake-light three-frame transparent sprite sheets.
+ * Loads and owns Astra's normal, brake-light and reverse-light three-frame transparent sprite
+ * sheets.
  *
- * <p>Both atlases are validated and uploaded once when the owning screen is created. Draw reads
+ * <p>All three atlases are validated and uploaded once when the owning screen is created. Draw reads
  * only cached {@link TextureRegion}s; no texture is created or loaded in {@code render()}. The
- * normal sheet is untouched by OVE-99, while the braking sheet is the deterministic composite of
- * the approved light regions over the exact original pixels (see OVE-100). Switching between them
+ * normal sheet is untouched by OVE-99/111; the braking and reverse sheets are deterministic
+ * composites of the approved light regions over the exact original pixels. Switching among them
  * reuses the same {@link AstraSpriteLayout} pivot and scale.
  */
 public final class AstraSpriteSheet implements Disposable {
   public static final String INTERNAL_PATH = "assets/images/vehicles/astra-sprite-sheet-v1.png";
   public static final String BRAKING_INTERNAL_PATH =
       "assets/images/vehicles/astra-sprite-sheet-braking-v1.png";
+  public static final String REVERSE_INTERNAL_PATH =
+      "assets/images/vehicles/astra-sprite-sheet-reverse-v1.png";
   public static final int CELL_WIDTH = 724;
   public static final int CELL_HEIGHT = 724;
   public static final int FRAME_COUNT = 3;
 
   private final Texture normalTexture;
   private final Texture brakingTexture;
+  private final Texture reverseTexture;
   private final TextureRegion[] normalPoses;
   private final TextureRegion[] brakingPoses;
+  private final TextureRegion[] reversePoses;
   private final AstraSpriteLayout layout;
 
   public AstraSpriteSheet() {
     Texture createdNormal = null;
     Texture createdBraking = null;
+    Texture createdReverse = null;
     try {
       createdNormal = new Texture(INTERNAL_PATH);
       createdBraking = new Texture(BRAKING_INTERNAL_PATH);
+      createdReverse = new Texture(REVERSE_INTERNAL_PATH);
       requireSheetSize(createdNormal, INTERNAL_PATH);
       requireSheetSize(createdBraking, BRAKING_INTERNAL_PATH);
+      requireSheetSize(createdReverse, REVERSE_INTERNAL_PATH);
       this.normalPoses = split(createdNormal);
       this.brakingPoses = split(createdBraking);
+      this.reversePoses = split(createdReverse);
       this.normalTexture = createdNormal;
       this.brakingTexture = createdBraking;
+      this.reverseTexture = createdReverse;
       // Offline-measured visible bounds; no per-frame pixel scan, no PNG resolution change.
       this.layout = AstraSpriteLayout.measured();
     } catch (RuntimeException | Error failure) {
-      // Dispose both if either upload or validation fails after the other was created.
+      // Dispose every texture if upload or validation fails after any of them was created.
       disposeQuietly(createdNormal);
       disposeQuietly(createdBraking);
+      disposeQuietly(createdReverse);
       throw failure;
     }
   }
@@ -55,10 +66,22 @@ public final class AstraSpriteSheet implements Disposable {
     return region(pose, false);
   }
 
-  /** Selects the normal or brake-light region for the pose; both sheets share one layout. */
+  /** Selects the normal or brake-light region for the pose; all sheets share one layout. */
   public TextureRegion region(Astra.SteeringPose pose, boolean brakingLights) {
     Objects.requireNonNull(pose, "pose");
     return (brakingLights ? brakingPoses : normalPoses)[pose.ordinal()];
+  }
+
+  /** OVE-111: explicit normal / braking / reverse light selection for the pose. */
+  public TextureRegion region(Astra.SteeringPose pose, Astra.LightState lightState) {
+    Objects.requireNonNull(pose, "pose");
+    Objects.requireNonNull(lightState, "lightState");
+    TextureRegion[] poses = switch (lightState) {
+      case NORMAL -> normalPoses;
+      case BRAKING -> brakingPoses;
+      case REVERSE -> reversePoses;
+    };
+    return poses[pose.ordinal()];
   }
 
   /** Shared world-unit scale/pivot layout; PNG pixels stay separate from world units. */
@@ -70,6 +93,7 @@ public final class AstraSpriteSheet implements Disposable {
   public void dispose() {
     normalTexture.dispose();
     brakingTexture.dispose();
+    reverseTexture.dispose();
   }
 
   private static TextureRegion[] split(Texture texture) {

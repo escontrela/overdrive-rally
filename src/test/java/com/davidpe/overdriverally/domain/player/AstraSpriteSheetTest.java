@@ -41,7 +41,7 @@ class AstraSpriteSheetTest {
   }
 
   @Test
-  void loadsBothAtlasesAndSelectsNormalOrBrakingPerPose() {
+  void loadsBothAtlasesAndSelectsNormalBrakingOrReversePerPose() {
     AstraSpriteSheet sprites = new AstraSpriteSheet();
     try {
       assertEquals(AstraSpriteLayout.measured().pivotPxX(), sprites.layout().pivotPxX(), 1e-4f);
@@ -51,12 +51,20 @@ class AstraSpriteSheetTest {
       for (Astra.SteeringPose pose : Astra.SteeringPose.values()) {
         var normal = sprites.region(pose, false);
         var braking = sprites.region(pose, true);
+        var reverse = sprites.region(pose, Astra.LightState.REVERSE);
         assertSame(normal, sprites.region(pose), "region(pose) remains the normal sheet");
+        assertSame(normal, sprites.region(pose, Astra.LightState.NORMAL));
+        assertSame(braking, sprites.region(pose, Astra.LightState.BRAKING));
         assertNotSame(normal.getTexture(), braking.getTexture(), "separate preloaded textures");
-        assertEquals(normal.getRegionWidth(), braking.getRegionWidth(), "same cell width");
-        assertEquals(normal.getRegionHeight(), braking.getRegionHeight(), "same cell height");
-        assertEquals(normal.getU(), braking.getU(), 1e-6f, "same region U");
-        assertEquals(normal.getV(), braking.getV(), 1e-6f, "same region V");
+        assertNotSame(normal.getTexture(), reverse.getTexture(), "reverse is a separate texture");
+        assertNotSame(braking.getTexture(), reverse.getTexture());
+        for (com.badlogic.gdx.graphics.g2d.TextureRegion cell
+            : new com.badlogic.gdx.graphics.g2d.TextureRegion[] {normal, braking, reverse}) {
+          assertEquals(normal.getRegionWidth(), cell.getRegionWidth(), "same cell width");
+          assertEquals(normal.getRegionHeight(), cell.getRegionHeight(), "same cell height");
+          assertEquals(normal.getU(), cell.getU(), 1e-6f, "same region U");
+          assertEquals(normal.getV(), cell.getV(), 1e-6f, "same region V");
+        }
         assertEquals(AstraSpriteSheet.CELL_WIDTH, normal.getRegionWidth());
         assertEquals(AstraSpriteSheet.CELL_HEIGHT, normal.getRegionHeight());
       }

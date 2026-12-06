@@ -30,11 +30,13 @@ public final class EngineTransmission {
   private float shiftElapsedSeconds;
   private float cooldownRemainingSeconds;
   private boolean limiterActive;
+  private boolean reverse;
 
   /** Current read-only state used by the physics, HUD and audio presentation. */
   public Snapshot snapshot() {
     return new Snapshot(gear, rpm, throttle, throttle, shifting,
-        shiftFromGear, shiftToGear, shiftProgress(), cooldownRemainingSeconds, limiterActive);
+        shiftFromGear, shiftToGear, shiftProgress(), cooldownRemainingSeconds, limiterActive,
+        reverse);
   }
 
   /** Normalized force multiplier for the next Astra longitudinal integration. */
@@ -43,8 +45,34 @@ public final class EngineTransmission {
     return ratioFactor * torqueFactor(rpm) * shiftFactor();
   }
 
+  /** Real session restart: back to first gear at idle, forward mode and no pending shift. */
+  public void reset() {
+    gear = 1;
+    rpm = IDLE_RPM;
+    throttle = 0f;
+    shifting = false;
+    shiftFromGear = 1;
+    shiftToGear = 1;
+    shiftElapsedSeconds = 0f;
+    cooldownRemainingSeconds = 0f;
+    limiterActive = false;
+    reverse = false;
+  }
+
   /** Advances engine speed and automatic shift state once after Astra's longitudinal step. */
   void advance(float longitudinalSpeed, float effectiveThrottle, float deltaSeconds) {
+    advance(longitudinalSpeed, effectiveThrottle, deltaSeconds, false);
+  }
+
+  /**
+   * Advances engine speed and automatic shift state once after Astra's longitudinal step.
+   *
+   * <p>OVE-111: while {@code reverse} is true the transmission is held in first gear, never runs
+   * the forward upshift/downshift sequence and derives RPM from the absolute longitudinal speed.
+   * Audio therefore hears a manoeuvring engine without walking through forward gears.
+   */
+  void advance(float longitudinalSpeed, float effectiveThrottle, float deltaSeconds,
+      boolean reverse) {
     if (!Float.isFinite(longitudinalSpeed) || !Float.isFinite(effectiveThrottle)
         || !Float.isFinite(deltaSeconds) || deltaSeconds < 0f) {
       throw new IllegalArgumentException("engine inputs must be finite and delta non-negative");
@@ -52,10 +80,22 @@ public final class EngineTransmission {
     if (effectiveThrottle < 0f || effectiveThrottle > 1f) {
       throw new IllegalArgumentException("effective throttle must be in [0, 1]");
     }
+    this.reverse = reverse;
     if (deltaSeconds == 0f) return;
 
     throttle = effectiveThrottle;
     float speed = Math.abs(longitudinalSpeed);
+    if (reverse) {
+      gear = 1;
+      rpm = rpmForSpeed(speed, 1);
+      shifting = false;
+      shiftFromGear = 1;
+      shiftToGear = 1;
+      shiftElapsedSeconds = 0f;
+      cooldownRemainingSeconds = 0f;
+      limiterActive = rpm >= LIMITER_RPM;
+      return;
+    }
     if (speed <= DrivingTuning.REST_EPSILON) {
       gear = 1;
       rpm = IDLE_RPM;
@@ -173,5 +213,14 @@ public final class EngineTransmission {
   /** Immutable transmission data; gear and shift phase remain discrete across render interpolation. */
   public record Snapshot(int gear, float rpm, float throttle, float load, boolean shifting,
       int shiftFromGear, int shiftToGear, float shiftProgress, float cooldownRemainingSeconds,
-      boolean limiterActive) {}
+      boolean limiterActive, boolean reverse) {
+
+    /** Compatibility constructor for callers/tests that predate OVE-111 reverse selection. */
+    public Snapshot(int gear, float rpm, float throttle, float load, boolean shifting,
+        int shiftFromGear, int shiftToGear, float shiftProgress, float cooldownRemainingSeconds,
+        boolean limiterActive) {
+      this(gear, rpm, throttle, load, shifting, shiftFromGear, shiftToGear, shiftProgress,
+          cooldownRemainingSeconds, limiterActive, false);
+    }
+  }
 }

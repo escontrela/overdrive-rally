@@ -1,0 +1,12 @@
+OVE-111 800x600 phase=01-approach x=2128,00 y=-4517,00 heading=0,00 vLong=0,00 kmh=0,0 reverse=false gear=1 engineReverse=false lights=NORMAL handbrake=false standDistance=212,00
+OVE-111 800x600 phase=02-frontal-collision-stopped x=2128,00 y=-4387,51 heading=0,00 vLong=0,00 kmh=0,0 reverse=false gear=1 engineReverse=false lights=NORMAL handbrake=false standDistance=82,51
+OVE-111 800x600 phase=03-reverse-engaged-white-lights x=2128,00 y=-4394,28 heading=0,00 vLong=-23,56 kmh=5,2 reverse=true gear=R engineReverse=true lights=REVERSE handbrake=false standDistance=89,48
+OVE-111 800x600 phase=04-reverse-turn-white-lights x=2138,78 y=-4453,94 heading=322,37 vLong=-69,87 kmh=15,8 reverse=true gear=R engineReverse=true lights=REVERSE handbrake=false standDistance=149,90
+OVE-111 800x600 phase=05-handbrake-red-priority x=2141,11 y=-4469,89 heading=319,55 vLong=0,00 kmh=2,5 reverse=true gear=R engineReverse=true lights=BRAKING handbrake=true standDistance=165,47
+OVE-111 800x600 phase=06-forward-returned x=2057,65 y=-4392,36 heading=319,55 vLong=36,45 kmh=10,7 reverse=false gear=2 engineReverse=false lights=NORMAL handbrake=false standDistance=112,37
+OVE-111 1280x720 phase=01-approach x=2128,00 y=-4517,00 heading=0,00 vLong=0,00 kmh=0,0 reverse=false gear=1 engineReverse=false lights=NORMAL handbrake=false standDistance=212,00
+OVE-111 1280x720 phase=02-frontal-collision-stopped x=2128,00 y=-4387,51 heading=0,00 vLong=0,00 kmh=0,0 reverse=false gear=1 engineReverse=false lights=NORMAL handbrake=false standDistance=82,51
+OVE-111 1280x720 phase=03-reverse-engaged-white-lights x=2128,00 y=-4394,28 heading=0,00 vLong=-23,56 kmh=5,2 reverse=true gear=R engineReverse=true lights=REVERSE handbrake=false standDistance=89,48
+OVE-111 1280x720 phase=04-reverse-turn-white-lights x=2138,78 y=-4453,94 heading=322,37 vLong=-69,87 kmh=15,8 reverse=true gear=R engineReverse=true lights=REVERSE handbrake=false standDistance=149,90
+OVE-111 1280x720 phase=05-handbrake-red-priority x=2141,11 y=-4469,89 heading=319,55 vLong=0,00 kmh=2,5 reverse=true gear=R engineReverse=true lights=BRAKING handbrake=true standDistance=165,47
+OVE-111 1280x720 phase=06-forward-returned x=2057,65 y=-4392,36 heading=319,55 vLong=36,45 kmh=10,7 reverse=false gear=2 engineReverse=false lights=NORMAL handbrake=false standDistance=112,37

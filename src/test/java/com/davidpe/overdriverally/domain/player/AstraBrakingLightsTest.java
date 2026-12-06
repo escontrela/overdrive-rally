@@ -135,4 +135,47 @@ class AstraBrakingLightsTest {
       assertEquals(Astra.SteeringPose.LEFT, snapshot.steeringPose());
     }
   }
+
+  @Test
+  void reverseGearSelectsWhiteLampsEvenWhileTheSameKeyAcceleratesBackward() {
+    Astra astra = engagedReverse();
+    assertEquals(Astra.LightState.REVERSE, astra.lightState());
+    assertEquals(Astra.LightState.REVERSE, astra.snapshot().lightState());
+
+    // S is the reverse accelerator while R is engaged: it must not repaint the red brake sheet.
+    astra.advance(new DrivingActions(0f, 1f, 0f, false), DT);
+    assertEquals(Astra.LightState.REVERSE, astra.lightState());
+    assertTrue(astra.brakingLights(), "compatibility flag still tracks the held service control");
+  }
+
+  @Test
+  void handbrakeRedHasPriorityOverReverseWhite() {
+    Astra astra = engagedReverse();
+    astra.advance(new DrivingActions(0f, 0f, 0f, true), DT);
+    assertEquals(Astra.LightState.BRAKING, astra.lightState());
+    assertEquals(Astra.LightState.BRAKING, astra.snapshot().lightState());
+  }
+
+  @Test
+  void pauseKeepsReverseButResetReturnsToNormalForwardLights() {
+    Astra astra = engagedReverse();
+    astra.cancelTransientReverseRequests();
+    assertTrue(astra.reverseEngaged());
+    assertEquals(Astra.LightState.REVERSE, astra.lightState());
+
+    astra.resetReverseGear();
+    astra.clearBrakingLights();
+    assertFalse(astra.reverseEngaged());
+    assertEquals(Astra.LightState.NORMAL, astra.lightState());
+  }
+
+  private static Astra engagedReverse() {
+    Astra astra = new Astra(0f, 0f);
+    int steps = (int) Math.ceil(DrivingTuning.REVERSE_ENGAGE_SECONDS / DT) + 2;
+    for (int i = 0; i < steps; i++) {
+      astra.advance(new DrivingActions(0f, 1f, 0f, false), DT);
+    }
+    assertTrue(astra.reverseEngaged());
+    return astra;
+  }
 }
