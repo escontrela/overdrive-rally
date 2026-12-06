@@ -7,12 +7,12 @@ package com.davidpe.overdriverally.domain.ambient;
  * the track. Every field is a plain value so a test, a capture harness or a future circuit can
  * change frequency, height, speed and animation without editing the renderer.
  *
- * <p>{@link #defaults()} keeps the bird ambient but clearly observable in a normal training
- * session: the first flight starts after 1–2.5 s of simulation and later flights are separated by
- * a 6–10 s gap measured after the previous flight ends. A flight crosses 850 world units at
- * 280–340 units/s through the live car/camera focus, so most of the crossing is inside the active
- * viewport. Only one bird exists at a time. {@link #disabled()} keeps the exact zero-cost baseline
- * used by gameplay regression tests.
+ * <p>{@link #defaults()} keeps the bird ambient and occasional in a normal training session: the
+ * first flight starts after 5–10 s of simulation and later flights are separated by an 18–30 s gap
+ * measured after the previous flight ends. A flight crosses 850 world units at 280–340 units/s
+ * through the live car/camera focus, so most of the crossing is inside the active viewport. Only
+ * one bird exists at a time. {@link #disabled()} keeps the exact zero-cost baseline used by
+ * gameplay regression tests.
  */
 public record BirdConfig(
         boolean enabled,
@@ -57,13 +57,13 @@ public record BirdConfig(
         requireNonNegative(bobCyclesPerSecond, "bobCyclesPerSecond");
     }
 
-    /** Production default: frequent enough to be seen, one at a time and above Astra. */
+    /** Production default: occasional enough not to distract, one at a time and above Astra. */
     public static BirdConfig defaults() {
         return new BirdConfig(
                 true,
                 0x0B1A5EEDL,
-                1f, 2.5f,
-                6f, 10f,
+                5f, 10f,
+                18f, 30f,
                 140f, 180f,
                 280f, 340f,
                 850f,

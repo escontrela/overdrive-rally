@@ -27,6 +27,57 @@ class AmbientBirdFlockTest {
     }
 
     @Test
+    void defaultPolicyIsOccasionalAndNeverBursts() {
+        BirdConfig defaults = BirdConfig.defaults();
+        assertEquals(5f, defaults.firstDelayMinSeconds(), 0f);
+        assertEquals(10f, defaults.firstDelayMaxSeconds(), 0f);
+        assertEquals(18f, defaults.intervalMinSeconds(), 0f);
+        assertEquals(30f, defaults.intervalMaxSeconds(), 0f);
+
+        AmbientBirdFlock flock = new AmbientBirdFlock(defaults);
+        float firstLaunch = -1f;
+        float previousLanding = -1f;
+        float shortestGap = Float.MAX_VALUE;
+        float longestGap = -Float.MAX_VALUE;
+        int launches = 0;
+        int completed = 0;
+        boolean wasActive = false;
+
+        for (int step = 1; step <= 180 * 120; step++) {
+            flock.step(H, 0f, 0f);
+            float now = step * H;
+            if (flock.active() && !wasActive) {
+                launches++;
+                assertEquals(launches, flock.launches(), "exactly one bird launches per transition");
+                if (firstLaunch < 0f) {
+                    firstLaunch = now;
+                } else {
+                    float gap = now - previousLanding;
+                    shortestGap = Math.min(shortestGap, gap);
+                    longestGap = Math.max(longestGap, gap);
+                }
+            } else if (!flock.active() && wasActive) {
+                completed++;
+                previousLanding = now;
+            }
+            wasActive = flock.active();
+        }
+
+        assertTrue(firstLaunch >= 5f - 2f * H && firstLaunch <= 10f + 2f * H,
+                "the first flight respects the 5-10 s delay");
+        assertTrue(launches >= 5, "the reduced cadence still repeats in a long session");
+        assertEquals(launches, completed + (flock.active() ? 1 : 0),
+                "flights remain sequential, never simultaneous");
+        assertTrue(shortestGap >= 18f - 2f * H, "no flight starts before the 18 s gap");
+        assertTrue(longestGap <= 30f + 2f * H, "later flights respect the 30 s upper bound");
+        assertTrue(longestGap - shortestGap > 1f,
+                "intervals vary deterministically within the configured range");
+        System.out.printf(java.util.Locale.ROOT,
+                "OVE116_CADENCE first=%.3fs launches=%d gaps=%.3f..%.3fs%n",
+                firstLaunch, launches, shortestGap, longestGap);
+    }
+
+    @Test
     void onlyOneBirdExistsAndALaterFlightWaitsForTheGap() {
         AmbientBirdFlock flock = new AmbientBirdFlock(config(0.2f, 0.5f));
         stepUntilActive(flock);
@@ -130,7 +181,7 @@ class AmbientBirdFlockTest {
         int minInsideSteps = Integer.MAX_VALUE;
         boolean wasActive = false;
 
-        for (int step = 0; step < 45 * 120; step++) {
+        for (int step = 0; step < 120 * 120; step++) {
             focusX += 400f * H; // a normal car drives away from the launch point
             focusY += 80f * H;
             flock.step(H, focusX, focusY);
@@ -152,8 +203,8 @@ class AmbientBirdFlockTest {
             wasActive = bird.active();
         }
 
-        assertTrue(flights >= 3, "a short session contains several crossings");
-        assertTrue(completed >= 2, "completed flights are observable");
+        assertTrue(flights >= 4, "a normal session contains several occasional crossings");
+        assertTrue(completed >= 3, "completed flights are observable");
         assertTrue(minInsideSteps >= 20,
                 "every completed flight crosses the 800x600 viewport, not a stale world point");
     }
@@ -164,7 +215,7 @@ class AmbientBirdFlockTest {
         AmbientBirdFlock stationary = new AmbientBirdFlock(config);
         AmbientBirdFlock travelling = new AmbientBirdFlock(config);
 
-        for (int step = 0; step < 60 * 120; step++) {
+        for (int step = 0; step < 150 * 120; step++) {
             stationary.step(H, 0f, 0f);
             // The focus races across an arbitrarily long track; time-based scheduling is unchanged.
             travelling.step(H, step * 5f, step * 2f);
