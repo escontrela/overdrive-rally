@@ -427,9 +427,11 @@ cuerpos, listas ni snapshots por frame.
 ### Sprite y render
 
 `ConeSpriteSheet` carga una sola textura RGBA de 256 × 256 con cuatro celdas de 64 × 64 por fila:
-upright, en vuelo, volcado/reposo y rodando. `ConeRenderer` dibuja primero todas las sombras en la
-proyección al suelo y después los sprites elevados/rotados, con culling por cámara. El atlas, la
-sombra y el `SpriteBatch` se crean una vez y se liberan en `dispose()`; no se carga nada en
+upright, en vuelo, volcado/reposo y rodando. El estado upright es un cono cenital circular con tapa
+naranja, banda clara y sombra suave, sin placa cuadrada ni fondo opaco dentro de la celda; el alfa
+se mantiene a 0 en esquinas y fuera de la silueta. `ConeRenderer` dibuja primero todas las sombras
+en la proyección al suelo y después los sprites elevados/rotados, con culling por cámara. El atlas,
+la sombra y el `SpriteBatch` se crean una vez y se liberan en `dispose()`; no se carga nada en
 `render()`.
 
 La evidencia real está en `docs/evidence/ove-104/`: grupos iniciales, vuelo del primer impacto,

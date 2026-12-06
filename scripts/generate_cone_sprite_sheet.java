@@ -1,11 +1,13 @@
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.MultipleGradientPaint;
+import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
-import java.awt.geom.RoundRectangle2D;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import javax.imageio.ImageIO;
@@ -67,38 +69,36 @@ public final class GenerateConeSpriteSheet {
     }
 
     private static void drawUpright(Graphics2D g) {
-        // Square base seen from above.
-        g.setColor(BASE);
-        g.fill(new RoundRectangle2D.Float(9f, 9f, 46f, 46f, 10f, 10f));
-        g.setColor(ORANGE_DARK);
-        g.fill(new RoundRectangle2D.Float(12f, 12f, 40f, 40f, 8f, 8f));
-        g.setStroke(new BasicStroke(1.8f));
-        g.setColor(OUTLINE);
-        g.draw(new RoundRectangle2D.Float(9f, 9f, 46f, 46f, 10f, 10f));
+        // Soft ground shadow, fully faded before the cell border so no square plate remains.
+        drawSoftShadow(g, 33.5f, 35f, 24f, 0.30f);
 
-        // Concentric cone body: orange, reflective white band, orange core and dark tip.
-        g.setColor(ORANGE);
-        g.fill(new Ellipse2D.Float(13f, 13f, 38f, 38f));
-        g.setColor(WHITE);
-        g.fill(new Ellipse2D.Float(20f, 20f, 24f, 24f));
-        g.setColor(ORANGE);
-        g.fill(new Ellipse2D.Float(24f, 24f, 16f, 16f));
+        // Top view of a real cone: dark base rim, orange body, clear reflective band and orange cap.
+        fillCircle(g, 32f, 32f, 22f, new Color(96, 51, 20, 255));
+        fillCircle(g, 32f, 32f, 20.5f, ORANGE_DARK);
+        fillCircle(g, 32f, 32f, 18.8f, ORANGE);
+        g.setStroke(new BasicStroke(1.6f));
         g.setColor(OUTLINE);
-        g.setStroke(new BasicStroke(1.2f));
-        g.draw(new Ellipse2D.Float(13f, 13f, 38f, 38f));
-        g.setColor(new Color(120, 52, 12, 255));
-        g.fill(new Ellipse2D.Float(29f, 29f, 6f, 6f));
+        g.draw(new Ellipse2D.Float(10f, 10f, 44f, 44f));
+
+        // White band and orange cap; the centre stays orange, not a target-like dark hole.
+        fillCircle(g, 32f, 32f, 15f, WHITE);
+        fillCircle(g, 32f, 32f, 11.2f, ORANGE);
+        fillCircle(g, 32f, 32f, 7.2f, new Color(244, 128, 44, 255));
+        g.setColor(ORANGE_DARK);
+        g.setStroke(new BasicStroke(1.1f));
+        g.draw(new Ellipse2D.Float(24.8f, 24.8f, 14.4f, 14.4f));
 
         // Small top highlight keeps the plastic read at all zooms.
-        g.setColor(new Color(255, 205, 148, 210));
+        g.setColor(new Color(255, 224, 181, 220));
         g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.draw(new java.awt.geom.Arc2D.Float(18f, 18f, 28f, 28f, 35f, 55f,
+        g.draw(new java.awt.geom.Arc2D.Float(19f, 19f, 26f, 26f, 35f, 55f,
                 java.awt.geom.Arc2D.OPEN));
     }
 
     private static void drawLying(Graphics2D g, float degrees) {
         AffineTransform original = g.getTransform();
         g.rotate(Math.toRadians(degrees), 32f, 32f);
+        drawSoftShadow(g, 31f, 34f, 23f, 0.24f);
 
         // Base at the left end, body pointing right.
         g.setColor(BASE);
@@ -142,5 +142,28 @@ public final class GenerateConeSpriteSheet {
         g.draw(new java.awt.geom.Line2D.Float(22f, 23f, 44f, 29f));
 
         g.setTransform(original);
+    }
+
+    private static void fillCircle(Graphics2D g, float centerX, float centerY, float radius,
+            Color color) {
+        g.setColor(color);
+        g.fill(new Ellipse2D.Float(centerX - radius, centerY - radius, radius * 2f, radius * 2f));
+    }
+
+    /** Radial shadow that reaches zero alpha well inside the cell border. */
+    private static void drawSoftShadow(Graphics2D g, float centerX, float centerY, float radius,
+            float alpha) {
+        RadialGradientPaint paint = new RadialGradientPaint(
+                new Point2D.Float(centerX, centerY), radius,
+                new float[] {0f, 0.62f, 1f},
+                new Color[] {
+                    new Color(0f, 0f, 0f, alpha),
+                    new Color(0f, 0f, 0f, alpha * 0.55f),
+                    new Color(0f, 0f, 0f, 0f),
+                },
+                MultipleGradientPaint.CycleMethod.NO_CYCLE);
+        g.setPaint(paint);
+        g.fill(new Ellipse2D.Float(centerX - radius, centerY - radius,
+                radius * 2f, radius * 2f));
     }
 }

@@ -16,7 +16,9 @@ renderers de producción y un contexto OpenGL real (Apple M1, GL 2.1 Metal); no 
   asfalto/piano, paneles, gradas, spawn, meta, checkpoints y otros conos.
 - `ConeSpriteSheet` original 256×256 RGBA (cuatro celdas de 64×64 por fila: upright, vuelo,
   volcado/reposo y rodando) y `ConeRenderer` con sombra en el suelo, sprite elevado/rotado, culling y
-  ciclo de vida LibGDX completo.
+  ciclo de vida LibGDX completo. El cono upright es una tapa circular cenital con banda clara y
+  sombra suave; no hay placa ni cuadrado opaco dentro de la celda. `ConeAtlasTest` comprueba que
+  esquinas, borde de 2 px y todo el fondo fuera del radio de la silueta tienen alfa 0.
 - `Stage1Session` resuelve el impulso coche↔cono dentro del paso fijo 1/120, antes del snapshot y del
   cronometraje. El primer choque lanza el cono, el aterrizaje lo vuelca y el segundo choque lo rueda
   hasta reposo. Pausa congela; reset restaura.
@@ -86,7 +88,7 @@ java scripts/generate_cone_sprite_sheet.java   # solo si se regenera el atlas
 Resultados de esta revisión:
 
 - `mvn -B clean compile`: BUILD SUCCESS (ver `mvn-clean-compile.log`).
-- `mvn -B test`: 549 tests, 0 failures, 0 errors (ver `mvn-test.log`).
+- `mvn -B test`: 550 tests, 0 failures, 0 errors (ver `mvn-test.log`).
 - `./scripts/capture_ove104_evidence.sh`: 16 capturas PNG + `cones.log`, GL real Apple M1.
 - Pruebas nuevas: `DynamicCollisionSolverTest`, `PracticeTrackConesTest`,
   `ConeAtlasTest`, `ConeSpriteSheetTest`, `ConeRendererTest`, `Stage1ConeIntegrationTest`.
