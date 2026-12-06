@@ -1,0 +1,32 @@
+  capture 800x600 t=3.033s launch#1 wing=0 height=152.081 birdGround=(2902.073,-3963.862) car=(2858.067,-4056.000) distToCar=102.107 camera=(2844.101,-4055.999) shadowSize=33.707 alpha=0.449
+  capture 800x600 t=14.067s launch#2 wing=1 height=147.099 birdGround=(-1664.923,-4088.334) car=(-1719.747,-3992.013) distToCar=110.831 camera=(-1740.651,-3990.861) shadowSize=33.259 alpha=0.454
+  capture 800x600 t=25.017s launch#3 wing=2 height=158.612 birdGround=(-4592.012,-4246.905) car=(-4731.259,-4199.597) distToCar=147.064 camera=(-4751.993,-4196.956) shadowSize=34.295 alpha=0.441
+  capture 800x600 t=36.417s launch#4 wing=3 height=177.773 birdGround=(-6491.993,-188.180) car=(-6502.836,-283.071) distToCar=95.509 camera=(-6505.637,-262.152) shadowSize=36.020 alpha=0.420
+Live 800x600: flights=4 completedWithBothVisible=4 minInsideFrames=94 captures=4 (one bird at a time)
+  capture 1280x720 t=3.033s launch#1 wing=0 height=152.081 birdGround=(2902.073,-3963.862) car=(2858.067,-4056.000) distToCar=102.107 camera=(2844.101,-4055.999) shadowSize=33.707 alpha=0.449
+  capture 1280x720 t=14.067s launch#2 wing=1 height=147.099 birdGround=(-1664.923,-4088.334) car=(-1719.747,-3992.013) distToCar=110.831 camera=(-1740.651,-3990.861) shadowSize=33.259 alpha=0.454
+  capture 1280x720 t=25.017s launch#3 wing=2 height=158.612 birdGround=(-4592.012,-4246.905) car=(-4731.259,-4199.597) distToCar=147.064 camera=(-4751.993,-4196.956) shadowSize=34.295 alpha=0.441
+  capture 1280x720 t=36.417s launch#4 wing=3 height=177.773 birdGround=(-6491.993,-188.180) car=(-6502.836,-283.071) distToCar=95.509 camera=(-6505.637,-262.152) shadowSize=36.020 alpha=0.420
+Live 1280x720: flights=4 completedWithBothVisible=4 minInsideFrames=94 captures=4 (one bird at a time)
+
+OVE-110 ambient bird correction evidence
+Default config: firstDelay=1.000..2.500s gap=6.000..10.000s height=140.000..180.000 speed=280.000..340.000 distance=850.000 flap=1.600Hz
+  launch#1 t=1.783s heading=157.956 height=154.210 ground=(-89.653,422.218)
+  landing t=4.808s
+  launch#2 t=12.675s heading=83.365 height=150.824 ground=(-410.366,-150.437)
+  landing t=15.233s
+  launch#3 t=24.008s heading=244.970 height=157.406 ground=(428.149,87.591)
+  landing t=26.742s
+  launch#4 t=35.333s heading=197.393 height=177.616 ground=(109.846,410.954)
+  landing t=38.158s
+  launch#5 t=45.808s heading=187.198 height=154.350 ground=(-12.491,429.953)
+  landing t=48.508s
+  launch#6 t=57.450s heading=292.811 height=155.969 ground=(375.873,-202.542)
+  launches in 60s of simulation: 6; moving-focus launches: 6; launch-count mismatches=0 (schedule independent of track length/focus travel)
+Lifecycle: activeBeforePause=true pauseFroze=true resumeContinued=true resetCleared=true
+Generic shadow projection (same ProjectedShadowRenderer for cones and bird)
+  bird h=0.000 size=20.020 offset=(2.000,-1.500) alpha=0.620
+  bird h=75.000 size=26.770 offset=(14.000,-10.500) alpha=0.535
+  bird h=150.000 size=33.520 offset=(26.000,-19.500) alpha=0.451
+  bird h=180.000 size=36.020 offset=(30.800,-23.100) alpha=0.417
+  bird sprite drawn at y+height, shadow at ground y; sprite pass after car

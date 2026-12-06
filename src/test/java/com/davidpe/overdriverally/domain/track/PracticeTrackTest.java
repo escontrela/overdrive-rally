@@ -29,13 +29,16 @@ class PracticeTrackTest {
         assertEquals(2.6f, PracticeTrack.ROUTE_SCALE, 0f, "OVE-72 route factor");
         // the whole route scales by it; the asphalt width does not
         assertEquals(2.6f, TRACK.centerlineLength() / 15609.5f, 0.001f);
-        assertEquals(160f, TRACK.width(), EPS, "asphalt width unchanged");
+        assertEquals(194f, TRACK.width(), EPS, "OVE-87 one extra car in total");
     }
 
     @Test
     void firstCircuitKeepsApprovedWidthAndLength() {
-        assertEquals(160f, TRACK.width(), EPS);
-        assertEquals(80f, TRACK.halfWidth(), EPS);
+        assertEquals(194f, TRACK.width(), EPS);
+        assertEquals(97f, TRACK.halfWidth(), EPS);
+        assertEquals(160f, TRACK.WIDTH - PracticeTrack.EXTRA_CAR_WIDTH, EPS,
+                "the widening is exactly one visible car");
+        assertEquals(17f, (TRACK.WIDTH - 160f) / 2f, EPS, "17 units per side");
         // OVE-73 tightens selected bends while keeping the route length within 0.3% of OVE-72.
         assertEquals(15609.5f * PracticeTrack.ROUTE_SCALE, TRACK.centerlineLength(), 15f);
     }
@@ -138,11 +141,11 @@ class PracticeTrackTest {
     @Test
     void boundsCoverAsphaltWithApprovedWorldExtents() {
         TrackBounds bounds = TRACK.bounds();
-        // OVE-73 adjusted control points and regenerated extents, plus the unchanged half-width 80.
-        assertEquals(-7388.5f, bounds.minX(), 6f);
-        assertEquals(7869.4f, bounds.maxX(), 6f);
-        assertEquals(-4317.1f, bounds.minY(), 6f);
-        assertEquals(4111.8f, bounds.maxY(), 6f);
+        // OVE-73 centerline extents grow by the new half width 97 (17 more than the old 80).
+        assertEquals(-7405.5f, bounds.minX(), 6f);
+        assertEquals(7886.4f, bounds.maxX(), 6f);
+        assertEquals(-4334.1f, bounds.minY(), 6f);
+        assertEquals(4128.8f, bounds.maxY(), 6f);
         // every sampled centerline point is inside the bounds
         for (int i = 0; i < TRACK.sampleCount(); i++) {
             float d = TRACK.centerlineLength() * i / TRACK.sampleCount();
@@ -193,11 +196,14 @@ class PracticeTrackTest {
         float leftX = -tangent.y();
         float leftY = tangent.x();
         // The discrete polyline agrees with the spline within the documented <= 1 unit tolerance,
-        // so the exact edge is checked at 79.5/80.5 rather than with a brittle float equality.
-        assertTrue(TRACK.isAsphalt(center.x() + leftX * 79.5f, center.y() + leftY * 79.5f), "left edge");
-        assertTrue(TRACK.isAsphalt(center.x() - leftX * 79.5f, center.y() - leftY * 79.5f), "right edge");
-        assertFalse(TRACK.isAsphalt(center.x() + leftX * 80.5f, center.y() + leftY * 80.5f));
-        assertFalse(TRACK.isAsphalt(center.x() - leftX * 80.5f, center.y() - leftY * 80.5f));
+        // so the exact edge is checked at halfWidth -/+ 0.5 rather than with a brittle equality.
+        float half = TRACK.halfWidth();
+        assertTrue(TRACK.isAsphalt(center.x() + leftX * (half - 0.5f), center.y() + leftY * (half - 0.5f)),
+                "left edge");
+        assertTrue(TRACK.isAsphalt(center.x() - leftX * (half - 0.5f), center.y() - leftY * (half - 0.5f)),
+                "right edge");
+        assertFalse(TRACK.isAsphalt(center.x() + leftX * (half + 0.5f), center.y() + leftY * (half + 0.5f)));
+        assertFalse(TRACK.isAsphalt(center.x() - leftX * (half + 0.5f), center.y() - leftY * (half + 0.5f)));
     }
 
     @Test
@@ -324,15 +330,15 @@ class PracticeTrackTest {
             assertEquals(Float.parseFloat(matcher.group(5)), gate.crossingDirection().y(), 1e-3f, "forward y");
             assertEquals(Float.parseFloat(matcher.group(6)), PracticeTrack.GATE_LATERAL_TOLERANCE, 0f,
                     "lateral tolerance");
-            // perpendicular to forward, extending +-110 to each side
+            // perpendicular to forward, extending +-127 to each side (97 asphalt + 12 kerb + 18 grass)
             float acrossX = gate.end().x() - gate.start().x();
             float acrossY = gate.end().y() - gate.start().y();
             assertEquals(0f, acrossX * gate.crossingDirection().x() + acrossY * gate.crossingDirection().y(),
                     0.1f, "gate is perpendicular to forward");
-            assertEquals(220f, gate.length(), 1e-2f);
-            assertEquals(110f, (float) Math.hypot(gate.start().x() - gate.center().x(),
+            assertEquals(254f, gate.length(), 1e-2f);
+            assertEquals(127f, (float) Math.hypot(gate.start().x() - gate.center().x(),
                     gate.start().y() - gate.center().y()), 1e-2f);
-            assertEquals(110f, (float) Math.hypot(gate.end().x() - gate.center().x(),
+            assertEquals(127f, (float) Math.hypot(gate.end().x() - gate.center().x(),
                     gate.end().y() - gate.center().y()), 1e-2f);
             index++;
         }
@@ -342,7 +348,7 @@ class PracticeTrackTest {
 
     @Test
     void checkpointGatesAreClearOfTheOtherArmsOfTheRoute() {
-        // A gate is 220 long; any other part of the loop must stay clear of it so the parallel
+        // A gate is 254 long; any other part of the loop must stay clear of it so the parallel
         // arms and the U cannot trigger a gate they do not belong to.
         float length = TRACK.centerlineLength();
         for (TrackGate gate : TRACK.checkpoints()) {
@@ -356,7 +362,7 @@ class PracticeTrackTest {
                 }
                 TrackPoint p = TRACK.pointAt(progress);
                 assertTrue(distanceToSegment(p.x(), p.y(), gate.start().x(), gate.start().y(),
-                        gate.end().x(), gate.end().y()) > 110f,
+                        gate.end().x(), gate.end().y()) > PracticeTrack.GATE_LATERAL_TOLERANCE,
                         gate.id() + " clear at progress " + progress);
             }
         }

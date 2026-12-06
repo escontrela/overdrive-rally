@@ -1,14 +1,26 @@
 package com.davidpe.overdriverally.application;
 
+import com.davidpe.overdriverally.domain.ambient.AmbientBirdFlock;
+import com.davidpe.overdriverally.domain.ambient.BirdConfig;
+import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
+import com.davidpe.overdriverally.domain.collision.CollisionSolver;
+import com.davidpe.overdriverally.domain.collision.ObstacleMaterial;
+import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import com.davidpe.overdriverally.domain.player.Astra;
+import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.DrivingTuning;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.player.Heading;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.race.SectorTiming;
+import com.davidpe.overdriverally.domain.track.ConeBody;
+import com.davidpe.overdriverally.domain.track.ConeSnapshot;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -33,10 +45,35 @@ public final class Stage1Session {
   /** Exact fixed step in double ({@code 1/120}s); the accumulator runs in double precision. */
   private static final double STEP_SECONDS = 1.0 / 120.0;
 
+  /**
+   * Physical footprint of the visible Astra sprite, not the transparent PNG cell: the straight
+   * pose is 33.9 × 64 world units (see {@link AstraSpriteLayout}). A half-unit tolerance covers
+   * anti-aliased edges without making a circle or a point collider.
+   */
+  private static final CollisionSolver.BodyShape ASTRA_FOOTPRINT = astraFootprint();
+
+  /**
+   * Effective car mass for the finite-mass impulse against a cone. It is intentionally much
+   * larger than {@link ConeBody#MASS}, so the cone absorbs almost all of the momentum change while
+   * Astra keeps its speed; grandstands remain infinite-mass static obstacles.
+   */
+  private static final float ASTRA_MASS = 1_150f;
+  /** Low restitution, moderate tangential scrub for the car side of a cone contact. */
+  private static final ObstacleMaterial ASTRA_CONE_MATERIAL = new ObstacleMaterial(0f, 0.1f);
+
   private final TrackDefinition definition;
   private final com.davidpe.overdriverally.domain.race.CheckpointLapTracker laps;
   private final Astra astra;
   private final SurfaceSampler sampler;
+  private final List<TrackObstacle> obstacles;
+  private final CollisionSolver collisions = new CollisionSolver();
+  private final List<ConeBody> cones;
+  private ConeSnapshot[] previousConeSnapshots;
+  private ConeSnapshot[] currentConeSnapshots;
+  private final ConeSnapshot[] visualConeSnapshots;
+  private final List<ConeSnapshot> visualConeSnapshotView;
+  /** OVE-110: presentation-only ambient flights; never read by physics, timing or the HUD. */
+  private final AmbientBirdFlock birds;
 
   private double accumulator;
   private float alpha;
@@ -47,13 +84,33 @@ public final class Stage1Session {
 
   /** Builds a session at the {@link TrackDefinition} spawn on its authoritative surface. */
   public Stage1Session(TrackDefinition definition) {
+    this(definition, BirdConfig.defaults());
+  }
+
+  /** Builds a session with an explicit ambient-bird policy; gameplay is identical. */
+  public Stage1Session(TrackDefinition definition, BirdConfig birdConfig) {
     Objects.requireNonNull(definition, "definition");
+    Objects.requireNonNull(birdConfig, "birdConfig");
     this.definition = definition;
     this.laps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
+    this.obstacles = List.copyOf(definition.obstacles());
     this.astra = new Astra(definition.spawn().position().x(), definition.spawn().position().y());
     this.astra.setHeadingDegrees(definition.spawn().orientationDegrees());
     this.sampler = new SurfaceSampler(new TrackSurface(definition.track()));
     this.sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
+    this.cones = createCones(definition);
+    this.previousConeSnapshots = new ConeSnapshot[cones.size()];
+    this.currentConeSnapshots = new ConeSnapshot[cones.size()];
+    this.visualConeSnapshots = new ConeSnapshot[cones.size()];
+    for (int index = 0; index < cones.size(); index++) {
+      previousConeSnapshots[index] = new ConeSnapshot();
+      currentConeSnapshots[index] = new ConeSnapshot();
+      visualConeSnapshots[index] = new ConeSnapshot();
+      previousConeSnapshots[index].capture(cones.get(index));
+      currentConeSnapshots[index].capture(cones.get(index));
+    }
+    this.visualConeSnapshotView = Arrays.asList(visualConeSnapshots);
+    this.birds = new AmbientBirdFlock(birdConfig);
     this.previousState = astra.snapshot();
     this.currentState = astra.snapshot();
     this.previousEngineState = astra.engineSnapshot();
@@ -62,11 +119,31 @@ public final class Stage1Session {
 
   /** Test/integration seam with explicit {@code astra} and {@code sampler}. */
   public Stage1Session(Astra astra, SurfaceSampler sampler) {
+    this(astra, sampler, BirdConfig.defaults());
+  }
+
+  /** Test/integration seam with explicit {@code astra}, {@code sampler} and bird policy. */
+  public Stage1Session(Astra astra, SurfaceSampler sampler, BirdConfig birdConfig) {
+    Objects.requireNonNull(birdConfig, "birdConfig");
     this.definition = TrackDefinition.FIRST_CIRCUIT;
     this.laps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
+    this.obstacles = List.copyOf(definition.obstacles());
     this.astra = Objects.requireNonNull(astra, "astra");
     this.sampler = Objects.requireNonNull(sampler, "sampler");
     this.sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
+    this.cones = createCones(definition);
+    this.previousConeSnapshots = new ConeSnapshot[cones.size()];
+    this.currentConeSnapshots = new ConeSnapshot[cones.size()];
+    this.visualConeSnapshots = new ConeSnapshot[cones.size()];
+    for (int index = 0; index < cones.size(); index++) {
+      previousConeSnapshots[index] = new ConeSnapshot();
+      currentConeSnapshots[index] = new ConeSnapshot();
+      visualConeSnapshots[index] = new ConeSnapshot();
+      previousConeSnapshots[index].capture(cones.get(index));
+      currentConeSnapshots[index].capture(cones.get(index));
+    }
+    this.visualConeSnapshotView = Arrays.asList(visualConeSnapshots);
+    this.birds = new AmbientBirdFlock(birdConfig);
     this.previousState = astra.snapshot();
     this.currentState = astra.snapshot();
     this.previousEngineState = astra.engineSnapshot();
@@ -80,6 +157,34 @@ public final class Stage1Session {
 
   /** The single active track configuration this session was created from. */
   public TrackDefinition definition() { return definition; }
+
+  /** Authoritative mutable cone states for tests and diagnostics; never for rendering. */
+  public List<ConeBody> cones() { return cones; }
+
+  /**
+   * The interpolated cone views read by the renderer. Objects are reused; the returned list is a
+   * stable view and no allocation happens per frame.
+   */
+  public List<ConeSnapshot> coneRenderStates() {
+    for (int index = 0; index < visualConeSnapshots.length; index++) {
+      visualConeSnapshots[index].interpolate(previousConeSnapshots[index],
+          currentConeSnapshots[index], alpha);
+    }
+    return visualConeSnapshotView;
+  }
+
+  /**
+   * The single reusable ambient-bird view read by the renderer. It is presentation-only and never
+   * feeds physics, lap timing, checkpoints, HUD, minimap, audio or the camera.
+   */
+  public BirdSnapshot birdRenderState() {
+    return birds.snapshot();
+  }
+
+  /** Deterministic ambient flock for diagnostics and evidence; never drives gameplay. */
+  public AmbientBirdFlock ambientBirds() {
+    return birds;
+  }
 
   /** The authoritative physics state (read-only access for tests and integration). */
   public Astra astra() {
@@ -109,7 +214,8 @@ public final class Stage1Session {
         currentState.headingDegrees(), alpha);
     Astra.SteeringPose pose = Astra.SteeringPose.fromWheelAngle(wheel,
         DrivingTuning.POSE_DEADZONE_DEGREES);
-    return new Astra.Snapshot(x, y, new Heading(heading), vx, vy, wheel, targetWheel, pose);
+    return new Astra.Snapshot(x, y, new Heading(heading), vx, vy, wheel, targetWheel, pose,
+        currentState.brakingLights());
   }
 
   /**
@@ -174,13 +280,97 @@ public final class Stage1Session {
 
     int steps = 0;
     while (accumulator >= STEP_SECONDS && steps < DrivingTuning.MAX_STEPS_PER_FRAME) {
-      previousState = currentState;
+      Astra.Snapshot before = currentState;
+      previousState = before;
       previousEngineState = currentEngineState;
+      ConeSnapshot[] oldCurrentCones = currentConeSnapshots;
+      currentConeSnapshots = previousConeSnapshots;
+      previousConeSnapshots = oldCurrentCones;
+
       sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
       astra.advance(actions, dt, sampler.lateralGrip(), sampler.coastResistance(),
           sampler.engineSpeedLimit());
-      currentState = astra.snapshot();
-      laps.step(previousState.x(), previousState.y(), currentState.x(), currentState.y(), STEP_SECONDS);
+      Astra.Snapshot candidate = astra.snapshot();
+      List<CollisionSolver.PathPoint> path;
+      if (obstacles.isEmpty()) {
+        currentState = candidate;
+        path = List.of(
+            new CollisionSolver.PathPoint(before.x(), before.y(), 0f),
+            new CollisionSolver.PathPoint(candidate.x(), candidate.y(), 1f));
+      } else {
+        CollisionSolver.Result resolved = collisions.resolve(
+            new CollisionSolver.Pose(before.x(), before.y(), before.headingDegrees()),
+            new CollisionSolver.Pose(candidate.x(), candidate.y(), candidate.headingDegrees()),
+            candidate.velocityX(), candidate.velocityY(), ASTRA_FOOTPRINT, obstacles, dt);
+        if (resolved.collided()) {
+          astra.setPosition(resolved.pose().x(), resolved.pose().y());
+          astra.setVelocity(resolved.velocityX(), resolved.velocityY());
+          currentState = astra.snapshot();
+          // Do not lerp from the pre-impact pose to the post-bounce pose: that would draw the car
+          // through the solid for this tick. The resolved pose is authoritative immediately.
+          previousState = currentState;
+        } else {
+          currentState = candidate;
+        }
+        path = resolved.path();
+      }
+
+      // OVE-104: finite-mass cone contacts run inside the same fixed step, before the snapshot.
+      // The generic pair solver returns the car's tiny correction and mutates the cone body.
+      if (!cones.isEmpty()) {
+        CollisionSolver.Pose carStart = new CollisionSolver.Pose(before.x(), before.y(),
+            before.headingDegrees());
+        CollisionSolver.Pose carCandidate = new CollisionSolver.Pose(astra.x(), astra.y(),
+            astra.headingDegrees());
+        boolean carChanged = false;
+        for (ConeBody cone : cones) {
+          if (!cone.collidableWithCar()) {
+            continue;
+          }
+          if (!collisions.couldPairCollide(carStart, carCandidate, ASTRA_FOOTPRINT,
+              cone.body(), dt)) {
+            continue;
+          }
+          CollisionSolver.PairResult pair = collisions.resolvePair(carStart, carCandidate,
+              astra.velocityX(), astra.velocityY(), ASTRA_FOOTPRINT, ASTRA_MASS,
+              ASTRA_CONE_MATERIAL, cone.body(), dt);
+          if (!pair.collided()) {
+            continue;
+          }
+          cone.applyCarImpulse(pair);
+          astra.setPosition(pair.pose().x(), pair.pose().y());
+          astra.setVelocity(pair.velocityX(), pair.velocityY());
+          carCandidate = new CollisionSolver.Pose(astra.x(), astra.y(),
+              astra.headingDegrees());
+          carChanged = true;
+        }
+        if (carChanged) {
+          currentState = astra.snapshot();
+          previousState = currentState;
+        }
+        for (ConeBody cone : cones) {
+          cone.advance(dt, collisions, obstacles);
+        }
+      }
+      for (int index = 0; index < cones.size(); index++) {
+        currentConeSnapshots[index].capture(cones.get(index));
+      }
+
+      // OVE-110: ambient presentation advances on the same fixed step, after the car and cones.
+      // It reads the current car position only to choose the crossing focus; no gameplay state is
+      // read back from the bird.
+      birds.step(dt, astra.x(), astra.y());
+
+      // Feed the actual resolved polyline, split by its own time fractions, so a bounce inside one
+      // step cannot manufacture a false chord across the finish line or a checkpoint gate.
+      for (int segment = 1; segment < path.size(); segment++) {
+        CollisionSolver.PathPoint from = path.get(segment - 1);
+        CollisionSolver.PathPoint to = path.get(segment);
+        double seconds = STEP_SECONDS * (to.timeFraction() - from.timeFraction());
+        if (seconds > 0.0) {
+          laps.step(from.x(), from.y(), to.x(), to.y(), seconds);
+        }
+      }
       currentEngineState = astra.engineSnapshot();
       accumulator -= STEP_SECONDS;
       steps++;
@@ -193,19 +383,41 @@ public final class Stage1Session {
     alpha = (float) (accumulator / STEP_SECONDS);
   }
 
-  /** Empties the accumulator and re-syncs interpolation (screen transition / pause). */
+  /**
+   * Restores the original session configuration: empties the accumulator, re-syncs interpolation,
+   * returns every cone to its immutable circuit placement and rewinds the ambient flock. Use this
+   * for a real restart.
+   */
   public void reset() {
+    for (ConeBody cone : cones) {
+      cone.reset();
+    }
+    birds.reset();
+    synchroniseInterpolation();
+  }
+
+  /**
+   * Freezes the session without restoring cone positions (OVE-23 focus loss / pause). The
+   * accumulator is emptied and the visual state is re-synced, but a toppled or airborne cone stays
+   * exactly where it was. The ambient flock is not stepped while paused, so an active bird freezes
+   * in place and continues its flight after resuming.
+   */
+  public void pause() {
+    synchroniseInterpolation();
+  }
+
+  private void synchroniseInterpolation() {
     accumulator = 0.0;
     alpha = 0f;
+    astra.clearBrakingLights(); // pause/reset never leaves the brake-light sheet stuck on
     previousState = astra.snapshot();
     currentState = astra.snapshot();
     previousEngineState = astra.engineSnapshot();
     currentEngineState = astra.engineSnapshot();
-  }
-
-  /** Pause alias of {@link #reset()} (OVE-23 focus loss / pause). */
-  public void pause() {
-    reset();
+    for (int index = 0; index < cones.size(); index++) {
+      previousConeSnapshots[index].capture(cones.get(index));
+      currentConeSnapshots[index].capture(cones.get(index));
+    }
   }
 
   /** Interpolation fraction in {@code [0, 1)}; package-private for tests. */
@@ -228,6 +440,21 @@ public final class Stage1Session {
       delta += 360f;
     }
     return delta;
+  }
+
+  private static List<ConeBody> createCones(TrackDefinition definition) {
+    List<ConeBody> bodies = new ArrayList<>(definition.cones().size());
+    for (var placement : definition.cones()) {
+      bodies.add(new ConeBody(placement));
+    }
+    return List.copyOf(bodies);
+  }
+
+  private static CollisionSolver.BodyShape astraFootprint() {
+    AstraSpriteLayout layout = AstraSpriteLayout.measured();
+    float length = layout.visibleLengthWorld(Astra.SteeringPose.STRAIGHT);
+    float width = layout.visibleWidthWorld(Astra.SteeringPose.STRAIGHT);
+    return new CollisionSolver.BodyShape(length / 2f + 0.5f, width / 2f + 0.5f);
   }
 
   private static float lerp(float a, float b, float alpha) {

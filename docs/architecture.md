@@ -12,8 +12,8 @@ La arquitectura separa cuatro responsabilidades principales:
 |---|---|---|
 | `boot` | Configurar y arrancar la aplicación de escritorio. | `DesktopLauncher`, `DesktopConfiguration`. |
 | `application` | Coordinar el ciclo de la aplicación y las sesiones de juego. | `OverdriveRallyGame`, `Stage1Session`, `AttractCycle`, `SessionSuspension`. |
-| `domain` | Modelar coche, conducción, pista, superficies, vueltas y reglas de efectos. | `Astra`, `EngineTransmission`, `PracticeTrack`, `TrackSurface`, `CheckpointLapTracker`, `GrassTrail`. |
-| `infrastructure.gdx` | Adaptar LibGDX a pantallas, input, cámara, dibujo, audio, recursos y preferencias locales. | `Stage1Screen`, `FollowCamera`, `PracticeTrackTerrainRenderer`, `EngineAudio`. |
+| `domain` | Modelar coche, conducción, pista, superficies, vueltas, obstáculos estáticos, cuerpos dinámicos, reglas de efectos y ambiente determinista. | `Astra`, `EngineTransmission`, `PracticeTrack`, `TrackSurface`, `CheckpointLapTracker`, `Grandstand`, `CollisionSolver`, `DynamicBody`, `ConeBody`, `AmbientBirdFlock`, `GrassTrail`. |
+| `infrastructure.gdx` | Adaptar LibGDX a pantallas, input, cámara, dibujo, audio, recursos y preferencias locales. | `Stage1Screen`, `FollowCamera`, `PracticeTrackTerrainRenderer`, `BirdRenderer`, `ProjectedShadowRenderer`, `EngineAudio`. |
 
 La separación es por responsabilidad, no una afirmación de que todo `domain` sea independiente de LibGDX: `Astra` y `AstraSpriteSheet` también contienen operaciones de dibujo y usan tipos gráficos de LibGDX. Las reglas de conducción y los cálculos geométricos sí se prueban sin abrir una ventana. Al extender el diseño, evita introducir nuevas dependencias de dominio en pantallas, cámara o recursos; si una clase necesita dibujar, limita esa integración a la parte gráfica explícita.
 
@@ -34,18 +34,28 @@ src/main/java/com/davidpe/overdriverally/
 ├── domain/
 │   ├── player/       Astra, Heading, DrivingActions, DrivingTuning,
 │   │                 EngineTransmission, SurfaceSampler, layout/sprites
+│   ├── collision/    Vec2, Aabb, ConvexPolygon, ObstacleMaterial,
+│   │                 TrackObstacle, StaticObstacle, DynamicBody, CollisionSolver
 │   ├── track/        PracticeTrack, TrackDefinition, TrackGate, Spawn, FinishLine,
-│   │                 TrackBounds, TrackPoint, TrackSurface
+│   │                 TrackBounds, TrackPoint, TrackSurface, BrakingZone,
+│   │                 BrakingPanel, BrakingPanelPlanner, TrackDistanceScale,
+│   │                 Grandstand, StraightGrandstand, CurvedGrandstand,
+│   │                 PracticeTrackGrandstands, ConePlacement, PracticeTrackCones,
+│   │                 ConeCurveSelector, ConeTrackPlanner, ConeGroupRequest,
+│   │                 ConeBody, ConeSnapshot, ConeState, ConeSpriteSheet
 │   ├── race/         LapTimer, CheckpointLapTracker, TrainingHallOfFame,
 │   │                 TrainingLapRecord
 │   ├── effect/       SmokeTrail, GrassTrail, TireRubberTrail,
 │   │                 BrakingFeedback
+│   ├── ambient/      BirdConfig, BirdAnimation, BirdFlight, AmbientBirdFlock,
+│   │                 BirdSnapshot, BirdSpriteSheet
 │   └── minimap/      ClosedTrackPath, StaticClosedTrackPath,
 │                     MinimapProjection, MinimapWorldBounds
 ├── infrastructure/gdx/
     ├── screen/       bienvenida, Stage 1, ajustes, Hall of Fame,
     │                 layouts, HUD, adaptador del minimapa y efectos
-    ├── scenery/      geometría, malla, texturas y renderer de la pista
+    ├── scenery/      geometría, malla, texturas, renderer de pista, paneles, gradas,
+    │                 conos, pájaro ambiental y sombra proyectada genérica
     ├── audio/        sonido de motor y frenada
     ├── input/        lectura de teclado y acciones de juego
     ├── ui/           TrackMinimap reutilizable
@@ -73,11 +83,46 @@ El flujo actual conecta las pantallas de bienvenida, Settings, Stage 1 y Hall of
 
 ### Estado y simulación
 
-`Stage1Session` es el coordinador de aplicación para una entrada a Stage 1. Posee el `Astra`, el `SurfaceSampler` y los snapshots anterior/actual de coche y motor. Consume un valor `DrivingActions` por paso; no lee teclado, dibuja, mueve la cámara ni accede a audio.
+`Stage1Session` es el coordinador de aplicación para una entrada a Stage 1. Posee el `Astra`, el `SurfaceSampler`, los snapshots anterior/actual de coche y motor, y los `ConeBody` de sesión con sus vistas anterior/actual. Consume un valor `DrivingActions` por paso; no lee teclado, dibuja, mueve la cámara ni accede a audio.
 
 La simulación avanza con paso fijo de 1/120 segundo y un acumulador de doble precisión. Los deltas largos se acotan; como máximo se ejecutan los pasos permitidos por frame y el exceso se descarta, sin recuperarlo en frames siguientes. Deltas no positivos o no finitos no avanzan la sesión. Pausar o reiniciar limpia el acumulador.
 
 La vista usa interpolación entre snapshots anteriores y actuales. Posición, velocidad y ángulo de ruedas se interpolan; el rumbo toma el arco angular corto. La interpolación no modifica el estado autoritativo. El mismo snapshot visual del coche se entrega al dibujo y al seguimiento de cámara para que ambos representen la misma posición.
+
+**OVE-93 — obstáculos estáticos.** Cada paso guarda la pose anterior, avanza Astra una sola vez y, si la definición tiene obstáculos, llama a `domain.collision.CollisionSolver` con la pose candidata y la velocidad de ese paso. El resultado corrige posición y velocidad antes de crear `currentState` y antes de avanzar `laps`; el motor no se avanza otra vez por subpasos. El tracker recibe la polilínea resuelta y sus fracciones de tiempo, no una cuerda falsa inicio→fin, por lo que un rebote dentro del paso no cruza meta o puertas de forma artificial. Tras un impacto, `previousState` se sincroniza con la pose resuelta para no interpolar el coche a través del sólido. El solver es sin estado: pausa, reset y cambio de foco no conservan contactos. Sin obstáculos, la lista vacía conserva exactamente el comportamiento anterior.
+
+**OVE-104 — conos dinámicos.** Los conos son cuerpos de masa finita (`DynamicBody`) que comparten broad phase, SAT, detección continua e impulso con el solver de gradas. Las gradas siguen siendo `TrackObstacle` estáticos de masa efectiva infinita y conservan su respuesta. En cada paso fijo, `Stage1Session` resuelve primero los sólidos estáticos, después el par coche↔cono y finalmente avanza cada `ConeBody` una sola vez; el render recibe solo vistas interpoladas. El primer impacto lanza el cono en `AIRBORNE` con velocidad vertical y rotación visual, el aterrizaje lo deja `TOPPLED`, un segundo impacto lo pasa a `ROLLING` y la fricción lo lleva a `RESTING`. `pause()` congela el estado sin restaurar posiciones; `reset()` devuelve todos los conos a su `ConePlacement` original. No se crean cuerpos ni snapshots por frame.
+
+**OVE-110 — pájaros ambientales y sombra proyectada genérica.** `domain.ambient` separa la
+configuración (`BirdConfig`), la animación (`BirdAnimation`), el vuelo mutable (`BirdFlight`), el
+planificador (`AmbientBirdFlock`) y la vista de lectura (`BirdSnapshot`). `AmbientBirdFlock` se
+avanza una vez por paso fijo dentro de `Stage1Session`, después de coche y conos, usando solo la
+posición actual de Astra como foco del cruce; no lee ni escribe física, cronómetro, puertas, HUD,
+minimapa, audio, cámara o geometría. El foco del vuelo se refresca con la posición viva de Astra en
+cada paso fijo, de modo que el cruce sigue el viewport de la cámara de seguimiento aunque el coche
+se desplace y no queda anclado a una posición de lanzamiento obsoleta. La política por defecto lanza
+el primer vuelo tras 1–2,5 s y separa vuelos posteriores 6–10 s después de que termine el anterior,
+de modo que hay como máximo un pájaro a la vez, sin ráfagas, y se ve varias veces en una sesión
+corta. La secuencia aleatoria es un splitmix64 sembrado por `BirdConfig.seed()`, así que frecuencia,
+altura, velocidad, distancia, aleteo y desvío lateral son deterministas y configurables sin tocar el
+renderer. La programación se mide solo en tiempo de simulación, por lo que no depende de la longitud
+ni del progreso del circuito. Un vuelo cruza una recta de 850 unidades a 280–340 unidades/s con una
+altura visual de 140–180 y un balanceo suave; la pose de ala sale del tiempo de simulación, no de
+los FPS. Pausa congela el vuelo porque la sesión deja de avanzar; reset lo descarta y rebobina el
+planificador. No se asignan objetos, texturas, pixmaps ni colecciones por paso o frame.
+
+`infrastructure.gdx.scenery.ProjectedShadowRenderer` es el componente gráfico genérico de sombra
+proyectada. No conoce pájaros, conos, pista ni HUD: recibe un `ProjectedShadowStyle` inmutable
+(tamaño base, crecimiento con altura, dirección de luz, opacidad y caída) y, por cada objeto, la
+posición del suelo, la altura visual y el footprint. La sombra permanece siempre en el plano del
+suelo; solo su tamaño, desplazamiento en la dirección de luz y opacidad cambian con la altura. El
+componente posee una textura suave y un `SpriteBatch`, guarda/restaura el estado de blending y se
+libera una sola vez. `ConeRenderer` lo reutiliza para las sombras de conos (mismo aspecto que
+OVE-104) y `BirdRenderer` para el pájaro, de modo que no hay lógica de sombra duplicada.
+`BirdRenderer` posee además el `BirdSpriteSheet` original 512×128 RGBA (cuatro celdas de 128×128:
+alas extendidas, batida descendente, plegadas y batida ascendente) y su propio `SpriteBatch`. La
+pantalla dibuja primero la sombra en el pase de suelo, después efectos y coche, y finalmente el
+sprite elevado del pájaro, que queda por encima de Astra y nunca modifica su profundidad de juego.
 
 `LapTimer` es un cronómetro reutilizable del dominio: recibe tiempo de simulación y cruces validados, conserva vuelta actual, última, mejor y el estado de intento inválido. `CheckpointLapTracker` valida la meta, las puertas direccionales ordenadas del `TrackDefinition` activo y una cobertura mínima del 90% del circuito: el primer cruce válido de meta arma CURRENT y una vuelta solo se completa tras cruzar todas las puertas en orden y la siguiente meta válida con cobertura suficiente. La cobertura acumula celdas de longitud de arco recorridas con el centro del coche sobre asfalto o piano y avance positivo; salir al césped no reinicia, congela ni penaliza el cronómetro, pero ese recorrido no añade cobertura, y la marcha atrás tampoco. Los cruces se calculan por intersección dirigida del movimiento anterior→actual con cada segmento de puerta, y varios cruces del mismo paso se procesan por fracción temporal creciente repartiendo el delta una sola vez. Cada cruce de meta hacia delante posterior al armado cierra el intento: si falta alguna puerta o no se alcanza el 90% de cobertura, LAST y BEST no cambian, CURRENT vuelve a cero, la secuencia de puertas se reinicia y el HUD muestra ERROR en LAST; una vuelta válida posterior limpia ERROR y continúa normalmente. `Stage1Session` lo avanza por paso fijo, por lo que las pausas no cuentan. `LapTimerHud` presenta los tiempos en `m:ss.SSS` en una placa superior izquierda, muestra CURRENT, LAST y BEST desde el inicio con `--` para marcas aún ausentes o ERROR para un intento inválido, añade indicadores verticales de color y hace parpadear brevemente los registros nuevos. Usa recursos prestados y restaura el estado de la fuente. Los tiempos se reinician al crear otra sesión.
 
@@ -87,15 +132,79 @@ La vista usa interpolación entre snapshots anteriores y actuales. Posición, ve
 
 `Astra` conserva posición, rumbo, velocidades longitudinal y lateral, ángulo de volante y estado de `EngineTransmission`. `DrivingActions` es la entrada normalizada (acelerador, freno, dirección y freno de mano); `DrivingTuning` concentra los parámetros de conducción.
 
+`Astra` mantiene además el flag de presentación `brakingLights`, actualizado en cada paso desde las acciones mantenidas: freno de servicio OR freno de mano. No altera física, transmisión, colisiones, sonido ni derrape; viaja en `Astra.Snapshot` y en el snapshot visual interpolado de `Stage1Session`, de modo que el dibujo elige la hoja normal o la hoja de frenado sin depender de velocidad, marcha o RPM. `AstraSpriteSheet` precarga una sola vez ambos atlas, valida que sean 2172×724 RGBA con tres celdas 724×724 en orden STRAIGHT/LEFT/RIGHT, selecciona `region(pose, brakingLights)`, reutiliza exactamente el mismo `AstraSpriteLayout` (escala, pivote y rotación) y libera las dos texturas al disponer. La hoja de frenado es un compuesto determinista: conserva byte a byte el atlas normal fuera de las regiones locales de cada luz trasera y del tercer freno central, conserva también todo el canal alpha original y solo incorpora el núcleo brillante y el halo corto aprobados.
+
 `EngineTransmission` calcula marcha, RPM, carga, aceleración disponible, cambio automático y limitador. Su `Snapshot` es la salida de lectura para la interfaz y el audio. Las magnitudes continuas se interpolan con el mismo factor que el coche; la marcha y los extremos de un cambio conservan semántica discreta.
 
 `SurfaceSampler` consulta la pista en las cuatro posiciones de rueda y produce fracción de asfalto, máscara de ruedas sobre hierba, agarre lateral, resistencia al rodar y límite del motor según superficie. Las reglas de agarre y conducción no deben duplicarse en los renderers.
 
 ### Pista y superficies
 
-`TrackDefinition` reúne la identidad versionada del trazado, un `PracticeTrack`, spawn y línea de meta: es la única configuración activa del Practice Track. `PracticeTrack` representa el eje como polilínea cerrada muestreada de la B-spline cúbica uniforme aprobada (51 puntos de control) con subdivisión adaptativa determinista (de Casteljau, tolerancia explícita de 0.25 unidades de mundo y error de cuerda ≤ 1), con ancho de asfalto, bounds, longitud de arco con origen en la meta y consultas de posición, tangente, progreso y distancia lateral; `TrackGate` describe cada puerta de checkpoint con su segmento y dirección de avance. `TrackSurface` clasifica asfalto y piano a partir de esa misma geometría; el muestreador decide qué contactos tiene el coche. `TrackBounds` y `TrackPoint` son datos geométricos, no objetos de pantalla.
+`TrackDefinition` reúne la identidad versionada del trazado, un `PracticeTrack`, spawn, línea de meta y las `BrakingZone` puras: es la única configuración activa del Practice Track. `PracticeTrack` representa el eje como polilínea cerrada muestreada de la B-spline cúbica uniforme aprobada (51 puntos de control) con subdivisión adaptativa determinista (de Casteljau, tolerancia explícita de 0.25 unidades de mundo y error de cuerda ≤ 1), con ancho de asfalto 194 (semiancho 97, ampliado en OVE-87 en un coche total), bounds, longitud de arco con origen en la meta y consultas de posición, tangente, progreso y distancia lateral; `TrackGate` describe cada puerta de checkpoint con su segmento y dirección de avance. La tolerancia lateral de puerta se deriva del semiancho + piano compartido + 18 de césped (127), y la meta de `FinishLine.acrossTrack` cubre el ancho nuevo completo. `TrackSurface` clasifica asfalto y piano a partir de esa misma geometría; el muestreador decide qué contactos tiene el coche. `TrackBounds` y `TrackPoint` son datos geométricos, no objetos de pantalla.
 
-La pista de Stage 1 se ensambla en `Stage1Screen` a partir de la misma `TrackDefinition` que posee la sesión, y `PracticeTrackTerrainRenderer` dibuja con ella: la definición común alimenta tanto el dibujo como las consultas físicas. `PracticeTrackGeometry`, `TrackMesh` y `KerbStrip` generan geometría de presentación (banda de asfalto continua con UVs ancladas al mundo, pianos rojo/blanco solo en curvas, líneas blancas continuas y más finas en rectas, y meta a cuadros perpendicular sobre la `FinishLine` del dominio); la clasificación recta/curva es determinista a partir de tangentes y longitud de arco, suaviza las transiciones y cierra el bucle en la meta. `TerrainMaterial` centraliza las rutas de las texturas de hierba/asfalto y el tamaño de tile UV; el renderer las carga mediante `TerrainTextures`, de modo que un circuito futuro puede cambiar materiales sin tocar `PracticeTrack`. `TerrainTextures` y el renderer cargan y dibujan los recursos de césped, asfalto y piano. Los meshes se cachean al crear la pantalla y no se crean recursos nativos en `render()`. No inferir la superficie física leyendo colores de píxeles.
+`BrakingZone`, `BrakingPanel`, `BrakingPlan` y `BrakingPanelPlanner` son dominio puro sin LibGDX ni cámara. Una zona declara id estable, progreso de entrada, sentido de giro, lado opcional y distancias métricas; el planner convierte metros con `TrackDistanceScale` (0.22 km/h por unidad/s → 16.363636 unidades/metro), coloca por arco con wrap, exige una aproximación recta (≤ 12°), comprueba el rectángulo completo contra asfalto/piano de cualquier tramo, prueba lado exterior y alternativo, mantiene separación mínima y registra omisiones con motivo. El resultado se calcula una vez, no por frame.
+
+La pista de Stage 1 se ensambla en `Stage1Screen` a partir de la misma `TrackDefinition` que posee la sesión, y `PracticeTrackTerrainRenderer` dibuja con ella: la definición común alimenta tanto el dibujo como las consultas físicas. `PracticeTrackGeometry`, `TrackMesh` y `KerbStrip` generan geometría de presentación (banda de asfalto continua con UVs ancladas al mundo, pianos rojo/blanco solo en curvas, líneas blancas continuas y más finas en rectas, y meta a cuadros perpendicular sobre la `FinishLine` del dominio); todas derivan el semiancho de `PracticeTrack.halfWidth()`, sin un ancho alternativo en el renderer, y la clasificación recta/curva es determinista a partir de tangentes y longitud de arco, suaviza las transiciones y cierra el bucle en la meta. `TerrainMaterial` centraliza las rutas de las texturas de hierba/asfalto y el tamaño de tile UV; el renderer las carga mediante `TerrainTextures`, de modo que un circuito futuro puede cambiar materiales sin tocar `PracticeTrack`. `TerrainTextures` y el renderer cargan y dibujan los recursos de césped, asfalto y piano. Los meshes se cachean al crear la pantalla y no se crean recursos nativos en `render()`. No inferir la superficie física leyendo colores de píxeles.
+
+`infrastructure.gdx.scenery.BrakingPanelRenderer` recibe la lista pura de `BrakingPanel` y dibuja paneles en el mundo con una cámara ortográfica, sin conocer `PracticeTrack`, el HUD ni el zoom. Cachea un `TrackMesh` por panel (placa, borde y dígitos de siete segmentos), hace culling por AABB de cámara y comparte un `PolygonSpriteBatch` y una textura blanca propios; no usa fuentes ni texturas por panel. Las placas se alinean a los ejes del mundo para que las cifras se lean erguidas en la vista cenital norte-arriba. Se dibuja después del terreno y antes del coche/efectos, y se libera en `disposeExtra()`. Los recursos se crean al construir la pantalla, nunca en `render()`.
+
+**Gradas y obstáculos estáticos (OVE-93).** `TrackDefinition` expone `obstacles()` y
+`grandstands()`; la lista de obstáculos admite una colección vacía para circuitos de prueba o sin
+mobiliario. `domain.collision` es genérico y no conoce gradas, conos ni pista: `Vec2`, `Aabb`,
+`ConvexPolygon` (convexo estricto, winding normalizado, ejes/bounds cacheados), `ObstacleMaterial`
+(restitución y fricción en `[0,1]`), `TrackObstacle`, `StaticObstacle`, `DynamicBody` y
+`CollisionSolver`. Este último usa AABB barrido, SAT OBB↔polígono convexo y OBB↔OBB, subpasos
+adaptativos por espesor/desplazamiento/barrido angular, búsqueda binaria del primer impacto,
+corrección con skin e iteración acotada. `DynamicBody` aporta id, footprint, pose, velocidad lineal,
+velocidad angular, masa, inercia y material; el solver tiene sobrecargas para estático↔dinámico y
+para un OBB móvil de masa finita↔cuerpo dinámico. Solo
+aplica impulso si la velocidad relativa normal es de aproximación; la componente normal usa
+restitución en `[0,1]`, la tangente se reduce como mucho por fricción sin invertirse, hay umbral de
+reposo y nunca se gana energía. No cambia el heading del coche. La colocación de los tres grupos de
+S00 se fija con huecos de césped visibles y una prueba
+de presentación comprueba que todos sus bounds caben a la vez en el zoom más lejano real
+(`CameraDistance.ULTRA_LEJANA`) a 800×600 y 1280×720. El ajuste visual posterior del PO escala todos
+los módulos ~11–12 % (S00 290 × 100, S08 580 × 100 y curvas de 56° con 100 de profundidad) sin
+reducir los márgenes laterales.
+
+`domain.track.StraightGrandstand` es un rectángulo orientado y `CurvedGrandstand` una banda anular
+subdividida en piezas convexas de ≤5° (error de cuerda ≈1,1 unidades) que comparten aristas
+radiales; el interior de la curva queda libre. Ambos implementan `TrackObstacle`, de modo que render y colisión comparten dimensiones y
+bounds. `PracticeTrackGrandstands` coloca cuatro módulos rectos (tres grupos separados y visibles
+en S00 y el grupo de S08) y dos curvos en S04/S09 a partir de progreso, tangente/círculo ajustado y
+margen lateral; los tres grupos de S00 caben juntos en la vista más lejana y se validan contra la
+clasificación de asfalto/piano de toda la pista. El footprint físico de Astra deriva de las
+dimensiones visibles de `AstraSpriteLayout` (≈33,9×64) con 0,5 de tolerancia, no del padding del
+PNG.
+
+`infrastructure.gdx.scenery.GrandstandRenderer` recibe solo la lista de `Grandstand`. Genera una
+vez meshes cacheados por módulo (sombra sutil, estructura clara, filas escalonadas de asientos
+vacíos, pasillos y bordes), los reparte en chunks por debajo de la capacidad del
+`PolygonSpriteBatch` propio, hace culling por bounds y no conoce `PracticeTrack`, HUD ni zoom. No
+crea texturas, meshes ni arrays por frame; libera batch y píxel en `dispose()` idempotente y
+restaura blending. Se dibuja después de terreno/paneles y antes de efectos/coche, y se libera en
+`disposeExtra()`. No hay personas ni publicidad copiada.
+
+**Conos dinámicos (OVE-104).** `domain.track.ConePlacement` es la definición inmutable de cada
+cono (id, grupo, progreso de arco, lateral, centro y orientación); `TrackDefinition.cones()` la
+publica junto al resto del circuito. `PracticeTrackCones` selecciona mediante
+`ConeCurveSelector` las curvas menores reales (radio y signo de giro medidos sobre el eje), prueba
+combinaciones separadas y `ConeTrackPlanner` coloca tres conos por grupo en el hombro exterior con
+hueco de césped. La validación recorre cada vértice y centro del footprint contra asfalto/piano,
+paneles, gradas, spawn, meta, checkpoints y otros conos; una combinación insegura se descarta de
+forma determinista. No hay coordenadas de pantalla ni segmentos de Monza en el planner genérico.
+`ConeBody` es el estado mutable de sesión: masa 2,2, footprint cuadrado de 13 unidades, material
+propio y máquina `UPRIGHT → AIRBORNE → TOPPLED/RESTING → ROLLING → RESTING`. El primer impacto usa el
+impulso del solver y añade una parábola visual con gravedad; el segundo, sobre un cono caído, inicia
+rodadura con fricción hasta reposo. El coche conserva casi toda su velocidad frente a una grada.
+`ConeSnapshot` reutiliza objetos para interpolar posición, altura, rumbo, giro e inclinación sin
+asignaciones por frame. `infrastructure.gdx.scenery.ConeRenderer` lee esas vistas, dibuja la sombra
+en la proyección al suelo y eleva/rota el sprite; posee el `ConeSpriteSheet` (atlas original
+256×256 RGBA con cuatro filas de estados), una textura de sombra suave y su `SpriteBatch`, y los
+libera en `dispose()`. `Stage1Screen` lo crea una vez, lo dibuja tras las gradas y antes de los
+efectos/coche y lo libera en `disposeExtra()`.
+
+El HUD es una capa flotante que se dibuja sobre el mundo, con cámara y viewport propios; puede superponerse a un panel según el encuadre y el zoom, y eso se considera normal. El contrato de los paneles es de mundo: no invadir asfalto ni piano, mantener el orden 150→100→50 y la distancia de arco, y no recortarse por el viewport en los encuadres verificados. `BrakingPanelPlannerTest` cubre la colocación en césped, el orden y las distancias; `BrakingPanelRendererTest` comprueba que todos los vértices cacheados quedan fuera de asfalto/piano; `BrakingPanelViewportTest` comprueba que las placas de aproximación y paso caben completas en el viewport lógico de 800 × 600 en los cuatro zooms. El renderer no conoce ni consulta el HUD.
 
 ## Cámara, resolución y HUD
 
@@ -130,7 +239,7 @@ Los ajustes inválidos o inaccesibles deben degradar a valores iniciales seguros
 
 `TrainingHallOfFameRepository` es el puerto de persistencia. `LocalTrainingHallOfFameRepository` guarda una tabla TSV versionada bajo `<user.home>/.overdrive-rally/hall-of-fame/`, con dos rutas separadas por la identidad de trazado:
 
-* **Trazado activo** (`TrackDefinition.FIRST_CIRCUIT_ID = practice-track-monza-v2`): `practice-track-monza-v2.hof.tsv`. El nombre deriva solo de la revisión de trazado; la versión de formato (`FORMAT_VERSION = 1`) vive en la cabecera del fichero, no en el nombre.
+* **Trazado activo** (`TrackDefinition.FIRST_CIRCUIT_ID = practice-track-monza-v6`): `practice-track-monza-v6.hof.tsv`. El nombre deriva solo de la revisión de trazado; la versión de formato (`FORMAT_VERSION = 1`) vive en la cabecera del fichero, no en el nombre. OVE-87 cambió la anchura (v2→v3), OVE-93 añadió gradas sólidas y después amplió sus huellas (v3→v4→v5), y OVE-104 añade conos dinámicos en los márgenes (v5→v6), así que cada revisión cambia la dificultad; `practice-track-monza-v5.hof.tsv`, `practice-track-monza-v4.hof.tsv`, `practice-track-monza-v3.hof.tsv` y `practice-track-monza-v2.hof.tsv` se conservan intactos y no se migran ni se muestran.
 * **Óvalo legacy** (`TrackDefinition.LEGACY_OVAL_TRACK_ID = first-circuit`): `practice-track-v1.tsv`, conservado literalmente. El juego activo nunca pide ese ID, así que sus tiempos no se migran, no se muestran y el fichero no se sobrescribe.
 
 Revisión de trazado y versión de formato son conceptos distintos: sustituir el circuito cambia el ID (y el fichero), mientras que el esquema TSV mantiene su `FORMAT_VERSION`. Los IDs de trazado se validan con un patrón kebab-case y el path resuelto debe quedar dentro del directorio (sin `../` ni rutas absolutas). El fichero se lee una vez por sesión, tiene límite de tamaño, valida versión/filas y se sustituye mediante temporal y movimiento atómico cuando el sistema lo permite. Si la carga falla, la pantalla informa que los récords no están disponibles y el adaptador bloquea escrituras para no reemplazar datos válidos por una tabla vacía; un fallo de escritura no se reporta como guardado y no toca otros ficheros. `ScreenFactory` inyecta el repositorio (local en desktop, sustituible por una implementación en memoria en pruebas); `render()` solo lee snapshots.
@@ -141,7 +250,7 @@ La captura de iniciales pausa el ciclo `AttractCycle` hasta que el registro se g
 
 Las reglas y estados temporales de efectos reutilizables están en `domain.effect`: `SmokeTrail`, `GrassTrail`, `TireRubberTrail` y `BrakingFeedback`. Los adaptadores LibGDX `AstraSmokeEffect`, `AstraGrassEffect` y `AstraTireRubberEffect` convierten esos estados en dibujo. Las estelas y partículas tienen límites de vida/cantidad para controlar memoria; una huella persistente debe tener expiración y no crecer sin límite.
 
-Stage 1 define el orden de dibujo: terreno, efectos de hierba/humo/goma, vehículo y luego HUD. Los efectos que siguen al coche reciben el snapshot visual y la superficie derivada de la simulación; no mueven la pista ni el mundo. Los adaptadores son dueños de los renderers que crean y se liberan al disponer la pantalla.
+Stage 1 define el orden de dibujo: terreno, paneles, gradas, conos (sombras y sprites), sombra de suelo del pájaro, efectos de hierba/humo/goma, vehículo, sprite elevado del pájaro y luego HUD. La sombra del pájaro se dibuja antes del coche para permanecer en el suelo; el sprite se dibuja después para leerse por encima de Astra. Los efectos que siguen al coche reciben el snapshot visual y la superficie derivada de la simulación; no mueven la pista ni el mundo. Los adaptadores son dueños de los renderers que crean y se liberan al disponer la pantalla.
 
 `EngineAudio` y `AstraBrakingAudio` viven en `infrastructure.gdx.audio`. Reciben datos de la sesión o las acciones de frenada, convierten el estado a sonido LibGDX y administran las voces/loops. La simulación produce el snapshot de motor una vez; HUD y audio consumen el mismo estado. Pausa, pérdida de foco y salida de Stage 1 deben detener o suspender el audio de esa sesión.
 
@@ -149,7 +258,7 @@ El contenido de audio está organizado en `assets/audio/engine/`, `assets/audio/
 
 ## Recursos y ciclo de vida LibGDX
 
-Un objeto que crea `Texture`, `SpriteBatch`, `ShapeRenderer`, `BitmapFont`, `Sound`, `Music` u otro recurso nativo de LibGDX es responsable de liberarlo. `Stage1Screen` dispone de sus sprites, renderer de pista, renderer de efectos y audio. `ScreenBase.dispose()` libera lo que crea la base una sola vez y delega recursos adicionales al hook de la subclase.
+Un objeto que crea `Texture`, `SpriteBatch`, `ShapeRenderer`, `BitmapFont`, `Sound`, `Music` u otro recurso nativo de LibGDX es responsable de liberarlo. `Stage1Screen` dispone de sus sprites, renderer de pista, renderer de efectos, `ConeRenderer`, `BirdRenderer`, `ProjectedShadowRenderer` implícito y audio. `AstraSpriteSheet` posee y libera las dos texturas (normal y frenado), incluso si la construcción falla después de cargar solo una. `BirdSpriteSheet` libera su única textura; `BirdRenderer` libera el atlas, su batch y su componente de sombra; cada `ProjectedShadowRenderer` libera su textura y su batch. `ScreenBase.dispose()` libera lo que crea la base una sola vez y delega recursos adicionales al hook de la subclase.
 
 Reglas de ciclo de vida:
 
@@ -178,10 +287,11 @@ OverdriveRallyGame.render()
   ├─ GameInput.poll()                         una muestra de entrada
   ├─ Stage1Screen.render(delta)
   │   ├─ procesa salida/zoom y suspensión
-  │   ├─ avance por Stage1Session (paso fijo)
-  │   ├─ obtiene snapshots interpolados del coche y motor
+  │   ├─ avance por Stage1Session (paso fijo, incluido el ambiente determinista)
+  │   ├─ obtiene snapshots interpolados del coche y motor y la vista del pájaro
   │   ├─ actualiza cámara, efectos y audio desde esos snapshots
-  │   ├─ dibuja pista → efectos → Astra en el viewport del mundo
+  │   ├─ dibuja pista → paneles → gradas → conos → sombra del pájaro →
+  │   │  efectos → Astra → sprite del pájaro en el viewport del mundo
   │   ├─ dibuja HUD de velocidad/tiempos en el viewport independiente
   │   └─ actualiza y dibuja el minimapa HUD con el mismo snapshot
   └─ endFrame(): transición solicitada, si existe
@@ -192,7 +302,7 @@ La sesión actualiza la lógica a 120 Hz máximo, independientemente de los FPS 
 
 ## Pruebas y verificación
 
-La mayoría de reglas puras se prueban con JUnit 5 sin crear ventana. Las pruebas de integración cubren pasos de sesión, interacción conducción/superficie, selección/ciclo de cámara, navegación de Settings, transiciones, framing y expiración de efectos. Hay utilidades de test LibGDX headless cuando una clase necesita un contexto mínimo.
+La mayoría de reglas puras se prueban con JUnit 5 sin crear ventana. Las pruebas de integración cubren pasos de sesión, interacción conducción/superficie, selección/ciclo de cámara, navegación de Settings, transiciones, framing y expiración de efectos. Hay utilidades de test LibGDX headless cuando una clase necesita un contexto mínimo. OVE-93 añade pruebas puras de geometría convexa, gradas rectas/curvas sin huecos, colocación segura y paneles, separación y visibilidad conjunta de los tres grupos de S00 en la panorámica, y del solver (frontal, oblicuo, tangencia, esquina, interior de curva, dos caras, contacto persistente, separación, máxima velocidad y muro fino), además de integración de sesión a 30/60/144 FPS y de renderer cacheado con culling y dispose. OVE-104 añade pruebas de impulso entre masas finitas, separación sin impulso, conservación de energía, estático↔dinámico y no tunneling del cuerpo pequeño a 200 km/h; colocación de conos contra toda la pista y objetos existentes; atlas con alfa; y transiciones de sesión de primer lanzamiento, aterrizaje, segundo golpe/rodadura, reposo, pausa y reset. OVE-110 añade pruebas puras del planificador (primer vuelo dentro de su ventana, un solo pájaro, separación entre vuelos, misma semilla → mismo vuelo, reset), de la animación de alas, del atlas original con cuatro siluetas distintas y alfa real, de la proyección genérica de sombra (tamaño, desplazamiento y opacidad frente a altura) y del ciclo de vida de los renderers (culling, dispose idempotente, fallo tras dispose). La integración comprueba que pausa congela y reanuda el mismo vuelo, que reset lo descarta, que la trayectoria es determinista a 30/60/120 FPS, que cada vuelo cruza el viewport vivo de la cámara de seguimiento en todos los zooms con el coche conduciendo, que la frecuencia no depende del recorrido del foco ni de la longitud de pista y que coche, conos, cronómetro y transmisión son idénticos con el pájaro activo o desactivado, incluso durante un impacto contra un cono.
 
 Comandos habituales:
 

@@ -81,6 +81,7 @@ public final class Astra {
   private float wheelAngleDegrees;
   private float targetWheelAngleDegrees;
   private float handbrakeGripFactor = 1f;
+  private boolean brakingLights;
   private final EngineTransmission engine = new EngineTransmission();
 
   public Astra(float x, float y) {
@@ -205,6 +206,20 @@ public final class Astra {
     return engine.snapshot();
   }
 
+  /**
+   * Presentation-only brake-light state: service brake OR handbrake held. It never feeds physics,
+   * transmission or collision rules; {@link #advance(DrivingActions, float)} updates it from the
+   * real held actions so it stays lit while either control is held.
+   */
+  public boolean brakingLights() {
+    return brakingLights;
+  }
+
+  /** Clears the presentation-only brake-light state without touching physics (pause/reset). */
+  public void clearBrakingLights() {
+    brakingLights = false;
+  }
+
   /** Advances Astra using asphalt-default surface coefficients (convenience). */
   public void advance(DrivingActions actions, float dtSeconds) {
     advance(actions, dtSeconds, DrivingTuning.ASPHALT_LATERAL_GRIP, DrivingTuning.COAST_RESISTANCE);
@@ -246,6 +261,11 @@ public final class Astra {
     if (lateralGrip < 0f || coastResistance < 0f) {
       throw new IllegalArgumentException("lateralGrip and coastResistance must be non-negative");
     }
+
+    // Presentation-only: brake lights follow the real held actions, independent of speed, gear,
+    // audio or slip. Either service brake or handbrake keeps them on until both are released.
+    brakingLights = actions.brake() > 0f || actions.handbrake();
+
     if (dtSeconds == 0f) {
       return;
     }
@@ -309,7 +329,7 @@ public final class Astra {
   /** Immutable read view of the current state, for simulation and presentation. */
   public Snapshot snapshot() {
     return new Snapshot(x, y, heading, velocityX, velocityY,
-        wheelAngleDegrees, targetWheelAngleDegrees, steeringPose());
+        wheelAngleDegrees, targetWheelAngleDegrees, steeringPose(), brakingLights);
   }
 
   /** Draws the selected pose anchored so the visible center sits on Astra's world position. */
@@ -323,7 +343,7 @@ public final class Astra {
    * loaded here.
    */
   public void draw(SpriteBatch batch, AstraSpriteSheet sprites, float orientationDegrees) {
-    drawPose(batch, sprites, steeringPose(), x, y, orientationDegrees);
+    drawPose(batch, sprites, steeringPose(), x, y, orientationDegrees, brakingLights);
   }
 
   /**
@@ -333,13 +353,19 @@ public final class Astra {
    */
   public static void drawPose(SpriteBatch batch, AstraSpriteSheet sprites, SteeringPose pose,
       float x, float y, float orientationDegrees) {
+    drawPose(batch, sprites, pose, x, y, orientationDegrees, false);
+  }
+
+  /** Brake-light-aware draw; layout, pivot and rotation are identical to the normal pose. */
+  public static void drawPose(SpriteBatch batch, AstraSpriteSheet sprites, SteeringPose pose,
+      float x, float y, float orientationDegrees, boolean brakingLights) {
     Objects.requireNonNull(batch, "batch");
     Objects.requireNonNull(sprites, "sprites");
     Objects.requireNonNull(pose, "pose");
     if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(orientationDegrees)) {
       throw new IllegalArgumentException("Draw parameters must be finite");
     }
-    TextureRegion region = sprites.region(pose);
+    TextureRegion region = sprites.region(pose, brakingLights);
     AstraSpriteLayout layout = sprites.layout();
     float width = layout.drawnCellWidthWorld();
     float height = layout.drawnCellHeightWorld();
@@ -359,7 +385,8 @@ public final class Astra {
       float velocityY,
       float wheelAngleDegrees,
       float targetWheelAngleDegrees,
-      SteeringPose steeringPose) {
+      SteeringPose steeringPose,
+      boolean brakingLights) {
 
     public Snapshot {
       if (!Float.isFinite(x) || !Float.isFinite(y)
@@ -369,6 +396,13 @@ public final class Astra {
       }
       Objects.requireNonNull(heading, "heading");
       Objects.requireNonNull(steeringPose, "steeringPose");
+    }
+
+    /** Compatibility view with brake lights off. */
+    public Snapshot(float x, float y, Heading heading, float velocityX, float velocityY,
+        float wheelAngleDegrees, float targetWheelAngleDegrees, SteeringPose steeringPose) {
+      this(x, y, heading, velocityX, velocityY, wheelAngleDegrees, targetWheelAngleDegrees,
+          steeringPose, false);
     }
 
     public float headingDegrees() { return heading.degrees(); }
@@ -395,9 +429,9 @@ public final class Astra {
     /** LibGDX {@code SpriteBatch} rotation for the snapshotted heading. */
     public float spriteRotationDegrees() { return heading.spriteRotationDegrees(); }
 
-    /** Draws this snapshot's pose at its position, rotated by its heading (LibGDX rotation). */
+    /** Draws this snapshot's pose and brake-light state at its heading (LibGDX rotation). */
     public void draw(SpriteBatch batch, AstraSpriteSheet sprites) {
-      drawPose(batch, sprites, steeringPose, x, y, spriteRotationDegrees());
+      drawPose(batch, sprites, steeringPose, x, y, spriteRotationDegrees(), brakingLights);
     }
   }
 

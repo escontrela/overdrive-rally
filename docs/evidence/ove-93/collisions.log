@@ -1,0 +1,32 @@
+OVE-93 collision evidence
+Generic CollisionSolver; world units. Normal points obstacle -> car.
+
+frontal
+  pose=(-28.409903, 0.0) heading=90.0
+  velocity=(-180.0, 0.0) speed=180.0
+  contacts=1 iterations=1
+    front-wall normal=(-1.0, 0.0) penetration=4.8446655E-4 t=0.26666936
+
+oblique
+  pose=(-12.587835, 11.211189) heading=45.0
+  velocity=(-180.0, 360.0) speed=402.49225
+  contacts=1 iterations=1
+    front-wall normal=(-1.0, 0.0) penetration=2.1362305E-4 t=0.706311
+
+corner
+  pose=(12.99, -2.0100002) heading=0.0
+  velocity=(0.0, 0.0) speed=0.0
+  contacts=2 iterations=2
+    corner-horizontal normal=(-0.0, -1.0) penetration=12.0 t=0.0
+    corner-vertical normal=(-1.0, 0.0) penetration=7.0 t=0.0
+
+max-speed-thin-wall
+  pose=(-28.039999, 0.0) heading=90.0
+  velocity=(-181.8, 0.0) speed=181.8
+  contacts=1 iterations=1
+    thin-wall normal=(-1.0, 0.0) penetration=9.536743E-6 t=0.8250831
+
+
+Production Stage1Session crash into the straight grandstand:
+  stand=GS-S00-B approachFaceY=-4255.0 final=(1748.0, -4222.0835) speed=135.69124
+  result: first resolved bounce captured; car front stayed outside the stand
