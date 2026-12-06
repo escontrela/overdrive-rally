@@ -11,8 +11,10 @@ unidades (un coche visible más, 17 por lado) sin tocar eje, longitud, muestreo,
 progresos de meta/checkpoints/sectores. OVE-87 añade además paneles de frenada 150/100/50 m como
 elementos del mundo. OVE-93 añade seis módulos de gradas vacías en el césped (tres grupos separados
 en S00, uno en S08 y dos curvas) y un solver genérico de colisión para obstáculos estáticos, sin
-tocar eje, ancho 194, física libre, cámara, HUD ni cronometraje. El código de juego consume estos
-datos:
+tocar eje, ancho 194, física libre, cámara, HUD ni cronometraje. OVE-104 añade tres grupos de tres
+conos dinámicos en hombros exteriores de curvas menores, sin mover eje, ancho, paneles, pianos,
+gradas, spawn, meta ni checkpoints; los conos pueden alterar una vuelta, así que la identidad activa
+pasa a `practice-track-monza-v6` y v5 se conserva intacta. El código de juego consume estos datos:
 `PracticeTrack` evalúa el eje con subdivisión adaptativa, `TrackDefinition.FIRST_CIRCUIT` es la
 única configuración activa y superficie, contacto de ruedas, renderer, checkpoints y récords
 derivan de la misma definición. El óvalo queda sustituido a todos los efectos y su fichero de
@@ -358,15 +360,80 @@ cuerda falsa inicio→fin, de modo que un rebote dentro del paso no cruza meta/p
 artificial. En un paso con impacto el snapshot visual se sincroniza con la pose resuelta para no
 interpolar a través del sólido. Pausa/reset no conservan contactos porque el solver es sin estado.
 
-Los obstáculos cambian la dificultad (espacio recuperable), así que la identidad activa sube a
-`practice-track-monza-v5` tras ampliar las huellas de las gradas. Los ficheros
-`practice-track-monza-v4.hof.tsv` y `practice-track-monza-v3.hof.tsv` se conservan intactos y no se
-migran ni se comparan; tampoco se toca el óvalo legacy.
+Los obstáculos cambian la dificultad (espacio recuperable). OVE-93 subió la identidad a v5 tras
+ampliar las huellas de las gradas y OVE-104 la sube a `practice-track-monza-v6` al añadir conos
+dinámicos. Los ficheros `practice-track-monza-v5.hof.tsv`, `practice-track-monza-v4.hof.tsv` y
+`practice-track-monza-v3.hof.tsv` se conservan intactos y no se migran ni se comparan; tampoco se
+toca el óvalo legacy.
 
 La evidencia real está en `docs/evidence/ove-93/`: capturas a 800×600 y 1280×720 de recta y curva
 en los cuatro zooms, la panorámica `panorama-s00-three-groups-*` que muestra los tres grupos de S00
 a la vez, capturas de Stage 1, choque frontal contra grada y `collisions.log` con casos frontal,
 oblicuo, esquina y máxima velocidad.
+
+## Conos dinámicos (OVE-104)
+
+### Modelo y contrato
+
+`domain.collision.DynamicBody` es un cuerpo puro de masa finita con id, footprint OBB, pose,
+velocidad lineal/angular, masa, inercia y material. `CollisionSolver` comparte con el caso estático
+la broad phase AABB, SAT, detección continua y respuesta; añade impulso entre masas relativas y
+mantiene las gradas como `TrackObstacle` de masa efectiva infinita. La normal apunta del cono al
+coche, solo se aplica impulso si la velocidad relativa se acerca y nunca se añade energía. La
+detección continua usa el menor espesor de ambos cuerpos, por lo que el footprint de 13 unidades no
+atraviesa el coche ni una pared fina a 909 unidades/s.
+
+`domain.track.ConePlacement` es la definición inmutable (id, grupo, progreso de arco, lateral,
+centro y orientación). `TrackDefinition.cones()` publica los placements junto al resto del
+circuito. El estado mutable vive en `ConeBody`, dentro de `Stage1Session`; render y colisión leen el
+mismo footprint y el renderer solo consume `ConeSnapshot` interpolados.
+
+### Selección y tabla de grupos
+
+`ConeCurveSelector` mide el cambio de rumbo firmado sobre una ventana de 30 unidades de arco,
+descarta radios fuera de 250–1 150 y devuelve mínimos locales separados. `PracticeTrackCones`
+prueba combinaciones de tres curvas de radio creciente y `ConeTrackPlanner` valida el footprint
+completo de cada cono contra asfalto/piano, paneles, gradas, spawn, meta, checkpoints y los demás
+conos. La combinación publicada es:
+
+| Grupo | Curva (progreso) | Radio aprox. | Lado exterior | Conos (progreso) | Separación |
+| --- | --- | ---: | --- | --- | ---: |
+| `CONE-G1` | S01, primera chicane | 367 | derecho (lateral −135,5) | 5 331,9 / 5 357,9 / 5 383,9 | 26 |
+| `CONE-G2` | salida de S09 hacia S10 | 474 | izquierdo (lateral +135,5) | 36 079,9 / 36 105,9 / 36 131,9 | 26 |
+| `CONE-G3` | S07, chicane de enlace | 580 | derecho (lateral −135,5) | 26 103,8 / 26 129,8 / 26 155,8 | 26 |
+
+Cada cono tiene base de 13 × 13 unidades y sprite de 18 unidades; el centro queda a 135,5 del eje,
+es decir, 20 unidades de césped desde el borde exterior del piano. El grupo de S04 se descarta
+automáticamente porque su footprint solapa `GS-S04-CURVE`; no se publica una colocación insegura.
+
+### Estados y física
+
+`ConeBody` usa masa 2,2, inercia 0,16 y material de restitución 0,25/fricción 0,45. La máquina es
+`UPRIGHT → AIRBORNE → TOPPLED/RESTING → ROLLING → RESTING`:
+
+* Primer choque upright: el impulso del solver se limita a 330 unidades/s horizontales y añade una
+  velocidad vertical de 140–340 con gravedad visual de 760; el sprite se eleva sobre su sombra y
+  gira. El coche, de masa efectiva 1 150, apenas pierde velocidad.
+* Aterrizaje: altura 0, estado `TOPPLED`, se conserva una fracción pequeña de la velocidad y la
+  fricción de suelo lo lleva a `RESTING`.
+* Segundo choque sobre un cono caído: estado `ROLLING`, impulso limitado a 260, giro visible y
+  fricción de 210 unidades/s² hasta `RESTING`. No vuelve a su posición inicial.
+* `pause()` vacía el acumulador y sincroniza la interpolación sin restaurar conos; `reset()` sí
+  devuelve todos los conos a su placement original.
+
+Todo ocurre dentro del paso fijo 1/120, antes del snapshot visual y del cronometraje. No se crean
+cuerpos, listas ni snapshots por frame.
+
+### Sprite y render
+
+`ConeSpriteSheet` carga una sola textura RGBA de 256 × 256 con cuatro celdas de 64 × 64 por fila:
+upright, en vuelo, volcado/reposo y rodando. `ConeRenderer` dibuja primero todas las sombras en la
+proyección al suelo y después los sprites elevados/rotados, con culling por cámara. El atlas, la
+sombra y el `SpriteBatch` se crean una vez y se liberan en `dispose()`; no se carga nada en
+`render()`.
+
+La evidencia real está en `docs/evidence/ove-104/`: grupos iniciales, vuelo del primer impacto,
+rodadura del segundo, capturas de Stage 1 a 800×600 y 1280×720, y `cones.log`.
 
 ## Comparación con la referencia
 
@@ -380,10 +447,11 @@ Rasgos confirmados sobre los planos:
 
 ## Identidad de trazado y récords
 
-OVE-87 cambió la dificultad al ensanchar la calzada y OVE-93 la vuelve a cambiar al añadir gradas
-sólidas en el césped y después ampliar sus huellas, aunque el eje sea idéntico. Por eso la revisión
-activa de identidad es **`practice-track-monza-v5`**. El Hall of Fame usa un fichero por revisión
-(`practice-track-monza-v5.hof.tsv`) con el mismo `FORMAT_VERSION = 1`; los ficheros anteriores
+OVE-87 cambió la dificultad al ensanchar la calzada, OVE-93 la volvió a cambiar al añadir gradas
+sólidas en el césped y después ampliar sus huellas, y OVE-104 añade conos dinámicos que pueden
+alterar una vuelta. Por eso la revisión activa de identidad es **`practice-track-monza-v6`**. El
+Hall of Fame usa un fichero por revisión (`practice-track-monza-v6.hof.tsv`) con el mismo
+`FORMAT_VERSION = 1`; los ficheros anteriores `practice-track-monza-v5.hof.tsv`,
 `practice-track-monza-v4.hof.tsv`, `practice-track-monza-v3.hof.tsv` y
 `practice-track-monza-v2.hof.tsv` se conservan intactos y no se migran ni se comparan con las marcas
 nuevas. El óvalo legacy `practice-track-v1.tsv` sigue también sin tocar. No se añaden pantallas ni se

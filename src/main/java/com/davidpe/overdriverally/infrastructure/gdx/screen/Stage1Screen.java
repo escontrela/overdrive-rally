@@ -25,6 +25,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BrakingPanelRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.ConeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GrandstandRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
@@ -45,9 +46,10 @@ import java.util.function.DoubleConsumer;
  * the exit transition and skips the simulation this frame; otherwise the driving step advances the
  * physics; a single interpolated {@link Astra.Snapshot} is read and shared by the car, the
  * north-fixed {@link FollowCamera} and the minimap marker; the screen clears once, applies the world
- * viewport, renders the terrain, draws the OVE-28 grass disturbance and OVE-27 smoke trail between
- * the terrain and the car, then the zoom-1 compact translucent dashboard, lap times and the fixed
- * upper-right minimap. No geometry/texture is built per frame.
+ * viewport, renders the terrain, braking panels, grandstands and dynamic cones, draws the OVE-28
+ * grass disturbance and OVE-27 smoke trail between the world and the car, then the zoom-1 compact
+ * translucent dashboard, lap times and the fixed upper-right minimap. No geometry/texture is built
+ * per frame.
  *
  * <p><b>Camera.</b> North-fixed follow camera (OVE-22) reusing the shared {@link CameraDistanceState}
  * levels; Page Up/Page Down edges change the world zoom and preserve it between Stage 1 visits. The
@@ -86,6 +88,7 @@ public final class Stage1Screen extends ScreenBase {
   private final PracticeTrackTerrainRenderer renderer;
   private final BrakingPanelRenderer brakingPanels;
   private final GrandstandRenderer grandstands;
+  private final ConeRenderer cones;
 
   /** OVE-27: one owned {@link ShapeRenderer} for the smoke pass and the bounded trail adapter. */
   private final ShapeRenderer smokeShapes;
@@ -148,6 +151,7 @@ public final class Stage1Screen extends ScreenBase {
     PracticeTrackTerrainRenderer createdRenderer = null;
     BrakingPanelRenderer createdBrakingPanels = null;
     GrandstandRenderer createdGrandstands = null;
+    ConeRenderer createdCones = null;
     TrackMinimap createdMinimap = null;
     ShapeRenderer createdSmokeShapes = null;
     AstraSmokeEffect createdSmokeEffect = null;
@@ -158,6 +162,7 @@ public final class Stage1Screen extends ScreenBase {
       createdRenderer = new PracticeTrackTerrainRenderer(circuit, TerrainMaterial.RALLY_FINE);
       createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
+      createdCones = new ConeRenderer();
       createdMinimap = new TrackMinimap(new PracticeTrackMinimapPath(circuit.track()),
           WORLD_WIDTH, WORLD_HEIGHT);
       createdSmokeShapes = new ShapeRenderer();
@@ -172,6 +177,9 @@ public final class Stage1Screen extends ScreenBase {
       }
       if (createdMinimap != null) {
         try { createdMinimap.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
+      if (createdCones != null) {
+        try { createdCones.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
       if (createdGrandstands != null) {
         try { createdGrandstands.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
@@ -191,6 +199,7 @@ public final class Stage1Screen extends ScreenBase {
     this.renderer = createdRenderer;
     this.brakingPanels = createdBrakingPanels;
     this.grandstands = createdGrandstands;
+    this.cones = createdCones;
     this.minimap = createdMinimap;
     this.smokeShapes = createdSmokeShapes;
     this.smokeEffect = createdSmokeEffect;
@@ -326,6 +335,8 @@ public final class Stage1Screen extends ScreenBase {
     brakingPanels.render(worldCamera);
     // OVE-93: empty grandstands derive meshes from the same geometry as their collision pieces.
     grandstands.render(worldCamera);
+    // OVE-104: cones read only the session's interpolated views; shadows stay at ground level.
+    cones.render(worldCamera, session.coneRenderStates());
     grassEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     smokeEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     tireRubberEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
@@ -410,6 +421,15 @@ public final class Stage1Screen extends ScreenBase {
         smokeShapes.dispose();
       } catch (RuntimeException e) {
         first = e;
+      }
+    }
+    if (cones != null) {
+      try {
+        cones.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
       }
     }
     if (grandstands != null) {

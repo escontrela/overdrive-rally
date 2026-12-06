@@ -1,0 +1,18 @@
+OVE-104 dynamic cone evidence
+Groups: 9 cones in 3 groups
+Track revision: practice-track-monza-v6
+
+First impact from Stage1Session fixed step 1/120 s
+  cone=CONE-G1-2 state=AIRBORNE height=37.058327 horizontalSpeed=302.35226 carSpeed=553.04565
+  car keeps most of its speed; the cone is airborne and moving away
+
+Second impact
+  state=ROLLING horizontalSpeed=258.25 spin=890.95135 carSpeed=397.47003
+
+200 km/h approach (909 world units/s)
+  state=AIRBORNE height=2.9333334 stepsToImpact<=40; no tunnelling
+
+Speed after a 900 u/s impact (production solver)
+  grandstand=180.0
+  cone=898.0667
+  response difference is the intended light-prop behaviour

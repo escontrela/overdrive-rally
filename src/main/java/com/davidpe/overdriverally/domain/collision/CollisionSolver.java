@@ -124,6 +124,40 @@ public final class CollisionSolver {
         }
     }
 
+    /**
+     * Result of advancing one finite-mass {@link DynamicBody} against static obstacles. The body is
+     * mutated in place; this immutable view is only for callers that need to inspect the outcome.
+     */
+    public record DynamicStep(Pose pose, float velocityX, float velocityY,
+            float angularVelocityDegrees, List<Contact> contacts) {
+
+        public DynamicStep {
+            Objects.requireNonNull(pose, "pose");
+            contacts = List.copyOf(contacts);
+        }
+
+        public boolean collided() {
+            return !contacts.isEmpty();
+        }
+    }
+
+    /**
+     * Result of a finite-mass moving OBB against one {@link DynamicBody}. The normal points from the
+     * dynamic body toward the moving body. {@code impulseApplied} is false when the pair was already
+     * separating; positional recovery may still have happened.
+     */
+    public record PairResult(Pose pose, float velocityX, float velocityY, boolean collided,
+            float normalX, float normalY, float penetration, float timeFraction, float impulse,
+            boolean impulseApplied) {
+
+        public PairResult {
+            Objects.requireNonNull(pose, "pose");
+            if (!Float.isFinite(velocityX) || !Float.isFinite(velocityY)) {
+                throw new IllegalArgumentException("PairResult velocity must be finite");
+            }
+        }
+    }
+
     private record Overlap(TrackObstacle obstacle, float normalX, float normalY,
             float penetration) {
     }
@@ -242,6 +276,340 @@ public final class CollisionSolver {
             path.add(new PathPoint(x, y, 1f));
         }
         return new Result(new Pose(x, y, targetHeading), vx, vy, contacts, path, iterations);
+    }
+
+    /**
+     * Conservative, allocation-free broad phase for a finite-mass body against static obstacles.
+     * It answers whether a detailed {@link #resolveAgainstStatics} call can possibly matter.
+     */
+    public boolean couldHitStatics(DynamicBody body, List<? extends TrackObstacle> obstacles,
+            float dtSeconds) {
+        Objects.requireNonNull(body, "body");
+        Objects.requireNonNull(obstacles, "obstacles");
+        requirePositiveDt(dtSeconds);
+        float travel = (float) Math.hypot(body.velocityX(), body.velocityY()) * dtSeconds;
+        Pose candidate = candidatePose(body, dtSeconds);
+        Aabb swept = bodyBounds(body.pose(), body.shape())
+                .union(bodyBounds(candidate, body.shape())).expanded(2f + travel);
+        for (TrackObstacle obstacle : obstacles) {
+            if (swept.intersects(Objects.requireNonNull(obstacle, "obstacle").bounds())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Advances one finite-mass {@link DynamicBody} for a fixed step against static obstacles. The
+     * body is mutated in place; static obstacles keep infinite mass. Detection and response reuse
+     * the same continuous SAT machinery as the car-versus-solid path, so a small body cannot tunnel
+     * through a thin wall and no impulse is applied when it is already separating.
+     */
+    public DynamicStep resolveAgainstStatics(DynamicBody body,
+            List<? extends TrackObstacle> obstacles, float dtSeconds) {
+        Objects.requireNonNull(body, "body");
+        Objects.requireNonNull(obstacles, "obstacles");
+        requirePositiveDt(dtSeconds);
+
+        Pose start = body.pose();
+        Pose candidate = candidatePose(body, dtSeconds);
+        float vx = body.velocityX();
+        float vy = body.velocityY();
+
+        List<TrackObstacle> candidates = staticCandidates(start, candidate, body.shape(),
+                obstacles, dtSeconds);
+        if (candidates.isEmpty()) {
+            body.setPose(candidate.x(), candidate.y(), candidate.headingDegrees());
+            return new DynamicStep(candidate, vx, vy, body.angularVelocityDegrees(), List.of());
+        }
+
+        float x = start.x();
+        float y = start.y();
+        float heading = start.headingDegrees();
+        float targetHeading = candidate.headingDegrees();
+        float timeLeft = dtSeconds;
+        List<Contact> contacts = new ArrayList<>();
+        int iterations = 0;
+
+        for (int pass = 0; pass < MAX_PENETRATION_PASSES; pass++) {
+            Overlap overlap = deepestOverlap(x, y, heading, body.shape(), candidates);
+            if (overlap == null) {
+                break;
+            }
+            float push = overlap.penetration() + SKIN;
+            x += overlap.normalX() * push;
+            y += overlap.normalY() * push;
+            float[] nextVelocity = respond(vx, vy, overlap);
+            vx = nextVelocity[0];
+            vy = nextVelocity[1];
+            contacts.add(new Contact(overlap.obstacle().id(), overlap.normalX(),
+                    overlap.normalY(), overlap.penetration(), 0f));
+            iterations++;
+        }
+
+        while (timeLeft > TIME_EPSILON && iterations < MAX_ITERATIONS) {
+            float speed = (float) Math.hypot(vx, vy);
+            if (speed < 1e-5f) {
+                break;
+            }
+            Pose from = new Pose(x, y, heading);
+            Pose target = new Pose(x + vx * timeLeft, y + vy * timeLeft, targetHeading);
+            Impact impact = firstImpact(from, target, body.shape(), candidates);
+            if (impact == null) {
+                x = target.x();
+                y = target.y();
+                heading = target.headingDegrees();
+                break;
+            }
+            Pose contact = impact.pose();
+            x = contact.x();
+            y = contact.y();
+            heading = contact.headingDegrees();
+            timeLeft *= 1f - impact.fraction();
+            float contactFraction = clamp01(1f - timeLeft / dtSeconds);
+            for (int pass = 0; pass < MAX_PENETRATION_PASSES; pass++) {
+                Overlap overlap = deepestOverlap(x, y, targetHeading, body.shape(), candidates);
+                if (overlap == null) {
+                    break;
+                }
+                float push = overlap.penetration() + SKIN;
+                x += overlap.normalX() * push;
+                y += overlap.normalY() * push;
+                float[] nextVelocity = respond(vx, vy, overlap);
+                vx = nextVelocity[0];
+                vy = nextVelocity[1];
+                contacts.add(new Contact(overlap.obstacle().id(), overlap.normalX(),
+                        overlap.normalY(), overlap.penetration(), contactFraction));
+                iterations++;
+            }
+            heading = targetHeading;
+        }
+
+        Pose resolved = new Pose(x, y, targetHeading);
+        body.setPose(resolved.x(), resolved.y(), resolved.headingDegrees());
+        body.setVelocity(vx, vy);
+        return new DynamicStep(resolved, vx, vy, body.angularVelocityDegrees(), contacts);
+    }
+
+    /** Allocation-free broad phase for a moving OBB against one finite-mass body. */
+    public boolean couldPairCollide(Pose startA, Pose candidateA, BodyShape shapeA,
+            DynamicBody bodyB, float dtSeconds) {
+        Objects.requireNonNull(startA, "startA");
+        Objects.requireNonNull(candidateA, "candidateA");
+        Objects.requireNonNull(shapeA, "shapeA");
+        Objects.requireNonNull(bodyB, "bodyB");
+        requirePositiveDt(dtSeconds);
+        float travelA = (float) Math.hypot(candidateA.x() - startA.x(),
+                candidateA.y() - startA.y());
+        float travelB = (float) Math.hypot(bodyB.velocityX(), bodyB.velocityY()) * dtSeconds;
+        Aabb sweptA = bodyBounds(startA, shapeA).union(bodyBounds(candidateA, shapeA))
+                .expanded(2f + travelA);
+        Aabb sweptB = bodyB.bounds().expanded(2f + travelB);
+        return sweptA.intersects(sweptB);
+    }
+
+    /**
+     * Resolves one fixed step between a finite-mass moving OBB and one {@link DynamicBody}. The
+     * impulse uses the relative masses, so a light cone is launched while the car only receives a
+     * small, stable change. No impulse is applied when the pair is already separating. The dynamic
+     * body is mutated; the moving body's resolved pose and velocity are returned.
+     */
+    public PairResult resolvePair(Pose startA, Pose candidateA, float velocityX, float velocityY,
+            BodyShape shapeA, float massA, ObstacleMaterial materialA, DynamicBody bodyB,
+            float dtSeconds) {
+        Objects.requireNonNull(startA, "startA");
+        Objects.requireNonNull(candidateA, "candidateA");
+        Objects.requireNonNull(shapeA, "shapeA");
+        Objects.requireNonNull(materialA, "materialA");
+        Objects.requireNonNull(bodyB, "bodyB");
+        requirePositiveDt(dtSeconds);
+        if (!Float.isFinite(velocityX) || !Float.isFinite(velocityY)) {
+            throw new IllegalArgumentException("Velocity must be finite");
+        }
+        if (!Float.isFinite(massA) || massA <= 0f) {
+            throw new IllegalArgumentException("massA must be positive finite");
+        }
+        if (!couldPairCollide(startA, candidateA, shapeA, bodyB, dtSeconds)) {
+            return new PairResult(candidateA, velocityX, velocityY, false,
+                    0f, 0f, 0f, 1f, 0f, false);
+        }
+
+        Pose startB = bodyB.pose();
+        Pose candidateB = candidatePose(bodyB, dtSeconds);
+        float relativeTravel = (float) Math.hypot(
+                (candidateA.x() - startA.x()) - (candidateB.x() - startB.x()),
+                (candidateA.y() - startA.y()) - (candidateB.y() - startB.y()));
+        float minimumThickness = Math.min(shapeA.minimumThickness(),
+                bodyB.minimumThickness());
+        float substep = Math.max(MIN_SUBSTEP, minimumThickness * 0.5f);
+        int steps = Math.min(MAX_SUBSTEPS,
+                Math.max(1, (int) Math.ceil(relativeTravel / substep)));
+
+        float previousFraction = 0f;
+        ObbOverlap contact = null;
+        float impactFraction = 1f;
+        for (int i = 1; i <= steps; i++) {
+            float fraction = i / (float) steps;
+            ObbOverlap sample = obbOverlap(interpolate(startA, candidateA, fraction), shapeA,
+                    interpolate(startB, candidateB, fraction), bodyB.shape());
+            if (sample == null) {
+                previousFraction = fraction;
+                continue;
+            }
+            float low = previousFraction;
+            float high = fraction;
+            for (int search = 0; search < BINARY_SEARCH_STEPS; search++) {
+                float middle = (low + high) * 0.5f;
+                ObbOverlap middleOverlap = obbOverlap(
+                        interpolate(startA, candidateA, middle), shapeA,
+                        interpolate(startB, candidateB, middle), bodyB.shape());
+                if (middleOverlap != null) {
+                    high = middle;
+                    contact = middleOverlap;
+                } else {
+                    low = middle;
+                }
+            }
+            if (contact == null) {
+                contact = sample;
+            }
+            impactFraction = high;
+            break;
+        }
+        if (contact == null) {
+            return new PairResult(candidateA, velocityX, velocityY, false,
+                    0f, 0f, 0f, 1f, 0f, false);
+        }
+
+        float nx = contact.normalX();
+        float ny = contact.normalY();
+        float vx = velocityX;
+        float vy = velocityY;
+        float relativeNormal = (vx - bodyB.velocityX()) * nx
+                + (vy - bodyB.velocityY()) * ny;
+        boolean impulseApplied = false;
+        float impulse = 0f;
+        if (relativeNormal < 0f) {
+            float restitution = clamp01((materialA.restitution()
+                    + bodyB.material().restitution()) * 0.5f);
+            if (-relativeNormal < REST_NORMAL_SPEED) {
+                restitution = 0f;
+            }
+            float friction = clamp01((materialA.friction()
+                    + bodyB.material().friction()) * 0.5f);
+            float inverseMassA = 1f / massA;
+            float inverseMassB = bodyB.inverseMass();
+            float inverseMassSum = inverseMassA + inverseMassB;
+            impulse = -(1f + restitution) * relativeNormal / inverseMassSum;
+            vx += nx * impulse * inverseMassA;
+            vy += ny * impulse * inverseMassA;
+            bodyB.applyVelocityChange(-nx * impulse * inverseMassB,
+                    -ny * impulse * inverseMassB);
+
+            float tangentX = -ny;
+            float tangentY = nx;
+            float relativeTangent = (vx - bodyB.velocityX()) * tangentX
+                    + (vy - bodyB.velocityY()) * tangentY;
+            float maximumReduction = friction * Math.abs(impulse);
+            float tangentAfter = Math.signum(relativeTangent)
+                    * Math.max(0f, Math.abs(relativeTangent) - maximumReduction);
+            float tangentDelta = (tangentAfter - relativeTangent) / inverseMassSum;
+            vx += tangentX * tangentDelta * inverseMassA;
+            vy += tangentY * tangentDelta * inverseMassA;
+            bodyB.applyVelocityChange(-tangentX * tangentDelta * inverseMassB,
+                    -tangentY * tangentDelta * inverseMassB);
+            impulseApplied = true;
+        }
+
+        float inverseMassA = 1f / massA;
+        float inverseMassB = bodyB.inverseMass();
+        float inverseMassSum = inverseMassA + inverseMassB;
+        float pushA = contact.penetration() * inverseMassA / inverseMassSum;
+        float pushB = contact.penetration() * inverseMassB / inverseMassSum + SKIN;
+        Pose contactPoseA = interpolate(startA, candidateA, impactFraction);
+        Pose poseA = new Pose(contactPoseA.x() + nx * pushA,
+                contactPoseA.y() + ny * pushA, candidateA.headingDegrees());
+        bodyB.setPose(bodyB.x() - nx * pushB, bodyB.y() - ny * pushB,
+                bodyB.headingDegrees());
+        return new PairResult(poseA, vx, vy, true, nx, ny, contact.penetration(),
+                impactFraction, impulse, impulseApplied);
+    }
+
+    private static List<TrackObstacle> staticCandidates(Pose start, Pose candidate,
+            BodyShape body, List<? extends TrackObstacle> obstacles, float dtSeconds) {
+        float travel = (float) Math.hypot(candidate.x() - start.x(),
+                candidate.y() - start.y());
+        Aabb swept = bodyBounds(start, body).union(bodyBounds(candidate, body))
+                .expanded(2f + travel);
+        List<TrackObstacle> candidates = new ArrayList<>();
+        for (TrackObstacle obstacle : obstacles) {
+            TrackObstacle validated = Objects.requireNonNull(obstacle, "obstacle");
+            if (swept.intersects(validated.bounds())) {
+                candidates.add(validated);
+            }
+        }
+        candidates.sort(Comparator.comparing(TrackObstacle::id));
+        return candidates;
+    }
+
+    private static Pose candidatePose(DynamicBody body, float dtSeconds) {
+        return new Pose(body.x() + body.velocityX() * dtSeconds,
+                body.y() + body.velocityY() * dtSeconds,
+                body.headingDegrees() + body.angularVelocityDegrees() * dtSeconds);
+    }
+
+    private static void requirePositiveDt(float dtSeconds) {
+        if (!Float.isFinite(dtSeconds) || dtSeconds <= 0f) {
+            throw new IllegalArgumentException("dtSeconds must be positive finite");
+        }
+    }
+
+    private record ObbOverlap(float normalX, float normalY, float penetration) {
+    }
+
+    /** SAT between two oriented boxes; normal points from box B toward box A. */
+    private static ObbOverlap obbOverlap(Pose poseA, BodyShape shapeA, Pose poseB,
+            BodyShape shapeB) {
+        float aRadians = (float) Math.toRadians(poseA.headingDegrees());
+        float bRadians = (float) Math.toRadians(poseB.headingDegrees());
+        float[] axes = {
+            (float) Math.sin(aRadians), (float) Math.cos(aRadians),
+            (float) Math.cos(aRadians), (float) -Math.sin(aRadians),
+            (float) Math.sin(bRadians), (float) Math.cos(bRadians),
+            (float) Math.cos(bRadians), (float) -Math.sin(bRadians),
+        };
+        float minimum = Float.MAX_VALUE;
+        float normalX = 0f;
+        float normalY = 0f;
+        for (int axis = 0; axis < axes.length; axis += 2) {
+            float axisX = axes[axis];
+            float axisY = axes[axis + 1];
+            float radiusA = projectedRadius(shapeA, aRadians, axisX, axisY);
+            float radiusB = projectedRadius(shapeB, bRadians, axisX, axisY);
+            float centreDelta = (poseA.x() - poseB.x()) * axisX
+                    + (poseA.y() - poseB.y()) * axisY;
+            float overlap = radiusA + radiusB - Math.abs(centreDelta);
+            if (overlap < 0f) {
+                return null;
+            }
+            if (overlap < minimum) {
+                minimum = overlap;
+                float sign = centreDelta >= 0f ? 1f : -1f;
+                normalX = axisX * sign;
+                normalY = axisY * sign;
+            }
+        }
+        return new ObbOverlap(normalX, normalY, minimum);
+    }
+
+    private static float projectedRadius(BodyShape shape, float radians, float axisX,
+            float axisY) {
+        float forwardX = (float) Math.sin(radians);
+        float forwardY = (float) Math.cos(radians);
+        float rightX = (float) Math.cos(radians);
+        float rightY = (float) -Math.sin(radians);
+        return shape.halfLength() * Math.abs(forwardX * axisX + forwardY * axisY)
+                + shape.halfWidth() * Math.abs(rightX * axisX + rightY * axisY);
     }
 
     private static Result unchanged(Pose start, Pose candidate, float vx, float vy) {

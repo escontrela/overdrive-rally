@@ -17,25 +17,26 @@ import java.util.Set;
  *
  * <p>{@link #FIRST_CIRCUIT} is Stage 1: {@link PracticeTrack#FIRST_CIRCUIT} (asphalt width 194,
  * widened by one car in OVE-87), Astra spawning behind the finish line on the bottom straight,
- * nose toward the west, the finish line across the full new width at the arc-length origin, and
- * the OVE-93 empty grandstands on the grass. Spawn sits on asphalt behind the line in the driving
- * direction. See {@link Spawn} for the angular convention.
+ * nose toward the west, the finish line across the full new width at the arc-length origin, the
+ * OVE-93 empty grandstands on the grass and the OVE-104 dynamic cones on minor-curve shoulders.
+ * Spawn sits on asphalt behind the line in the driving direction. See {@link Spawn} for the
+ * angular convention.
  */
 public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
-        List<BrakingZone> brakingZones, List<TrackObstacle> obstacles) {
+        List<BrakingZone> brakingZones, List<TrackObstacle> obstacles,
+        List<ConePlacement> cones) {
     /**
      * Stable identity of the active Practice Track layout revision (the Monza-like route). This is
      * a layout revision, not the persistence format version: the Hall of Fame file format keeps
      * its own {@code FORMAT_VERSION}.
      *
-     * <p>OVE-87 changed the width from 160 to 194. OVE-93 adds solid grass grandstands and then
-     * enlarges their footprints, so the recoverable space and therefore the difficulty change
-     * again in each revision. The active revision id is {@code practice-track-monza-v5}. Previous
-     * files {@code practice-track-monza-v4.hof.tsv}, {@code practice-track-monza-v3.hof.tsv} and
-     * {@code practice-track-monza-v2.hof.tsv} are kept untouched and are never read, migrated or
-     * compared with new times.
+     * <p>OVE-87 changed the width from 160 to 194. OVE-93 added solid grass grandstands and then
+     * enlarged their footprints. OVE-104 adds dynamic cones to minor-curve shoulders, which can
+     * change a lap, so the active revision id is {@code practice-track-monza-v6}. Earlier files
+     * {@code practice-track-monza-v5.hof.tsv}, {@code -v4}, {@code -v3} and {@code -v2} are kept
+     * untouched and are never read, migrated or compared with new times.
      */
-    public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v5";
+    public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v6";
 
     /**
      * Legacy identity of the replaced oval layout. Its Hall of Fame file is kept untouched; this
@@ -53,15 +54,21 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
     /** Stage 1 authoritative configuration. */
     public static final TrackDefinition FIRST_CIRCUIT = firstCircuit();
 
-    /** Convenience for circuits/tests without braking signage or obstacles. */
+    /** Convenience for circuits/tests without braking signage, obstacles or cones. */
     public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine) {
-        this(id, track, spawn, finishLine, List.of(), List.of());
+        this(id, track, spawn, finishLine, List.of(), List.of(), List.of());
     }
 
-    /** Convenience for circuits/tests without obstacles. */
+    /** Convenience for circuits/tests without obstacles or cones. */
     public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
             List<BrakingZone> brakingZones) {
-        this(id, track, spawn, finishLine, brakingZones, List.of());
+        this(id, track, spawn, finishLine, brakingZones, List.of(), List.of());
+    }
+
+    /** Convenience for circuits with obstacles but no dynamic cones. */
+    public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
+            List<BrakingZone> brakingZones, List<TrackObstacle> obstacles) {
+        this(id, track, spawn, finishLine, brakingZones, obstacles, List.of());
     }
 
     public TrackDefinition {
@@ -74,8 +81,10 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         Objects.requireNonNull(finishLine, "finishLine");
         Objects.requireNonNull(brakingZones, "brakingZones");
         Objects.requireNonNull(obstacles, "obstacles");
+        Objects.requireNonNull(cones, "cones");
         brakingZones = List.copyOf(brakingZones);
         obstacles = List.copyOf(obstacles);
+        cones = List.copyOf(cones);
         Set<String> zoneIds = new HashSet<>();
         for (BrakingZone zone : brakingZones) {
             Objects.requireNonNull(zone, "braking zone");
@@ -90,12 +99,20 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
                 throw new IllegalArgumentException("Duplicate obstacle id: " + obstacle.id());
             }
         }
+        Set<String> coneIds = new HashSet<>();
+        for (ConePlacement cone : cones) {
+            Objects.requireNonNull(cone, "cone");
+            if (!coneIds.add(cone.id())) {
+                throw new IllegalArgumentException("Duplicate cone id: " + cone.id());
+            }
+        }
     }
 
     /** Empty-compatible convenience for tests and circuits that only need zones. */
     public static TrackDefinition withoutObstacles(String id, PracticeTrack track, Spawn spawn,
             FinishLine finishLine, List<BrakingZone> brakingZones) {
-        return new TrackDefinition(id, track, spawn, finishLine, brakingZones, List.of());
+        return new TrackDefinition(id, track, spawn, finishLine, brakingZones, List.of(),
+                List.of());
     }
 
     private static TrackDefinition firstCircuit() {
@@ -106,9 +123,14 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         TrackPoint position = track.pointAt(spawnProgress);
         TrackPoint tangent = track.tangentAt(spawnProgress);
         Spawn spawn = new Spawn(position, headingDegrees(tangent));
-        List<TrackObstacle> obstacles = new ArrayList<>(PracticeTrackGrandstands.create(track));
+        List<Grandstand> grandstands = PracticeTrackGrandstands.create(track);
+        List<TrackObstacle> obstacles = new ArrayList<>(grandstands);
+        List<BrakingPanel> panels = BrakingPanelPlanner.plan(track,
+                PracticeTrackBrakingZones.ZONES).panels();
+        List<ConePlacement> cones = PracticeTrackCones.create(track, panels, grandstands,
+                spawn, finishLine);
         return new TrackDefinition(FIRST_CIRCUIT_ID, track, spawn, finishLine,
-                PracticeTrackBrakingZones.ZONES, obstacles);
+                PracticeTrackBrakingZones.ZONES, obstacles, cones);
     }
 
     /** Pre-planned braking panels for this circuit; deterministic and safe to cache per screen. */

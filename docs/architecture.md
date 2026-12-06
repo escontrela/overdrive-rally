@@ -12,7 +12,7 @@ La arquitectura separa cuatro responsabilidades principales:
 |---|---|---|
 | `boot` | Configurar y arrancar la aplicación de escritorio. | `DesktopLauncher`, `DesktopConfiguration`. |
 | `application` | Coordinar el ciclo de la aplicación y las sesiones de juego. | `OverdriveRallyGame`, `Stage1Session`, `AttractCycle`, `SessionSuspension`. |
-| `domain` | Modelar coche, conducción, pista, superficies, vueltas, obstáculos estáticos y reglas de efectos. | `Astra`, `EngineTransmission`, `PracticeTrack`, `TrackSurface`, `CheckpointLapTracker`, `Grandstand`, `CollisionSolver`, `GrassTrail`. |
+| `domain` | Modelar coche, conducción, pista, superficies, vueltas, obstáculos estáticos, cuerpos dinámicos y reglas de efectos. | `Astra`, `EngineTransmission`, `PracticeTrack`, `TrackSurface`, `CheckpointLapTracker`, `Grandstand`, `CollisionSolver`, `DynamicBody`, `ConeBody`, `GrassTrail`. |
 | `infrastructure.gdx` | Adaptar LibGDX a pantallas, input, cámara, dibujo, audio, recursos y preferencias locales. | `Stage1Screen`, `FollowCamera`, `PracticeTrackTerrainRenderer`, `EngineAudio`. |
 
 La separación es por responsabilidad, no una afirmación de que todo `domain` sea independiente de LibGDX: `Astra` y `AstraSpriteSheet` también contienen operaciones de dibujo y usan tipos gráficos de LibGDX. Las reglas de conducción y los cálculos geométricos sí se prueban sin abrir una ventana. Al extender el diseño, evita introducir nuevas dependencias de dominio en pantallas, cámara o recursos; si una clase necesita dibujar, limita esa integración a la parte gráfica explícita.
@@ -35,12 +35,14 @@ src/main/java/com/davidpe/overdriverally/
 │   ├── player/       Astra, Heading, DrivingActions, DrivingTuning,
 │   │                 EngineTransmission, SurfaceSampler, layout/sprites
 │   ├── collision/    Vec2, Aabb, ConvexPolygon, ObstacleMaterial,
-│   │                 TrackObstacle, StaticObstacle, CollisionSolver
+│   │                 TrackObstacle, StaticObstacle, DynamicBody, CollisionSolver
 │   ├── track/        PracticeTrack, TrackDefinition, TrackGate, Spawn, FinishLine,
 │   │                 TrackBounds, TrackPoint, TrackSurface, BrakingZone,
 │   │                 BrakingPanel, BrakingPanelPlanner, TrackDistanceScale,
 │   │                 Grandstand, StraightGrandstand, CurvedGrandstand,
-│   │                 PracticeTrackGrandstands
+│   │                 PracticeTrackGrandstands, ConePlacement, PracticeTrackCones,
+│   │                 ConeCurveSelector, ConeTrackPlanner, ConeGroupRequest,
+│   │                 ConeBody, ConeSnapshot, ConeState, ConeSpriteSheet
 │   ├── race/         LapTimer, CheckpointLapTracker, TrainingHallOfFame,
 │   │                 TrainingLapRecord
 │   ├── effect/       SmokeTrail, GrassTrail, TireRubberTrail,
@@ -50,7 +52,7 @@ src/main/java/com/davidpe/overdriverally/
 ├── infrastructure/gdx/
     ├── screen/       bienvenida, Stage 1, ajustes, Hall of Fame,
     │                 layouts, HUD, adaptador del minimapa y efectos
-    ├── scenery/      geometría, malla, texturas, renderer de pista, paneles y gradas
+    ├── scenery/      geometría, malla, texturas, renderer de pista, paneles, gradas y conos
     ├── audio/        sonido de motor y frenada
     ├── input/        lectura de teclado y acciones de juego
     ├── ui/           TrackMinimap reutilizable
@@ -78,13 +80,15 @@ El flujo actual conecta las pantallas de bienvenida, Settings, Stage 1 y Hall of
 
 ### Estado y simulación
 
-`Stage1Session` es el coordinador de aplicación para una entrada a Stage 1. Posee el `Astra`, el `SurfaceSampler` y los snapshots anterior/actual de coche y motor. Consume un valor `DrivingActions` por paso; no lee teclado, dibuja, mueve la cámara ni accede a audio.
+`Stage1Session` es el coordinador de aplicación para una entrada a Stage 1. Posee el `Astra`, el `SurfaceSampler`, los snapshots anterior/actual de coche y motor, y los `ConeBody` de sesión con sus vistas anterior/actual. Consume un valor `DrivingActions` por paso; no lee teclado, dibuja, mueve la cámara ni accede a audio.
 
 La simulación avanza con paso fijo de 1/120 segundo y un acumulador de doble precisión. Los deltas largos se acotan; como máximo se ejecutan los pasos permitidos por frame y el exceso se descarta, sin recuperarlo en frames siguientes. Deltas no positivos o no finitos no avanzan la sesión. Pausar o reiniciar limpia el acumulador.
 
 La vista usa interpolación entre snapshots anteriores y actuales. Posición, velocidad y ángulo de ruedas se interpolan; el rumbo toma el arco angular corto. La interpolación no modifica el estado autoritativo. El mismo snapshot visual del coche se entrega al dibujo y al seguimiento de cámara para que ambos representen la misma posición.
 
 **OVE-93 — obstáculos estáticos.** Cada paso guarda la pose anterior, avanza Astra una sola vez y, si la definición tiene obstáculos, llama a `domain.collision.CollisionSolver` con la pose candidata y la velocidad de ese paso. El resultado corrige posición y velocidad antes de crear `currentState` y antes de avanzar `laps`; el motor no se avanza otra vez por subpasos. El tracker recibe la polilínea resuelta y sus fracciones de tiempo, no una cuerda falsa inicio→fin, por lo que un rebote dentro del paso no cruza meta o puertas de forma artificial. Tras un impacto, `previousState` se sincroniza con la pose resuelta para no interpolar el coche a través del sólido. El solver es sin estado: pausa, reset y cambio de foco no conservan contactos. Sin obstáculos, la lista vacía conserva exactamente el comportamiento anterior.
+
+**OVE-104 — conos dinámicos.** Los conos son cuerpos de masa finita (`DynamicBody`) que comparten broad phase, SAT, detección continua e impulso con el solver de gradas. Las gradas siguen siendo `TrackObstacle` estáticos de masa efectiva infinita y conservan su respuesta. En cada paso fijo, `Stage1Session` resuelve primero los sólidos estáticos, después el par coche↔cono y finalmente avanza cada `ConeBody` una sola vez; el render recibe solo vistas interpoladas. El primer impacto lanza el cono en `AIRBORNE` con velocidad vertical y rotación visual, el aterrizaje lo deja `TOPPLED`, un segundo impacto lo pasa a `ROLLING` y la fricción lo lleva a `RESTING`. `pause()` congela el estado sin restaurar posiciones; `reset()` devuelve todos los conos a su `ConePlacement` original. No se crean cuerpos ni snapshots por frame.
 
 `LapTimer` es un cronómetro reutilizable del dominio: recibe tiempo de simulación y cruces validados, conserva vuelta actual, última, mejor y el estado de intento inválido. `CheckpointLapTracker` valida la meta, las puertas direccionales ordenadas del `TrackDefinition` activo y una cobertura mínima del 90% del circuito: el primer cruce válido de meta arma CURRENT y una vuelta solo se completa tras cruzar todas las puertas en orden y la siguiente meta válida con cobertura suficiente. La cobertura acumula celdas de longitud de arco recorridas con el centro del coche sobre asfalto o piano y avance positivo; salir al césped no reinicia, congela ni penaliza el cronómetro, pero ese recorrido no añade cobertura, y la marcha atrás tampoco. Los cruces se calculan por intersección dirigida del movimiento anterior→actual con cada segmento de puerta, y varios cruces del mismo paso se procesan por fracción temporal creciente repartiendo el delta una sola vez. Cada cruce de meta hacia delante posterior al armado cierra el intento: si falta alguna puerta o no se alcanza el 90% de cobertura, LAST y BEST no cambian, CURRENT vuelve a cero, la secuencia de puertas se reinicia y el HUD muestra ERROR en LAST; una vuelta válida posterior limpia ERROR y continúa normalmente. `Stage1Session` lo avanza por paso fijo, por lo que las pausas no cuentan. `LapTimerHud` presenta los tiempos en `m:ss.SSS` en una placa superior izquierda, muestra CURRENT, LAST y BEST desde el inicio con `--` para marcas aún ausentes o ERROR para un intento inválido, añade indicadores verticales de color y hace parpadear brevemente los registros nuevos. Usa recursos prestados y restaura el estado de la fuente. Los tiempos se reinician al crear otra sesión.
 
@@ -112,14 +116,18 @@ La pista de Stage 1 se ensambla en `Stage1Screen` a partir de la misma `TrackDef
 
 **Gradas y obstáculos estáticos (OVE-93).** `TrackDefinition` expone `obstacles()` y
 `grandstands()`; la lista de obstáculos admite una colección vacía para circuitos de prueba o sin
-mobiliario. `domain.collision` es genérico y no conoce gradas ni pista: `Vec2`, `Aabb`,
+mobiliario. `domain.collision` es genérico y no conoce gradas, conos ni pista: `Vec2`, `Aabb`,
 `ConvexPolygon` (convexo estricto, winding normalizado, ejes/bounds cacheados), `ObstacleMaterial`
-(restitución y fricción en `[0,1]`), `TrackObstacle`, `StaticObstacle` y `CollisionSolver`. Este
-último usa AABB barrido, SAT OBB↔polígono convexo, subpasos adaptativos por espesor/desplazamiento/
-barrido angular, búsqueda binaria del primer impacto, corrección con skin e iteración acotada. Solo
-aplica impulso si `vn<0`; la componente normal usa restitución en `[0,1]`, la tangente se reduce como
-mucho por fricción sin invertirse, hay umbral de reposo y nunca se gana energía. No cambia el
-heading. La colocación de los tres grupos de S00 se fija con huecos de césped visibles y una prueba
+(restitución y fricción en `[0,1]`), `TrackObstacle`, `StaticObstacle`, `DynamicBody` y
+`CollisionSolver`. Este último usa AABB barrido, SAT OBB↔polígono convexo y OBB↔OBB, subpasos
+adaptativos por espesor/desplazamiento/barrido angular, búsqueda binaria del primer impacto,
+corrección con skin e iteración acotada. `DynamicBody` aporta id, footprint, pose, velocidad lineal,
+velocidad angular, masa, inercia y material; el solver tiene sobrecargas para estático↔dinámico y
+para un OBB móvil de masa finita↔cuerpo dinámico. Solo
+aplica impulso si la velocidad relativa normal es de aproximación; la componente normal usa
+restitución en `[0,1]`, la tangente se reduce como mucho por fricción sin invertirse, hay umbral de
+reposo y nunca se gana energía. No cambia el heading del coche. La colocación de los tres grupos de
+S00 se fija con huecos de césped visibles y una prueba
 de presentación comprueba que todos sus bounds caben a la vez en el zoom más lejano real
 (`CameraDistance.ULTRA_LEJANA`) a 800×600 y 1280×720. El ajuste visual posterior del PO escala todos
 los módulos ~11–12 % (S00 290 × 100, S08 580 × 100 y curvas de 56° con 100 de profundidad) sin
@@ -142,6 +150,25 @@ vacíos, pasillos y bordes), los reparte en chunks por debajo de la capacidad de
 crea texturas, meshes ni arrays por frame; libera batch y píxel en `dispose()` idempotente y
 restaura blending. Se dibuja después de terreno/paneles y antes de efectos/coche, y se libera en
 `disposeExtra()`. No hay personas ni publicidad copiada.
+
+**Conos dinámicos (OVE-104).** `domain.track.ConePlacement` es la definición inmutable de cada
+cono (id, grupo, progreso de arco, lateral, centro y orientación); `TrackDefinition.cones()` la
+publica junto al resto del circuito. `PracticeTrackCones` selecciona mediante
+`ConeCurveSelector` las curvas menores reales (radio y signo de giro medidos sobre el eje), prueba
+combinaciones separadas y `ConeTrackPlanner` coloca tres conos por grupo en el hombro exterior con
+hueco de césped. La validación recorre cada vértice y centro del footprint contra asfalto/piano,
+paneles, gradas, spawn, meta, checkpoints y otros conos; una combinación insegura se descarta de
+forma determinista. No hay coordenadas de pantalla ni segmentos de Monza en el planner genérico.
+`ConeBody` es el estado mutable de sesión: masa 2,2, footprint cuadrado de 13 unidades, material
+propio y máquina `UPRIGHT → AIRBORNE → TOPPLED/RESTING → ROLLING → RESTING`. El primer impacto usa el
+impulso del solver y añade una parábola visual con gravedad; el segundo, sobre un cono caído, inicia
+rodadura con fricción hasta reposo. El coche conserva casi toda su velocidad frente a una grada.
+`ConeSnapshot` reutiliza objetos para interpolar posición, altura, rumbo, giro e inclinación sin
+asignaciones por frame. `infrastructure.gdx.scenery.ConeRenderer` lee esas vistas, dibuja la sombra
+en la proyección al suelo y eleva/rota el sprite; posee el `ConeSpriteSheet` (atlas original
+256×256 RGBA con cuatro filas de estados), una textura de sombra suave y su `SpriteBatch`, y los
+libera en `dispose()`. `Stage1Screen` lo crea una vez, lo dibuja tras las gradas y antes de los
+efectos/coche y lo libera en `disposeExtra()`.
 
 El HUD es una capa flotante que se dibuja sobre el mundo, con cámara y viewport propios; puede superponerse a un panel según el encuadre y el zoom, y eso se considera normal. El contrato de los paneles es de mundo: no invadir asfalto ni piano, mantener el orden 150→100→50 y la distancia de arco, y no recortarse por el viewport en los encuadres verificados. `BrakingPanelPlannerTest` cubre la colocación en césped, el orden y las distancias; `BrakingPanelRendererTest` comprueba que todos los vértices cacheados quedan fuera de asfalto/piano; `BrakingPanelViewportTest` comprueba que las placas de aproximación y paso caben completas en el viewport lógico de 800 × 600 en los cuatro zooms. El renderer no conoce ni consulta el HUD.
 
@@ -178,7 +205,7 @@ Los ajustes inválidos o inaccesibles deben degradar a valores iniciales seguros
 
 `TrainingHallOfFameRepository` es el puerto de persistencia. `LocalTrainingHallOfFameRepository` guarda una tabla TSV versionada bajo `<user.home>/.overdrive-rally/hall-of-fame/`, con dos rutas separadas por la identidad de trazado:
 
-* **Trazado activo** (`TrackDefinition.FIRST_CIRCUIT_ID = practice-track-monza-v5`): `practice-track-monza-v5.hof.tsv`. El nombre deriva solo de la revisión de trazado; la versión de formato (`FORMAT_VERSION = 1`) vive en la cabecera del fichero, no en el nombre. OVE-87 cambió la anchura (v2→v3) y OVE-93 añade gradas sólidas y después amplía sus huellas (v3→v4→v5), así que cada revisión cambia la dificultad; `practice-track-monza-v4.hof.tsv`, `practice-track-monza-v3.hof.tsv` y `practice-track-monza-v2.hof.tsv` se conservan intactos y no se migran ni se muestran.
+* **Trazado activo** (`TrackDefinition.FIRST_CIRCUIT_ID = practice-track-monza-v6`): `practice-track-monza-v6.hof.tsv`. El nombre deriva solo de la revisión de trazado; la versión de formato (`FORMAT_VERSION = 1`) vive en la cabecera del fichero, no en el nombre. OVE-87 cambió la anchura (v2→v3), OVE-93 añadió gradas sólidas y después amplió sus huellas (v3→v4→v5), y OVE-104 añade conos dinámicos en los márgenes (v5→v6), así que cada revisión cambia la dificultad; `practice-track-monza-v5.hof.tsv`, `practice-track-monza-v4.hof.tsv`, `practice-track-monza-v3.hof.tsv` y `practice-track-monza-v2.hof.tsv` se conservan intactos y no se migran ni se muestran.
 * **Óvalo legacy** (`TrackDefinition.LEGACY_OVAL_TRACK_ID = first-circuit`): `practice-track-v1.tsv`, conservado literalmente. El juego activo nunca pide ese ID, así que sus tiempos no se migran, no se muestran y el fichero no se sobrescribe.
 
 Revisión de trazado y versión de formato son conceptos distintos: sustituir el circuito cambia el ID (y el fichero), mientras que el esquema TSV mantiene su `FORMAT_VERSION`. Los IDs de trazado se validan con un patrón kebab-case y el path resuelto debe quedar dentro del directorio (sin `../` ni rutas absolutas). El fichero se lee una vez por sesión, tiene límite de tamaño, valida versión/filas y se sustituye mediante temporal y movimiento atómico cuando el sistema lo permite. Si la carga falla, la pantalla informa que los récords no están disponibles y el adaptador bloquea escrituras para no reemplazar datos válidos por una tabla vacía; un fallo de escritura no se reporta como guardado y no toca otros ficheros. `ScreenFactory` inyecta el repositorio (local en desktop, sustituible por una implementación en memoria en pruebas); `render()` solo lee snapshots.
@@ -189,7 +216,7 @@ La captura de iniciales pausa el ciclo `AttractCycle` hasta que el registro se g
 
 Las reglas y estados temporales de efectos reutilizables están en `domain.effect`: `SmokeTrail`, `GrassTrail`, `TireRubberTrail` y `BrakingFeedback`. Los adaptadores LibGDX `AstraSmokeEffect`, `AstraGrassEffect` y `AstraTireRubberEffect` convierten esos estados en dibujo. Las estelas y partículas tienen límites de vida/cantidad para controlar memoria; una huella persistente debe tener expiración y no crecer sin límite.
 
-Stage 1 define el orden de dibujo: terreno, paneles y gradas, efectos de hierba/humo/goma, vehículo y luego HUD. Los efectos que siguen al coche reciben el snapshot visual y la superficie derivada de la simulación; no mueven la pista ni el mundo. Los adaptadores son dueños de los renderers que crean y se liberan al disponer la pantalla.
+Stage 1 define el orden de dibujo: terreno, paneles, gradas, conos (sombras y sprites), efectos de hierba/humo/goma, vehículo y luego HUD. Los efectos que siguen al coche reciben el snapshot visual y la superficie derivada de la simulación; no mueven la pista ni el mundo. Los adaptadores son dueños de los renderers que crean y se liberan al disponer la pantalla.
 
 `EngineAudio` y `AstraBrakingAudio` viven en `infrastructure.gdx.audio`. Reciben datos de la sesión o las acciones de frenada, convierten el estado a sonido LibGDX y administran las voces/loops. La simulación produce el snapshot de motor una vez; HUD y audio consumen el mismo estado. Pausa, pérdida de foco y salida de Stage 1 deben detener o suspender el audio de esa sesión.
 
@@ -229,7 +256,7 @@ OverdriveRallyGame.render()
   │   ├─ avance por Stage1Session (paso fijo)
   │   ├─ obtiene snapshots interpolados del coche y motor
   │   ├─ actualiza cámara, efectos y audio desde esos snapshots
-  │   ├─ dibuja pista → paneles → gradas → efectos → Astra en el viewport del mundo
+  │   ├─ dibuja pista → paneles → gradas → conos → efectos → Astra en el viewport del mundo
   │   ├─ dibuja HUD de velocidad/tiempos en el viewport independiente
   │   └─ actualiza y dibuja el minimapa HUD con el mismo snapshot
   └─ endFrame(): transición solicitada, si existe
@@ -240,7 +267,7 @@ La sesión actualiza la lógica a 120 Hz máximo, independientemente de los FPS 
 
 ## Pruebas y verificación
 
-La mayoría de reglas puras se prueban con JUnit 5 sin crear ventana. Las pruebas de integración cubren pasos de sesión, interacción conducción/superficie, selección/ciclo de cámara, navegación de Settings, transiciones, framing y expiración de efectos. Hay utilidades de test LibGDX headless cuando una clase necesita un contexto mínimo. OVE-93 añade pruebas puras de geometría convexa, gradas rectas/curvas sin huecos, colocación segura y paneles, separación y visibilidad conjunta de los tres grupos de S00 en la panorámica, y del solver (frontal, oblicuo, tangencia, esquina, interior de curva, dos caras, contacto persistente, separación, máxima velocidad y muro fino), además de integración de sesión a 30/60/144 FPS y de renderer cacheado con culling y dispose.
+La mayoría de reglas puras se prueban con JUnit 5 sin crear ventana. Las pruebas de integración cubren pasos de sesión, interacción conducción/superficie, selección/ciclo de cámara, navegación de Settings, transiciones, framing y expiración de efectos. Hay utilidades de test LibGDX headless cuando una clase necesita un contexto mínimo. OVE-93 añade pruebas puras de geometría convexa, gradas rectas/curvas sin huecos, colocación segura y paneles, separación y visibilidad conjunta de los tres grupos de S00 en la panorámica, y del solver (frontal, oblicuo, tangencia, esquina, interior de curva, dos caras, contacto persistente, separación, máxima velocidad y muro fino), además de integración de sesión a 30/60/144 FPS y de renderer cacheado con culling y dispose. OVE-104 añade pruebas de impulso entre masas finitas, separación sin impulso, conservación de energía, estático↔dinámico y no tunneling del cuerpo pequeño a 200 km/h; colocación de conos contra toda la pista y objetos existentes; atlas con alfa; y transiciones de sesión de primer lanzamiento, aterrizaje, segundo golpe/rodadura, reposo, pausa y reset.
 
 Comandos habituales:
 

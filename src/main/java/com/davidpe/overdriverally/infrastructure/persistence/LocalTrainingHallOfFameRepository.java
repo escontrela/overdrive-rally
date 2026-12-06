@@ -24,13 +24,14 @@ import java.util.regex.Pattern;
  * {@link TrackDefinition}: replacing the circuit changes the id, not the format.
  *
  * <p><b>Paths.</b> The active Monza-like layout is stored in {@code <trackId>.hof.tsv}
- * ({@code practice-track-monza-v5.hof.tsv}), a separate file from the oval and from the previous
- * width and grandstand revisions {@code practice-track-monza-v4.hof.tsv},
- * {@code practice-track-monza-v3.hof.tsv} and {@code practice-track-monza-v2.hof.tsv}. The legacy
- * oval file {@link #LEGACY_FILE_NAME} ({@code practice-track-v1.tsv}) is preserved untouched and
+ * ({@code practice-track-monza-v6.hof.tsv}), a separate file from the oval and from the previous
+ * width, grandstand and cone-free revisions {@code practice-track-monza-v5.hof.tsv},
+ * {@code practice-track-monza-v4.hof.tsv}, {@code practice-track-monza-v3.hof.tsv} and
+ * {@code practice-track-monza-v2.hof.tsv}. The legacy oval file
+ * {@link #LEGACY_FILE_NAME} ({@code practice-track-v1.tsv}) is preserved untouched and
  * is only addressed when the legacy id {@link TrackDefinition#LEGACY_OVAL_TRACK_ID} is requested
  * explicitly; the active game never uses that id, so old times are neither migrated nor shown.
- * The v2, v3 and v4 files are likewise kept but never read by the active game.
+ * The v2, v3, v4 and v5 files are likewise kept but never read by the active game.
  * Track ids are validated against a strict kebab-case allowlist pattern and the resolved path
  * must stay inside the repository directory (no {@code ../} or absolute paths).
  */

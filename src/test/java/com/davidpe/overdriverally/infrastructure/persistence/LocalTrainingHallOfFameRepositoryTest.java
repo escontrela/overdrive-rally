@@ -192,8 +192,11 @@ class LocalTrainingHallOfFameRepositoryTest {
 
   @Test
   void fileNameSeparatesFormatVersionFromLayoutRevision() {
-    assertEquals("practice-track-monza-v5.hof.tsv", activeFile().getFileName().toString(),
+    assertEquals("practice-track-monza-v6.hof.tsv", activeFile().getFileName().toString(),
         "layout revision only; the format lives in the header");
+    assertEquals("practice-track-monza-v5.hof.tsv",
+        repository().fileFor("practice-track-monza-v5").getFileName().toString(),
+        "previous cone-free revision is preserved under its own name");
     assertEquals("practice-track-monza-v4.hof.tsv",
         repository().fileFor("practice-track-monza-v4").getFileName().toString(),
         "previous grandstand revision is preserved under its own name");
