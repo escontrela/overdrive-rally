@@ -1,0 +1,8 @@
+OVE-87 WIDTH MEASURE zoom=1,25 (1 px = 1,25 world units)
+Authoritative asphalt width: 194,0 world units (half 97,0)
+scene=straight 800x600 beforeWorld=164,5 afterWorld=201,0 deltaWorld=36,5
+scene=straight 1280x720 beforeWorld=164,5 afterWorld=201,0 deltaWorld=36,5
+scene=chicane  800x600 beforeWorld=186,0 afterWorld=217,0 deltaWorld=31,0
+scene=chicane  1280x720 beforeWorld=186,0 afterWorld=217,0 deltaWorld=31,0
+scene=curve    800x600 beforeWorld=167,0 afterWorld=199,0 deltaWorld=32,0
+scene=curve    1280x720 beforeWorld=167,0 afterWorld=199,0 deltaWorld=32,0

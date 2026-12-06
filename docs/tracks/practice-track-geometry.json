@@ -1,5 +1,5 @@
 {
-  "trackId": "practice-track-v2",
+  "trackId": "practice-track-v3",
   "designFrame": {
     "width": 1000,
     "height": 600,
@@ -10,7 +10,7 @@
     "x": "6*2.6*(u-500)",
     "y": "6*2.6*(300-v)"
   },
-  "trackWidthWorld": 160.0,
+  "trackWidthWorld": 194.0,
   "kerbWidthWorld": 12.0,
   "controlPointsDesign": [
     [
@@ -402,7 +402,7 @@
         -0.8205,
         -0.5716
       ],
-      "lateralTolerance": 110.0
+      "lateralTolerance": 127.0
     },
     {
       "id": "CP-S03-ENTRY",
@@ -418,7 +418,7 @@
         -0.1414,
         0.9899
       ],
-      "lateralTolerance": 110.0
+      "lateralTolerance": 127.0
     },
     {
       "id": "CP-S03-EXIT",
@@ -434,7 +434,7 @@
         -0.1939,
         0.981
       ],
-      "lateralTolerance": 110.0
+      "lateralTolerance": 127.0
     },
     {
       "id": "CP-S04-EXIT",
@@ -450,7 +450,7 @@
         0.9867,
         0.1624
       ],
-      "lateralTolerance": 110.0
+      "lateralTolerance": 127.0
     },
     {
       "id": "CP-S05-EXIT",
@@ -466,7 +466,7 @@
         0.4417,
         -0.8971
       ],
-      "lateralTolerance": 110.0
+      "lateralTolerance": 127.0
     },
     {
       "id": "CP-S07-ENTRY",
@@ -482,7 +482,7 @@
         0.8294,
         -0.5587
       ],
-      "lateralTolerance": 110.0
+      "lateralTolerance": 127.0
     },
     {
       "id": "CP-S07-EXIT",
@@ -498,7 +498,7 @@
         0.9892,
         -0.1464
       ],
-      "lateralTolerance": 110.0
+      "lateralTolerance": 127.0
     },
     {
       "id": "CP-S08-EXIT",
@@ -514,7 +514,7 @@
         0.9984,
         -0.0561
       ],
-      "lateralTolerance": 110.0
+      "lateralTolerance": 127.0
     },
     {
       "id": "CP-S09-EXIT",
@@ -530,7 +530,7 @@
         -0.9974,
         -0.0724
       ],
-      "lateralTolerance": 110.0
+      "lateralTolerance": 127.0
     }
   ],
   "lengthWorld": 40584.6,

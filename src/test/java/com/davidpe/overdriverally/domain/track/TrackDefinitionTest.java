@@ -18,13 +18,13 @@ class TrackDefinitionTest {
     @Test
     void singleAuthoritativeConfigurationConnectsPracticeTrackFirstCircuit() {
         assertSame(PracticeTrack.FIRST_CIRCUIT, CONFIG.track());
-        assertEquals(160f, CONFIG.track().width(), EPS);
+        assertEquals(194f, CONFIG.track().width(), EPS);
     }
 
     @Test
     void stableIdentity() {
         assertEquals(TrackDefinition.FIRST_CIRCUIT_ID, CONFIG.id());
-        assertEquals("practice-track-monza-v2", CONFIG.id(), "layout revision id");
+        assertEquals("practice-track-monza-v3", CONFIG.id(), "layout revision id after the width change");
         assertEquals("first-circuit", TrackDefinition.LEGACY_OVAL_TRACK_ID, "preserved oval identity");
         assertEquals(CONFIG.id(), TrackDefinition.FIRST_CIRCUIT.id());
     }
@@ -52,14 +52,15 @@ class TrackDefinitionTest {
         float metaY = 6f * PracticeTrack.ROUTE_SCALE * (300f - 560f);
         assertEquals(metaX, finish.center().x(), 0.5f);
         assertEquals(metaY, finish.center().y(), 0.5f);
+        float half = CONFIG.track().halfWidth();
         assertEquals(metaX, finish.start().x(), 0.5f);
-        assertEquals(metaY - 80f, finish.start().y(), 0.5f);
+        assertEquals(metaY - half, finish.start().y(), 0.5f);
         assertEquals(metaX, finish.end().x(), 0.5f);
-        assertEquals(metaY + 80f, finish.end().y(), 0.5f);
+        assertEquals(metaY + half, finish.end().y(), 0.5f);
         assertEquals(-1f, finish.crossingDirection().x(), EPS);
         assertEquals(0f, finish.crossingDirection().y(), EPS);
 
-        assertEquals(160f, finish.length(), EPS, "full track width");
+        assertEquals(194f, finish.length(), EPS, "full new track width");
         assertEquals(CONFIG.track().width(), finish.length(), EPS);
         // both endpoints are on the asphalt edge within the documented <= 1 unit tolerance
         assertTrue(CONFIG.track().isAsphalt(finish.start().x(), finish.start().y() + 1f));
@@ -96,7 +97,7 @@ class TrackDefinitionTest {
     @Test
     void routeScaleIsUniformWhileWidthAndCarScaleStayIntact() {
         PracticeTrack track = CONFIG.track();
-        assertEquals(160f, track.width(), EPS, "asphalt width unchanged");
+        assertEquals(194f, track.width(), EPS, "OVE-87 widened asphalt");
         float k = 6f * PracticeTrack.ROUTE_SCALE;
         // design frame -> world: meta (680, 560), first gate CP-S01-EXIT (281.79, 549.76)
         FinishLine finish = CONFIG.finishLine();
@@ -119,7 +120,8 @@ class TrackDefinitionTest {
     @Test
     void recordsAreImmutableValueTypes() {
         TrackDefinition copy = new TrackDefinition(
-                CONFIG.id(), CONFIG.track(), CONFIG.spawn(), CONFIG.finishLine());
+                CONFIG.id(), CONFIG.track(), CONFIG.spawn(), CONFIG.finishLine(),
+                CONFIG.brakingZones());
         assertEquals(CONFIG, copy);
         assertEquals(CONFIG.hashCode(), copy.hashCode());
     }

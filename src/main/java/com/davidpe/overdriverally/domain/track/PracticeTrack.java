@@ -29,8 +29,19 @@ import java.util.List;
  */
 public final class PracticeTrack {
 
-    /** Asphalt band width in world units (unchanged from the previous circuit). */
-    public static final float WIDTH = 160f;
+    /**
+     * Asphalt band width in world units. OVE-87 widens the 160-unit band by one visible Astra
+     * width (approximately 34 units) in total, split symmetrically: 160 + 34 = 194, half 97. The
+     * centerline, control polygon, route scale, car and physics do not change; only the band grows
+     * 17 units on each side.
+     */
+    public static final float WIDTH = 194f;
+
+    /** Visible Astra width used to derive {@link #WIDTH}: one car total, 17 units per side. */
+    public static final float EXTRA_CAR_WIDTH = 34f;
+
+    /** Grass margin beyond the kerb that a checkpoint gate still accepts, world units. */
+    public static final float GATE_GRASS_MARGIN = 18f;
 
     /**
      * OVE-72: single uniform scale of the whole route in world space. The OVE-64 design-frame
@@ -66,8 +77,13 @@ public final class PracticeTrack {
     private static final float META_X = designX(META_DESIGN_U);
     private static final float META_Y = designY(META_DESIGN_V);
 
-    /** Lateral tolerance of each checkpoint gate (asphalt 80 + kerb 12 + 18 of grass). */
-    static final float GATE_LATERAL_TOLERANCE = 110f;
+    /**
+     * Lateral half-span of each checkpoint gate. Derived from the authoritative half width plus the
+     * shared kerb width and the recoverable grass margin: 97 + 12 + 18 = 127. No duplicated 80/110
+     * literals; widening the asphalt widens the valid crossing band coherently.
+     */
+    public static final float GATE_LATERAL_TOLERANCE =
+            WIDTH / 2f + TrackSurface.KERB_WIDTH + GATE_GRASS_MARGIN;
 
     /**
      * OVE-64 control polygon with the marked bends tightened in OVE-73. Coordinates remain in the

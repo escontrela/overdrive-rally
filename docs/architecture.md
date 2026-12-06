@@ -35,7 +35,8 @@ src/main/java/com/davidpe/overdriverally/
 │   ├── player/       Astra, Heading, DrivingActions, DrivingTuning,
 │   │                 EngineTransmission, SurfaceSampler, layout/sprites
 │   ├── track/        PracticeTrack, TrackDefinition, TrackGate, Spawn, FinishLine,
-│   │                 TrackBounds, TrackPoint, TrackSurface
+│   │                 TrackBounds, TrackPoint, TrackSurface, BrakingZone,
+│   │                 BrakingPanel, BrakingPanelPlanner, TrackDistanceScale
 │   ├── race/         LapTimer, CheckpointLapTracker, TrainingHallOfFame,
 │   │                 TrainingLapRecord
 │   ├── effect/       SmokeTrail, GrassTrail, TireRubberTrail,
@@ -45,7 +46,7 @@ src/main/java/com/davidpe/overdriverally/
 ├── infrastructure/gdx/
     ├── screen/       bienvenida, Stage 1, ajustes, Hall of Fame,
     │                 layouts, HUD, adaptador del minimapa y efectos
-    ├── scenery/      geometría, malla, texturas y renderer de la pista
+    ├── scenery/      geometría, malla, texturas, renderer de pista y paneles
     ├── audio/        sonido de motor y frenada
     ├── input/        lectura de teclado y acciones de juego
     ├── ui/           TrackMinimap reutilizable
@@ -93,9 +94,13 @@ La vista usa interpolación entre snapshots anteriores y actuales. Posición, ve
 
 ### Pista y superficies
 
-`TrackDefinition` reúne la identidad versionada del trazado, un `PracticeTrack`, spawn y línea de meta: es la única configuración activa del Practice Track. `PracticeTrack` representa el eje como polilínea cerrada muestreada de la B-spline cúbica uniforme aprobada (51 puntos de control) con subdivisión adaptativa determinista (de Casteljau, tolerancia explícita de 0.25 unidades de mundo y error de cuerda ≤ 1), con ancho de asfalto, bounds, longitud de arco con origen en la meta y consultas de posición, tangente, progreso y distancia lateral; `TrackGate` describe cada puerta de checkpoint con su segmento y dirección de avance. `TrackSurface` clasifica asfalto y piano a partir de esa misma geometría; el muestreador decide qué contactos tiene el coche. `TrackBounds` y `TrackPoint` son datos geométricos, no objetos de pantalla.
+`TrackDefinition` reúne la identidad versionada del trazado, un `PracticeTrack`, spawn, línea de meta y las `BrakingZone` puras: es la única configuración activa del Practice Track. `PracticeTrack` representa el eje como polilínea cerrada muestreada de la B-spline cúbica uniforme aprobada (51 puntos de control) con subdivisión adaptativa determinista (de Casteljau, tolerancia explícita de 0.25 unidades de mundo y error de cuerda ≤ 1), con ancho de asfalto 194 (semiancho 97, ampliado en OVE-87 en un coche total), bounds, longitud de arco con origen en la meta y consultas de posición, tangente, progreso y distancia lateral; `TrackGate` describe cada puerta de checkpoint con su segmento y dirección de avance. La tolerancia lateral de puerta se deriva del semiancho + piano compartido + 18 de césped (127), y la meta de `FinishLine.acrossTrack` cubre el ancho nuevo completo. `TrackSurface` clasifica asfalto y piano a partir de esa misma geometría; el muestreador decide qué contactos tiene el coche. `TrackBounds` y `TrackPoint` son datos geométricos, no objetos de pantalla.
 
-La pista de Stage 1 se ensambla en `Stage1Screen` a partir de la misma `TrackDefinition` que posee la sesión, y `PracticeTrackTerrainRenderer` dibuja con ella: la definición común alimenta tanto el dibujo como las consultas físicas. `PracticeTrackGeometry`, `TrackMesh` y `KerbStrip` generan geometría de presentación (banda de asfalto continua con UVs ancladas al mundo, pianos rojo/blanco solo en curvas, líneas blancas continuas y más finas en rectas, y meta a cuadros perpendicular sobre la `FinishLine` del dominio); la clasificación recta/curva es determinista a partir de tangentes y longitud de arco, suaviza las transiciones y cierra el bucle en la meta. `TerrainMaterial` centraliza las rutas de las texturas de hierba/asfalto y el tamaño de tile UV; el renderer las carga mediante `TerrainTextures`, de modo que un circuito futuro puede cambiar materiales sin tocar `PracticeTrack`. `TerrainTextures` y el renderer cargan y dibujan los recursos de césped, asfalto y piano. Los meshes se cachean al crear la pantalla y no se crean recursos nativos en `render()`. No inferir la superficie física leyendo colores de píxeles.
+`BrakingZone`, `BrakingPanel`, `BrakingPlan` y `BrakingPanelPlanner` son dominio puro sin LibGDX ni cámara. Una zona declara id estable, progreso de entrada, sentido de giro, lado opcional y distancias métricas; el planner convierte metros con `TrackDistanceScale` (0.22 km/h por unidad/s → 16.363636 unidades/metro), coloca por arco con wrap, exige una aproximación recta (≤ 12°), comprueba el rectángulo completo contra asfalto/piano de cualquier tramo, prueba lado exterior y alternativo, mantiene separación mínima y registra omisiones con motivo. El resultado se calcula una vez, no por frame.
+
+La pista de Stage 1 se ensambla en `Stage1Screen` a partir de la misma `TrackDefinition` que posee la sesión, y `PracticeTrackTerrainRenderer` dibuja con ella: la definición común alimenta tanto el dibujo como las consultas físicas. `PracticeTrackGeometry`, `TrackMesh` y `KerbStrip` generan geometría de presentación (banda de asfalto continua con UVs ancladas al mundo, pianos rojo/blanco solo en curvas, líneas blancas continuas y más finas en rectas, y meta a cuadros perpendicular sobre la `FinishLine` del dominio); todas derivan el semiancho de `PracticeTrack.halfWidth()`, sin un ancho alternativo en el renderer, y la clasificación recta/curva es determinista a partir de tangentes y longitud de arco, suaviza las transiciones y cierra el bucle en la meta. `TerrainMaterial` centraliza las rutas de las texturas de hierba/asfalto y el tamaño de tile UV; el renderer las carga mediante `TerrainTextures`, de modo que un circuito futuro puede cambiar materiales sin tocar `PracticeTrack`. `TerrainTextures` y el renderer cargan y dibujan los recursos de césped, asfalto y piano. Los meshes se cachean al crear la pantalla y no se crean recursos nativos en `render()`. No inferir la superficie física leyendo colores de píxeles.
+
+`infrastructure.gdx.scenery.BrakingPanelRenderer` recibe la lista pura de `BrakingPanel` y dibuja paneles en el mundo con una cámara ortográfica, sin conocer `PracticeTrack`, el HUD ni el zoom. Cachea un `TrackMesh` por panel (placa, borde y dígitos de siete segmentos), hace culling por AABB de cámara y comparte un `PolygonSpriteBatch` y una textura blanca propios; no usa fuentes ni texturas por panel. Las placas se alinean a los ejes del mundo para que las cifras se lean erguidas en la vista cenital norte-arriba. Se dibuja después del terreno y antes del coche/efectos, y se libera en `disposeExtra()`. Los recursos se crean al construir la pantalla, nunca en `render()`.
 
 ## Cámara, resolución y HUD
 
@@ -130,7 +135,7 @@ Los ajustes inválidos o inaccesibles deben degradar a valores iniciales seguros
 
 `TrainingHallOfFameRepository` es el puerto de persistencia. `LocalTrainingHallOfFameRepository` guarda una tabla TSV versionada bajo `<user.home>/.overdrive-rally/hall-of-fame/`, con dos rutas separadas por la identidad de trazado:
 
-* **Trazado activo** (`TrackDefinition.FIRST_CIRCUIT_ID = practice-track-monza-v2`): `practice-track-monza-v2.hof.tsv`. El nombre deriva solo de la revisión de trazado; la versión de formato (`FORMAT_VERSION = 1`) vive en la cabecera del fichero, no en el nombre.
+* **Trazado activo** (`TrackDefinition.FIRST_CIRCUIT_ID = practice-track-monza-v3`): `practice-track-monza-v3.hof.tsv`. El nombre deriva solo de la revisión de trazado; la versión de formato (`FORMAT_VERSION = 1`) vive en la cabecera del fichero, no en el nombre. OVE-87 cambió la anchura y por tanto la dificultad, así que la revisión sube de v2 a v3; `practice-track-monza-v2.hof.tsv` se conserva intacto y no se migra ni se muestra.
 * **Óvalo legacy** (`TrackDefinition.LEGACY_OVAL_TRACK_ID = first-circuit`): `practice-track-v1.tsv`, conservado literalmente. El juego activo nunca pide ese ID, así que sus tiempos no se migran, no se muestran y el fichero no se sobrescribe.
 
 Revisión de trazado y versión de formato son conceptos distintos: sustituir el circuito cambia el ID (y el fichero), mientras que el esquema TSV mantiene su `FORMAT_VERSION`. Los IDs de trazado se validan con un patrón kebab-case y el path resuelto debe quedar dentro del directorio (sin `../` ni rutas absolutas). El fichero se lee una vez por sesión, tiene límite de tamaño, valida versión/filas y se sustituye mediante temporal y movimiento atómico cuando el sistema lo permite. Si la carga falla, la pantalla informa que los récords no están disponibles y el adaptador bloquea escrituras para no reemplazar datos válidos por una tabla vacía; un fallo de escritura no se reporta como guardado y no toca otros ficheros. `ScreenFactory` inyecta el repositorio (local en desktop, sustituible por una implementación en memoria en pruebas); `render()` solo lee snapshots.
@@ -181,7 +186,7 @@ OverdriveRallyGame.render()
   │   ├─ avance por Stage1Session (paso fijo)
   │   ├─ obtiene snapshots interpolados del coche y motor
   │   ├─ actualiza cámara, efectos y audio desde esos snapshots
-  │   ├─ dibuja pista → efectos → Astra en el viewport del mundo
+  │   ├─ dibuja pista → paneles → efectos → Astra en el viewport del mundo
   │   ├─ dibuja HUD de velocidad/tiempos en el viewport independiente
   │   └─ actualiza y dibuja el minimapa HUD con el mismo snapshot
   └─ endFrame(): transición solicitada, si existe

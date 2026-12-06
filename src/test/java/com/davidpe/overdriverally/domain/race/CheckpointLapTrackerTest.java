@@ -233,10 +233,12 @@ class CheckpointLapTrackerTest {
         TrackPoint direction = boundary.crossingDirection();
         float acrossX = -direction.y();
         float acrossY = direction.x();
-        TrackPoint offTrackFrom = new TrackPoint(center.x() - direction.x() * 20f + acrossX * 100f,
-                center.y() - direction.y() * 20f + acrossY * 100f);
-        TrackPoint offTrackTo = new TrackPoint(center.x() + direction.x() * 20f + acrossX * 100f,
-                center.y() + direction.y() * 20f + acrossY * 100f);
+        // Beyond the new asphalt (97) + kerb (12) but still inside the 127 gate span.
+        float across = PracticeTrack.GATE_LATERAL_TOLERANCE - 7f;
+        TrackPoint offTrackFrom = new TrackPoint(center.x() - direction.x() * 20f + acrossX * across,
+                center.y() - direction.y() * 20f + acrossY * across);
+        TrackPoint offTrackTo = new TrackPoint(center.x() + direction.x() * 20f + acrossX * across,
+                center.y() + direction.y() * 20f + acrossY * across);
         assertFalse(TRACK.isAsphalt(offTrackFrom.x(), offTrackFrom.y()));
         tracker.step(offTrackFrom.x(), offTrackFrom.y(), offTrackTo.x(), offTrackTo.y(), 0.1);
 
