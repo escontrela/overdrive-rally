@@ -3,7 +3,8 @@ set -euo pipefail
 
 # OVE-87: real-GL evidence for the widened 194-unit track and 150/100/50 m braking panels.
 # Writes production-renderer overviews (straight, curve, chicane, U turn) at 800x600 and
-# 1280x720 with the same camera zoom, plus in-game Stage 1 captures at all four zoom levels.
+# 1280x720 with the same camera zoom, plus real Stage 1 approach and pass captures at all four
+# zoom levels. The camera is allowed to converge at driving speed before each in-game capture.
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 

@@ -1,18 +1,22 @@
 [INFO] Scanning for projects...
-[INFO] 
+[INFO]
 [INFO] -------------< com.davidpe.overdriverally:overdrive-rally >-------------
 [INFO] Building Overdrive Rally 0.0.1-SNAPSHOT
 [INFO]   from pom.xml
 [INFO] --------------------------------[ jar ]---------------------------------
-[INFO] 
+[INFO]
+[INFO] --- clean:3.2.0:clean (default-clean) @ overdrive-rally ---
+[INFO] Deleting /Users/davidpe/dev/projects/overdrive-rally/target
+[INFO]
 [INFO] --- resources:3.3.1:resources (default-resources) @ overdrive-rally ---
 [INFO] Copying 21 resources from src/main/resources to target/classes
-[INFO] 
+[INFO]
 [INFO] --- compiler:3.11.0:compile (default-compile) @ overdrive-rally ---
-[INFO] Nothing to compile - all classes are up to date
+[INFO] Changes detected - recompiling the module! :source
+[INFO] Compiling 95 source files with javac [debug target 22] to target/classes
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------
-[INFO] Total time:  0.331 s
-[INFO] Finished at: 2026-12-06T13:00:06+01:00
+[INFO] Total time:  1.630 s
+[INFO] Finished at: 2026-12-06T13:22:07+01:00
 [INFO] ------------------------------------------------------------------------
