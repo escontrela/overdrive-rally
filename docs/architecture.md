@@ -87,6 +87,8 @@ La vista usa interpolación entre snapshots anteriores y actuales. Posición, ve
 
 `Astra` conserva posición, rumbo, velocidades longitudinal y lateral, ángulo de volante y estado de `EngineTransmission`. `DrivingActions` es la entrada normalizada (acelerador, freno, dirección y freno de mano); `DrivingTuning` concentra los parámetros de conducción.
 
+`Astra` mantiene además el flag de presentación `brakingLights`, actualizado en cada paso desde las acciones mantenidas: freno de servicio OR freno de mano. No altera física, transmisión, colisiones, sonido ni derrape; viaja en `Astra.Snapshot` y en el snapshot visual interpolado de `Stage1Session`, de modo que el dibujo elige la hoja normal o la hoja de frenado sin depender de velocidad, marcha o RPM. `AstraSpriteSheet` precarga una sola vez ambos atlas, valida que sean 2172×724 RGBA con tres celdas 724×724 en orden STRAIGHT/LEFT/RIGHT, selecciona `region(pose, brakingLights)`, reutiliza exactamente el mismo `AstraSpriteLayout` (escala, pivote y rotación) y libera las dos texturas al disponer. La hoja de frenado es un compuesto determinista: conserva byte a byte el atlas normal fuera de las regiones locales de cada luz trasera y del tercer freno central, conserva también todo el canal alpha original y solo incorpora el núcleo brillante y el halo corto aprobados.
+
 `EngineTransmission` calcula marcha, RPM, carga, aceleración disponible, cambio automático y limitador. Su `Snapshot` es la salida de lectura para la interfaz y el audio. Las magnitudes continuas se interpolan con el mismo factor que el coche; la marcha y los extremos de un cambio conservan semántica discreta.
 
 `SurfaceSampler` consulta la pista en las cuatro posiciones de rueda y produce fracción de asfalto, máscara de ruedas sobre hierba, agarre lateral, resistencia al rodar y límite del motor según superficie. Las reglas de agarre y conducción no deben duplicarse en los renderers.
@@ -149,7 +151,7 @@ El contenido de audio está organizado en `assets/audio/engine/`, `assets/audio/
 
 ## Recursos y ciclo de vida LibGDX
 
-Un objeto que crea `Texture`, `SpriteBatch`, `ShapeRenderer`, `BitmapFont`, `Sound`, `Music` u otro recurso nativo de LibGDX es responsable de liberarlo. `Stage1Screen` dispone de sus sprites, renderer de pista, renderer de efectos y audio. `ScreenBase.dispose()` libera lo que crea la base una sola vez y delega recursos adicionales al hook de la subclase.
+Un objeto que crea `Texture`, `SpriteBatch`, `ShapeRenderer`, `BitmapFont`, `Sound`, `Music` u otro recurso nativo de LibGDX es responsable de liberarlo. `Stage1Screen` dispone de sus sprites, renderer de pista, renderer de efectos y audio. `AstraSpriteSheet` posee y libera las dos texturas (normal y frenado), incluso si la construcción falla después de cargar solo una. `ScreenBase.dispose()` libera lo que crea la base una sola vez y delega recursos adicionales al hook de la subclase.
 
 Reglas de ciclo de vida:
 

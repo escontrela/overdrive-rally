@@ -5,32 +5,60 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Disposable;
 import java.util.Objects;
 
-/** Loads and owns Astra's three-frame transparent sprite sheet. */
+/**
+ * Loads and owns Astra's normal and brake-light three-frame transparent sprite sheets.
+ *
+ * <p>Both atlases are validated and uploaded once when the owning screen is created. Draw reads
+ * only cached {@link TextureRegion}s; no texture is created or loaded in {@code render()}. The
+ * normal sheet is untouched by OVE-99, while the braking sheet is the deterministic composite of
+ * the approved light regions over the exact original pixels (see OVE-100). Switching between them
+ * reuses the same {@link AstraSpriteLayout} pivot and scale.
+ */
 public final class AstraSpriteSheet implements Disposable {
   public static final String INTERNAL_PATH = "assets/images/vehicles/astra-sprite-sheet-v1.png";
+  public static final String BRAKING_INTERNAL_PATH =
+      "assets/images/vehicles/astra-sprite-sheet-braking-v1.png";
   public static final int CELL_WIDTH = 724;
   public static final int CELL_HEIGHT = 724;
   public static final int FRAME_COUNT = 3;
 
-  private final Texture texture;
-  private final TextureRegion[] poses;
+  private final Texture normalTexture;
+  private final Texture brakingTexture;
+  private final TextureRegion[] normalPoses;
+  private final TextureRegion[] brakingPoses;
   private final AstraSpriteLayout layout;
 
   public AstraSpriteSheet() {
-    texture = new Texture(INTERNAL_PATH);
-    if (texture.getWidth() != CELL_WIDTH * FRAME_COUNT || texture.getHeight() != CELL_HEIGHT) {
-      texture.dispose();
-      throw new IllegalStateException("Astra sprite sheet must be 2172x724 pixels");
+    Texture createdNormal = null;
+    Texture createdBraking = null;
+    try {
+      createdNormal = new Texture(INTERNAL_PATH);
+      createdBraking = new Texture(BRAKING_INTERNAL_PATH);
+      requireSheetSize(createdNormal, INTERNAL_PATH);
+      requireSheetSize(createdBraking, BRAKING_INTERNAL_PATH);
+      this.normalPoses = split(createdNormal);
+      this.brakingPoses = split(createdBraking);
+      this.normalTexture = createdNormal;
+      this.brakingTexture = createdBraking;
+      // Offline-measured visible bounds; no per-frame pixel scan, no PNG resolution change.
+      this.layout = AstraSpriteLayout.measured();
+    } catch (RuntimeException | Error failure) {
+      // Dispose both if either upload or validation fails after the other was created.
+      disposeQuietly(createdNormal);
+      disposeQuietly(createdBraking);
+      throw failure;
     }
-    TextureRegion[][] cells = TextureRegion.split(texture, CELL_WIDTH, CELL_HEIGHT);
-    poses = cells[0];
-    Objects.requireNonNull(poses);
-    // Offline-measured visible bounds; no per-frame pixel scan, no PNG resolution change.
-    layout = AstraSpriteLayout.measured();
   }
 
+  /** Normal (lights off) region for the pose. */
   public TextureRegion region(Astra.SteeringPose pose) {
-    return poses[Objects.requireNonNull(pose, "pose").ordinal()];
+    return region(pose, false);
+  }
+
+  /** Selects the normal or brake-light region for the pose; both sheets share one layout. */
+  public TextureRegion region(Astra.SteeringPose pose, boolean brakingLights) {
+    Objects.requireNonNull(pose, "pose");
+    return (brakingLights ? brakingPoses : normalPoses)[pose.ordinal()];
   }
 
   /** Shared world-unit scale/pivot layout; PNG pixels stay separate from world units. */
@@ -40,6 +68,34 @@ public final class AstraSpriteSheet implements Disposable {
 
   @Override
   public void dispose() {
-    texture.dispose();
+    normalTexture.dispose();
+    brakingTexture.dispose();
+  }
+
+  private static TextureRegion[] split(Texture texture) {
+    TextureRegion[][] cells = TextureRegion.split(texture, CELL_WIDTH, CELL_HEIGHT);
+    TextureRegion[] poses = cells[0];
+    if (poses == null || poses.length != FRAME_COUNT) {
+      throw new IllegalStateException("Astra sprite sheet must contain three cells");
+    }
+    return poses;
+  }
+
+  private static void requireSheetSize(Texture texture, String path) {
+    if (texture.getWidth() != CELL_WIDTH * FRAME_COUNT
+        || texture.getHeight() != CELL_HEIGHT) {
+      throw new IllegalStateException(
+          "Astra sprite sheet " + path + " must be 2172x724 pixels");
+    }
+  }
+
+  private static void disposeQuietly(Texture texture) {
+    if (texture != null) {
+      try {
+        texture.dispose();
+      } catch (RuntimeException | Error ignored) {
+        // Preserve the original construction failure.
+      }
+    }
   }
 }
