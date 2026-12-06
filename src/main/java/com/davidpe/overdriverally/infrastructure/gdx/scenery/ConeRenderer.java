@@ -4,8 +4,6 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
-import com.badlogic.gdx.graphics.Pixmap;
-import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.BufferUtils;
@@ -23,49 +21,53 @@ import java.util.Objects;
  * about the car physics, Practice Track, HUD or camera zoom.
  *
  * <p>The sprite still shows the real flight: the shadow stays at {@code (x, y)} while the cone
- * sprite is raised by {@code height} and its rotation/frame comes from {@code spinDegrees}. State
- * frames are cached in {@link ConeSpriteSheet}; this renderer owns that texture, one soft shadow
- * texture and one {@link SpriteBatch}, and releases all of them in {@link #dispose()}. No texture,
- * pixmap or array is created in {@code render}.
+ * sprite is raised by {@code height} and its rotation/frame comes from {@code spinDegrees}. The
+ * ground shadow is delegated to the generic {@link ProjectedShadowRenderer}, the same component
+ * reused by the ambient bird and available to any future elevated object. State frames are cached
+ * in {@link ConeSpriteSheet}; this renderer owns that texture, the generic shadow component and one
+ * {@link SpriteBatch}, and releases all of them in {@link #dispose()}. No texture, pixmap or array
+ * is created in {@code render}.
  */
 public final class ConeRenderer implements Disposable {
 
-    private static final float SHADOW_SIZE = 15f;
-    private static final float SHADOW_ALPHA = 0.32f;
-    private static final float SHADOW_OFFSET_X = 1.5f;
-    private static final float SHADOW_OFFSET_Y = -1.5f;
     private static final float CULL_MARGIN = 32f;
+    private static final float SHADOW_FOOTPRINT = 18f;
+    /** Ground cone shadow: same soft look and height response as OVE-104, now via the generic pass. */
+    private static final ProjectedShadowStyle SHADOW_STYLE = new ProjectedShadowStyle(
+            0.85f, 0.05f, 6f,
+            1.5f, -1.5f, 0f, 0f,
+            0.32f, 1f / 150f, 0.7f,
+            0.02f, 0.03f, 0.03f);
 
     private final ConeSpriteSheet sprites;
-    private final Texture shadow;
+    private final ProjectedShadowRenderer shadows;
     private final SpriteBatch batch;
     private final IntBuffer blendState = BufferUtils.newIntBuffer(4);
     private int visibleCones;
     private int drawnCones;
     private boolean disposed;
 
+    /** Generic projection parameters used by the cone's ground shadow. */
+    public static ProjectedShadowStyle shadowStyle() {
+        return SHADOW_STYLE;
+    }
+
     public ConeRenderer() {
         ConeSpriteSheet createdSprites = null;
-        Texture createdShadow = null;
+        ProjectedShadowRenderer createdShadows = null;
         SpriteBatch createdBatch = null;
         try {
             createdSprites = new ConeSpriteSheet();
-            createdShadow = createShadowTexture();
+            createdShadows = new ProjectedShadowRenderer(SHADOW_STYLE);
             createdBatch = new SpriteBatch();
         } catch (RuntimeException | Error failure) {
-            if (createdBatch != null) {
-                try { createdBatch.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
-            }
-            if (createdShadow != null) {
-                try { createdShadow.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
-            }
-            if (createdSprites != null) {
-                try { createdSprites.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
-            }
+            disposeQuietly(createdBatch);
+            disposeQuietly(createdShadows);
+            disposeQuietly(createdSprites);
             throw failure;
         }
         this.sprites = createdSprites;
-        this.shadow = createdShadow;
+        this.shadows = createdShadows;
         this.batch = createdBatch;
         this.batch.setColor(Color.WHITE);
     }
@@ -83,53 +85,30 @@ public final class ConeRenderer implements Disposable {
         float bottom = camera.position.y - halfHeight - CULL_MARGIN;
         float top = camera.position.y + halfHeight + CULL_MARGIN;
 
-        boolean blendEnabled = Gdx.gl.glIsEnabled(GL20.GL_BLEND);
-        int sourceRgb = readGlInteger(GL20.GL_BLEND_SRC_RGB);
-        int destinationRgb = readGlInteger(GL20.GL_BLEND_DST_RGB);
-        int sourceAlpha = readGlInteger(GL20.GL_BLEND_SRC_ALPHA);
-        int destinationAlpha = readGlInteger(GL20.GL_BLEND_DST_ALPHA);
-
         int visible = 0;
         int drawn = 0;
-        batch.setProjectionMatrix(camera.combined);
-        batch.begin();
         try {
             // Ground shadows first, so overlapping cones keep a readable depth order.
             for (ConeSnapshot cone : cones) {
-                if (!intersects(cone, left, bottom, right, top)) {
-                    continue;
+                if (intersects(cone, left, bottom, right, top)) {
+                    visible++;
                 }
-                visible++;
-                float size = SHADOW_SIZE + Math.min(6f, cone.height() * 0.05f);
-                float alpha = SHADOW_ALPHA * (1f - Math.min(0.7f, cone.height() / 150f));
-                batch.setColor(0.02f, 0.03f, 0.03f, alpha);
-                batch.draw(shadow, cone.x() + SHADOW_OFFSET_X - size / 2f,
-                        cone.y() + SHADOW_OFFSET_Y - size / 2f, size, size);
             }
-            batch.setColor(Color.WHITE);
-
-            for (ConeSnapshot cone : cones) {
-                if (!intersects(cone, left, bottom, right, top)) {
-                    continue;
+            if (visible > 0) {
+                shadows.begin(camera);
+                try {
+                    for (ConeSnapshot cone : cones) {
+                        if (intersects(cone, left, bottom, right, top)) {
+                            shadows.draw(cone.x(), cone.y(), cone.height(), SHADOW_FOOTPRINT);
+                        }
+                    }
+                } finally {
+                    shadows.end();
                 }
-                TextureRegion region = sprites.region(cone.state(), frame(cone));
-                float size = ConeSpriteSheet.DRAWN_CELL_WORLD;
-                float half = size / 2f;
-                float rotation = rotation(cone);
-                batch.draw(region, cone.x() - half, cone.y() + cone.height() - half,
-                        half, half, size, size, 1f, 1f, rotation);
-                drawn++;
+                drawn = drawSprites(camera, cones, left, bottom, right, top);
             }
         } finally {
-            batch.end();
             lastVisible(visible, drawn);
-            if (blendEnabled) {
-                Gdx.gl.glEnable(GL20.GL_BLEND);
-            } else {
-                Gdx.gl.glDisable(GL20.GL_BLEND);
-            }
-            Gdx.gl.glBlendFuncSeparate(sourceRgb, destinationRgb, sourceAlpha,
-                    destinationAlpha);
         }
     }
 
@@ -154,7 +133,7 @@ public final class ConeRenderer implements Disposable {
             first = failure;
         }
         try {
-            shadow.dispose();
+            shadows.dispose();
         } catch (RuntimeException failure) {
             if (first == null) {
                 first = failure;
@@ -170,6 +149,49 @@ public final class ConeRenderer implements Disposable {
         if (first != null) {
             throw first;
         }
+    }
+
+    private int drawSprites(OrthographicCamera camera, List<ConeSnapshot> cones, float left,
+            float bottom, float right, float top) {
+        boolean blendEnabled = Gdx.gl.glIsEnabled(GL20.GL_BLEND);
+        int sourceRgb = readGlInteger(GL20.GL_BLEND_SRC_RGB);
+        int destinationRgb = readGlInteger(GL20.GL_BLEND_DST_RGB);
+        int sourceAlpha = readGlInteger(GL20.GL_BLEND_SRC_ALPHA);
+        int destinationAlpha = readGlInteger(GL20.GL_BLEND_DST_ALPHA);
+
+        int drawn = 0;
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        batch.setProjectionMatrix(camera.combined);
+        try {
+            batch.begin();
+            try {
+                batch.setColor(Color.WHITE);
+                for (ConeSnapshot cone : cones) {
+                    if (!intersects(cone, left, bottom, right, top)) {
+                        continue;
+                    }
+                    TextureRegion region = sprites.region(cone.state(), frame(cone));
+                    float size = ConeSpriteSheet.DRAWN_CELL_WORLD;
+                    float half = size / 2f;
+                    float rotation = rotation(cone);
+                    batch.draw(region, cone.x() - half, cone.y() + cone.height() - half,
+                            half, half, size, size, 1f, 1f, rotation);
+                    drawn++;
+                }
+            } finally {
+                batch.end();
+            }
+        } finally {
+            if (blendEnabled) {
+                Gdx.gl.glEnable(GL20.GL_BLEND);
+            } else {
+                Gdx.gl.glDisable(GL20.GL_BLEND);
+            }
+            Gdx.gl.glBlendFuncSeparate(sourceRgb, destinationRgb, sourceAlpha,
+                    destinationAlpha);
+        }
+        return drawn;
     }
 
     private void lastVisible(int visible, int drawn) {
@@ -206,35 +228,14 @@ public final class ConeRenderer implements Disposable {
         return blendState.get(0);
     }
 
-    private static Texture createShadowTexture() {
-        int size = 32;
-        Pixmap pixmap = new Pixmap(size, size, Pixmap.Format.RGBA8888);
+    private static void disposeQuietly(Disposable disposable) {
+        if (disposable == null) {
+            return;
+        }
         try {
-            pixmap.setColor(0f, 0f, 0f, 0f);
-            pixmap.fill();
-            float centre = (size - 1) / 2f;
-            for (int y = 0; y < size; y++) {
-                for (int x = 0; x < size; x++) {
-                    float dx = (x - centre) / centre;
-                    float dy = (y - centre) / centre;
-                    float distance = (float) Math.sqrt(dx * dx + dy * dy);
-                    float alpha = Math.max(0f, 1f - distance);
-                    alpha = alpha * alpha;
-                    pixmap.setColor(0f, 0f, 0f, alpha);
-                    pixmap.drawPixel(x, y);
-                }
-            }
-            Texture texture = new Texture(pixmap);
-            try {
-                texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-                texture.setWrap(Texture.TextureWrap.ClampToEdge, Texture.TextureWrap.ClampToEdge);
-                return texture;
-            } catch (RuntimeException | Error failure) {
-                texture.dispose();
-                throw failure;
-            }
-        } finally {
-            pixmap.dispose();
+            disposable.dispose();
+        } catch (RuntimeException | Error ignored) {
+            // Preserve the original construction failure.
         }
     }
 }

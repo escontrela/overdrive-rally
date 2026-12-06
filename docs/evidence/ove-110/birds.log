@@ -1,0 +1,23 @@
+Stage 1 800x600 wing poses: frame=0 height=151.627 ground=(3368.749,-4094.685) frame=1 height=152.973 ground=(3400.059,-4089.941) frame=2 height=153.804 ground=(3431.369,-4085.198) 
+Stage 1 1280x720 wing poses: frame=0 height=151.627 ground=(3368.749,-4094.685) frame=1 height=152.973 ground=(3400.059,-4089.941) frame=2 height=153.804 ground=(3431.369,-4085.198) 
+World close-up 800x600 birdH=151.627 shadowSize=33.666 shadowOffset=(26.260,-19.695) alpha=0.449
+World close-up 1280x720 birdH=151.627 shadowSize=33.666 shadowOffset=(26.260,-19.695) alpha=0.449
+
+OVE-110 ambient bird evidence
+Default config: firstDelay=10.000..16.000s gap=26.000..42.000s height=130.000..170.000 speed=170.000..210.000 distance=1150.000 flap=1.500Hz
+  launch#1 t=13.117s heading=157.956 height=144.210 ground=(-140.130,563.609)
+  landing t=19.858s
+  launch#2 t=53.325s heading=83.365 height=140.824 ground=(-558.378,-176.214)
+  landing t=58.942s
+  launch#3 t=96.017s heading=244.970 height=147.406 ground=(567.651,143.369)
+  landing t=102.050s
+  launches in 120s of simulation: 3 (one at a time)
+Lifecycle: activeBeforePause=true pauseFroze=true resumeContinued=true resetCleared=true
+
+Generic shadow projection (same ProjectedShadowRenderer for cones and bird)
+  bird h=0.000 size=20.020 offset=(2.000,-1.500) alpha=0.620
+  bird h=75.000 size=26.770 offset=(14.000,-10.500) alpha=0.535
+  bird h=150.000 size=33.520 offset=(26.000,-19.500) alpha=0.451
+  bird h=170.000 size=35.320 offset=(29.200,-21.900) alpha=0.428
+  cone h=40 size=17.300 offset=(1.500,-1.500) alpha=0.235
+  bird sprite drawn at y+height, shadow at ground y; sprite pass after car

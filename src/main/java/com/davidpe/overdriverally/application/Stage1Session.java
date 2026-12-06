@@ -1,5 +1,8 @@
 package com.davidpe.overdriverally.application;
 
+import com.davidpe.overdriverally.domain.ambient.AmbientBirdFlock;
+import com.davidpe.overdriverally.domain.ambient.BirdConfig;
+import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
 import com.davidpe.overdriverally.domain.collision.CollisionSolver;
 import com.davidpe.overdriverally.domain.collision.ObstacleMaterial;
 import com.davidpe.overdriverally.domain.collision.TrackObstacle;
@@ -69,6 +72,8 @@ public final class Stage1Session {
   private ConeSnapshot[] currentConeSnapshots;
   private final ConeSnapshot[] visualConeSnapshots;
   private final List<ConeSnapshot> visualConeSnapshotView;
+  /** OVE-110: presentation-only ambient flights; never read by physics, timing or the HUD. */
+  private final AmbientBirdFlock birds;
 
   private double accumulator;
   private float alpha;
@@ -79,7 +84,13 @@ public final class Stage1Session {
 
   /** Builds a session at the {@link TrackDefinition} spawn on its authoritative surface. */
   public Stage1Session(TrackDefinition definition) {
+    this(definition, BirdConfig.defaults());
+  }
+
+  /** Builds a session with an explicit ambient-bird policy; gameplay is identical. */
+  public Stage1Session(TrackDefinition definition, BirdConfig birdConfig) {
     Objects.requireNonNull(definition, "definition");
+    Objects.requireNonNull(birdConfig, "birdConfig");
     this.definition = definition;
     this.laps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
     this.obstacles = List.copyOf(definition.obstacles());
@@ -99,6 +110,7 @@ public final class Stage1Session {
       currentConeSnapshots[index].capture(cones.get(index));
     }
     this.visualConeSnapshotView = Arrays.asList(visualConeSnapshots);
+    this.birds = new AmbientBirdFlock(birdConfig);
     this.previousState = astra.snapshot();
     this.currentState = astra.snapshot();
     this.previousEngineState = astra.engineSnapshot();
@@ -107,6 +119,12 @@ public final class Stage1Session {
 
   /** Test/integration seam with explicit {@code astra} and {@code sampler}. */
   public Stage1Session(Astra astra, SurfaceSampler sampler) {
+    this(astra, sampler, BirdConfig.defaults());
+  }
+
+  /** Test/integration seam with explicit {@code astra}, {@code sampler} and bird policy. */
+  public Stage1Session(Astra astra, SurfaceSampler sampler, BirdConfig birdConfig) {
+    Objects.requireNonNull(birdConfig, "birdConfig");
     this.definition = TrackDefinition.FIRST_CIRCUIT;
     this.laps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
     this.obstacles = List.copyOf(definition.obstacles());
@@ -125,6 +143,7 @@ public final class Stage1Session {
       currentConeSnapshots[index].capture(cones.get(index));
     }
     this.visualConeSnapshotView = Arrays.asList(visualConeSnapshots);
+    this.birds = new AmbientBirdFlock(birdConfig);
     this.previousState = astra.snapshot();
     this.currentState = astra.snapshot();
     this.previousEngineState = astra.engineSnapshot();
@@ -152,6 +171,19 @@ public final class Stage1Session {
           currentConeSnapshots[index], alpha);
     }
     return visualConeSnapshotView;
+  }
+
+  /**
+   * The single reusable ambient-bird view read by the renderer. It is presentation-only and never
+   * feeds physics, lap timing, checkpoints, HUD, minimap, audio or the camera.
+   */
+  public BirdSnapshot birdRenderState() {
+    return birds.snapshot();
+  }
+
+  /** Deterministic ambient flock for diagnostics and evidence; never drives gameplay. */
+  public AmbientBirdFlock ambientBirds() {
+    return birds;
   }
 
   /** The authoritative physics state (read-only access for tests and integration). */
@@ -324,6 +356,11 @@ public final class Stage1Session {
         currentConeSnapshots[index].capture(cones.get(index));
       }
 
+      // OVE-110: ambient presentation advances on the same fixed step, after the car and cones.
+      // It reads the current car position only to choose the crossing focus; no gameplay state is
+      // read back from the bird.
+      birds.step(dt, astra.x(), astra.y());
+
       // Feed the actual resolved polyline, split by its own time fractions, so a bounce inside one
       // step cannot manufacture a false chord across the finish line or a checkpoint gate.
       for (int segment = 1; segment < path.size(); segment++) {
@@ -347,20 +384,23 @@ public final class Stage1Session {
   }
 
   /**
-   * Restores the original session configuration: empties the accumulator, re-syncs interpolation
-   * and returns every cone to its immutable circuit placement. Use this for a real restart.
+   * Restores the original session configuration: empties the accumulator, re-syncs interpolation,
+   * returns every cone to its immutable circuit placement and rewinds the ambient flock. Use this
+   * for a real restart.
    */
   public void reset() {
     for (ConeBody cone : cones) {
       cone.reset();
     }
+    birds.reset();
     synchroniseInterpolation();
   }
 
   /**
    * Freezes the session without restoring cone positions (OVE-23 focus loss / pause). The
    * accumulator is emptied and the visual state is re-synced, but a toppled or airborne cone stays
-   * exactly where it was.
+   * exactly where it was. The ambient flock is not stepped while paused, so an active bird freezes
+   * in place and continues its flight after resuming.
    */
   public void pause() {
     synchroniseInterpolation();
