@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.davidpe.overdriverally.domain.race.LapTimer;
+import com.davidpe.overdriverally.domain.race.SectorTiming;
 
 /** Reusable, resource-free timing panel. Borrows renderer/font and restores the font state. */
 final class LapTimerHud {
@@ -18,35 +19,48 @@ final class LapTimerHud {
   private static final Color LAST_ACCENT = new Color(0.22f, 0.72f, 1f, 0.95f);
   private static final Color BEST_ACCENT = new Color(1f, 0.68f, 0.18f, 0.95f);
   private static final Color BLINK_DIM = new Color(1f, 1f, 1f, 0.30f);
+  static final Color SECTOR_IMPROVEMENT = new Color(0.35f, 1f, 0.50f, 0.98f);
   private static final float BLINK_SECONDS = 1.5f;
+  private static final float PANEL_WIDTH = 170f;
+  private static final float PANEL_HEIGHT = 128f;
+  private static final float PANEL_RADIUS = 7f;
+  private static final float SECTOR_FIRST_ROW_OFFSET = 74f;
+  private static final float SECTOR_ROW_SPACING = 19f;
+
   private final GlyphLayout layout = new GlyphLayout();
   private final StringBuilder current = new StringBuilder(20);
   private final StringBuilder last = new StringBuilder(20);
   private final StringBuilder best = new StringBuilder(20);
   private final StringBuilder difference = new StringBuilder(16);
+  private final StringBuilder sector1 = new StringBuilder(20);
+  private final StringBuilder sector2 = new StringBuilder(20);
+  private final StringBuilder sector3 = new StringBuilder(20);
   private final Color savedColor = new Color();
   private int completed;
   private double previousBest = Double.NaN;
+  private boolean previousInvalid;
   private float lastPulse;
   private float bestPulse;
 
-  void draw(LapTimer timer, float delta, SpriteBatch batch, ShapeRenderer shapes,
-      BitmapFont font, float x, float top) {
+  void draw(LapTimer timer, SectorTiming sectors, float delta, SpriteBatch batch,
+      ShapeRenderer shapes, BitmapFont font, float x, float top) {
     lastPulse = Math.max(0f, lastPulse - delta);
     bestPulse = Math.max(0f, bestPulse - delta);
-    if (completed != timer.completedLaps()) {
+    boolean invalid = timer.lastLapInvalid();
+    if (completed != timer.completedLaps() || invalid != previousInvalid) {
       completed = timer.completedLaps();
+      previousInvalid = invalid;
       lastPulse = BLINK_SECONDS;
       if (Double.compare(previousBest, timer.bestSeconds()) != 0) bestPulse = BLINK_SECONDS;
       previousBest = timer.bestSeconds();
     }
-    float height = 76f;
+    float height = PANEL_HEIGHT;
     Gdx.gl.glEnable(GL20.GL_BLEND);
     Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
     shapes.setProjectionMatrix(batch.getProjectionMatrix());
     shapes.begin(ShapeRenderer.ShapeType.Filled);
     shapes.setColor(PANEL);
-    float y = top - height, w = 170f, r = 7f;
+    float y = top - height, w = PANEL_WIDTH, r = PANEL_RADIUS;
     shapes.rect(x + r, y, w - 2 * r, height);
     shapes.rect(x, y + r, r, height - 2 * r);
     shapes.rect(x + w - r, y + r, r, height - 2 * r);
@@ -84,27 +98,75 @@ final class LapTimerHud {
     batch.begin();
     text(batch, font, "CURRENT", x + 19, top - 11, 0.65f, Color.WHITE);
     text(batch, font, current, x + 73, top - 11, 0.88f, Color.WHITE);
-    if (completed > 0) {
+    boolean hasValidLap = completed > 0;
+    if (hasValidLap && !invalid) {
       LapTimeFormat.append(last, timer.lastSeconds());
       LapTimeFormat.append(best, timer.bestSeconds());
       appendDifference(difference, timer.lastSeconds() - timer.bestSeconds());
     } else {
       last.setLength(0);
-      last.append("--");
-      best.setLength(0);
-      best.append("--");
+      last.append(invalid ? "ERROR" : "--");
+      if (hasValidLap) {
+        LapTimeFormat.append(best, timer.bestSeconds());
+      } else {
+        best.setLength(0);
+        best.append("--");
+      }
       difference.setLength(0);
     }
     text(batch, font, "LAST", x + 19, top - 32, 0.65f, Color.WHITE);
     text(batch, font, last, x + 73, top - 32, 0.77f, blinkColor(lastPulse));
-    if (completed > 0) {
+    if (hasValidLap && !invalid) {
       text(batch, font, difference, x + 123, top - 32, 0.62f, blinkColor(lastPulse));
     }
     text(batch, font, "BEST", x + 19, top - 52, 0.65f, Color.WHITE);
     text(batch, font, best, x + 73, top - 52, 0.77f, blinkColor(bestPulse));
+
+    appendSectorValue(sector1, sectors, 0);
+    appendSectorValue(sector2, sectors, 1);
+    appendSectorValue(sector3, sectors, 2);
+    text(batch, font, "S1", x + 19, sectorBaseline(top, 0), 0.65f, Color.WHITE);
+    text(batch, font, sector1, x + 73, sectorBaseline(top, 0), 0.77f, sectorColor(sectors, 0));
+    text(batch, font, "S2", x + 19, sectorBaseline(top, 1), 0.65f, Color.WHITE);
+    text(batch, font, sector2, x + 73, sectorBaseline(top, 1), 0.77f, sectorColor(sectors, 1));
+    text(batch, font, "S3", x + 19, sectorBaseline(top, 2), 0.65f, Color.WHITE);
+    text(batch, font, sector3, x + 73, sectorBaseline(top, 2), 0.77f, sectorColor(sectors, 2));
     batch.end();
     font.getData().setScale(sx, sy);
     font.setColor(savedColor);
+  }
+
+  /** Fills the reusable buffer with the completed, current or unavailable sector value. */
+  static void appendSectorValue(StringBuilder target, SectorTiming sectors, int sector) {
+    target.setLength(0);
+    if (!sectors.lapActive()) {
+      target.append("--");
+      return;
+    }
+    double completed = sectors.completedSeconds(sector);
+    if (Double.isFinite(completed)) {
+      LapTimeFormat.append(target, completed);
+    } else if (sectors.activeSector() == sector) {
+      LapTimeFormat.append(target, sectors.currentSeconds());
+    } else {
+      target.append("--");
+    }
+  }
+
+  /** Green only for a completed sector strictly faster than that sector's session best. */
+  static Color sectorColor(SectorTiming sectors, int sector) {
+    return sectors.improved(sector) ? SECTOR_IMPROVEMENT : Color.WHITE;
+  }
+
+  static float panelWidth() { return PANEL_WIDTH; }
+  static float panelHeight() { return PANEL_HEIGHT; }
+  static int sectorRowCount() { return SectorTiming.SECTOR_COUNT; }
+
+  static float sectorBaseline(float top, int sector) {
+    if (sector < 0 || sector >= SectorTiming.SECTOR_COUNT) {
+      throw new IndexOutOfBoundsException("Sector row: " + sector);
+    }
+    return top - SECTOR_FIRST_ROW_OFFSET - sector * SECTOR_ROW_SPACING;
   }
 
   /** A short series of brightness dips, then a steady white value. */

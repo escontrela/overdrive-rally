@@ -18,14 +18,14 @@ import java.util.List;
  * spaced arc-length positions the left and right edges are {@code centerline ± halfWidth} along
  * the local normal, closed into a ring. World-space UVs stay continuous along the whole loop.
  *
- * <h2>Kerbs ("pianos")</h2>
- * Two closed bands of width {@code kerbWidth} immediately outside the asphalt edges (left and
- * right of travel). The block count is {@code max(1, round(midBandLength / blockSize))}, where
- * {@code midBandLength} is the arc length along the middle of the band. Block boundaries are
- * radial (perpendicular to the centerline) and equally spaced in centerline progress, so the last
- * block closes the loop exactly and adjacent blocks share their boundary vertices. Curvature
- * makes the local pitch vary along the loop (shorter on the inside of tight turns, longer on the
- * outside); colors alternate red/white.
+ * <h2>Kerbs ("pianos") and straight edge lines</h2>
+ * Two closed ribbons of width {@code kerbWidth} immediately outside the asphalt edges (left and
+ * right of travel) are built from the same radial block boundaries. The loop is classified into
+ * straight and curve runs from a smoothed heading change over a fixed arc-length window; short
+ * runs are removed deterministically so there are no isolated segments. Curve blocks use the full
+ * kerb width and alternate red/white; straight blocks use a thinner white edge line. Shared block
+ * boundaries reuse the same outer offset, so widths taper over one block at a transition without
+ * gaps or overlaps. The last block closes the loop exactly, including the finish-line seam.
  *
  * <h2>Finish line ("meta")</h2>
  * A checkered rectangle centered on {@link FinishLine#center()}, spanning the full
@@ -46,6 +46,15 @@ final class PracticeTrackGeometry {
     static final float FINISH_DARK_PACKED = com.badlogic.gdx.graphics.Color.toFloatBits(0.05f, 0.05f, 0.06f, 1f);
     /** Packed float color for light finish cells. */
     static final float FINISH_LIGHT_PACKED = com.badlogic.gdx.graphics.Color.toFloatBits(0.96f, 0.96f, 0.96f, 1f);
+
+    /** Arc-length window used to smooth the straight/curve classification. */
+    static final float CURVE_WINDOW_LENGTH = 200f;
+    /** Heading change over {@link #CURVE_WINDOW_LENGTH} that starts a curve. */
+    static final float CURVE_THRESHOLD_DEGREES = 3f;
+    /** Minimum curve run; shorter islands are merged into the surrounding straight. */
+    static final int MIN_CURVE_BLOCKS = 4;
+    /** Minimum straight run; shorter gaps are merged into the surrounding curve. */
+    static final int MIN_STRAIGHT_BLOCKS = 4;
 
     // ------------------------------------------------------------------ asphalt
 
@@ -92,18 +101,30 @@ final class PracticeTrackGeometry {
     // ------------------------------------------------------------------ kerbs
 
     /**
-     * Builds the two kerb loops (left and right of travel) for {@code track}. Side 0 is left of
+     * Builds the two edge ribbons (left and right of travel) for {@code track}. Side 0 is left of
      * the driving direction, side 1 is right (the infield side of the clockwise loop).
      *
-     * <p>The block count follows the edge distance of the band being striped: it is
+     * <p>The block count follows the edge distance of the full curve band: it is
      * {@code max(1, round(midBandLength / blockSize))} where {@code midBandLength} is the arc
-     * length along the middle of the kerb band. Block boundaries are radial (perpendicular to the
-     * centerline) and equally spaced in centerline progress, so the last block closes the loop
-     * exactly and adjacent blocks share their boundary vertices (no gaps).
+     * length along the middle of the maximum-width kerb band. Block boundaries are radial
+     * (perpendicular to the centerline) and equally spaced in centerline progress, so the last
+     * block closes the loop exactly and adjacent blocks share their boundary vertices (no gaps).
+     *
+     * <p>Curve blocks use {@code kerbWidth} and alternate red/white. Straight blocks use the
+     * thinner {@code straightWidth} and are white. A boundary is full-width only when both
+     * adjacent blocks are curves, so the first/last block of a curve run tapers over one block
+     * and the adjacent straight line stays thin. The boundary width is computed once and shared
+     * by both neighboring blocks, eliminating gaps and overlaps at every transition and at the
+     * finish seam.
      */
-    static List<KerbStrip> kerbStrips(PracticeTrack track, float kerbWidth, float blockSize) {
+    static List<KerbStrip> kerbStrips(PracticeTrack track, float kerbWidth, float straightWidth,
+            float blockSize) {
         if (!(kerbWidth > 0f) || !Float.isFinite(kerbWidth)) {
             throw new IllegalArgumentException("kerbWidth must be positive finite");
+        }
+        if (!(straightWidth > 0f) || !Float.isFinite(straightWidth)
+                || straightWidth >= kerbWidth) {
+            throw new IllegalArgumentException("straightWidth must be positive and thinner than kerbWidth");
         }
         if (!(blockSize > 0f) || !Float.isFinite(blockSize)) {
             throw new IllegalArgumentException("blockSize must be positive finite");
@@ -112,21 +133,36 @@ final class PracticeTrackGeometry {
         float midBandLength = bandLength(track, track.halfWidth() + kerbWidth / 2f);
         int blocks = Math.max(1, Math.round(midBandLength / blockSize));
         float blockLength = length / blocks;
+        boolean[] curveBlocks = curveBlocks(track, blocks);
         List<KerbStrip> strips = new ArrayList<>(2);
+        float halfWidth = track.halfWidth();
         for (int side = 0; side < 2; side++) {
-            float halfWidth = track.halfWidth();
-            float inner = side == 0 ? halfWidth : -(halfWidth + kerbWidth);
-            float outer = side == 0 ? halfWidth + kerbWidth : -halfWidth;
             float[] vertices = new float[blocks * 4 * TrackMesh.FLOATS_PER_VERTEX];
             short[] triangles = new short[blocks * 6];
             for (int k = 0; k < blocks; k++) {
                 float s0 = k * blockLength;
                 float s1 = (k + 1) * blockLength; // last block ends exactly at length()
-                float packedColor = (k % 2 == 0) ? KERB_RED_PACKED : KERB_WHITE_PACKED;
-                putEdgeVertex(track, vertices, k * 4, s0, inner, packedColor);
-                putEdgeVertex(track, vertices, k * 4 + 1, s0, outer, packedColor);
-                putEdgeVertex(track, vertices, k * 4 + 2, s1, inner, packedColor);
-                putEdgeVertex(track, vertices, k * 4 + 3, s1, outer, packedColor);
+                boolean curved = curveBlocks[k];
+                float packedColor = curved
+                        ? (k % 2 == 0 ? KERB_RED_PACKED : KERB_WHITE_PACKED)
+                        : KERB_WHITE_PACKED;
+                float startWidth = kerbWidthAtBoundary(curveBlocks, k, kerbWidth, straightWidth);
+                float endWidth = kerbWidthAtBoundary(curveBlocks, k + 1, kerbWidth, straightWidth);
+                float asphaltStart = side == 0 ? halfWidth : -halfWidth;
+                float outerStart = side == 0 ? halfWidth + startWidth : -(halfWidth + startWidth);
+                float outerEnd = side == 0 ? halfWidth + endWidth : -(halfWidth + endWidth);
+                // Keep the same winding as the asphalt ring: side 1 stores its outer edge first.
+                if (side == 0) {
+                    putEdgeVertex(track, vertices, k * 4, s0, asphaltStart, packedColor);
+                    putEdgeVertex(track, vertices, k * 4 + 1, s0, outerStart, packedColor);
+                    putEdgeVertex(track, vertices, k * 4 + 2, s1, asphaltStart, packedColor);
+                    putEdgeVertex(track, vertices, k * 4 + 3, s1, outerEnd, packedColor);
+                } else {
+                    putEdgeVertex(track, vertices, k * 4, s0, outerStart, packedColor);
+                    putEdgeVertex(track, vertices, k * 4 + 1, s0, asphaltStart, packedColor);
+                    putEdgeVertex(track, vertices, k * 4 + 2, s1, outerEnd, packedColor);
+                    putEdgeVertex(track, vertices, k * 4 + 3, s1, asphaltStart, packedColor);
+                }
                 int a = k * 4;
                 int b = a + 2;
                 int index = k * 6;
@@ -140,6 +176,88 @@ final class PracticeTrackGeometry {
             strips.add(new KerbStrip(side, blocks, kerbWidth, new TrackMesh(vertices, triangles)));
         }
         return strips;
+    }
+
+    /**
+     * Deterministic circular straight/curve classification for the block midpoints. The signed
+     * turn is the shortest heading change between the tangents half a window before and after the
+     * block; absolute turns above the threshold are curves. Short runs are flipped until stable so
+     * there are no isolated straights/curves or jitter, including across progress zero.
+     */
+    static boolean[] curveBlocks(PracticeTrack track, int blocks) {
+        if (blocks < 1) {
+            throw new IllegalArgumentException("blocks must be >= 1");
+        }
+        float length = track.centerlineLength();
+        boolean[] curve = new boolean[blocks];
+        float halfWindow = CURVE_WINDOW_LENGTH / 2f;
+        for (int k = 0; k < blocks; k++) {
+            float progress = length * (k + 0.5f) / blocks;
+            float before = headingDegrees(track, progress - halfWindow);
+            float after = headingDegrees(track, progress + halfWindow);
+            curve[k] = Math.abs(shortestArc(after - before)) > CURVE_THRESHOLD_DEGREES;
+        }
+        for (int pass = 0; pass < 4; pass++) {
+            boolean changed = flipShortRuns(curve, true, MIN_CURVE_BLOCKS);
+            changed |= flipShortRuns(curve, false, MIN_STRAIGHT_BLOCKS);
+            if (!changed) {
+                break;
+            }
+        }
+        return curve;
+    }
+
+    private static float kerbWidthAtBoundary(boolean[] curve, int boundary, float kerbWidth,
+            float straightWidth) {
+        int blocks = curve.length;
+        boolean full = curve[Math.floorMod(boundary - 1, blocks)] && curve[Math.floorMod(boundary, blocks)];
+        return full ? kerbWidth : straightWidth;
+    }
+
+    /** Flips every circular run of {@code target} shorter than {@code minLength}. */
+    private static boolean flipShortRuns(boolean[] flags, boolean target, int minLength) {
+        int n = flags.length;
+        int start = -1;
+        for (int i = 0; i < n; i++) {
+            if (flags[i] != flags[Math.floorMod(i - 1, n)]) {
+                start = i;
+                break;
+            }
+        }
+        if (start < 0) {
+            return false;
+        }
+        boolean changed = false;
+        int i = start;
+        int remaining = n;
+        while (remaining > 0) {
+            boolean value = flags[i];
+            int runLength = 1;
+            while (runLength < remaining && flags[Math.floorMod(i + runLength, n)] == value) {
+                runLength++;
+            }
+            if (value == target && runLength < minLength) {
+                for (int j = 0; j < runLength; j++) {
+                    flags[Math.floorMod(i + j, n)] = !target;
+                }
+                changed = true;
+            }
+            i = Math.floorMod(i + runLength, n);
+            remaining -= runLength;
+        }
+        return changed;
+    }
+
+    private static float headingDegrees(PracticeTrack track, float progress) {
+        TrackPoint tangent = track.tangentAt(progress);
+        return (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y()));
+    }
+
+    private static float shortestArc(float degrees) {
+        float value = degrees % 360f;
+        if (value > 180f) value -= 360f;
+        if (value <= -180f) value += 360f;
+        return value;
     }
 
     private static void putEdgeVertex(PracticeTrack track, float[] vertices, int vertexIndex,

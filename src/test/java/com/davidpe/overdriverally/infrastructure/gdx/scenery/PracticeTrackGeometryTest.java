@@ -1,6 +1,8 @@
 package com.davidpe.overdriverally.infrastructure.gdx.scenery;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,9 +17,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * OVE-65: pure JUnit geometry tests for the cached Practice Track meshes; no LibGDX / GL context.
- * Verifies asphalt width/closure/winding and world-space UV continuity, kerb bands outside the
- * asphalt with exact loop closure and alternating colors, and checkered finish coverage derived
- * from the domain finish line.
+ * Verifies asphalt width/closure/winding and world-space UV continuity, deterministic curve kerbs
+ * with thin white straight edge lines, exact loop closure, edge alignment, and checkered finish
+ * coverage derived from the domain finish line.
  */
 class PracticeTrackGeometryTest {
 
@@ -31,8 +33,8 @@ class PracticeTrackGeometryTest {
         return PracticeTrackGeometry.asphaltMesh(TRACK, SEGMENTS, TILE, -1f);
     }
 
-    private float vx(TrackMesh m, int vertex) { return m.vertexX(vertex); }
-    private float vy(TrackMesh m, int vertex) { return m.vertexY(vertex); }
+    private static float vx(TrackMesh m, int vertex) { return m.vertexX(vertex); }
+    private static float vy(TrackMesh m, int vertex) { return m.vertexY(vertex); }
 
     // ------------------------------------------------------------------ asphalt
 
@@ -190,7 +192,75 @@ class PracticeTrackGeometryTest {
 
     private List<KerbStrip> kerbs() {
         return PracticeTrackGeometry.kerbStrips(TRACK, TrackSurface.KERB_WIDTH,
+                PracticeTrackTerrainRenderer.STRAIGHT_EDGE_WIDTH,
                 PracticeTrackTerrainRenderer.KERB_BLOCK_SIZE);
+    }
+
+    private static boolean[] curveBlocks(List<KerbStrip> strips) {
+        return PracticeTrackGeometry.curveBlocks(TRACK, strips.get(0).blocks());
+    }
+
+    private static float signedLateral(TrackMesh mesh, int vertex) {
+        return TRACK.lateralDistanceAt(vx(mesh, vertex), vy(mesh, vertex));
+    }
+
+    private static int outerStartIndex(int side, int block) {
+        return block * 4 + (side == 0 ? 1 : 0);
+    }
+
+    private static int outerEndIndex(int side, int block) {
+        return block * 4 + (side == 0 ? 3 : 2);
+    }
+
+    private static int innerStartIndex(int side, int block) {
+        return block * 4 + (side == 0 ? 0 : 1);
+    }
+
+    private static int innerEndIndex(int side, int block) {
+        return block * 4 + (side == 0 ? 2 : 3);
+    }
+
+    private static float outerStart(TrackMesh mesh, int side, int block) {
+        return Math.abs(signedLateral(mesh, outerStartIndex(side, block)));
+    }
+
+    private static float outerEnd(TrackMesh mesh, int side, int block) {
+        return Math.abs(signedLateral(mesh, outerEndIndex(side, block)));
+    }
+
+    private static float innerStart(TrackMesh mesh, int side, int block) {
+        return Math.abs(signedLateral(mesh, innerStartIndex(side, block)));
+    }
+
+    private static float innerEnd(TrackMesh mesh, int side, int block) {
+        return Math.abs(signedLateral(mesh, innerEndIndex(side, block)));
+    }
+
+    private void assertEdgePoint(TrackMesh mesh, int vertex, float progress, int side, String end) {
+        TrackPoint point = TRACK.pointAt(progress);
+        TrackPoint tangent = TRACK.tangentAt(progress);
+        float offset = side == 0 ? TRACK.halfWidth() : -TRACK.halfWidth();
+        float expectedX = point.x() - tangent.y() * offset;
+        float expectedY = point.y() + tangent.x() * offset;
+        float lateral = signedLateral(mesh, vertex);
+        assertTrue(side == 0 ? lateral > 0f : lateral < 0f,
+                "side " + side + " stays on its own asphalt edge");
+        assertEquals(expectedX, vx(mesh, vertex), 0.05f,
+                "inner edge x aligns with asphalt " + end + " side " + side);
+        assertEquals(expectedY, vy(mesh, vertex), 0.05f,
+                "inner edge y aligns with asphalt " + end + " side " + side);
+    }
+
+    private static float heading(float progress) {
+        TrackPoint tangent = TRACK.tangentAt(progress);
+        return (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y()));
+    }
+
+    private static float shortestArc(float degrees) {
+        float value = degrees % 360f;
+        if (value > 180f) value -= 360f;
+        if (value <= -180f) value += 360f;
+        return value;
     }
 
     @Test
@@ -298,20 +368,176 @@ class PracticeTrackGeometryTest {
     }
 
     @Test
-    void kerbBlocksAlternateRedWhite() {
-        for (KerbStrip s : kerbs()) {
-            float previous = Float.NaN;
-            for (int k = 0; k < s.blocks(); k++) {
+    void curveBlocksAlternateRedWhiteAndStraightBlocksAreWhite() {
+        List<KerbStrip> strips = kerbs();
+        boolean[] curve = curveBlocks(strips);
+        int blocks = curve.length;
+        for (KerbStrip s : strips) {
+            for (int k = 0; k < blocks; k++) {
                 float color = s.mesh().packedColor(k * 4);
                 for (int j = 0; j < 4; j++) {
                     assertEquals(color, s.mesh().packedColor(k * 4 + j), 0f, "block uniform color");
                 }
-                if (k > 0) {
-                    assertNotEquals(previous, color, "adjacent blocks alternate");
+                if (!curve[k]) {
+                    assertEquals(PracticeTrackGeometry.KERB_WHITE_PACKED, color, 0f,
+                            "straight blocks are white edge lines");
+                } else {
+                    assertTrue(color == PracticeTrackGeometry.KERB_RED_PACKED
+                                    || color == PracticeTrackGeometry.KERB_WHITE_PACKED,
+                            "curve block is red or white");
+                    if (curve[(k + 1) % blocks]) {
+                        assertNotEquals(color, s.mesh().packedColor(((k + 1) % blocks) * 4),
+                                "adjacent curve blocks alternate");
+                    }
                 }
-                previous = color;
             }
-            assertEquals(PracticeTrackGeometry.KERB_RED_PACKED, s.mesh().packedColor(0), 0f);
+        }
+        for (int k = 0; k < blocks; k++) {
+            assertEquals(strips.get(0).mesh().packedColor(k * 4),
+                    strips.get(1).mesh().packedColor(k * 4), 0f,
+                    "both sides use the same block classification and color");
+        }
+    }
+
+    @Test
+    void straightBlocksUseThinWhiteLinesOnBothSides() {
+        List<KerbStrip> strips = kerbs();
+        boolean[] curve = curveBlocks(strips);
+        assertTrue(PracticeTrackTerrainRenderer.STRAIGHT_EDGE_WIDTH
+                < PracticeTrackTerrainRenderer.KERB_WIDTH, "straight line is thinner than a kerb");
+        float thinOuter = TRACK.halfWidth() + PracticeTrackTerrainRenderer.STRAIGHT_EDGE_WIDTH;
+        for (KerbStrip s : strips) {
+            for (int k = 0; k < curve.length; k++) {
+                if (curve[k]) {
+                    continue;
+                }
+                TrackMesh m = s.mesh();
+                assertEquals(PracticeTrackGeometry.KERB_WHITE_PACKED, m.packedColor(k * 4), 0f);
+                assertEquals(thinOuter, outerStart(m, s.side(), k), 0.5f,
+                        "straight start edge width side " + s.side() + " block " + k);
+                assertEquals(thinOuter, outerEnd(m, s.side(), k), 0.5f,
+                        "straight end edge width side " + s.side() + " block " + k);
+                assertEquals(TRACK.halfWidth(), innerStart(m, s.side(), k), 0.5f,
+                        "straight inner edge follows the asphalt edge");
+                assertEquals(TRACK.halfWidth(), innerEnd(m, s.side(), k), 0.5f,
+                        "straight inner edge follows the asphalt edge");
+            }
+        }
+    }
+
+    @Test
+    void curveBlocksUseFullKerbsWithATaperOnlyAtTheRunEnds() {
+        List<KerbStrip> strips = kerbs();
+        boolean[] curve = curveBlocks(strips);
+        int blocks = curve.length;
+        float fullOuter = TRACK.halfWidth() + TrackSurface.KERB_WIDTH;
+        float thinOuter = TRACK.halfWidth() + PracticeTrackTerrainRenderer.STRAIGHT_EDGE_WIDTH;
+        for (KerbStrip s : strips) {
+            for (int k = 0; k < blocks; k++) {
+                if (!curve[k]) {
+                    continue;
+                }
+                TrackMesh m = s.mesh();
+                float start = outerStart(m, s.side(), k);
+                float end = outerEnd(m, s.side(), k);
+                assertTrue(start >= thinOuter - 0.5f && end >= thinOuter - 0.5f,
+                        "curve never goes inside the straight-line edge");
+                assertTrue(start <= fullOuter + 0.5f && end <= fullOuter + 0.5f,
+                        "curve never exceeds the kerb width");
+                boolean previousCurve = curve[(k - 1 + blocks) % blocks];
+                boolean nextCurve = curve[(k + 1) % blocks];
+                assertEquals(previousCurve ? fullOuter : thinOuter, start, 0.5f,
+                        "curve start boundary tapers only against a straight");
+                assertEquals(nextCurve ? fullOuter : thinOuter, end, 0.5f,
+                        "curve end boundary tapers only against a straight");
+            }
+        }
+    }
+
+    @Test
+    void classificationIsDeterministicHasNoIsolatedRunsAndTheFinishIsStraight() {
+        List<KerbStrip> strips = kerbs();
+        boolean[] curve = curveBlocks(strips);
+        int blocks = curve.length;
+        assertArrayEquals(curve, PracticeTrackGeometry.curveBlocks(TRACK, blocks),
+                "classification is deterministic");
+        assertFalse(curve[0], "the finish line is on a straight");
+        assertFalse(curve[blocks - 1], "the straight continues into the wrap");
+        int start = 0;
+        while (start < blocks && curve[start] == curve[(start - 1 + blocks) % blocks]) {
+            start++;
+        }
+        assertTrue(start < blocks, "classification must contain both straight and curve runs");
+        int i = start;
+        int visited = 0;
+        while (visited < blocks) {
+            boolean value = curve[i];
+            int run = 0;
+            while (run < blocks - visited && curve[(i + run) % blocks] == value) {
+                run++;
+            }
+            int minimum = value ? PracticeTrackGeometry.MIN_CURVE_BLOCKS
+                    : PracticeTrackGeometry.MIN_STRAIGHT_BLOCKS;
+            assertTrue(run >= minimum, "isolated " + (value ? "curve" : "straight") + " run: " + run);
+            i = (i + run) % blocks;
+            visited += run;
+        }
+    }
+
+    @Test
+    void curvesIncludeLeftAndRightTurns() {
+        boolean[] curve = curveBlocks(kerbs());
+        int blocks = curve.length;
+        float length = TRACK.centerlineLength();
+        float halfWindow = PracticeTrackGeometry.CURVE_WINDOW_LENGTH / 2f;
+        boolean left = false;
+        boolean right = false;
+        for (int k = 0; k < blocks; k++) {
+            if (!curve[k]) {
+                continue;
+            }
+            float progress = length * (k + 0.5f) / blocks;
+            float turn = shortestArc(heading(progress + halfWindow) - heading(progress - halfWindow));
+            if (turn < 0f) left = true;
+            if (turn > 0f) right = true;
+        }
+        assertTrue(left, "at least one left-hand curve");
+        assertTrue(right, "at least one right-hand curve");
+    }
+
+    @Test
+    void innerEdgesAlignExactlyWithTheAsphaltOnBothSidesAndAllBlocks() {
+        List<KerbStrip> strips = kerbs();
+        float length = TRACK.centerlineLength();
+        for (KerbStrip s : strips) {
+            TrackMesh m = s.mesh();
+            int blocks = s.blocks();
+            for (int k = 0; k < blocks; k++) {
+                float s0 = length * k / blocks;
+                float s1 = length * (k + 1) / blocks;
+                assertEdgePoint(m, innerStartIndex(s.side(), k), s0, s.side(), "start");
+                assertEdgePoint(m, innerEndIndex(s.side(), k), s1, s.side(), "end");
+            }
+        }
+    }
+
+    @Test
+    void finishSeamClosesWithThinWhiteEdges() {
+        List<KerbStrip> strips = kerbs();
+        boolean[] curve = curveBlocks(strips);
+        assertFalse(curve[0]);
+        assertFalse(curve[curve.length - 1]);
+        float thinOuter = TRACK.halfWidth() + PracticeTrackTerrainRenderer.STRAIGHT_EDGE_WIDTH;
+        for (KerbStrip s : strips) {
+            TrackMesh m = s.mesh();
+            int last = s.blocks() - 1;
+            assertEquals(PracticeTrackGeometry.KERB_WHITE_PACKED, m.packedColor(0), 0f);
+            assertEquals(thinOuter, outerStart(m, s.side(), 0), 0.5f);
+            assertEquals(thinOuter, outerEnd(m, s.side(), last), 0.5f);
+            assertEquals(m.vertexX(last * 4 + 2), m.vertexX(0), 0.05f, "closure x");
+            assertEquals(m.vertexY(last * 4 + 2), m.vertexY(0), 0.05f, "closure y");
+            assertEquals(m.vertexX(last * 4 + 3), m.vertexX(1), 0.05f, "closure x");
+            assertEquals(m.vertexY(last * 4 + 3), m.vertexY(1), 0.05f, "closure y");
         }
     }
 

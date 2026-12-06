@@ -360,6 +360,21 @@ public final class PracticeTrack {
         return xs.length;
     }
 
+    /**
+     * Authoritative closed centerline sample X, indexed in driving order from the finish line.
+     * Primitive access keeps frame-to-frame minimap reads allocation-free.
+     */
+    public float centerlineXAt(int index) {
+        requireSampleIndex(index);
+        return xs[index];
+    }
+
+    /** Authoritative closed centerline sample Y, indexed in driving order from the finish line. */
+    public float centerlineYAt(int index) {
+        requireSampleIndex(index);
+        return ys[index];
+    }
+
     /** Centerline point at arc-length {@code progress} (wrapped into {@code [0, length)}). */
     public TrackPoint pointAt(float progress) {
         requireFinite(progress, "progress");
@@ -468,6 +483,12 @@ public final class PracticeTrack {
             }
         }
         return new float[] {bestProgress, bestLateral};
+    }
+
+    private void requireSampleIndex(int index) {
+        if (index < 0 || index >= xs.length) {
+            throw new IndexOutOfBoundsException("centerline sample index: " + index);
+        }
     }
 
     private static void requireFinite(float value, String name) {

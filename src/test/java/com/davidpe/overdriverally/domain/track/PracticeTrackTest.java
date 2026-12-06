@@ -41,6 +41,19 @@ class PracticeTrackTest {
     }
 
     @Test
+    void centerlinePrimitiveSamplesMatchTheClosedRouteAndRejectInvalidIndexes() {
+        assertTrue(TRACK.sampleCount() >= 3);
+        assertEquals(TRACK.pointAt(0f).x(), TRACK.centerlineXAt(0), 1f);
+        assertEquals(TRACK.pointAt(0f).y(), TRACK.centerlineYAt(0), 1f);
+        for (int i = 0; i < TRACK.sampleCount(); i++) {
+            assertTrue(Float.isFinite(TRACK.centerlineXAt(i)));
+            assertTrue(Float.isFinite(TRACK.centerlineYAt(i)));
+        }
+        assertThrows(IndexOutOfBoundsException.class, () -> TRACK.centerlineXAt(-1));
+        assertThrows(IndexOutOfBoundsException.class, () -> TRACK.centerlineYAt(TRACK.sampleCount()));
+    }
+
+    @Test
     void markedBendsHaveTheTighterRadiiDefinedByOve73() {
         assertTrue(radiusRange(3, 0.70f, 1f) > 430f && radiusRange(3, 0.70f, 1f) < 530f,
                 "first chicane transition tightened");

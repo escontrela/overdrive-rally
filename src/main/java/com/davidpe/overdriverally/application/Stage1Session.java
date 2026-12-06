@@ -6,6 +6,7 @@ import com.davidpe.overdriverally.domain.player.DrivingTuning;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.player.Heading;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
+import com.davidpe.overdriverally.domain.race.SectorTiming;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import java.util.Objects;
@@ -73,6 +74,9 @@ public final class Stage1Session {
   }
 
   public com.davidpe.overdriverally.domain.race.LapTimer lapTimer() { return laps.timer(); }
+
+  /** Session-only S1/S2/S3 timing; the HUD reads it, the domain tracker owns it. */
+  public SectorTiming sectorTiming() { return laps.sectorTiming(); }
 
   /** The single active track configuration this session was created from. */
   public TrackDefinition definition() { return definition; }

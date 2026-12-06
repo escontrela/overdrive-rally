@@ -1,0 +1,11 @@
+TERRAIN GL_VERSION=2.1 Metal - 90.5
+TERRAIN GL_RENDERER=Apple M1
+TERRAIN grass path=assets/images/terrain/grass-rally-fine-v1.png size=1254x1254 wrap=Repeat filter=Linear glError=0
+TERRAIN asphalt path=assets/images/terrain/asphalt-rally-fine-v1.png size=1254x1254 wrap=Repeat filter=Linear glError=0
+Track edge wrote docs/evidence/ove-85-86/stage1-edges-straight-800x600.png (800x600)
+Track edge wrote docs/evidence/ove-85-86/stage1-edges-straight-1280x720.png (1280x720)
+Track edge wrote docs/evidence/ove-85-86/stage1-edges-transition-800x600.png (800x600)
+Track edge wrote docs/evidence/ove-85-86/stage1-edges-transition-1280x720.png (1280x720)
+Track edge wrote docs/evidence/ove-85-86/stage1-edges-curve-800x600.png (800x600)
+Track edge wrote docs/evidence/ove-85-86/stage1-edges-curve-1280x720.png (1280x720)
+Track edge evidence captures written: 6 -> docs/evidence/ove-85-86
