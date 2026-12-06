@@ -48,13 +48,17 @@ class GrassTrailTest {
   }
 
   @Test
-  void persistentPoolStopsAddingAtItsBound() {
+  void persistentPoolKeepsAddingBeyondTheOld512Limit() {
     GrassTrail trail = new GrassTrail();
-    for (int i = 0; i < 300; i++) {
-      trail.update(DT, 0b1111, 450f, i * 12f, 0f, 120f);
+    int emissions = 700;
+    for (int i = 0; i < emissions; i++) {
+      // No elapsed time: this test isolates the old 512 emission ceiling from TTL expiry.
+      trail.update(0f, 1, 450f, i * GrassTrail.MOTE_SPACING, 0f, 120f);
     }
-    assertEquals(GrassTrail.MAX_PERSISTENT_MOTES, trail.moteCount());
+    assertEquals(emissions, trail.moteCount(), "the old 512 cap must no longer stop emission");
     assertTrue(trail.moteCount() <= GrassTrail.MAX_PERSISTENT_MOTES);
+    assertTrue(trail.mote(emissions - 1).y() > 512f * GrassTrail.MOTE_SPACING,
+        "newest mark is far beyond the old limit");
   }
 
   @Test
