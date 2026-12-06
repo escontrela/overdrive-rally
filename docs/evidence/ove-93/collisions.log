@@ -28,5 +28,5 @@ max-speed-thin-wall
 
 
 Production Stage1Session crash into the straight grandstand:
-  stand=GS-S00-A approachFaceY=-4255.0 final=(1908.0, -4222.0835) speed=135.69124
+  stand=GS-S00-B approachFaceY=-4255.0 final=(1768.0, -4222.0835) speed=135.69124
   result: first resolved bounce captured; car front stayed outside the stand

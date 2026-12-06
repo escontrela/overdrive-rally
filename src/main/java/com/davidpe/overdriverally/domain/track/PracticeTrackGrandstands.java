@@ -10,12 +10,13 @@ import java.util.Objects;
 /**
  * Deterministic grandstand configuration for the active Practice Track.
  *
- * <p>Three straight modules sit on two different significant straights (two on the main straight
- * S00, one on the return straight S08) and two curved modules follow two different broad curves
- * (S04 and the S09 U-turn). Every module is placed from arc progress and a lateral offset; the
- * orientation comes from the authoritative tangent (straight) or from a circle fitted to three
- * authoritative centreline samples (curve). Nothing changes the centreline, width, kerbs, physics,
- * camera, HUD or timing.
+ * <p>Four straight modules sit on two significant straights: three separate groups on the main
+ * straight S00 and one group on the return straight S08. Two curved modules follow two different
+ * broad curves (S04 and the S09 U-turn). The three S00 groups are deliberately compact so that a
+ * single farthest-zoom panorama shows all three at once with visible grass gaps between them.
+ * Every module is placed from arc progress and a lateral offset; the orientation comes from the
+ * authoritative tangent (straight) or from a circle fitted to three authoritative centreline
+ * samples (curve). Nothing changes the centreline, width, kerbs, physics, camera, HUD or timing.
  *
  * <p>The returned stands are pure world geometry. Their collision pieces, bounds and renderer
  * input come from these same dimensions. The factory fails fast if a footprint is not on grass
@@ -23,8 +24,16 @@ import java.util.Objects;
  */
 public final class PracticeTrackGrandstands {
 
-    /** Straight module length along the track, world units (about eight car lengths). */
-    public static final float STRAIGHT_LENGTH = 520f;
+    /** Number of separate straight groups on the main straight S00. */
+    public static final int MAIN_STRAIGHT_GROUPS = 3;
+    /** Compact main-straight module length, world units (about four car lengths). */
+    public static final float MAIN_STRAIGHT_LENGTH = 260f;
+    /** Visible grass gap between consecutive main-straight groups, world units. */
+    public static final float MAIN_STRAIGHT_GAP = 100f;
+    /** Arc progress of the first main-straight group; the others follow at pitch length+gap. */
+    public static final float MAIN_STRAIGHT_FIRST_PROGRESS = 680f;
+    /** Return-straight module length, world units (about eight car lengths). */
+    public static final float RETURN_STRAIGHT_LENGTH = 520f;
     /** Stand depth from inner to outer edge, world units. */
     public static final float DEPTH = 90f;
     /** Stepped rows visible from above. */
@@ -41,6 +50,7 @@ public final class PracticeTrackGrandstands {
     /** Light contact: small bounce and moderate tangential scrub, no energy gain. */
     public static final ObstacleMaterial MATERIAL = new ObstacleMaterial(0.15f, 0.55f);
 
+    private static final String[] MAIN_STRAIGHT_IDS = {"GS-S00-A", "GS-S00-B", "GS-S00-C"};
     private static final float MIN_CIRCLE_RADIUS = 100f;
     private static final float CURVE_SAMPLE_STEP = 25f;
     private static final int CURVE_FIT_MARGIN_PROGRESS = 300;
@@ -51,10 +61,15 @@ public final class PracticeTrackGrandstands {
     /** Builds and validates every module of the active Practice Track. */
     public static List<Grandstand> create(PracticeTrack track) {
         Objects.requireNonNull(track, "track");
-        List<Grandstand> stands = new ArrayList<>(5);
-        stands.add(straight(track, "GS-S00-A", 900f, STRAIGHT_CLEARANCE));
-        stands.add(straight(track, "GS-S00-B", 2_500f, STRAIGHT_CLEARANCE));
-        stands.add(straight(track, "GS-S08-A", 30_500f, STRAIGHT_CLEARANCE));
+        List<Grandstand> stands = new ArrayList<>(6);
+        for (int group = 0; group < MAIN_STRAIGHT_GROUPS; group++) {
+            float progress = MAIN_STRAIGHT_FIRST_PROGRESS
+                    + group * (MAIN_STRAIGHT_LENGTH + MAIN_STRAIGHT_GAP);
+            stands.add(straight(track, MAIN_STRAIGHT_IDS[group], progress,
+                    MAIN_STRAIGHT_LENGTH, STRAIGHT_CLEARANCE));
+        }
+        stands.add(straight(track, "GS-S08-A", 30_500f, RETURN_STRAIGHT_LENGTH,
+                STRAIGHT_CLEARANCE));
         stands.add(curve(track, "GS-S04-CURVE", 16_200f, 16_800f, 17_400f, 50f,
                 CURVE_CLEARANCE_S04));
         stands.add(curve(track, "GS-S09-CURVE", 34_200f, 35_000f, 35_800f, 50f,
@@ -65,7 +80,7 @@ public final class PracticeTrackGrandstands {
     }
 
     private static StraightGrandstand straight(PracticeTrack track, String id, float progress,
-            float clearance) {
+            float length, float clearance) {
         TrackPoint point = track.pointAt(progress);
         TrackPoint tangent = track.tangentAt(progress);
         // Positive lateral distance is left of travel, the outside of the clockwise loop.
@@ -73,7 +88,7 @@ public final class PracticeTrackGrandstands {
         float x = point.x() - tangent.y() * lateral;
         float y = point.y() + tangent.x() * lateral;
         return new StraightGrandstand(id, MATERIAL, wrap(progress, track.centerlineLength()),
-                lateral, x, y, TrackDefinition.headingDegrees(tangent), STRAIGHT_LENGTH, DEPTH,
+                lateral, x, y, TrackDefinition.headingDegrees(tangent), length, DEPTH,
                 ROWS, AISLES, clearance);
     }
 

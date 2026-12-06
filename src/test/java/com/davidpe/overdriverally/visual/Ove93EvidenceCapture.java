@@ -16,6 +16,7 @@ import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.domain.collision.Aabb;
 import com.davidpe.overdriverally.domain.collision.CollisionSolver;
 import com.davidpe.overdriverally.domain.collision.ObstacleMaterial;
 import com.davidpe.overdriverally.domain.collision.StaticObstacle;
@@ -42,7 +43,8 @@ import java.util.List;
 
 /**
  * OVE-93 real-GL evidence: production terrain, braking panels, grandstand renderer and Astra at
- * 800x600/1280x720, four camera zooms, for one straight and one curved module; real Stage 1
+ * 800x600/1280x720, four camera zooms, for the main straight and one curved module; a dedicated
+ * farthest-zoom panorama that shows the three separated main-straight groups at once; real Stage 1
  * captures of the same scenes; and a collision log covering frontal, oblique, corner and maximum
  * speed impacts through the production fixed-step session.
  */
@@ -50,7 +52,9 @@ public final class Ove93EvidenceCapture extends ApplicationAdapter {
 
     private static final int[][] RESOLUTIONS = {{800, 600}, {1280, 720}};
     private static final Color CLEAR = new Color(0.09f, 0.10f, 0.13f, 1f);
-    private static final String STRAIGHT_ID = "GS-S00-A";
+    private static final String STRAIGHT_ID = "GS-S00-B";
+    private static final List<String> MAIN_STRAIGHT_IDS =
+            List.of("GS-S00-A", "GS-S00-B", "GS-S00-C");
     private static final String CURVE_ID = "GS-S04-CURVE";
     private static String outputDirectory = "docs/evidence/ove-93";
 
@@ -87,6 +91,7 @@ public final class Ove93EvidenceCapture extends ApplicationAdapter {
         done = true;
         try {
             captureWorldScenes();
+            captureMainStraightPanorama();
             captureInGameScenes();
             captureGrandstandCrash();
             captureCollisionEvidence();
@@ -158,6 +163,70 @@ public final class Ove93EvidenceCapture extends ApplicationAdapter {
             grandstands.dispose();
             panels.dispose();
             terrain.dispose();
+        }
+    }
+
+    /**
+     * PO follow-up: one farthest-zoom panorama centred on the three main-straight groups. The
+     * camera is the real presentation camera at {@link CameraDistance#ULTRA_LEJANA}; the same
+     * production terrain, panel and grandstand renderers draw the world.
+     */
+    private void captureMainStraightPanorama() {
+        TrackDefinition definition = TrackDefinition.FIRST_CIRCUIT;
+        List<Grandstand> groups = MAIN_STRAIGHT_IDS.stream()
+                .map(id -> stand(definition, id))
+                .toList();
+        Aabb union = groups.get(0).bounds();
+        for (int i = 1; i < groups.size(); i++) {
+            union = union.union(groups.get(i).bounds());
+        }
+        for (int[] resolution : RESOLUTIONS) {
+            int width = resolution[0];
+            int height = resolution[1];
+            OrthographicCamera camera = new OrthographicCamera();
+            camera.setToOrtho(false, width, height);
+            camera.zoom = CameraDistance.ULTRA_LEJANA.zoomFactor();
+            camera.position.set(union.centerX(), union.centerY(), 0f);
+            camera.update();
+
+            PracticeTrackTerrainRenderer terrain = new PracticeTrackTerrainRenderer(
+                    definition, TerrainMaterial.RALLY_FINE);
+            BrakingPanelRenderer panels = new BrakingPanelRenderer(
+                    definition.planBrakingPanels().panels());
+            GrandstandRenderer grandstands = new GrandstandRenderer(definition.grandstands());
+            AstraSpriteSheet sprites = new AstraSpriteSheet();
+            SpriteBatch batch = new SpriteBatch();
+            FrameBuffer frameBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
+            try {
+                HdpiUtils.setMode(HdpiMode.Pixels);
+                frameBuffer.begin();
+                ScreenUtils.clear(CLEAR);
+                terrain.render(camera);
+                panels.render(camera);
+                grandstands.render(camera);
+                TrackPoint point = definition.track().pointAt(
+                        stand(definition, STRAIGHT_ID).progress());
+                TrackPoint tangent = definition.track().tangentAt(
+                        stand(definition, STRAIGHT_ID).progress());
+                Astra car = new Astra(point.x(), point.y());
+                car.setHeadingDegrees(
+                        (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y())));
+                car.setVelocity(0f, 0f);
+                batch.setProjectionMatrix(camera.combined);
+                batch.begin();
+                car.snapshot().draw(batch, sprites);
+                batch.end();
+                write("panorama-s00-three-groups-" + width + "x" + height + ".png", width, height);
+                frameBuffer.end();
+                HdpiUtils.setMode(HdpiMode.Logical);
+            } finally {
+                frameBuffer.dispose();
+                batch.dispose();
+                sprites.dispose();
+                grandstands.dispose();
+                panels.dispose();
+                terrain.dispose();
+            }
         }
     }
 

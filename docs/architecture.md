@@ -117,13 +117,16 @@ mobiliario. `domain.collision` es genérico y no conoce gradas ni pista: `Vec2`,
 barrido angular, búsqueda binaria del primer impacto, corrección con skin e iteración acotada. Solo
 aplica impulso si `vn<0`; la componente normal usa restitución en `[0,1]`, la tangente se reduce como
 mucho por fricción sin invertirse, hay umbral de reposo y nunca se gana energía. No cambia el
-heading.
+heading. La colocación de los tres grupos de S00 se fija con huecos de césped visibles y una prueba
+de presentación comprueba que todos sus bounds caben a la vez en el zoom más lejano real
+(`CameraDistance.ULTRA_LEJANA`) a 800×600 y 1280×720.
 
 `domain.track.StraightGrandstand` es un rectángulo orientado y `CurvedGrandstand` una banda anular
 subdividida en piezas convexas de ≤5° (error de cuerda ≈1,1 unidades) que comparten aristas
 radiales; el interior de la curva queda libre. Ambos implementan `TrackObstacle`, de modo que render y colisión comparten dimensiones y
-bounds. `PracticeTrackGrandstands` coloca tres módulos rectos en S00/S08 y dos curvos en S04/S09 a
-partir de progreso, tangente/círculo ajustado y margen lateral; valida cada pieza contra la
+bounds. `PracticeTrackGrandstands` coloca cuatro módulos rectos (tres grupos compactos y separados
+en S00 y el grupo de S08) y dos curvos en S04/S09 a partir de progreso, tangente/círculo ajustado y
+margen lateral; los tres grupos de S00 caben juntos en la vista más lejana y se validan contra la
 clasificación de asfalto/piano de toda la pista. El footprint físico de Astra deriva de las
 dimensiones visibles de `AstraSpriteLayout` (≈33,9×64) con 0,5 de tolerancia, no del padding del
 PNG.
@@ -233,7 +236,7 @@ La sesión actualiza la lógica a 120 Hz máximo, independientemente de los FPS 
 
 ## Pruebas y verificación
 
-La mayoría de reglas puras se prueban con JUnit 5 sin crear ventana. Las pruebas de integración cubren pasos de sesión, interacción conducción/superficie, selección/ciclo de cámara, navegación de Settings, transiciones, framing y expiración de efectos. Hay utilidades de test LibGDX headless cuando una clase necesita un contexto mínimo. OVE-93 añade pruebas puras de geometría convexa, gradas rectas/curvas sin huecos, colocación segura y paneles, y del solver (frontal, oblicuo, tangencia, esquina, interior de curva, dos caras, contacto persistente, separación, máxima velocidad y muro fino), además de integración de sesión a 30/60/144 FPS y de renderer cacheado con culling y dispose.
+La mayoría de reglas puras se prueban con JUnit 5 sin crear ventana. Las pruebas de integración cubren pasos de sesión, interacción conducción/superficie, selección/ciclo de cámara, navegación de Settings, transiciones, framing y expiración de efectos. Hay utilidades de test LibGDX headless cuando una clase necesita un contexto mínimo. OVE-93 añade pruebas puras de geometría convexa, gradas rectas/curvas sin huecos, colocación segura y paneles, separación y visibilidad conjunta de los tres grupos de S00 en la panorámica, y del solver (frontal, oblicuo, tangencia, esquina, interior de curva, dos caras, contacto persistente, separación, máxima velocidad y muro fino), además de integración de sesión a 30/60/144 FPS y de renderer cacheado con culling y dispose.
 
 Comandos habituales:
 

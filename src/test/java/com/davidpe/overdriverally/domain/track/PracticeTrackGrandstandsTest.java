@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.davidpe.overdriverally.domain.collision.Aabb;
 import com.davidpe.overdriverally.domain.collision.ConvexPolygon;
 import com.davidpe.overdriverally.domain.collision.Vec2;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * OVE-98: the configured stands are safe, reusable data derived from the single track geometry.
+ * OVE-93 follow-up: the main straight carries three separate groups that fit in one panorama.
  */
 class PracticeTrackGrandstandsTest {
 
@@ -21,21 +23,22 @@ class PracticeTrackGrandstandsTest {
     private static final List<Grandstand> STANDS = PracticeTrackGrandstands.create(TRACK);
 
     @Test
-    void hasThreeStraightsAcrossTwoStraightsAndTwoDistinctCurves() {
-        assertEquals(5, STANDS.size());
+    void hasFourStraightsAcrossTwoStraightsAndTwoDistinctCurves() {
+        assertEquals(6, STANDS.size());
         List<Grandstand> straight = STANDS.stream()
                 .filter(stand -> stand.kind() == GrandstandKind.STRAIGHT).toList();
         List<Grandstand> curved = STANDS.stream()
                 .filter(stand -> stand.kind() == GrandstandKind.CURVED).toList();
-        assertEquals(3, straight.size());
+        assertEquals(4, straight.size());
         assertEquals(2, curved.size());
 
         long mainStraight = straight.stream()
                 .filter(stand -> stand.id().startsWith("GS-S00")).count();
         long returnStraight = straight.stream()
                 .filter(stand -> stand.id().startsWith("GS-S08")).count();
-        assertEquals(2, mainStraight, "two modules on the main straight");
-        assertEquals(1, returnStraight, "one module on the return straight");
+        assertEquals(PracticeTrackGrandstands.MAIN_STRAIGHT_GROUPS, mainStraight,
+                "three separate groups on the main straight");
+        assertEquals(1, returnStraight, "the S08 return-straight group is preserved");
 
         Set<String> curveIds = new HashSet<>();
         for (Grandstand stand : curved) {
@@ -43,6 +46,32 @@ class PracticeTrackGrandstandsTest {
         }
         assertTrue(curveIds.contains("GS-S04-CURVE"));
         assertTrue(curveIds.contains("GS-S09-CURVE"));
+    }
+
+    @Test
+    void mainStraightGroupsAreThreeSeparatedModulesWithVisibleGrassGaps() {
+        List<Grandstand> main = mainStraightStands();
+        assertEquals(3, main.size());
+        for (Grandstand stand : main) {
+            assertEquals(PracticeTrackGrandstands.MAIN_STRAIGHT_LENGTH,
+                    ((StraightGrandstand) stand).length(), 1e-3f);
+            assertEquals(PracticeTrackGrandstands.STRAIGHT_CLEARANCE,
+                    stand.clearanceFromKerb(), 1e-3f);
+        }
+        for (int i = 0; i + 1 < main.size(); i++) {
+            float gap = gapX(main.get(i).bounds(), main.get(i + 1).bounds());
+            assertTrue(gap >= PracticeTrackGrandstands.MAIN_STRAIGHT_GAP - 1e-3f,
+                    "grass gap between " + main.get(i).id() + " and " + main.get(i + 1).id());
+        }
+        Aabb union = main.get(0).bounds();
+        for (int i = 1; i < main.size(); i++) {
+            union = union.union(main.get(i).bounds());
+        }
+        float expected = PracticeTrackGrandstands.MAIN_STRAIGHT_GROUPS
+                * PracticeTrackGrandstands.MAIN_STRAIGHT_LENGTH
+                + (PracticeTrackGrandstands.MAIN_STRAIGHT_GROUPS - 1)
+                * PracticeTrackGrandstands.MAIN_STRAIGHT_GAP;
+        assertEquals(expected, union.width(), 0.5f, "compact group pitch");
     }
 
     @Test
@@ -79,12 +108,37 @@ class PracticeTrackGrandstandsTest {
                         STANDS.get(i).id() + " and " + STANDS.get(j).id() + " are separate modules");
             }
         }
-        // The two main-straight modules leave a generous gap, not a continuous barrier.
-        Aabb first = STANDS.get(0).bounds();
-        Aabb second = STANDS.get(1).bounds();
-        float gap = Math.max(first.minX(), second.minX())
-                - Math.min(first.maxX(), second.maxX());
-        assertTrue(gap > 700f, "grass gap between modules keeps a return route open");
+        // Consecutive main-straight modules keep a visible grass escape route between them.
+        List<Grandstand> main = mainStraightStands();
+        for (int i = 0; i + 1 < main.size(); i++) {
+            assertTrue(gapX(main.get(i).bounds(), main.get(i + 1).bounds())
+                            >= PracticeTrackGrandstands.MAIN_STRAIGHT_GAP - 1e-3f,
+                    "grass gap between main-straight groups keeps a return route open");
+        }
+    }
+
+    @Test
+    void footprintsClearFinishCheckpointsAndSpawn() {
+        TrackDefinition definition = TrackDefinition.FIRST_CIRCUIT;
+        FinishLine finish = definition.finishLine();
+        TrackPoint spawn = definition.spawn().position();
+        for (Grandstand stand : STANDS) {
+            assertTrue(stand.clearanceFromKerb() >= 80f,
+                    stand.id() + " keeps a measurable run-off beside the kerb");
+            for (ConvexPolygon piece : stand.pieces()) {
+                Vec2 centre = piece.centroid();
+                assertTrue(distanceToSegment(centre.x(), centre.y(), finish.start(),
+                                finish.end()) > 200f,
+                        stand.id() + " clears the finish line");
+                assertTrue(Math.hypot(centre.x() - spawn.x(), centre.y() - spawn.y()) > 200f,
+                        stand.id() + " clears the spawn");
+                for (TrackGate gate : TRACK.checkpoints()) {
+                    assertTrue(distanceToSegment(centre.x(), centre.y(), gate.start(), gate.end())
+                                    > PracticeTrackGrandstands.MIN_TRACK_CLEARANCE,
+                            stand.id() + " clears checkpoint " + gate.id());
+                }
+            }
+        }
     }
 
     @Test
@@ -144,5 +198,29 @@ class PracticeTrackGrandstandsTest {
         assertFalse(surface.isAsphaltLike(x, y), id + " is on asphalt/kerb at " + x + "," + y);
         assertTrue(Math.abs(TRACK.lateralDistanceAt(x, y)) >= forbidden,
                 id + " keeps the configured clearance at " + x + "," + y);
+    }
+
+    private static List<Grandstand> mainStraightStands() {
+        return STANDS.stream()
+                .filter(stand -> stand.id().startsWith("GS-S00"))
+                .sorted(Comparator.comparingDouble(Grandstand::progress))
+                .toList();
+    }
+
+    /** Positive horizontal grass gap between two axis-aligned bounds. */
+    private static float gapX(Aabb first, Aabb second) {
+        return Math.max(first.minX(), second.minX()) - Math.min(first.maxX(), second.maxX());
+    }
+
+    private static float distanceToSegment(float x, float y, TrackPoint start, TrackPoint end) {
+        float dx = end.x() - start.x();
+        float dy = end.y() - start.y();
+        float lengthSquared = dx * dx + dy * dy;
+        float t = lengthSquared == 0f ? 0f
+                : ((x - start.x()) * dx + (y - start.y()) * dy) / lengthSquared;
+        t = Math.max(0f, Math.min(1f, t));
+        float nearestX = start.x() + dx * t;
+        float nearestY = start.y() + dy * t;
+        return (float) Math.hypot(x - nearestX, y - nearestY);
     }
 }
