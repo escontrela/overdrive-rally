@@ -1,5 +1,10 @@
 # OVE-28 — Penalización y marcas de hierba
 
+> **Actualización OVE-103:** el pool persistente descrito abajo como 512 marcas sin reciclaje queda
+> sustituido por un anillo preasignado de 2560 slots, TTL individual de 5 s, fade final de 0,5 s y
+> recambio desde el high-water de 2304. La evidencia de la corrección está en
+> [`docs/evidence/ove-103/OVE-103-EVIDENCE.md`](../ove-103/OVE-103-EVIDENCE.md).
+
 ## Implementación
 
 - `DrivingTuning.GRASS_COAST_RESISTANCE`: **130 → 240 U/S²**.
@@ -9,7 +14,8 @@
 - `Astra.advance(...)` acepta el límite de motor de superficie: con W mantenido, si la velocidad
   supera el límite de hierba disipa hacia él; no invierte velocidad.
 - `GrassTrail` separa:
-  - motas persistentes, fijas en mundo, máximo 512 por sesión; al llenar el pool deja de añadir;
+  - motas persistentes, fijas en mundo, en un anillo preasignado de 2560 slots con TTL de 5 s,
+    fade final de 0,5 s y recambio de la más antigua desde el high-water de 2304 (OVE-103);
   - partículas volátiles, máximo 96, con dispersión determinista y vida 0,55 s.
 - `AstraGrassEffect` reutiliza el `ShapeRenderer` de Stage 1 y dibuja después del terreno y antes de
   Astra. No crea recursos GL ni objetos por frame.

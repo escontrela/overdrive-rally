@@ -1,0 +1,9 @@
+OVE103_PHASE name=normal speed=650,0 duration=20,0 lateralSign=-1
+OVE103_CAPTURE file=docs/evidence/ove-103/normal-t4s.png t=4,00 car=(207,8,-4190,8) speed=650,0 mask=15 asphalt=0,00 motes=864 particles=96 oldestAge=3,983 oldestAlpha=1,000 newestAge=0,000 newest=(237,2,-4177,8)
+OVE103_CAPTURE file=docs/evidence/ove-103/normal-t10s.png t=10,00 car=(-3264,4,-3909,2) speed=650,0 mask=15 asphalt=0,00 motes=1048 particles=96 oldestAge=4,967 oldestAlpha=0,067 newestAge=0,000 newest=(-3257,3,-3884,5)
+OVE103_CAPTURE file=docs/evidence/ove-103/normal-t20s.png t=20,00 car=(-6731,3,-106,0) speed=650,0 mask=15 asphalt=0,00 motes=1083 particles=96 oldestAge=4,983 oldestAlpha=0,033 newestAge=0,000 newest=(-6711,5,-124,0)
+OVE103_PHASE name=stress speed=1600,0 duration=12,0 lateralSign=-1
+OVE103_CAPTURE file=docs/evidence/ove-103/stress-t4s.png t=4,00 car=(-3191,7,-3839,8) speed=1600,0 mask=15 asphalt=0,00 motes=2092 particles=96 oldestAge=3,983 oldestAlpha=1,000 newestAge=0,000 newest=(-3182,6,-3813,1)
+OVE103_CAPTURE file=docs/evidence/ove-103/stress-t8s.png t=8,00 car=(-6660,5,-298,5) speed=1600,0 mask=15 asphalt=0,00 motes=2304 particles=96 oldestAge=4,150 oldestAlpha=1,000 newestAge=0,000 newest=(-6637,8,-321,6)
+OVE103_CAPTURE file=docs/evidence/ove-103/stress-t12s.png t=12,00 car=(-4939,3,3468,6) speed=1600,0 mask=15 asphalt=0,00 motes=2304 particles=96 oldestAge=4,067 oldestAlpha=1,000 newestAge=0,000 newest=(-4964,5,3486,9)
+OVE103_GRASS_QA_DONE docs/evidence/ove-103 captures=6
