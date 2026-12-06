@@ -43,8 +43,14 @@ class BrakingPanelPlannerTest {
             assertTrue(zone.entryProgress() < TRACK.centerlineLength(), "entry inside the loop");
             previous = zone.entryProgress();
             assertEquals(List.of(150, 100, 50), zone.distancesMetres(), "default group");
-            assertEquals(TrackSide.outsideOf(zone.turnDirection()), zone.preferredSide(),
-                    "outside of the next turn by default");
+            TrackSide expected = zone.sideOverride() != null
+                    ? zone.sideOverride() : TrackSide.outsideOf(zone.turnDirection());
+            assertEquals(expected, zone.preferredSide(),
+                    "outside of the next turn unless a documented HUD-safe override exists");
+            if (zone.sideOverride() != null) {
+                assertEquals("S09-u-turn", zone.id(),
+                        "only S09 documents a HUD-safe side override today");
+            }
         }
     }
 

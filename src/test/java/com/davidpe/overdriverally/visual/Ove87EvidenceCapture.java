@@ -18,6 +18,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
+import com.davidpe.overdriverally.domain.player.DrivingTuning;
 import com.davidpe.overdriverally.domain.track.BrakingPanel;
 import com.davidpe.overdriverally.domain.track.BrakingPlan;
 import com.davidpe.overdriverally.domain.track.BrakingZonePlan;
@@ -41,7 +42,11 @@ import java.util.List;
  *       zoom for 800x600 and 1280x720, on a straight, a curve and a chicane. This shows the panel
  *       order 150 → 100 → 50 and the widened 194-unit band.</li>
  *   <li>In-game: the real {@link Stage1Screen} at the 150 m panel for all four camera levels and
- *       both resolutions, proving HUD, minimap, car and panels share the same frame.</li>
+ *       both resolutions, in two moments: the approach (plate fully ahead) and the pass (plate
+ *       behind). Each capture lets the follow camera converge at driving speed first, so the car
+ *       uses the real 50% framing and anticipation instead of the 35% spawn framing of a single
+ *       teleported frame. That was the bug in the previous evidence: the camera had not moved yet,
+ *       so a safe lower-straight sign appeared trapped under the lower-left HUD.</li>
  * </ol>
  *
  * <p>The optional first argument selects the output directory.
@@ -173,23 +178,33 @@ public final class Ove87EvidenceCapture extends ApplicationAdapter {
                 .orElseThrow();
         BrakingPanel first = straight.panels().get(0);
         PracticeTrack track = definition.track();
-        float carProgress = wrap(first.progress() - 120f, track.centerlineLength());
-        TrackPoint carPoint = track.pointAt(carProgress);
-        TrackPoint carTangent = track.tangentAt(carProgress);
-        float heading = (float) Math.toDegrees(Math.atan2(carTangent.x(), carTangent.y()));
+        // Approach: plate fully ahead after the follow camera has converged at driving speed.
+        // Pass: the same plate behind the car, still fully on screen and clear of the HUD.
+        float approachProgress = wrap(first.progress() - 300f, track.centerlineLength());
+        float passProgress = wrap(first.progress() + 60f, track.centerlineLength());
         for (CameraDistance level : CameraDistance.values()) {
             for (int[] resolution : RESOLUTIONS) {
-                captureInGame(definition, carPoint, heading, level, resolution[0], resolution[1]);
+                captureInGame(definition, approachProgress, level, resolution[0], resolution[1],
+                        "stage1-panel150-" + level.name().toLowerCase() + "-"
+                                + resolution[0] + "x" + resolution[1] + ".png");
+                captureInGame(definition, passProgress, level, resolution[0], resolution[1],
+                        "stage1-panel150-" + level.name().toLowerCase() + "-paso-"
+                                + resolution[0] + "x" + resolution[1] + ".png");
             }
         }
     }
 
-    private void captureInGame(TrackDefinition definition, TrackPoint carPoint, float heading,
-            CameraDistance level, int width, int height) {
+    private void captureInGame(TrackDefinition definition, float carProgress, CameraDistance level,
+            int width, int height, String fileName) {
+        PracticeTrack track = definition.track();
+        TrackPoint carPoint = track.pointAt(carProgress);
+        TrackPoint carTangent = track.tangentAt(carProgress);
+        float heading = (float) Math.toDegrees(Math.atan2(carTangent.x(), carTangent.y()));
         Stage1Session session = new Stage1Session(definition);
         session.astra().setPosition(carPoint.x(), carPoint.y());
         session.astra().setHeadingDegrees(heading);
-        session.astra().setVelocity(0f, 0f);
+        session.astra().setVelocity(carTangent.x() * DrivingTuning.MAX_ENGINE_SPEED,
+                carTangent.y() * DrivingTuning.MAX_ENGINE_SPEED);
         session.reset();
         CameraDistanceState state = new CameraDistanceState(level);
         Stage1Screen screen = new Stage1Screen(new GameInput(), request -> {}, state,
@@ -200,9 +215,12 @@ public final class Ove87EvidenceCapture extends ApplicationAdapter {
             screen.resize(width, height);
             HdpiUtils.setMode(HdpiMode.Pixels);
             frameBuffer.begin();
-            screen.render(1f / 60f);
-            write("stage1-panel150-" + level.name().toLowerCase() + "-" + width + "x" + height + ".png",
-                    width, height);
+            // Let the production follow camera converge from its spawn framing to the real
+            // driving framing (car near 50%, anticipation capped at 130 units) before capture.
+            for (int frame = 0; frame < 120; frame++) {
+                screen.render(1f / 60f);
+            }
+            write(fileName, width, height);
             frameBuffer.end();
             HdpiUtils.setMode(HdpiMode.Logical);
         } finally {

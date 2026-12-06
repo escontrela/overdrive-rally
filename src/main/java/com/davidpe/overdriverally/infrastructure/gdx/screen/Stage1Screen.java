@@ -341,7 +341,8 @@ public final class Stage1Screen extends ScreenBase {
     batch.end();
     titleFont.getData().setScale(1.28f);
     lapTimerHud.draw(session.lapTimer(), session.sectorTiming(), Math.max(0f, delta),
-        batch, smokeShapes, hintFont, 20f, WORLD_HEIGHT - 20f);
+        batch, smokeShapes, hintFont, Stage1HudLayout.LAP_TIMER_X,
+        Stage1HudLayout.LAP_TIMER_TOP);
 
     // OVE-75: the same interpolated visual snapshot drives the car, camera and minimap marker.
     minimap.updateVehicle(snapshot.x(), snapshot.y(), snapshot.headingDegrees());

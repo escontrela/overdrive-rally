@@ -35,8 +35,12 @@ public final class PracticeTrackBrakingZones {
                     null, BrakingZone.DEFAULT_DISTANCES_METRES),
             new BrakingZone("S07-link-chicane", 25630.8f, TurnDirection.LEFT,
                     null, BrakingZone.DEFAULT_DISTANCES_METRES),
+            // The outside (left/north) placement of this U-turn approach enters the upper HUD
+            // bands (lap timer and minimap) while the camera anticipates the car at speed. The
+            // inside/right side is clear grass and keeps every 150/100/50 plate readable at all
+            // four zoom levels, so the HUD-safe side takes precedence over the usual outside side.
             new BrakingZone("S09-u-turn", 33625.6f, TurnDirection.RIGHT,
-                    null, BrakingZone.DEFAULT_DISTANCES_METRES));
+                    TrackSide.RIGHT_OF_TRAVEL, BrakingZone.DEFAULT_DISTANCES_METRES));
 
     private PracticeTrackBrakingZones() {
     }
