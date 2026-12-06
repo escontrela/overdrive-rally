@@ -124,7 +124,8 @@ public final class Stage1Session {
         currentState.headingDegrees(), alpha);
     Astra.SteeringPose pose = Astra.SteeringPose.fromWheelAngle(wheel,
         DrivingTuning.POSE_DEADZONE_DEGREES);
-    return new Astra.Snapshot(x, y, new Heading(heading), vx, vy, wheel, targetWheel, pose);
+    return new Astra.Snapshot(x, y, new Heading(heading), vx, vy, wheel, targetWheel, pose,
+        currentState.brakingLights());
   }
 
   /**
@@ -245,6 +246,7 @@ public final class Stage1Session {
   public void reset() {
     accumulator = 0.0;
     alpha = 0f;
+    astra.clearBrakingLights(); // pause/reset never leaves the brake-light sheet stuck on
     previousState = astra.snapshot();
     currentState = astra.snapshot();
     previousEngineState = astra.engineSnapshot();
