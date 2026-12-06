@@ -5,12 +5,6 @@ import com.davidpe.overdriverally.infrastructure.gdx.VirtualScreenSize;
 /** Compact lower-left dashboard layout in the fixed 800x600 HUD viewport. */
 final class Stage1HudLayout {
 
-  /** Screen margin shared by the fixed HUD corners. */
-  static final float SCREEN_MARGIN = 20f;
-  /** Top-left lap timer anchor; its panel grows down from here. */
-  static final float LAP_TIMER_X = SCREEN_MARGIN;
-  static final float LAP_TIMER_TOP = VirtualScreenSize.HEIGHT - SCREEN_MARGIN;
-
   static final float LEFT = 20f;
   static final float BOTTOM = 20f;
   static final float WIDTH = 264f;

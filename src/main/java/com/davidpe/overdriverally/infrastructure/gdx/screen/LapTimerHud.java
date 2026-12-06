@@ -21,8 +21,8 @@ final class LapTimerHud {
   private static final Color BLINK_DIM = new Color(1f, 1f, 1f, 0.30f);
   static final Color SECTOR_IMPROVEMENT = new Color(0.35f, 1f, 0.50f, 0.98f);
   private static final float BLINK_SECONDS = 1.5f;
-  static final float PANEL_WIDTH = 170f;
-  static final float PANEL_HEIGHT = 128f;
+  private static final float PANEL_WIDTH = 170f;
+  private static final float PANEL_HEIGHT = 128f;
   private static final float PANEL_RADIUS = 7f;
   private static final float SECTOR_FIRST_ROW_OFFSET = 74f;
   private static final float SECTOR_ROW_SPACING = 19f;

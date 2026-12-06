@@ -242,14 +242,11 @@ aproximación útil exige que la desviación máxima de rumbo entre el panel y l
 12°; una distancia que cae dentro de la curva anterior se omite con motivo, sin inventar la cifra.
 La separación mínima entre paneles es 80 unidades de arco. El lado inicial es el exterior del
 giro; si el rectángulo completo (44 × 26 unidades, alineado a los ejes del mundo) invade asfalto o
-piano, se prueba el lado contrario y se registra una omisión si tampoco cabe. Además, la
-presentación exige que la placa quede fuera de las zonas fijas del HUD: en la vista real de
-conducción el coche queda centrado al 50 % y la cámara se adelanta hasta 130 unidades, así que un
-panel del lado exterior puede entrar en el cronómetro o el minimapa superiores. `S09-u-turn` usa
-por eso el lado interior derecho (césped libre, sin asfalto) en vez del exterior izquierdo; el
-resto conserva el exterior. La regresión `BrakingPanelHudClearanceTest` recorre las cuatro
-distancias de cámara, varios adelantos de cámara y las posiciones de aproximación y paso, y falla
-si una placa toca el velocímetro, el cronómetro o el minimapa.
+piano, se prueba el lado contrario y se registra una omisión si tampoco cabe. El HUD es una capa
+flotante sobre el mundo: puede tapar parcialmente un panel según cámara y zoom, y eso es
+comportamiento normal, no un motivo para cambiar el lado del cartel. La revisión válida se centra
+en que el panel esté en césped, fuera de asfalto/piano, en orden y a la distancia correcta, y en que
+no lo recorte el propio viewport en los encuadres de evidencia.
 
 | Zona | Entrada s | Giro | 150 m | 100 m | 50 m | Lado / motivo |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -259,7 +256,7 @@ si una placa toca el velocímetro, el cronómetro o el minimapa.
 | S04-upper-left | 14 179,7 | izquierda | sí | sí | sí | exterior derecho |
 | S05-linked-upper | 17 545,2 | derecha | no | no | no | aproximación no recta: cae en S04 |
 | S07-link-chicane | 25 630,8 | izquierda | sí | sí | sí | exterior derecho |
-| S09-u-turn | 33 625,6 | derecha | sí | sí | sí | interior derecho (seguridad HUD; el exterior izquierdo cae bajo cronómetro/minimapa) |
+| S09-u-turn | 33 625,6 | derecha | sí | sí | sí | exterior izquierdo |
 
 Las zonas S06 (diagonal), S08 (recta superior) y S10 (recta de cierre) no son entradas de curva y
 no generan paneles. En las zonas con secuencia completa, el orden de avance es siempre
@@ -271,11 +268,9 @@ La cámara es cenital con norte arriba. Por eso la placa y las cifras se alinean
 mundo (texto legible en pantalla), en vez de girar con el rumbo del coche, que dejaría los números
 de lado en la vista cenital. La placa mide 44 unidades en horizontal y 26 en vertical, con borde
 oscuro fino y dígitos negros de siete segmentos; no se usa fuente ni textura por panel. Se dibuja
-después del terreno y antes del coche/efectos, y la colocación se valida además contra las tres
-zonas fijas del HUD. El orden de dibujo por sí solo no garantiza legibilidad: si una placa queda
-bajo el HUD, se elige el otro lado o se documenta la omisión; nunca se acepta como válida una
-captura con la cifra tapada. La evidencia real de aproximación y paso, a 800×600 y 1280×720 en los
-cuatro zooms, está en `docs/evidence/ove-87/`.
+después del terreno y antes del coche/efectos. El HUD flotante puede tapar la placa según cámara y
+zoom; esa superposición es aceptada y no altera la colocación en el mundo. La evidencia real de
+aproximación y paso, a 800×600 y 1280×720 en los cuatro zooms, está en `docs/evidence/ove-87/`.
 
 ## Comparación con la referencia
 
