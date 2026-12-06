@@ -10,6 +10,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.domain.effect.BrakingFeedback;
+import com.davidpe.overdriverally.domain.effect.GrassTrail;
 import com.davidpe.overdriverally.domain.effect.TireRubberTrail;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
@@ -213,6 +214,11 @@ public final class Stage1Screen extends ScreenBase {
   /** OVE-28 harness seam: live persistent grass marks, without exposing the renderer/resource. */
   int grassMoteCount() {
     return grassEffect.moteCount();
+  }
+
+  /** OVE-103 harness seam: a persistent mark in logical oldest-to-newest order. */
+  GrassTrail.Mote grassMote(int index) {
+    return grassEffect.mote(index);
   }
 
   /** OVE-28 harness seam: live volatile grass particles. */
