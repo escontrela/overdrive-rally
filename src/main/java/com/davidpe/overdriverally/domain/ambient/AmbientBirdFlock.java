@@ -5,11 +5,16 @@ import java.util.Objects;
 /**
  * Deterministic scheduler and state for the occasional ambient bird.
  *
- * <p><b>Policy.</b> At most one bird is active. The first flight starts after a bounded delay and
- * every later flight waits for a bounded gap after the previous one ends, so bursts and groups are
- * impossible. The splitmix64 sequence is seeded only from {@link BirdConfig#seed()}; the same
+ * <p><b>Policy.</b> At most one bird is active. The first flight starts after a short bounded delay
+ * and every later flight waits for a bounded gap after the previous one ends, so bursts and groups
+ * are impossible. The splitmix64 sequence is seeded only from {@link BirdConfig#seed()}; the same
  * configuration always yields the same launches regardless of frame rate because the session calls
- * {@link #step(float, float, float)} once per fixed 1/120 s step.
+ * {@link #step(float, float, float)} once per fixed 1/120 s step. The schedule is measured in
+ * simulation time, so it does not depend on track length, progress or how far the focus travels.
+ *
+ * <p>The supplied focus is the live car position. It is refreshed on every step of an active
+ * flight, which keeps the crossing anchored to the current follow-camera viewport instead of a
+ * stale world point captured at launch.
  *
  * <p><b>Pause/reset.</b> The flock only advances when the session advances, so pause freezes the
  * flight exactly where it is and resume continues it. A real restart calls {@link #reset()}, which
@@ -43,7 +48,7 @@ public final class AmbientBirdFlock {
             return;
         }
         if (flight.active()) {
-            flight.advance(dtSeconds);
+            flight.advance(dtSeconds, focusX, focusY);
             if (!flight.active()) {
                 timer = nextIntervalSeconds();
             }

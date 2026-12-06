@@ -1,66 +1,77 @@
 # OVE-110 — Pájaros ambientales y sombra proyectada reutilizable
 
 Evidencia real generada con `scripts/capture_ove110_evidence.sh` desde la rama
-`escontrela/ove-87-ensanchar-el-practice-track-un-coche-y` (PR #15). Las capturas usan los
-renderers de producción y un contexto OpenGL real (Apple M1, GL 2.1 Metal); no son composiciones.
+`escontrela/ove-87-ensanchar-el-practice-track-un-coche-y` (PR #15). Las capturas usan la pantalla
+de Stage 1, la cámara de seguimiento, el HUD y los renderers de producción con un contexto OpenGL
+real (Apple M1, GL 2.1 Metal); no son composiciones.
 
-## Qué se ha implementado
+## Corrección tras la prueba del usuario
 
-- `domain.ambient`: configuración (`BirdConfig`), animación determinista (`BirdAnimation`), vuelo
-  mutable (`BirdFlight`), planificador (`AmbientBirdFlock`), vista (`BirdSnapshot`) y atlas
-  (`BirdSpriteSheet`). Máximo un pájaro, sin ráfagas, misma semilla → mismo vuelo, pausa congelada
-  y reset que descarta el vuelo y rebobina el planificador.
-- Política por defecto: primer vuelo a los 10–16 s y huecos de 26–42 s después de cada aterrizaje;
-  altura visual 130–170, velocidad 170–210, distancia 1 150 y aleteo 1,5 Hz. En 120 s de
-  simulación se observan 3 vuelos separados (ver `birds.log`), suficiente para una sesión normal.
-- `BirdSpriteSheet` original 512×128 RGBA con cuatro celdas de 128×128: alas extendidas, batida
-  descendente, plegadas y batida ascendente. El generador es
-  `scripts/generate_bird_sprite_sheet.java`; no hay sombra horneada ni fondo opaco.
-- `infrastructure.gdx.scenery.ProjectedShadowRenderer` genérico: recibe posición de suelo, altura y
-  footprint, y ajusta tamaño, desplazamiento en la dirección de luz y opacidad. `ConeRenderer` lo
-  reutiliza para los conos y `BirdRenderer` para el pájaro; no queda lógica de sombra duplicada.
-- `BirdRenderer` separa el pase de sombra (antes del coche) del sprite elevado (después del coche),
-  con culling, blending restaurado y dispose idempotente. El pájaro se dibuja en `y + height`, por
-  encima de Astra, mientras la sombra permanece en el suelo.
-- `Stage1Session` avanza el ambiente en el mismo paso fijo 1/120, después de coche y conos, leyendo
-  solo la posición actual de Astra como foco. No toca física, colisiones, cronómetro, puertas, HUD,
-  minimapa, audio, cámara, geometría ni tuning.
+El diagnóstico encontró dos causas de que el pájaro no se viera:
 
-No se cambian eje, ancho 194, paneles, pianos, gradas, conos, spawn, meta/checkpoints, HUD,
-cronómetro, minimapa, audio, cámara ni tuning del coche.
+1. El vuelo se anclaba a la posición del coche **en el momento del lanzamiento** y luego avanzaba en
+   coordenadas de mundo absolutas. Como la cámara sigue al coche, el pájaro quedaba atrás en pocos
+   segundos y el cruce ocurría fuera del viewport activo.
+2. La cadencia anterior (primer vuelo a 10–16 s y huecos de 26–42 s) hacía fácil perderse el único
+   vuelo de una sesión corta.
+
+Ahora el foco del vuelo se refresca con la **posición viva del coche en cada paso fijo**. La cámara
+de seguimiento mantiene el coche dentro de su zona segura, así que el cruce atraviesa el viewport
+actual aunque el coche se desplace; no queda anclado a una posición vieja. La cadencia es mucho más
+corta: primer vuelo a 1–2,5 s y huecos de 6–10 s tras cada aterrizaje. Sigue habiendo **como máximo
+un pájaro**, sin ráfagas, y el planificador solo depende del tiempo de simulación, no de la longitud
+ni del progreso del circuito.
+
+## Qué se mantiene
+
+- `domain.ambient`: `BirdConfig`, `BirdAnimation`, `BirdFlight`, `AmbientBirdFlock`, `BirdSnapshot`
+  y `BirdSpriteSheet`; sin dependencias de física, cronómetro, HUD, cámara ni reglas de pista.
+- Pausa: congela el vuelo y lo reanuda en el mismo punto. Reset: descarta el vuelo y rebobina el
+  planificador, igual que antes.
+- `ProjectedShadowRenderer` genérico reutilizado por conos y pájaro; sin lógica de sombra duplicada.
+- Orden de dibujo: sombra del pájaro en el pase de suelo, antes de efectos/coche; sprite elevado
+  después del coche. La sombra permanece en el suelo y el pájaro se dibuja en `y + height`.
+- Atlas original 512×128 RGBA con cuatro poses; no se cambia el arte ni el diseño.
 
 ## Capturas (800×600 y 1280×720)
 
-- `stage1-bird-flap-0-{800x600,1280x720}.png`: Stage 1 real con HUD, pájaro con alas extendidas y
-  su sombra en el suelo.
-- `stage1-bird-flap-1-{800x600,1280x720}.png`: batida descendente.
-- `stage1-bird-flap-2-{800x600,1280x720}.png`: alas plegadas.
-- `world-bird-shadow-{800x600,1280x720}.png`: primer plano de mundo con terreno, pianos, paneles,
-  gradas, conos, coche, pájaro elevado y sombra proyectada.
-- `birds.log`: planificador determinista, vuelos en 120 s, lifecycle de pausa/reset, alturas y
-  valores de proyección de sombra para pájaro y cono.
+Cada resolución ejecuta 45 s de conducción determinista con un piloto de centerline que mantiene el
+coche en pista. Se capturan cuatro cruces consecutivos, uno por pose de ala:
+
+- `live-crossing-1-{800x600,1280x720}.png`: alas extendidas (wing 0), coche en pista, pájaro por
+  encima y sombra proyectada visible.
+- `live-crossing-2-{800x600,1280x720}.png`: batida descendente (wing 1), ambos visibles.
+- `live-crossing-3-{800x600,1280x720}.png`: alas plegadas (wing 2), ambos visibles.
+- `live-crossing-4-{800x600,1280x720}.png`: batida ascendente (wing 3), ambos visibles.
+- `birds.log`: cruces con tiempo, altura, distancia al coche, cámara, pose, sombra; resumen de
+  vuelos con sprite y sombra visibles; cadencia; independencia de la longitud de pista; lifecycle.
 
 ## Extracto de `birds.log`
 
 ```text
-Default config: firstDelay=10.000..16.000s gap=26.000..42.000s height=130.000..170.000
-speed=170.000..210.000 distance=1150.000 flap=1.500Hz
-  launch#1 t=13.117s heading=157.956 height=144.210 ground=(-140.130,563.609)
-  landing t=19.858s
-  launch#2 t=53.325s heading=83.365 height=140.824 ground=(-558.378,-176.214)
-  landing t=58.942s
-  launch#3 t=96.017s heading=244.970 height=147.406 ground=(567.651,143.369)
-  landing t=102.050s
-  launches in 120s of simulation: 3 (one at a time)
+Default config: firstDelay=1.000..2.500s gap=6.000..10.000s height=140.000..180.000
+speed=280.000..340.000 distance=850.000 flap=1.600Hz
+  capture 800x600 t=3.033s launch#1 wing=0 height=152.081 ... distToCar=102.107 ...
+  capture 800x600 t=14.067s launch#2 wing=1 height=147.099 ... distToCar=110.831 ...
+  capture 800x600 t=25.017s launch#3 wing=2 height=158.612 ... distToCar=147.064 ...
+  capture 800x600 t=36.417s launch#4 wing=3 height=177.773 ... distToCar=95.509 ...
+Live 800x600: flights=4 completedWithBothVisible=4 minInsideFrames=94 captures=4 (one bird at a time)
+  launch#1 t=1.783s ...
+  landing t=4.808s
+  launch#2 t=12.675s ...
+  landing t=15.233s
+  launch#3 t=24.008s ...
+  landing t=26.742s
+  launch#4 t=35.333s ...
+  launch#5 t=45.808s ...
+  launch#6 t=57.450s ...
+  launches in 60s of simulation: 6; moving-focus launches: 6; launch-count mismatches=0
 Lifecycle: activeBeforePause=true pauseFroze=true resumeContinued=true resetCleared=true
-
-Generic shadow projection (same ProjectedShadowRenderer for cones and bird)
-  bird h=0.000 size=20.020 offset=(2.000,-1.500) alpha=0.620
-  bird h=75.000 size=26.770 offset=(14.000,-10.500) alpha=0.535
-  bird h=150.000 size=33.520 offset=(26.000,-19.500) alpha=0.451
-  bird h=170.000 size=35.320 offset=(29.200,-21.900) alpha=0.428
-  cone h=40 size=17.300 offset=(1.500,-1.500) alpha=0.235
 ```
+
+`completedWithBothVisible=4` significa que los cuatro vuelos completados cruzaron el viewport con
+sombra de suelo y sprite elevado visibles a la vez; `minInsideFrames=94` es el mínimo de frames
+dentro del viewport para un vuelo.
 
 ## Verificación reproducible
 
@@ -74,13 +85,15 @@ java scripts/generate_bird_sprite_sheet.java   # solo si se regenera el atlas
 Resultados de esta revisión:
 
 - `mvn -B clean compile`: BUILD SUCCESS (ver `mvn-clean-compile.log`).
-- `mvn -B test`: 571 tests, 0 failures, 0 errors (ver `mvn-test.log`).
+- `mvn -B test`: 574 tests, 0 failures, 0 errors (ver `mvn-test.log`).
 - `./scripts/capture_ove110_evidence.sh`: 8 capturas PNG + `birds.log`, GL real Apple M1.
-- Pruebas nuevas: `AmbientBirdFlockTest`, `BirdAnimationTest`, `BirdAtlasTest`,
+- Pruebas nuevas/actualizadas: `AmbientBirdFlockTest` (cruces repetidos en viewport y cadencia
+  independiente del recorrido/longitud), `BirdViewportIntegrationTest` (cruces en todos los zooms
+  con cámara de seguimiento y coche conduciendo), `BirdAnimationTest`, `BirdAtlasTest`,
   `BirdSpriteSheetTest`, `ProjectedShadowStyleTest`, `ProjectedShadowRendererTest`,
-  `BirdRendererTest`, `Stage1BirdIntegrationTest`. La integración compara una sesión con pájaro
-  activo contra otra desactivada durante un impacto contra un cono y exige coche, conos, cronómetro,
-  vueltas y transmisión idénticos.
+  `BirdRendererTest`, `Stage1BirdIntegrationTest`. `Stage1BirdIntegrationTest` compara una sesión
+  con pájaro activo contra otra desactivada durante un impacto contra un cono y exige coche, conos,
+  cronómetro, vueltas y transmisión idénticos.
 
 ## Recursos
 

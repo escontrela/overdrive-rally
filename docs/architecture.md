@@ -98,15 +98,18 @@ configuración (`BirdConfig`), la animación (`BirdAnimation`), el vuelo mutable
 planificador (`AmbientBirdFlock`) y la vista de lectura (`BirdSnapshot`). `AmbientBirdFlock` se
 avanza una vez por paso fijo dentro de `Stage1Session`, después de coche y conos, usando solo la
 posición actual de Astra como foco del cruce; no lee ni escribe física, cronómetro, puertas, HUD,
-minimapa, audio, cámara o geometría. La política por defecto lanza el primer vuelo tras 10–16 s y
-separa vuelos posteriores 26–42 s después de que termine el anterior, de modo que hay como máximo un
-pájaro a la vez y no hay ráfagas. La secuencia aleatoria es un splitmix64 sembrado por
-`BirdConfig.seed()`, así que frecuencia, altura, velocidad, distancia, aleteo y desvío lateral son
-deterministas y configurables sin tocar el renderer. Un vuelo cruza una recta de 1 150 unidades a
-170–210 unidades/s con una altura visual de 130–170 y un balanceo suave; la pose de ala sale del
-tiempo de simulación, no de los FPS. Pausa congela el vuelo porque la sesión deja de avanzar; reset
-lo descarta y rebobina el planificador. No se asignan objetos, texturas, pixmaps ni colecciones por
-paso o frame.
+minimapa, audio, cámara o geometría. El foco del vuelo se refresca con la posición viva de Astra en
+cada paso fijo, de modo que el cruce sigue el viewport de la cámara de seguimiento aunque el coche
+se desplace y no queda anclado a una posición de lanzamiento obsoleta. La política por defecto lanza
+el primer vuelo tras 1–2,5 s y separa vuelos posteriores 6–10 s después de que termine el anterior,
+de modo que hay como máximo un pájaro a la vez, sin ráfagas, y se ve varias veces en una sesión
+corta. La secuencia aleatoria es un splitmix64 sembrado por `BirdConfig.seed()`, así que frecuencia,
+altura, velocidad, distancia, aleteo y desvío lateral son deterministas y configurables sin tocar el
+renderer. La programación se mide solo en tiempo de simulación, por lo que no depende de la longitud
+ni del progreso del circuito. Un vuelo cruza una recta de 850 unidades a 280–340 unidades/s con una
+altura visual de 140–180 y un balanceo suave; la pose de ala sale del tiempo de simulación, no de
+los FPS. Pausa congela el vuelo porque la sesión deja de avanzar; reset lo descarta y rebobina el
+planificador. No se asignan objetos, texturas, pixmaps ni colecciones por paso o frame.
 
 `infrastructure.gdx.scenery.ProjectedShadowRenderer` es el componente gráfico genérico de sombra
 proyectada. No conoce pájaros, conos, pista ni HUD: recibe un `ProjectedShadowStyle` inmutable
@@ -299,7 +302,7 @@ La sesión actualiza la lógica a 120 Hz máximo, independientemente de los FPS 
 
 ## Pruebas y verificación
 
-La mayoría de reglas puras se prueban con JUnit 5 sin crear ventana. Las pruebas de integración cubren pasos de sesión, interacción conducción/superficie, selección/ciclo de cámara, navegación de Settings, transiciones, framing y expiración de efectos. Hay utilidades de test LibGDX headless cuando una clase necesita un contexto mínimo. OVE-93 añade pruebas puras de geometría convexa, gradas rectas/curvas sin huecos, colocación segura y paneles, separación y visibilidad conjunta de los tres grupos de S00 en la panorámica, y del solver (frontal, oblicuo, tangencia, esquina, interior de curva, dos caras, contacto persistente, separación, máxima velocidad y muro fino), además de integración de sesión a 30/60/144 FPS y de renderer cacheado con culling y dispose. OVE-104 añade pruebas de impulso entre masas finitas, separación sin impulso, conservación de energía, estático↔dinámico y no tunneling del cuerpo pequeño a 200 km/h; colocación de conos contra toda la pista y objetos existentes; atlas con alfa; y transiciones de sesión de primer lanzamiento, aterrizaje, segundo golpe/rodadura, reposo, pausa y reset. OVE-110 añade pruebas puras del planificador (primer vuelo dentro de su ventana, un solo pájaro, separación entre vuelos, misma semilla → mismo vuelo, reset), de la animación de alas, del atlas original con cuatro siluetas distintas y alfa real, de la proyección genérica de sombra (tamaño, desplazamiento y opacidad frente a altura) y del ciclo de vida de los renderers (culling, dispose idempotente, fallo tras dispose). La integración comprueba que pausa congela y reanuda el mismo vuelo, que reset lo descarta, que la trayectoria es determinista a 30/60/120 FPS y que coche, conos, cronómetro y transmisión son idénticos con el pájaro activo o desactivado, incluso durante un impacto contra un cono.
+La mayoría de reglas puras se prueban con JUnit 5 sin crear ventana. Las pruebas de integración cubren pasos de sesión, interacción conducción/superficie, selección/ciclo de cámara, navegación de Settings, transiciones, framing y expiración de efectos. Hay utilidades de test LibGDX headless cuando una clase necesita un contexto mínimo. OVE-93 añade pruebas puras de geometría convexa, gradas rectas/curvas sin huecos, colocación segura y paneles, separación y visibilidad conjunta de los tres grupos de S00 en la panorámica, y del solver (frontal, oblicuo, tangencia, esquina, interior de curva, dos caras, contacto persistente, separación, máxima velocidad y muro fino), además de integración de sesión a 30/60/144 FPS y de renderer cacheado con culling y dispose. OVE-104 añade pruebas de impulso entre masas finitas, separación sin impulso, conservación de energía, estático↔dinámico y no tunneling del cuerpo pequeño a 200 km/h; colocación de conos contra toda la pista y objetos existentes; atlas con alfa; y transiciones de sesión de primer lanzamiento, aterrizaje, segundo golpe/rodadura, reposo, pausa y reset. OVE-110 añade pruebas puras del planificador (primer vuelo dentro de su ventana, un solo pájaro, separación entre vuelos, misma semilla → mismo vuelo, reset), de la animación de alas, del atlas original con cuatro siluetas distintas y alfa real, de la proyección genérica de sombra (tamaño, desplazamiento y opacidad frente a altura) y del ciclo de vida de los renderers (culling, dispose idempotente, fallo tras dispose). La integración comprueba que pausa congela y reanuda el mismo vuelo, que reset lo descarta, que la trayectoria es determinista a 30/60/120 FPS, que cada vuelo cruza el viewport vivo de la cámara de seguimiento en todos los zooms con el coche conduciendo, que la frecuencia no depende del recorrido del foco ni de la longitud de pista y que coche, conos, cronómetro y transmisión son idénticos con el pájaro activo o desactivado, incluso durante un impacto contra un cono.
 
 Comandos habituales:
 

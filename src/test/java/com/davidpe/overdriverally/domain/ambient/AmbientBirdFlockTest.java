@@ -120,6 +120,61 @@ class AmbientBirdFlockTest {
     }
 
     @Test
+    void defaultPolicyCrossesTheLiveViewportRepeatedly() {
+        AmbientBirdFlock flock = new AmbientBirdFlock(BirdConfig.defaults());
+        float focusX = 0f;
+        float focusY = 0f;
+        int flights = 0;
+        int completed = 0;
+        int insideSteps = 0;
+        int minInsideSteps = Integer.MAX_VALUE;
+        boolean wasActive = false;
+
+        for (int step = 0; step < 45 * 120; step++) {
+            focusX += 400f * H; // a normal car drives away from the launch point
+            focusY += 80f * H;
+            flock.step(H, focusX, focusY);
+            BirdSnapshot bird = flock.snapshot();
+            boolean inViewport = bird.active()
+                    && Math.abs(bird.x() - focusX) <= 400f
+                    && Math.abs(bird.y() - focusY) <= 300f;
+            if (bird.active() && !wasActive) {
+                flights++;
+                insideSteps = 0;
+            }
+            if (inViewport) {
+                insideSteps++;
+            }
+            if (wasActive && !bird.active()) {
+                completed++;
+                minInsideSteps = Math.min(minInsideSteps, insideSteps);
+            }
+            wasActive = bird.active();
+        }
+
+        assertTrue(flights >= 3, "a short session contains several crossings");
+        assertTrue(completed >= 2, "completed flights are observable");
+        assertTrue(minInsideSteps >= 20,
+                "every completed flight crosses the 800x600 viewport, not a stale world point");
+    }
+
+    @Test
+    void scheduleIsIndependentOfFocusTravelAndTrackLength() {
+        BirdConfig config = BirdConfig.defaults();
+        AmbientBirdFlock stationary = new AmbientBirdFlock(config);
+        AmbientBirdFlock travelling = new AmbientBirdFlock(config);
+
+        for (int step = 0; step < 60 * 120; step++) {
+            stationary.step(H, 0f, 0f);
+            // The focus races across an arbitrarily long track; time-based scheduling is unchanged.
+            travelling.step(H, step * 5f, step * 2f);
+            assertEquals(stationary.launches(), travelling.launches());
+            assertEquals(stationary.active(), travelling.active());
+        }
+        assertTrue(stationary.launches() >= 4, "the default cadence repeats in a short session");
+    }
+
+    @Test
     void disabledPolicyNeverLaunches() {
         AmbientBirdFlock flock = new AmbientBirdFlock(BirdConfig.disabled());
         for (int step = 0; step < 5_000; step++) {

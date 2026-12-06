@@ -4,10 +4,13 @@ package com.davidpe.overdriverally.domain.ambient;
  * Mutable state of the single ambient flight. The flock fills it with deterministic parameters and
  * advances it once per fixed simulation step; it is never rendered directly.
  *
- * <p>The flight is a straight world-space crossing through a focus point supplied by the session
- * (the car position at launch). A bounded lateral offset keeps the path from always bisecting the
- * same pixel, and a small deterministic height bob adds life without changing the ground shadow.
- * The bird disappears when its configured crossing distance is exhausted.
+ * <p><b>Live viewport crossing.</b> The flight is a straight camera-relative crossing through a
+ * focus that is refreshed with the current car position every fixed step (the follow camera keeps
+ * that car inside its safe zone). It therefore crosses the active gameplay viewport even while the
+ * camera travels; it is not frozen around the car position captured at launch. A bounded lateral
+ * offset keeps the path from always bisecting the same pixel, and a small deterministic height bob
+ * adds life without changing the ground shadow. The bird disappears when its configured crossing
+ * distance is exhausted.
  */
 public final class BirdFlight {
 
@@ -16,10 +19,14 @@ public final class BirdFlight {
     private boolean active;
     private float elapsed;
     private float duration;
-    private float startX;
-    private float startY;
+    private float focusX;
+    private float focusY;
     private float directionX;
     private float directionY;
+    private float rightX;
+    private float rightY;
+    private float halfDistance;
+    private float lateralOffset;
     private float baseHeight;
     private float speed;
     private float headingDegrees;
@@ -32,11 +39,15 @@ public final class BirdFlight {
     }
 
     public float x() {
-        return startX + directionX * speed * elapsed;
+        return focusX + directionX * alongDistance() + rightX * lateralOffset;
     }
 
     public float y() {
-        return startY + directionY * speed * elapsed;
+        return focusY + directionY * alongDistance() + rightY * lateralOffset;
+    }
+
+    private float alongDistance() {
+        return -halfDistance + speed * elapsed;
     }
 
     /** Visual altitude including the gentle bob; the ground point stays at {@link #x()}/{@link #y()}. */
@@ -82,11 +93,12 @@ public final class BirdFlight {
         float radians = (float) Math.toRadians(directionDegrees);
         this.directionX = (float) Math.sin(radians);
         this.directionY = (float) Math.cos(radians);
-        float rightX = (float) Math.cos(radians);
-        float rightY = -(float) Math.sin(radians);
-        float halfDistance = flightDistance / 2f;
-        this.startX = focusX - directionX * halfDistance + rightX * lateralOffset;
-        this.startY = focusY - directionY * halfDistance + rightY * lateralOffset;
+        this.rightX = (float) Math.cos(radians);
+        this.rightY = -(float) Math.sin(radians);
+        this.focusX = focusX;
+        this.focusY = focusY;
+        this.halfDistance = flightDistance / 2f;
+        this.lateralOffset = lateralOffset;
         this.baseHeight = height;
         this.speed = speed;
         this.duration = flightDistance / speed;
@@ -98,9 +110,13 @@ public final class BirdFlight {
         this.active = true;
     }
 
-    void advance(float dtSeconds) {
+    void advance(float dtSeconds, float focusX, float focusY) {
         if (!active || !Float.isFinite(dtSeconds) || dtSeconds <= 0f) {
             return;
+        }
+        if (Float.isFinite(focusX) && Float.isFinite(focusY)) {
+            this.focusX = focusX;
+            this.focusY = focusY;
         }
         elapsed += dtSeconds;
         if (elapsed >= duration) {
@@ -113,6 +129,10 @@ public final class BirdFlight {
         active = false;
         elapsed = 0f;
         duration = 0f;
+        focusX = 0f;
+        focusY = 0f;
+        halfDistance = 0f;
+        lateralOffset = 0f;
         baseHeight = 0f;
         speed = 0f;
         flapCyclesPerSecond = 0f;

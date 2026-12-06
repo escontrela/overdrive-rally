@@ -10,52 +10,49 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
-import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.domain.ambient.AmbientBirdFlock;
+import com.davidpe.overdriverally.domain.ambient.BirdAnimation;
 import com.davidpe.overdriverally.domain.ambient.BirdConfig;
 import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
 import com.davidpe.overdriverally.domain.ambient.BirdSpriteSheet;
 import com.davidpe.overdriverally.domain.player.Astra;
-import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
+import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BirdRenderer;
-import com.davidpe.overdriverally.infrastructure.gdx.scenery.BrakingPanelRenderer;
-import com.davidpe.overdriverally.infrastructure.gdx.scenery.ConeRenderer;
-import com.davidpe.overdriverally.infrastructure.gdx.scenery.GrandstandRenderer;
-import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.ProjectedShadowStyle;
-import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashSet;
-import java.util.Set;
 
 /**
- * OVE-110 real-GL evidence. Captures the production Stage 1 screen with the ambient bird at
- * 800x600 and 1280x720, a world close-up with the projected shadow, and a deterministic scheduling
- * log. It uses the real renderers and a real OpenGL context; it is not a composition.
+ * OVE-110 correction evidence. Drives the production Stage 1 screen for a short session at
+ * 800x600 and 1280x720, capturing several live camera-viewport crossings of the elevated sprite
+ * and its ground-projected shadow. Also logs the deterministic, track-length-independent schedule
+ * and pause/reset lifecycle.
  */
 public final class Ove110EvidenceCapture extends ApplicationAdapter {
 
     private static final int[][] RESOLUTIONS = {{800, 600}, {1280, 720}};
-    private static final Color CLEAR = new Color(0.09f, 0.10f, 0.13f, 1f);
+    private static final float FRAME = 1f / 60f;
+    private static final int CAPTURE_FRAMES = 45 * 60;
+    private static final int MAX_CAPTURES_PER_RESOLUTION = 4;
     private static final double H = 1.0 / 120.0;
     private static final float SHADOW_FOOTPRINT = BirdSpriteSheet.DRAWN_CELL_WORLD * 0.55f;
     private static String outputDirectory = "docs/evidence/ove-110";
 
-    private final StringBuilder log = new StringBuilder(16_384);
+    private final StringBuilder log = new StringBuilder(24_000);
     private boolean done;
     private int written;
 
@@ -88,10 +85,7 @@ public final class Ove110EvidenceCapture extends ApplicationAdapter {
         done = true;
         try {
             for (int[] resolution : RESOLUTIONS) {
-                captureStageOne(resolution[0], resolution[1]);
-            }
-            for (int[] resolution : RESOLUTIONS) {
-                captureWorldCloseUp(resolution[0], resolution[1]);
+                captureLiveSession(resolution[0], resolution[1]);
             }
             appendScheduleAndLifecycleLog();
             Path logPath = Path.of(outputDirectory, "birds.log");
@@ -108,32 +102,59 @@ public final class Ove110EvidenceCapture extends ApplicationAdapter {
         }
     }
 
-    private void captureStageOne(int width, int height) {
-        Stage1Session session = birdSession();
+    private void captureLiveSession(int width, int height) {
+        Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
         Stage1Screen screen = new Stage1Screen(new GameInput(), request -> {},
-                new CameraDistanceState(CameraDistance.MEDIA), session, delta -> {});
+                new CameraDistanceState(CameraDistance.MEDIA), session,
+                delta -> session.step(autopilot(session), delta));
         FrameBuffer frameBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
-        Set<Integer> capturedFrames = new HashSet<>();
-        StringBuilder captured = new StringBuilder();
+        int flights = 0;
+        int flightsWithBothVisible = 0;
+        int captures = 0;
+        int insideFrames = 0;
+        int minInsideFrames = Integer.MAX_VALUE;
+        int capturedLaunch = 0;
+        boolean wasActive = false;
+        boolean currentFlightHadBoth = false;
         try {
             screen.show();
             screen.resize(width, height);
             HdpiUtils.setMode(HdpiMode.Pixels);
             frameBuffer.begin();
-            int guard = 0;
-            while (capturedFrames.size() < 3 && guard++ < 600) {
+            for (int frame = 0; frame < CAPTURE_FRAMES; frame++) {
+                screen.render(FRAME);
                 BirdSnapshot bird = session.birdRenderState();
-                if (bird.active() && capturedFrames.add(bird.wingFrame())) {
-                    screen.render(1f / 60f);
-                    String name = "stage1-bird-flap-" + bird.wingFrame() + "-"
-                            + width + "x" + height + ".png";
-                    write(name, width, height);
-                    captured.append("frame=").append(bird.wingFrame())
-                            .append(" height=").append(fmt(bird.height()))
-                            .append(" ground=(").append(fmt(bird.x())).append(',')
-                            .append(fmt(bird.y())).append(") ");
+                OrthographicCamera camera = screen.worldCamera();
+                boolean bothVisible = bothVisible(camera, bird);
+                if (bird.active() && !wasActive) {
+                    flights++;
+                    insideFrames = 0;
+                    currentFlightHadBoth = false;
                 }
-                session.step(DrivingActions.neutral(), H);
+                if (bothVisible) {
+                    insideFrames++;
+                    currentFlightHadBoth = true;
+                }
+                if (wasActive && !bird.active()) {
+                    if (currentFlightHadBoth) {
+                        flightsWithBothVisible++;
+                    }
+                    minInsideFrames = Math.min(minInsideFrames, insideFrames);
+                }
+
+                int launches = session.ambientBirds().launches();
+                int targetWing = captures % BirdAnimation.WING_POSES;
+                if (captures < MAX_CAPTURES_PER_RESOLUTION && bird.active()
+                        && launches > capturedLaunch && bird.wingFrame() == targetWing
+                        && nearCar(session, bird) && bothVisible) {
+                    String name = "live-crossing-" + (captures + 1) + "-" + width + "x" + height
+                            + ".png";
+                    write(name, width, height);
+                    logCapture(frame, launches, bird, session, camera, width, height);
+                    capturedLaunch = launches;
+                    captures++;
+                }
+                wasActive = bird.active();
             }
             frameBuffer.end();
             HdpiUtils.setMode(HdpiMode.Logical);
@@ -141,74 +162,40 @@ public final class Ove110EvidenceCapture extends ApplicationAdapter {
             frameBuffer.dispose();
             screen.dispose();
         }
-        log.append("Stage 1 ").append(width).append('x').append(height)
-                .append(" wing poses: ").append(captured).append('\n');
+        log.append("Live ").append(width).append('x').append(height)
+                .append(": flights=").append(flights)
+                .append(" completedWithBothVisible=").append(flightsWithBothVisible)
+                .append(" minInsideFrames=").append(minInsideFrames == Integer.MAX_VALUE ? 0
+                        : minInsideFrames)
+                .append(" captures=").append(captures)
+                .append(" (one bird at a time)\n");
     }
 
-    private void captureWorldCloseUp(int width, int height) {
-        Stage1Session session = birdSession();
-        TrackDefinition definition = session.definition();
-        OrthographicCamera camera = new OrthographicCamera();
-        camera.setToOrtho(false, 800f, 600f);
-        camera.zoom = 0.65f;
-        camera.position.set(session.astra().x(), session.astra().y() + 55f, 0f);
-        camera.update();
-
-        PracticeTrackTerrainRenderer terrain = new PracticeTrackTerrainRenderer(
-                definition, TerrainMaterial.RALLY_FINE);
-        BrakingPanelRenderer panels = new BrakingPanelRenderer(
-                definition.planBrakingPanels().panels());
-        GrandstandRenderer grandstands = new GrandstandRenderer(definition.grandstands());
-        ConeRenderer cones = new ConeRenderer();
-        BirdRenderer birds = new BirdRenderer();
-        AstraSpriteSheet sprites = new AstraSpriteSheet();
-        SpriteBatch batch = new SpriteBatch();
-        FrameBuffer frameBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
-        try {
-            HdpiUtils.setMode(HdpiMode.Pixels);
-            frameBuffer.begin();
-            ScreenUtils.clear(CLEAR);
-            terrain.render(camera);
-            panels.render(camera);
-            grandstands.render(camera);
-            cones.render(camera, session.coneRenderStates());
-            BirdSnapshot bird = session.birdRenderState();
-            birds.renderShadow(camera, bird);
-            Astra.Snapshot snapshot = session.visualSnapshot();
-            batch.setProjectionMatrix(camera.combined);
-            batch.begin();
-            snapshot.draw(batch, sprites);
-            batch.end();
-            birds.renderSprite(camera, bird);
-            write("world-bird-shadow-" + width + "x" + height + ".png", width, height);
-            frameBuffer.end();
-            HdpiUtils.setMode(HdpiMode.Logical);
-            log.append("World close-up ").append(width).append('x').append(height)
-                    .append(" birdH=").append(fmt(bird.height()))
-                    .append(" shadowSize=").append(fmt(BirdRenderer.shadowStyle()
-                            .sizeFor(SHADOW_FOOTPRINT, bird.height())))
-                    .append(" shadowOffset=(")
-                    .append(fmt(BirdRenderer.shadowStyle().offsetXFor(bird.height())))
-                    .append(',').append(fmt(BirdRenderer.shadowStyle()
-                            .offsetYFor(bird.height())))
-                    .append(") alpha=").append(fmt(BirdRenderer.shadowStyle()
-                            .alphaFor(bird.height())))
-                    .append('\n');
-        } finally {
-            frameBuffer.dispose();
-            batch.dispose();
-            sprites.dispose();
-            birds.dispose();
-            cones.dispose();
-            grandstands.dispose();
-            panels.dispose();
-            terrain.dispose();
-        }
+    private void logCapture(int frame, int launches, BirdSnapshot bird, Stage1Session session,
+            OrthographicCamera camera, int width, int height) {
+        float distance = (float) Math.hypot(bird.x() - session.astra().x(),
+                bird.y() - session.astra().y());
+        ProjectedShadowStyle style = BirdRenderer.shadowStyle();
+        log.append("  capture ").append(width).append('x').append(height)
+                .append(" t=").append(fmt(frame * FRAME)).append("s")
+                .append(" launch#").append(launches)
+                .append(" wing=").append(bird.wingFrame())
+                .append(" height=").append(fmt(bird.height()))
+                .append(" birdGround=(").append(fmt(bird.x())).append(',')
+                .append(fmt(bird.y())).append(") car=(")
+                .append(fmt(session.astra().x())).append(',')
+                .append(fmt(session.astra().y())).append(") distToCar=")
+                .append(fmt(distance)).append(" camera=(")
+                .append(fmt(camera.position.x)).append(',')
+                .append(fmt(camera.position.y)).append(") shadowSize=")
+                .append(fmt(style.sizeFor(SHADOW_FOOTPRINT, bird.height())))
+                .append(" alpha=").append(fmt(style.alphaFor(bird.height())))
+                .append('\n');
     }
 
     private void appendScheduleAndLifecycleLog() {
         BirdConfig defaults = BirdConfig.defaults();
-        log.append("\nOVE-110 ambient bird evidence\n");
+        log.append("\nOVE-110 ambient bird correction evidence\n");
         log.append("Default config: firstDelay=").append(fmt(defaults.firstDelayMinSeconds()))
                 .append("..").append(fmt(defaults.firstDelayMaxSeconds()))
                 .append("s gap=").append(fmt(defaults.intervalMinSeconds())).append("..")
@@ -220,14 +207,21 @@ public final class Ove110EvidenceCapture extends ApplicationAdapter {
                 .append(" distance=").append(fmt(defaults.flightDistance()))
                 .append(" flap=").append(fmt(defaults.flapCyclesPerSecond())).append("Hz\n");
 
-        AmbientBirdFlock flock = new AmbientBirdFlock(defaults);
+        AmbientBirdFlock stationary = new AmbientBirdFlock(defaults);
+        AmbientBirdFlock travelling = new AmbientBirdFlock(defaults);
         boolean wasActive = false;
         int launches = 0;
-        for (int step = 1; step <= 120 * 120; step++) {
-            flock.step((float) H, 0f, 0f);
-            if (flock.active() && !wasActive) {
+        int launchCountMismatches = 0;
+        for (int step = 1; step <= 60 * 120; step++) {
+            stationary.step((float) H, 0f, 0f);
+            // Focus races across an arbitrarily long track; the time-based schedule must not change.
+            travelling.step((float) H, step * 4f, step * 1.5f);
+            if (stationary.launches() != travelling.launches()) {
+                launchCountMismatches++;
+            }
+            if (stationary.active() && !wasActive) {
                 launches++;
-                BirdSnapshot bird = flock.snapshot();
+                BirdSnapshot bird = stationary.snapshot();
                 log.append("  launch#").append(launches).append(" t=")
                         .append(fmt((float) (step * H))).append("s heading=")
                         .append(fmt(bird.headingDegrees())).append(" height=")
@@ -235,13 +229,15 @@ public final class Ove110EvidenceCapture extends ApplicationAdapter {
                         .append(fmt(bird.x())).append(',').append(fmt(bird.y()))
                         .append(")\n");
             }
-            if (!flock.active() && wasActive) {
+            if (!stationary.active() && wasActive) {
                 log.append("  landing t=").append(fmt((float) (step * H))).append("s\n");
             }
-            wasActive = flock.active();
+            wasActive = stationary.active();
         }
-        log.append("  launches in 120s of simulation: ").append(launches)
-                .append(" (one at a time)\n");
+        log.append("  launches in 60s of simulation: ").append(launches)
+                .append("; moving-focus launches: ").append(travelling.launches())
+                .append("; launch-count mismatches=").append(launchCountMismatches)
+                .append(" (schedule independent of track length/focus travel)\n");
 
         Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT,
                 immediateConfig());
@@ -262,40 +258,64 @@ public final class Ove110EvidenceCapture extends ApplicationAdapter {
                 .append(" resetCleared=").append(cleared).append('\n');
 
         ProjectedShadowStyle birdStyle = BirdRenderer.shadowStyle();
-        ProjectedShadowStyle coneStyle = ConeRenderer.shadowStyle();
-        log.append("\nGeneric shadow projection (same ProjectedShadowRenderer for cones and bird)\n");
-        for (float height : new float[] {0f, 75f, 150f, 170f}) {
+        log.append("Generic shadow projection (same ProjectedShadowRenderer for cones and bird)\n");
+        for (float height : new float[] {0f, 75f, 150f, 180f}) {
             log.append("  bird h=").append(fmt(height))
                     .append(" size=").append(fmt(birdStyle.sizeFor(SHADOW_FOOTPRINT, height)))
                     .append(" offset=(").append(fmt(birdStyle.offsetXFor(height)))
                     .append(',').append(fmt(birdStyle.offsetYFor(height)))
                     .append(") alpha=").append(fmt(birdStyle.alphaFor(height))).append('\n');
         }
-        log.append("  cone h=40 size=").append(fmt(coneStyle.sizeFor(18f, 40f)))
-                .append(" offset=(").append(fmt(coneStyle.offsetXFor(40f))).append(',')
-                .append(fmt(coneStyle.offsetYFor(40f))).append(") alpha=")
-                .append(fmt(coneStyle.alphaFor(40f))).append('\n');
         log.append("  bird sprite drawn at y+height, shadow at ground y; sprite pass after car\n");
     }
 
-    private static Stage1Session birdSession() {
-        Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT,
-                immediateConfig());
-        for (int step = 0; step < 2_000; step++) {
-            BirdSnapshot bird = session.birdRenderState();
-            float distance = (float) Math.hypot(bird.x() - session.astra().x(),
-                    bird.y() - session.astra().y());
-            if (bird.active() && distance < 75f) {
-                break;
-            }
-            session.step(DrivingActions.neutral(), (float) H);
+    private static DrivingActions autopilot(Stage1Session session) {
+        Astra astra = session.astra();
+        PracticeTrack track = session.definition().track();
+        float progress = track.progressAt(astra.x(), astra.y());
+        TrackPoint target = track.pointAt(progress + 80f);
+        float desired = (float) Math.toDegrees(Math.atan2(target.x() - astra.x(),
+                target.y() - astra.y()));
+        float error = shortestArc(desired - astra.headingDegrees());
+        float steering = Math.max(-1f, Math.min(1f, error / 50f));
+        float throttle = astra.speed() < 420f ? 0.55f : 0f;
+        float brake = astra.speed() > 470f ? 0.25f : 0f;
+        if (Math.abs(error) > 28f) {
+            throttle = 0f;
+            brake = Math.max(brake, 0.3f);
         }
-        return session;
+        return new DrivingActions(throttle, brake, steering, false);
+    }
+
+    private static float shortestArc(float degrees) {
+        float value = degrees % 360f;
+        if (value > 180f) {
+            value -= 360f;
+        }
+        if (value <= -180f) {
+            value += 360f;
+        }
+        return value;
+    }
+
+    private static boolean nearCar(Stage1Session session, BirdSnapshot bird) {
+        return Math.hypot(bird.x() - session.astra().x(), bird.y() - session.astra().y()) <= 150f;
+    }
+
+    private static boolean bothVisible(OrthographicCamera camera, BirdSnapshot bird) {
+        if (!bird.active()) {
+            return false;
+        }
+        float halfWidth = camera.viewportWidth * camera.zoom / 2f - 24f;
+        float halfHeight = camera.viewportHeight * camera.zoom / 2f - 24f;
+        return Math.abs(bird.x() - camera.position.x) <= halfWidth
+                && Math.abs(bird.y() - camera.position.y) <= halfHeight
+                && Math.abs(bird.y() + bird.height() - camera.position.y) <= halfHeight;
     }
 
     private static BirdConfig immediateConfig() {
         return new BirdConfig(true, 20261206L, 0f, 0f, 1_000f, 1_000f,
-                150f, 150f, 190f, 190f, 1_150f, 1.5f, 40f, 4f, 0.4f);
+                150f, 150f, 300f, 300f, 850f, 1.6f, 40f, 4f, 0.4f);
     }
 
     private void write(String name, int width, int height) {
