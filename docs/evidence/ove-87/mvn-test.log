@@ -24,13 +24,13 @@
 [INFO]  T E S T S
 [INFO] -------------------------------------------------------
 [INFO] Running com.davidpe.overdriverally.application.SettingsFlowTest
-[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.044 s -- in com.davidpe.overdriverally.application.SettingsFlowTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.047 s -- in com.davidpe.overdriverally.application.SettingsFlowTest
 [INFO] Running com.davidpe.overdriverally.application.Stage1DrivingIntegrationTest
 [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.davidpe.overdriverally.application.Stage1DrivingIntegrationTest
 [INFO] Running com.davidpe.overdriverally.application.AttractCycleTest
-[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.014 s -- in com.davidpe.overdriverally.application.AttractCycleTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in com.davidpe.overdriverally.application.AttractCycleTest
 [INFO] Running com.davidpe.overdriverally.application.AttractFlowTest
-[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.davidpe.overdriverally.application.AttractFlowTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in com.davidpe.overdriverally.application.AttractFlowTest
 [INFO] Running com.davidpe.overdriverally.application.menu.MenuModelTest
 [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in com.davidpe.overdriverally.application.menu.MenuModelTest
 [INFO] Running com.davidpe.overdriverally.application.race.TrainingHallOfFameSessionTest
@@ -38,49 +38,49 @@
 [INFO] Running com.davidpe.overdriverally.application.race.TrainingInitialsEditorTest
 [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.davidpe.overdriverally.application.race.TrainingInitialsEditorTest
 [INFO] Running com.davidpe.overdriverally.application.Stage1PracticeTrackIntegrationTest
-[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.138 s -- in com.davidpe.overdriverally.application.Stage1PracticeTrackIntegrationTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.128 s -- in com.davidpe.overdriverally.application.Stage1PracticeTrackIntegrationTest
 [INFO] Running com.davidpe.overdriverally.application.Stage1SessionTest
-[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in com.davidpe.overdriverally.application.Stage1SessionTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.025 s -- in com.davidpe.overdriverally.application.Stage1SessionTest
 [INFO] Running com.davidpe.overdriverally.application.SessionSuspensionTest
-[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.davidpe.overdriverally.application.SessionSuspensionTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in com.davidpe.overdriverally.application.SessionSuspensionTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimapTest
-[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.033 s -- in com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimapTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.032 s -- in com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimapTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterialTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.335 s -- in com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterialTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.362 s -- in com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterialTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackGeometryTest
-[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.081 s -- in com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackGeometryTest
+[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.084 s -- in com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackGeometryTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRendererTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRendererTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRendererTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.scenery.BrakingPanelRendererTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in com.davidpe.overdriverally.infrastructure.gdx.scenery.BrakingPanelRendererTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.davidpe.overdriverally.infrastructure.gdx.scenery.BrakingPanelRendererTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.scenery.TrackMeshTest
-[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.davidpe.overdriverally.infrastructure.gdx.scenery.TrackMeshTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.davidpe.overdriverally.infrastructure.gdx.scenery.TrackMeshTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.input.GameInputDrivingTest
-[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.davidpe.overdriverally.infrastructure.gdx.input.GameInputDrivingTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.davidpe.overdriverally.infrastructure.gdx.input.GameInputDrivingTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.input.GameInputTest
 [INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.davidpe.overdriverally.infrastructure.gdx.input.GameInputTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.VideoSettingsPersistenceTest
 [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.davidpe.overdriverally.infrastructure.gdx.VideoSettingsPersistenceTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.CameraFramingTest
-[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.davidpe.overdriverally.infrastructure.gdx.CameraFramingTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.davidpe.overdriverally.infrastructure.gdx.CameraFramingTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.FollowCameraStateTest
 [INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.davidpe.overdriverally.infrastructure.gdx.FollowCameraStateTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudioMixerTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudioMixerTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudioMixerTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudioTest
 EngineAudio: Could not load prepared engine loop samples: missing sample
 EngineAudio: Could not start the bounded engine loop voices: LWJGL3 could not allocate engine source 1
 [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudioTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudioResourceTest
-[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudioResourceTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudioResourceTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudioTest
-[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudioTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudioTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceStateTest
-[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceStateTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceStateTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.screen.EngineHudMeterTest
 [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.davidpe.overdriverally.infrastructure.gdx.screen.EngineHudMeterTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.screen.VideoSettingsMenuStateTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.davidpe.overdriverally.infrastructure.gdx.screen.VideoSettingsMenuStateTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.davidpe.overdriverally.infrastructure.gdx.screen.VideoSettingsMenuStateTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.screen.AstraSmokeEffectTest
 [INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.davidpe.overdriverally.infrastructure.gdx.screen.AstraSmokeEffectTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1HudLayoutTest
@@ -92,29 +92,29 @@ EngineAudio: Could not start the bounded engine loop voices: LWJGL3 could not al
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.screen.LapTimerHudTest
 [INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.infrastructure.gdx.screen.LapTimerHudTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceTest
-[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.ScreenFactoryTest
-[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.davidpe.overdriverally.infrastructure.gdx.ScreenFactoryTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.davidpe.overdriverally.infrastructure.gdx.ScreenFactoryTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettingsTest
 [INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettingsTest
 [INFO] Running com.davidpe.overdriverally.infrastructure.persistence.LocalTrainingHallOfFameRepositoryTest
-[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in com.davidpe.overdriverally.infrastructure.persistence.LocalTrainingHallOfFameRepositoryTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.030 s -- in com.davidpe.overdriverally.infrastructure.persistence.LocalTrainingHallOfFameRepositoryTest
 [INFO] Running com.davidpe.overdriverally.domain.track.BrakingPanelPlannerTest
-[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.davidpe.overdriverally.domain.track.BrakingPanelPlannerTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.davidpe.overdriverally.domain.track.BrakingPanelPlannerTest
 [INFO] Running com.davidpe.overdriverally.domain.track.TrackDefinitionTest
-[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in com.davidpe.overdriverally.domain.track.TrackDefinitionTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.davidpe.overdriverally.domain.track.TrackDefinitionTest
 [INFO] Running com.davidpe.overdriverally.domain.track.TrackSurfaceTest
 [INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.domain.track.TrackSurfaceTest
 [INFO] Running com.davidpe.overdriverally.domain.track.PracticeTrackTest
-[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.192 s -- in com.davidpe.overdriverally.domain.track.PracticeTrackTest
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.176 s -- in com.davidpe.overdriverally.domain.track.PracticeTrackTest
 [INFO] Running com.davidpe.overdriverally.domain.effect.GrassTrailTest
 [INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.davidpe.overdriverally.domain.effect.GrassTrailTest
 [INFO] Running com.davidpe.overdriverally.domain.effect.SmokeTrailTest
 [INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.davidpe.overdriverally.domain.effect.SmokeTrailTest
 [INFO] Running com.davidpe.overdriverally.domain.effect.TireRubberTrailTest
-[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.domain.effect.TireRubberTrailTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.davidpe.overdriverally.domain.effect.TireRubberTrailTest
 [INFO] Running com.davidpe.overdriverally.domain.effect.BrakingFeedbackTest
-[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.davidpe.overdriverally.domain.effect.BrakingFeedbackTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.domain.effect.BrakingFeedbackTest
 [INFO] Running com.davidpe.overdriverally.domain.effect.GrassTrailFrameRateTest
 OVE28_TRACE fps=30 t=3,00 x=2580,96 y=-4056,00 speed=474,98 heading=270,00 gear=5 rpm=5257 mask=0
 OVE28_TRACE fps=30 t=4,00 x=2137,92 y=-4235,36 speed=509,12 heading=251,78 gear=5 rpm=5521 mask=15
@@ -125,7 +125,7 @@ OVE28_TRACE fps=120 t=4,00 x=2137,92 y=-4235,36 speed=509,12 heading=251,78 gear
 OVE28_FPS fps=30 car=(1612,61,-4098,74) speed=129,91 motes=244 particlesAfterExpiry=0 motesAfterExpiry=244 asphalt=true partial=true full=true return=true
 OVE28_FPS fps=60 car=(1612,61,-4098,74) speed=129,91 motes=246 particlesAfterExpiry=0 motesAfterExpiry=246 asphalt=true partial=true full=true return=true
 OVE28_FPS fps=120 car=(1612,61,-4098,74) speed=129,91 motes=247 particlesAfterExpiry=0 motesAfterExpiry=247 asphalt=true partial=true full=true return=true
-[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.davidpe.overdriverally.domain.effect.GrassTrailFrameRateTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in com.davidpe.overdriverally.domain.effect.GrassTrailFrameRateTest
 [INFO] Running com.davidpe.overdriverally.domain.minimap.StaticClosedTrackPathTest
 [INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.domain.minimap.StaticClosedTrackPathTest
 [INFO] Running com.davidpe.overdriverally.domain.minimap.MinimapWorldBoundsTest
@@ -133,19 +133,19 @@ OVE28_FPS fps=120 car=(1612,61,-4098,74) speed=129,91 motes=247 particlesAfterEx
 [INFO] Running com.davidpe.overdriverally.domain.minimap.MinimapProjectionTest
 [INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.domain.minimap.MinimapProjectionTest
 [INFO] Running com.davidpe.overdriverally.domain.race.LapTimerTest
-[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.domain.race.LapTimerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in com.davidpe.overdriverally.domain.race.LapTimerTest
 [INFO] Running com.davidpe.overdriverally.domain.race.TrainingHallOfFameTest
-[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.domain.race.TrainingHallOfFameTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.davidpe.overdriverally.domain.race.TrainingHallOfFameTest
 [INFO] Running com.davidpe.overdriverally.domain.race.SectorTimingTest
 [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.domain.race.SectorTimingTest
 [INFO] Running com.davidpe.overdriverally.domain.race.CheckpointLapTrackerTest
-[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.323 s -- in com.davidpe.overdriverally.domain.race.CheckpointLapTrackerTest
+[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.313 s -- in com.davidpe.overdriverally.domain.race.CheckpointLapTrackerTest
 [INFO] Running com.davidpe.overdriverally.domain.player.AstraSteeringTest
-[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.davidpe.overdriverally.domain.player.AstraSteeringTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.domain.player.AstraSteeringTest
 [INFO] Running com.davidpe.overdriverally.domain.player.AstraCoastTest
-[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.davidpe.overdriverally.domain.player.AstraCoastTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.davidpe.overdriverally.domain.player.AstraCoastTest
 [INFO] Running com.davidpe.overdriverally.domain.player.SurfaceSamplerTest
-[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.092 s -- in com.davidpe.overdriverally.domain.player.SurfaceSamplerTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.093 s -- in com.davidpe.overdriverally.domain.player.SurfaceSamplerTest
 [INFO] Running com.davidpe.overdriverally.domain.player.HeadingTest
 [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.davidpe.overdriverally.domain.player.HeadingTest
 [INFO] Running com.davidpe.overdriverally.domain.player.DrivingActionsTest
@@ -157,7 +157,7 @@ OVE28_FPS fps=120 car=(1612,61,-4098,74) speed=129,91 motes=247 particlesAfterEx
 [INFO] Running com.davidpe.overdriverally.domain.player.EngineTransmissionTest
 [INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.davidpe.overdriverally.domain.player.EngineTransmissionTest
 [INFO] Running com.davidpe.overdriverally.domain.player.AstraAdvanceTest
-[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.davidpe.overdriverally.domain.player.AstraAdvanceTest
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.davidpe.overdriverally.domain.player.AstraAdvanceTest
 [INFO] Running com.davidpe.overdriverally.domain.player.AstraStateTest
 [INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.davidpe.overdriverally.domain.player.AstraStateTest
 [INFO] Running com.davidpe.overdriverally.domain.player.DrivingTuningTest
@@ -172,6 +172,6 @@ OVE28_FPS fps=120 car=(1612,61,-4098,74) speed=129,91 motes=247 particlesAfterEx
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------
-[INFO] Total time:  2.511 s
-[INFO] Finished at: 2026-12-06T13:00:10+01:00
+[INFO] Total time:  2.631 s
+[INFO] Finished at: 2026-12-06T13:03:43+01:00
 [INFO] ------------------------------------------------------------------------
