@@ -215,7 +215,8 @@ public final class Stage1Session {
     Astra.SteeringPose pose = Astra.SteeringPose.fromWheelAngle(wheel,
         DrivingTuning.POSE_DEADZONE_DEGREES);
     return new Astra.Snapshot(x, y, new Heading(heading), vx, vy, wheel, targetWheel, pose,
-        currentState.brakingLights());
+        currentState.brakingLights(), currentState.reverseEngaged(),
+        currentState.handbrakeHeld());
   }
 
   /**
@@ -259,7 +260,7 @@ public final class Stage1Session {
       progress = 0f;
     }
     return new EngineTransmission.Snapshot(gear, rpm, throttle, load, shifting,
-        from, to, progress, cooldown, after.limiterActive());
+        from, to, progress, cooldown, after.limiterActive(), after.reverse());
   }
 
   /**
@@ -393,6 +394,7 @@ public final class Stage1Session {
       cone.reset();
     }
     birds.reset();
+    astra.resetReverseGear();
     synchroniseInterpolation();
   }
 
@@ -403,6 +405,7 @@ public final class Stage1Session {
    * in place and continues its flight after resuming.
    */
   public void pause() {
+    astra.cancelTransientReverseRequests();
     synchroniseInterpolation();
   }
 

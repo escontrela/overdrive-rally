@@ -76,6 +76,28 @@ class EngineAudioTest {
     for (FakeSound sound : sounds) assertEquals(1, sound.disposeCount);
   }
 
+  @Test
+  void reverseSnapshotsReuseTheSameThreeVoicesWithoutForwardGearChurn() {
+    List<FakeSound> sounds = new ArrayList<>();
+    EngineAudio audio = new EngineAudio(path -> {
+      FakeSound sound = new FakeSound();
+      sounds.add(sound);
+      return sound;
+    });
+
+    for (int frame = 0; frame < 120; frame++) {
+      float rpm = 1_000f + frame * 20f;
+      audio.update(new EngineTransmission.Snapshot(1, rpm, 1f, 1f, false,
+          1, 1, 0f, 0f, false, true), 1f / 60f, true);
+    }
+    assertEquals(EngineAudio.MAX_VOICES, sounds.size(), "reverse never allocates extra voices");
+    for (FakeSound sound : sounds) {
+      assertEquals(1, sound.loopCount, "the bounded voice set is started only once");
+      assertEquals(0, sound.stopCount);
+    }
+    audio.dispose();
+  }
+
   private static EngineTransmission.Snapshot snapshot(float rpm, float load) {
     return new EngineTransmission.Snapshot(1, rpm, load, load, false, 1, 1, 0f, 0f, false);
   }

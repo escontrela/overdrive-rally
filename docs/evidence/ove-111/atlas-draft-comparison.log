@@ -1,0 +1,7 @@
+normal=2172x724 v2=2172x724 draft=2172x724 type=6
+normal vs draft: alphaMismatch=135343 outsideDiff=483282 insideDiff=83003 avgOutside=21,21
+v2 vs draft: alphaMismatch=110226 outsideDiff=480998 insideDiff=84314 avgOutside=10,26
+normal vs draft: alphaMismatch=129164 outsideDiff=481939 insideDiff=84338 avgOutside=15,59
+cell 0 draft bounds [198,42,526,669] alphaMismatchVsNormal=41521 alphaMismatchVsV2=34860
+cell 1 draft bounds [187,42,534,669] alphaMismatchVsNormal=47338 alphaMismatchVsV2=40039
+cell 2 draft bounds [190,42,536,669] alphaMismatchVsNormal=46484 alphaMismatchVsV2=35327

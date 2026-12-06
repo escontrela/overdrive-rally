@@ -326,7 +326,8 @@ public final class Stage1Screen extends ScreenBase {
       resetBrakingFeedback();
     } else {
       brakingAudio.update(delta);
-      boolean playBrakeSound = brakingFeedback.update(input.drivingActions(), snapshot.speed(), delta);
+      boolean playBrakeSound = brakingFeedback.update(input.drivingActions(), snapshot.speed(),
+          delta, snapshot.reverseEngaged());
       if (playBrakeSound) brakingAudio.playBrakeCue();
       // Rubber motes also follow a genuine lateral slip, even after the handbrake/brake is
       // released. Require both meaningful lateral velocity and a visible slip angle to avoid
@@ -531,6 +532,14 @@ public final class Stage1Screen extends ScreenBase {
    * buffer changes only when the integer values shown to the player change.
    */
   private CharSequence gearLabel(EngineTransmission.Snapshot snapshot) {
+    if (snapshot.reverse()) {
+      if (displayedGear != -1) {
+        displayedGear = -1;
+        gearText.setLength(0);
+        gearText.append('R');
+      }
+      return gearText;
+    }
     int gear = snapshot.shifting() ? snapshot.shiftToGear() : snapshot.gear();
     if (gear != displayedGear) {
       displayedGear = gear;

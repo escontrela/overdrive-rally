@@ -1,0 +1,47 @@
+# Controles y marcha atrás
+
+Stage 1 usa el teclado compartido de `GameInput`; las pantallas nunca leen teclas directamente.
+
+## Conducción
+
+| Acción | Teclas | Comportamiento |
+|---|---|---|
+| Avanzar | `W` / `↑` | Aceleración hacia delante. Si el coche aún retrocede, primero frena ese movimiento. |
+| Frenar / reversa | `S` / `↓` | Frena el avance. Desde reposo, mantener 0,35 s engrana `R`; en `R` acelera hacia atrás. |
+| Girar izquierda | `A` / `←` | Dirección progresiva. |
+| Girar derecha | `D` / `→` | Dirección progresiva. |
+| Freno de mano | `Espacio` | Frena en ambos sentidos y nunca engrana `R`. |
+| Zoom | `Re Pág` / `Av Pág` | Aleja / acerca la cámara. |
+| Salir | `Esc` | Solicita volver al menú. |
+
+## Reglas de marcha atrás
+
+- `S/Down` frena primero; en reposo debe mantenerse **0,35 s** para engranar `R`.
+- Un rebote de colisión con velocidad negativa breve **no** se interpreta como solicitud de `R`.
+- En `R`, `S/Down` acelera hacia atrás con tope de **25 km/h**. La escala del HUD sigue siendo 0,22 km/h por unidad de mundo/s.
+- `W/Up` frena la reversa hasta reposo y, tras **0,20 s** de transición, recupera el avance. La velocidad nunca cambia de signo en un solo paso.
+- Si `W` y `S` están pulsados a la vez, el coche frena y **no** engrana `R`.
+- `Espacio` frena en ambos sentidos y **nunca** solicita `R`.
+- Soltar los controles disipa el movimiento hasta reposo; en `R` la marcha puede permanecer engranada.
+- La dirección usa el signo de la velocidad longitudinal: el mismo volante gira en sentido contrario al circular hacia atrás, como un coche real.
+- Hierba, derrape, conos y gradas siguen aplicando las reglas existentes. La aceleración de reversa se reduce con el techo de motor de la superficie, pero nunca se anula.
+- Pausa cancela solicitudes y transiciones temporales sin cambiar la marcha; reset vuelve a avance y reposo de transmisión.
+- Circular en `R` no arma meta, no completa puertas/sectores y no genera récord.
+
+## HUD
+
+- La velocidad se muestra siempre como magnitud positiva (km/h).
+- La casilla de marcha muestra `R` mientras la reversa esté engranada.
+- `B` roja solo aparece mientras se mantiene el freno de mano y tiene prioridad sobre la marcha.
+- Las RPM se muestran en blanco; no cambian de color por estar en `R`.
+
+## Luces traseras
+
+Prioridad explícita, de mayor a menor:
+
+1. **Freno de mano:** luces rojas de frenado.
+2. **`R` engranada:** luces blancas de reversa.
+3. **Freno de servicio en avance:** luces rojas de frenado.
+4. **Normal:** sin luces encendidas.
+
+Por eso `S/Down` como acelerador de reversa muestra blancas, mientras que el freno de mano muestra siempre rojas. Las tres poses (`STRAIGHT`, `LEFT`, `RIGHT`) comparten exactamente la misma rejilla, alpha, pivote y geometría del coche; solo cambian las lámparas posteriores y su halo.

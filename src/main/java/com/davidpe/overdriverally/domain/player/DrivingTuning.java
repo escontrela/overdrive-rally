@@ -68,6 +68,31 @@ public final class DrivingTuning {
   /** Maximum motor speed on full grass, world units/second; blended by wheel asphalt fraction. */
   public static final float GRASS_ENGINE_SPEED_LIMIT = 420f;
 
+  /**
+   * OVE-111: maximum reverse speed, world units/second. The HUD contract is 25 km/h at the same
+   * 0.22 km/h per world-unit/second scale used for the 200 km/h forward ceiling, so
+   * {@code 25 / 0.22 = 113.636…}. Reverse is deliberately much slower than forward.
+   */
+  public static final float REVERSE_MAX_SPEED = 25f / 0.22f;
+
+  /**
+   * OVE-111: moderate reverse acceleration, world units/second². Lower than forward acceleration
+   * (220) but high enough to escape a grandstand contact without wheelspin theatre.
+   */
+  public static final float REVERSE_ACCELERATION = 90f;
+
+  /**
+   * OVE-111: time the brake/reverse control must be held at rest before R engages. This prevents a
+   * brief collision rebound or a normal stop from selecting reverse inadvertently.
+   */
+  public static final float REVERSE_ENGAGE_SECONDS = 0.35f;
+
+  /**
+   * OVE-111: deliberate rest pause before W/Up recovers forward thrust after braking out of R. It
+   * is never an instantaneous velocity flip: the car is already stopped when the pause starts.
+   */
+  public static final float REVERSE_TO_FORWARD_SECONDS = 0.20f;
+
   /** Additional handbrake deceleration, world units/second². */
   public static final float HANDBRAKE_EXTRA_BRAKE = 180f;
 

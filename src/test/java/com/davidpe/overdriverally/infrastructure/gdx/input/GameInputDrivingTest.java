@@ -141,13 +141,14 @@ class GameInputDrivingTest {
   }
 
   @Test
-  void throttleAndBrakeTogetherPrioritizeBrake() {
+  void throttleAndBrakeTogetherKeepBothFlagsForTheDomainPriorityRule() {
     FakeKeys keys = new FakeKeys();
     GameInput input = new GameInput(keys);
 
     keys.hold(GameInput.KEY_ACCELERATE_W, GameInput.KEY_BRAKE_S);
     input.poll();
-    assertEquals(0f, input.drivingActions().throttle(), "no engine thrust while braking");
+    assertEquals(1f, input.drivingActions().throttle(),
+        "the domain must see both held controls to refuse R engagement");
     assertEquals(1f, input.drivingActions().brake());
   }
 

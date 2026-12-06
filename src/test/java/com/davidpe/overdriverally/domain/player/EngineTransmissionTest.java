@@ -111,4 +111,24 @@ class EngineTransmissionTest {
     assertEquals(2, cooldown.snapshot().shiftToGear());
     assertTrue(cooldown.snapshot().cooldownRemainingSeconds() > 0f);
   }
+
+  @Test
+  void reverseHoldsFirstGearAndReportsAbsSpeedRpmWithoutShifting() {
+    EngineTransmission engine = new EngineTransmission();
+    for (int i = 0; i < 800; i++) {
+      engine.advance(-DrivingTuning.REVERSE_MAX_SPEED, 1f, DT, true);
+    }
+    EngineTransmission.Snapshot snapshot = engine.snapshot();
+    assertTrue(snapshot.reverse());
+    assertEquals(1, snapshot.gear());
+    assertFalse(snapshot.shifting());
+    assertEquals(0f, snapshot.cooldownRemainingSeconds(), 0f);
+    assertEquals(EngineTransmission.rpmForSpeed(DrivingTuning.REVERSE_MAX_SPEED, 1),
+        snapshot.rpm(), 1e-3f);
+
+    engine.reset();
+    assertFalse(engine.snapshot().reverse());
+    assertEquals(1, engine.snapshot().gear());
+    assertEquals(EngineTransmission.IDLE_RPM, engine.snapshot().rpm(), 0f);
+  }
 }

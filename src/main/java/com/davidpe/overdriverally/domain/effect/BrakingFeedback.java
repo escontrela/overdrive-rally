@@ -28,6 +28,16 @@ public final class BrakingFeedback {
    * immediately. The held episode stays latched until all braking input is released.
    */
   public boolean update(DrivingActions actions, float speed, float deltaSeconds) {
+    return update(actions, speed, deltaSeconds, false);
+  }
+
+  /**
+   * OVE-111: while R is engaged the same S/Down input is the reverse accelerator, not a service
+   * brake, so it must not trigger the forward brake sound or rubber episode. The handbrake remains
+   * a real brake in both directions.
+   */
+  public boolean update(DrivingActions actions, float speed, float deltaSeconds,
+      boolean reverseEngaged) {
     if (actions == null || !Float.isFinite(speed) || speed < 0f) {
       throw new IllegalArgumentException("Braking feedback requires valid actions and speed");
     }
@@ -35,7 +45,7 @@ public final class BrakingFeedback {
         ? Math.min(deltaSeconds, MAX_FRAME_SECONDS) : 0f;
     cooldownSeconds = Math.max(0f, cooldownSeconds - dt);
 
-    boolean serviceBrake = actions.brake() >= MIN_BRAKE;
+    boolean serviceBrake = actions.brake() >= MIN_BRAKE && !reverseEngaged;
     boolean handbrake = actions.handbrake();
     if (!serviceBrake && !handbrake) {
       brakeHeldSeconds = 0f;
