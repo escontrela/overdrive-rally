@@ -101,9 +101,9 @@ posición actual de Astra como foco del cruce; no lee ni escribe física, cronó
 minimapa, audio, cámara o geometría. El foco del vuelo se refresca con la posición viva de Astra en
 cada paso fijo, de modo que el cruce sigue el viewport de la cámara de seguimiento aunque el coche
 se desplace y no queda anclado a una posición de lanzamiento obsoleta. La política por defecto lanza
-el primer vuelo tras 1–2,5 s y separa vuelos posteriores 6–10 s después de que termine el anterior,
-de modo que hay como máximo un pájaro a la vez, sin ráfagas, y se ve varias veces en una sesión
-corta. La secuencia aleatoria es un splitmix64 sembrado por `BirdConfig.seed()`, así que frecuencia,
+el primer vuelo tras 5–10 s y separa vuelos posteriores 18–30 s después de que termine el anterior,
+de modo que hay como máximo un pájaro a la vez, sin ráfagas, y los avistamientos son ocasionales
+incluso en sesiones largas. La secuencia aleatoria es un splitmix64 sembrado por `BirdConfig.seed()`, así que frecuencia,
 altura, velocidad, distancia, aleteo y desvío lateral son deterministas y configurables sin tocar el
 renderer. La programación se mide solo en tiempo de simulación, por lo que no depende de la longitud
 ni del progreso del circuito. Un vuelo cruza una recta de 850 unidades a 280–340 unidades/s con una

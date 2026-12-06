@@ -42,7 +42,7 @@ class BirdViewportIntegrationTest {
         int minInsideSteps = Integer.MAX_VALUE;
         boolean wasActive = false;
 
-        for (int frame = 0; frame < 60 * 45; frame++) {
+        for (int frame = 0; frame < 60 * 120; frame++) {
             session.step(actions, 1.0 / 60.0);
             camera.update(session.visualSnapshot(), 1f / 60f, visibleWidth, visibleHeight);
             BirdSnapshot bird = session.birdRenderState();
@@ -63,8 +63,8 @@ class BirdViewportIntegrationTest {
             wasActive = bird.active();
         }
 
-        assertTrue(flights >= 3, "several flights occur in a 45 s driving session at zoom " + zoom);
-        assertTrue(completed >= 2, "completed flights exist at zoom " + zoom);
+        assertTrue(flights >= 4, "several flights occur in a 120 s driving session at zoom " + zoom);
+        assertTrue(completed >= 3, "completed flights exist at zoom " + zoom);
         assertTrue(minInsideSteps >= 20,
                 "ground shadow and elevated sprite both cross the live viewport at zoom " + zoom);
     }
