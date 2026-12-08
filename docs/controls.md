@@ -23,10 +23,9 @@ Stage 1 usa el teclado compartido de `GameInput`; las pantallas nunca leen tecla
 | Practice Track / Settings | `Y` / `F1` | Conservan sus atajos actuales en Welcome. |
 | Enfocar circuito | `↑` / `↓` | Mueve el foco por el lateral; no cambia la tabla, no escribe y no crea candidatos. |
 | Consultar circuito | `Enter` | Confirma el circuito enfocado y carga su Top 10. |
-| Iniciar Practice Track | `Y` | Inicia Stage 1 desde la consulta con el circuito consultado como origen. |
 | Volver a Welcome | `Esc` | Sale de la consulta. |
 
-El circuito enfocado y el confirmado se muestran de forma distinta. Monza es el único circuito real visible; el nombre `MONZA` no cambia el `trackId` `practice-track-monza-v6` ni el fichero TSV. Una tabla sin marcas muestra `NO RECORDS YET`; un fallo de almacenamiento muestra `RECORDS UNAVAILABLE` y no habilita escritura. El panel de récords no muestra las opciones Practice Track ni Main Menu y no tiene navegación izquierda/derecha: `Y` inicia Practice Track y `Esc` vuelve a Welcome.
+El circuito enfocado y el confirmado se muestran de forma distinta. Monza es el único circuito real visible; el nombre `MONZA` no cambia el `trackId` `practice-track-monza-v6` ni el fichero TSV. Una tabla sin marcas muestra `NO RECORDS YET`; un fallo de almacenamiento muestra `RECORDS UNAVAILABLE` y no habilita escritura. El panel de récords no muestra las opciones Practice Track ni Main Menu y no tiene navegación izquierda/derecha ni atajo `Y`: solo `Esc` vuelve a Welcome. Practice Track se inicia desde Welcome con `Y` o eligiendo su opción.
 
 ## Reglas de marcha atrás
 

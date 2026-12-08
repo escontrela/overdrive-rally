@@ -24,8 +24,8 @@ import java.util.List;
  * Local training leaderboard per circuit with a left circuit selector and the Top 10 table on the
  * right. Focus and confirmed selection are distinct; changing the consulted circuit only loads its
  * table and never writes or creates a candidate. The pending initials record stays bound to the
- * circuit that produced it even when other circuits are browsed. There are no table actions: Escape
- * returns to Welcome and the existing Y shortcut starts Practice Track.
+ * circuit that produced it even when other circuits are browsed. There are no table actions and no
+ * Practice Track shortcut: Escape returns to Welcome, and Practice Track is started from Welcome.
  */
 public final class HallOfFameScreen extends ScreenBase {
 
@@ -49,7 +49,7 @@ public final class HallOfFameScreen extends ScreenBase {
   private static final float SIDEBAR_ROW_GAP = 4f;
   private static final int VISIBLE_CIRCUITS = HallOfFameNavigation.DEFAULT_VISIBLE_CIRCUITS;
   private static final String FOOTER_HELP =
-      "UP / DOWN FOCUS     ENTER LOAD     Y PRACTICE     ESC MAIN MENU";
+      "UP / DOWN FOCUS     ENTER LOAD     ESC MAIN MENU";
 
   private static final float TABLE_X = 248f;
   private static final float TABLE_Y = 84f;
@@ -103,10 +103,6 @@ public final class HallOfFameScreen extends ScreenBase {
   private void handleNavigationInput() {
     if (input.justPressed(GameInput.KEY_EXIT)) {
       transitions.onTransitionRequested(ScreenTransitionRequest.EXIT_HALL_OF_FAME);
-      return;
-    }
-    if (input.justPressed(GameInput.KEY_START)) {
-      transitions.onTransitionRequested(ScreenTransitionRequest.START_STAGE_ONE);
       return;
     }
     if (input.justPressed(GameInput.KEY_UP)) {

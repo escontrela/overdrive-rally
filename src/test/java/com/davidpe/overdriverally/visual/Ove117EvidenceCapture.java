@@ -35,7 +35,8 @@ import java.util.Set;
 /**
  * OVE-117 real-GL evidence. It renders the production Welcome and Hall of Fame screens with a
  * scripted keyboard and isolated temporary repositories, capturing populated, empty, storage-error
- * and long-selector states at 800x600 and 1280x720. Only the injected long catalog is test evidence;
+ * and long-selector states at 800x600 and 1280x720. The Hall of Fame has no direct Practice Track or
+ * Main Menu action; only Escape returns to Welcome. Only the injected long catalog is test evidence;
  * production still registers exactly Monza.
  */
 public final class Ove117EvidenceCapture extends ApplicationAdapter {
@@ -126,7 +127,8 @@ public final class Ove117EvidenceCapture extends ApplicationAdapter {
     HallOfFameQuery query = new HallOfFameQuery(CircuitCatalog.production(), repository);
     captureHallOfFame(query, width, height, "monza-populated", 0, false);
     log.append(String.format(
-        "OVE-117 %dx%d phase=monza-populated circuit=MONZA trackId=%s records=%d file=%s%n",
+        "OVE-117 %dx%d phase=monza-populated circuit=MONZA trackId=%s records=%d file=%s "
+            + "shortcut=ESC%n",
         width, height, trackId, query.ranking().entries().size(),
         repository.fileFor(trackId).getFileName()));
   }
@@ -137,7 +139,7 @@ public final class Ove117EvidenceCapture extends ApplicationAdapter {
     HallOfFameQuery query = new HallOfFameQuery(CircuitCatalog.production(), repository);
     captureHallOfFame(query, width, height, "monza-empty", 0, false);
     log.append(String.format(
-        "OVE-117 %dx%d phase=monza-empty circuit=MONZA records=0 empty=%s error=%s%n",
+        "OVE-117 %dx%d phase=monza-empty circuit=MONZA records=0 empty=%s error=%s shortcut=ESC%n",
         width, height, query.isEmpty(), query.hasError()));
   }
 
@@ -146,7 +148,8 @@ public final class Ove117EvidenceCapture extends ApplicationAdapter {
     HallOfFameQuery query = new HallOfFameQuery(CircuitCatalog.production(), failing);
     captureHallOfFame(query, width, height, "monza-error", 0, false);
     log.append(String.format(
-        "OVE-117 %dx%d phase=monza-error circuit=MONZA records=0 empty=%s error=%s message=%s%n",
+        "OVE-117 %dx%d phase=monza-error circuit=MONZA records=0 empty=%s error=%s message=%s "
+            + "shortcut=ESC%n",
         width, height, query.isEmpty(), query.hasError(), query.message()));
   }
 
@@ -173,12 +176,13 @@ public final class Ove117EvidenceCapture extends ApplicationAdapter {
     captureHallOfFame(query, width, height, "long-selector-sidebar", 10, false);
     log.append(String.format(
         "OVE-117 %dx%d phase=long-selector-sidebar catalog=%d focused=%s selected=%s "
-            + "window=%d-%d actions=none%n",
+            + "window=%d-%d actions=none shortcut=ESC%n",
         width, height, circuits.size(), "TEST CIRCUIT 11", "TEST CIRCUIT 01", 9, 12));
 
     captureHallOfFame(query, width, height, "long-selector-confirmed", 10, true);
     log.append(String.format(
-        "OVE-117 %dx%d phase=long-selector-confirmed selected=%s records=%d actions=none%n",
+        "OVE-117 %dx%d phase=long-selector-confirmed selected=%s records=%d actions=none "
+            + "shortcut=ESC%n",
         width, height, "TEST CIRCUIT 11", query.ranking().entries().size()));
   }
 

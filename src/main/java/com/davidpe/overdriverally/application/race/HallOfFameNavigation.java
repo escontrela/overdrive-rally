@@ -12,9 +12,9 @@ import java.util.Objects;
 /**
  * Pure Hall of Fame presentation state for the circuit sidebar, reusing {@link MenuModel} for focus
  * and scrolling. Focused and confirmed circuits are deliberately different values: moving the
- * sidebar never selects, reads, writes or creates a candidate. There is no table submenu to navigate
- * to; the screen returns to Welcome with Escape and starts Practice Track with the existing Y
- * shortcut. This class has no LibGDX, input-device or repository dependency.
+ * sidebar never selects, reads, writes or creates a candidate. There is no table submenu or Practice
+ * Track shortcut to navigate to; the screen only returns to Welcome with Escape. This class has no
+ * LibGDX, input-device or repository dependency.
  */
 public final class HallOfFameNavigation {
 
