@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.davidpe.overdriverally.application.menu.MenuAction;
+import com.davidpe.overdriverally.application.menu.MenuOption;
 import com.davidpe.overdriverally.application.track.CircuitCatalog;
 import com.davidpe.overdriverally.domain.track.CircuitDescriptor;
 import java.util.ArrayList;
@@ -46,17 +47,18 @@ class HallOfFameNavigationTest {
   }
 
   @Test
-  void leftAndRightTransferPanelFocusAndKeepExistingTableActions() {
+  void sidebarOnlyOffersCircuitsAndConfirmingLoadsTheFocusedCircuit() {
     HallOfFameNavigation navigation = new HallOfFameNavigation(
         new CircuitCatalog(List.of(A, B)), A.id(), 8);
-    assertEquals(HallOfFameNavigation.Panel.CIRCUITS, navigation.panel());
-    navigation.moveRight();
-    assertEquals(HallOfFameNavigation.Panel.TABLE, navigation.panel());
-    assertEquals(HallOfFameNavigation.ACTION_PRACTICE, navigation.selectedActionId());
-    navigation.applyTable(MenuAction.DOWN);
-    assertEquals(HallOfFameNavigation.ACTION_BACK, navigation.selectedActionId());
-    navigation.moveLeft();
-    assertEquals(HallOfFameNavigation.Panel.CIRCUITS, navigation.panel());
+    assertEquals(List.of(A.id(), B.id()), navigation.circuitOptions().stream()
+        .map(MenuOption::id).toList());
+
+    navigation.applyCircuit(MenuAction.DOWN);
+    assertEquals(B.id(), navigation.focusedCircuitId());
+    assertEquals(A.id(), navigation.selectedCircuitId());
+    assertEquals(MenuActionResultKind.CONFIRMED,
+        MenuActionResultKind.of(navigation.applyCircuit(MenuAction.CONFIRM)));
+    assertEquals(B.id(), navigation.selectedCircuitId());
   }
 
   @Test

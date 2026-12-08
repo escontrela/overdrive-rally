@@ -12,7 +12,6 @@ import com.davidpe.overdriverally.application.menu.MenuAction;
 import com.davidpe.overdriverally.application.menu.MenuOption;
 import com.davidpe.overdriverally.application.menu.MenuResult;
 import com.davidpe.overdriverally.application.race.HallOfFameNavigation;
-import com.davidpe.overdriverally.application.race.HallOfFameNavigation.Panel;
 import com.davidpe.overdriverally.application.race.HallOfFameQuery;
 import com.davidpe.overdriverally.application.race.HallOfFameQuery.PendingRecord;
 import com.davidpe.overdriverally.application.race.TrainingInitialsEditor;
@@ -22,10 +21,11 @@ import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import java.util.List;
 
 /**
- * Local training leaderboard per circuit with a left circuit selector and the existing Top 10 table
- * on the right. Focus and confirmed selection are distinct; changing the consulted circuit only
- * loads its table and never writes or creates a candidate. The pending initials record stays bound
- * to the circuit that produced it even when other circuits are browsed.
+ * Local training leaderboard per circuit with a left circuit selector and the Top 10 table on the
+ * right. Focus and confirmed selection are distinct; changing the consulted circuit only loads its
+ * table and never writes or creates a candidate. The pending initials record stays bound to the
+ * circuit that produced it even when other circuits are browsed. There are no table actions: Escape
+ * returns to Welcome and the existing Y shortcut starts Practice Track.
  */
 public final class HallOfFameScreen extends ScreenBase {
 
@@ -48,6 +48,8 @@ public final class HallOfFameScreen extends ScreenBase {
   private static final float SIDEBAR_ROW_HEIGHT = 34f;
   private static final float SIDEBAR_ROW_GAP = 4f;
   private static final int VISIBLE_CIRCUITS = HallOfFameNavigation.DEFAULT_VISIBLE_CIRCUITS;
+  private static final String FOOTER_HELP =
+      "UP / DOWN FOCUS     ENTER LOAD     Y PRACTICE     ESC MAIN MENU";
 
   private static final float TABLE_X = 248f;
   private static final float TABLE_Y = 84f;
@@ -107,37 +109,20 @@ public final class HallOfFameScreen extends ScreenBase {
       transitions.onTransitionRequested(ScreenTransitionRequest.START_STAGE_ONE);
       return;
     }
-    if (input.justPressed(GameInput.KEY_LEFT)) {
-      navigation.moveLeft();
-      return;
-    }
-    if (input.justPressed(GameInput.KEY_RIGHT)) {
-      navigation.moveRight();
-      return;
-    }
     if (input.justPressed(GameInput.KEY_UP)) {
-      if (navigation.panel() == Panel.CIRCUITS) navigation.applyCircuit(MenuAction.UP);
-      else navigation.applyTable(MenuAction.UP);
+      navigation.applyCircuit(MenuAction.UP);
       return;
     }
     if (input.justPressed(GameInput.KEY_DOWN)) {
-      if (navigation.panel() == Panel.CIRCUITS) navigation.applyCircuit(MenuAction.DOWN);
-      else navigation.applyTable(MenuAction.DOWN);
+      navigation.applyCircuit(MenuAction.DOWN);
       return;
     }
     if (!input.justPressed(GameInput.KEY_CONFIRM)) return;
-    if (navigation.panel() == Panel.CIRCUITS) {
-      MenuResult result = navigation.applyCircuit(MenuAction.CONFIRM);
-      if (result.selectedId() != null) {
-        // One read on explicit confirmation; this never writes or creates a candidate.
-        query.select(result.selectedId());
-      }
-      return;
+    MenuResult result = navigation.applyCircuit(MenuAction.CONFIRM);
+    if (result.selectedId() != null) {
+      // One read on explicit confirmation; this never writes or creates a candidate.
+      query.select(result.selectedId());
     }
-    String action = navigation.applyTable(MenuAction.CONFIRM).selectedId();
-    transitions.onTransitionRequested(HallOfFameNavigation.ACTION_PRACTICE.equals(action)
-        ? ScreenTransitionRequest.START_STAGE_ONE
-        : ScreenTransitionRequest.EXIT_HALL_OF_FAME);
   }
 
   private void handleInitialsInput() {
@@ -170,7 +155,7 @@ public final class HallOfFameScreen extends ScreenBase {
     drawCrispLeft(hintFont, "CIRCUITS", SIDEBAR_X + 16f, 496f, PANEL_BORDER);
     drawSidebarText();
     drawTableText();
-    drawCrispCentered(hintFont, footerHelp(), WORLD_WIDTH / 2f, 52f, WHITE);
+    drawCrispCentered(hintFont, FOOTER_HELP, WORLD_WIDTH / 2f, 52f, WHITE);
     batch.end();
   }
 
@@ -184,15 +169,13 @@ public final class HallOfFameScreen extends ScreenBase {
     roundedRect(TABLE_X, TABLE_Y, TABLE_WIDTH, TABLE_HEIGHT, 12f, true);
     drawSelectedCircuitFill();
     drawRegisteredRowFill();
-    drawTableActionFill();
     shapes.end();
     shapes.begin(ShapeRenderer.ShapeType.Line);
-    shapes.setColor(navigation.panel() == Panel.CIRCUITS ? CYAN : PANEL_BORDER);
+    shapes.setColor(CYAN);
     roundedRect(SIDEBAR_X, SIDEBAR_Y, SIDEBAR_WIDTH, SIDEBAR_HEIGHT, 12f, false);
-    shapes.setColor(navigation.panel() == Panel.TABLE ? CYAN : PANEL_BORDER);
+    shapes.setColor(PANEL_BORDER);
     roundedRect(TABLE_X, TABLE_Y, TABLE_WIDTH, TABLE_HEIGHT, 12f, false);
     drawFocusOutline();
-    drawTableActionOutline();
     shapes.end();
     restoreBlend(blendWasEnabled);
   }
@@ -216,7 +199,7 @@ public final class HallOfFameScreen extends ScreenBase {
     for (int i = start; i < end; i++) {
       if (!navigation.isFocused(options.get(i).id())) continue;
       float y = sidebarRowY(i - start);
-      shapes.setColor(navigation.panel() == Panel.CIRCUITS ? CYAN : MUTED);
+      shapes.setColor(CYAN);
       roundedRect(SIDEBAR_X + 8f, y - 1f, SIDEBAR_WIDTH - 16f,
           SIDEBAR_ROW_HEIGHT + 2f, 7f, false);
     }
@@ -232,18 +215,6 @@ public final class HallOfFameScreen extends ScreenBase {
       shapes.setColor(ROW_HIGHLIGHT);
       shapes.rect(TABLE_X + 16f, baseline - 15f, TABLE_WIDTH - 32f, 22f);
     }
-  }
-
-  private void drawTableActionFill() {
-    if (navigation.panel() != Panel.TABLE) return;
-    shapes.setColor(SELECTED_FILL);
-    shapes.rect(tableActionX(navigation.selectedActionId()) - 4f, 142f, 176f, 24f);
-  }
-
-  private void drawTableActionOutline() {
-    if (navigation.panel() != Panel.TABLE) return;
-    shapes.setColor(CYAN);
-    roundedRect(tableActionX(navigation.selectedActionId()) - 4f, 142f, 176f, 24f, 6f, false);
   }
 
   private void drawSidebarText() {
@@ -293,15 +264,6 @@ public final class HallOfFameScreen extends ScreenBase {
         drawCrispCentered(hintFont, query.message(), TABLE_X + TABLE_WIDTH / 2f, 112f, AMBER);
       }
     }
-
-    drawTableAction(HallOfFameNavigation.ACTION_PRACTICE, "PRACTICE TRACK");
-    drawTableAction(HallOfFameNavigation.ACTION_BACK, "MAIN MENU");
-  }
-
-  private void drawTableAction(String id, String label) {
-    Color color = navigation.panel() == Panel.TABLE && id.equals(navigation.selectedActionId())
-        ? CYAN : MUTED;
-    drawCrispLeft(hintFont, label, tableActionX(id), 158f, color);
   }
 
   private void drawInitialsEntry() {
@@ -345,13 +307,6 @@ public final class HallOfFameScreen extends ScreenBase {
     batch.end();
   }
 
-  private String footerHelp() {
-    if (navigation.panel() == Panel.CIRCUITS) {
-      return "UP / DOWN FOCUS     ENTER LOAD     RIGHT TABLE     ESC MAIN MENU";
-    }
-    return "UP / DOWN ACTION     ENTER CONFIRM     LEFT CIRCUITS     ESC MAIN MENU";
-  }
-
   private static float sidebarRowY(int visibleRow) {
     return SIDEBAR_ROWS_TOP - (visibleRow + 1) * SIDEBAR_ROW_HEIGHT
         - visibleRow * SIDEBAR_ROW_GAP;
@@ -360,11 +315,6 @@ public final class HallOfFameScreen extends ScreenBase {
   private float baselineForRow(float y) {
     layout.setText(hintFont, "Ag");
     return Math.round(y + (SIDEBAR_ROW_HEIGHT + layout.height) / 2f);
-  }
-
-  private static float tableActionX(String actionId) {
-    return HallOfFameNavigation.ACTION_PRACTICE.equals(actionId)
-        ? TABLE_X + 30f : TABLE_X + 224f;
   }
 
   private boolean editingInitials() {

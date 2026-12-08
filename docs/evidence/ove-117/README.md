@@ -16,8 +16,8 @@ prueba; producción registra exactamente Monza.
 | `monza-populated` | Monza, `trackId=practice-track-monza-v6`, 10 filas y 10 registros; título MONZA. |
 | `monza-empty` | Tabla vacía con `NO RECORDS YET`, distinta de error. |
 | `monza-error` | `RECORDS UNAVAILABLE` + mensaje; no habilita escritura. |
-| `long-selector-sidebar` | Catálogo de prueba de 12 circuitos, ventana `9-12 / 12`, foco en TEST CIRCUIT 11 y selección TEST CIRCUIT 01. |
-| `long-selector-table-focus` | `→` transfiere el foco a tabla/acciones manteniendo el lateral visible. |
+| `long-selector-sidebar` | Catálogo de prueba de 12 circuitos, ventana `9-12 / 12`, foco en TEST CIRCUIT 11 y selección TEST CIRCUIT 01. Sin acciones de tabla. |
+| `long-selector-confirmed` | `Enter` confirma TEST CIRCUIT 11 y carga su Top 10; el panel de récords no muestra Practice Track ni Main Menu. |
 
 Cada fase está capturada a **800×600** y **1280×720**. El log completo está en
 `OVE-117-EVIDENCE.log` y la salida de la captura en `capture.log`.
@@ -28,7 +28,8 @@ OVE-117 GL_RENDERER=Apple M1
 OVE-117 800x600 phase=monza-populated circuit=MONZA trackId=practice-track-monza-v6 records=10 file=practice-track-monza-v6.hof.tsv
 OVE-117 800x600 phase=monza-empty circuit=MONZA records=0 empty=true error=false
 OVE-117 800x600 phase=monza-error circuit=MONZA records=0 empty=true error=true message=Records unavailable - local file is corrupt
-OVE-117 800x600 phase=long-selector-sidebar catalog=12 focused=TEST CIRCUIT 11 selected=TEST CIRCUIT 01 window=9-12 panel=CIRCUITS
+OVE-117 800x600 phase=long-selector-sidebar catalog=12 focused=TEST CIRCUIT 11 selected=TEST CIRCUIT 01 window=9-12 actions=none
+OVE-117 800x600 phase=long-selector-confirmed selected=TEST CIRCUIT 11 records=1 actions=none
 ```
 
 ## Conservación de datos
@@ -43,6 +44,7 @@ comprueba que una consulta deja el fichero actual byte a byte.
 ```text
 mvn -B clean compile   -> BUILD SUCCESS
 mvn -B test            -> Tests run: 627, Failures: 0, Errors: 0, Skipped: 0
+git diff --check       -> sin salida
 ```
 
 Logs: `mvn-clean-compile.log` y `mvn-test.log`. Reproducir capturas:

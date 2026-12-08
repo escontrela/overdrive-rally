@@ -10,25 +10,18 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Pure Hall of Fame presentation state. The left circuit sidebar reuses {@link MenuModel} for focus
- * and scrolling; the right panel owns the existing table actions. Focused and confirmed circuits are
- * deliberately different values: moving the sidebar never selects, reads, writes or creates a
- * candidate. This class has no LibGDX, input-device or repository dependency.
+ * Pure Hall of Fame presentation state for the circuit sidebar, reusing {@link MenuModel} for focus
+ * and scrolling. Focused and confirmed circuits are deliberately different values: moving the
+ * sidebar never selects, reads, writes or creates a candidate. There is no table submenu to navigate
+ * to; the screen returns to Welcome with Escape and starts Practice Track with the existing Y
+ * shortcut. This class has no LibGDX, input-device or repository dependency.
  */
 public final class HallOfFameNavigation {
 
   public static final int DEFAULT_VISIBLE_CIRCUITS = 8;
-  public static final String ACTION_PRACTICE = "practice";
-  public static final String ACTION_BACK = "back";
-
-  public enum Panel { CIRCUITS, TABLE }
 
   private final CircuitCatalog catalog;
   private final MenuModel circuits;
-  private final MenuModel tableActions = new MenuModel(List.of(
-      new MenuOption(ACTION_PRACTICE, "PRACTICE TRACK"),
-      new MenuOption(ACTION_BACK, "MAIN MENU")), 2);
-  private Panel panel = Panel.CIRCUITS;
   private String selectedCircuitId;
 
   public HallOfFameNavigation(CircuitCatalog catalog) {
@@ -46,7 +39,6 @@ public final class HallOfFameNavigation {
     focusCircuit(initial.id());
   }
 
-  public Panel panel() { return panel; }
   public List<MenuOption> circuitOptions() { return circuits.options(); }
   public int focusedIndex() { return circuits.selectedIndex(); }
   public int visibleStart() { return circuits.visibleStart(); }
@@ -70,15 +62,6 @@ public final class HallOfFameNavigation {
     return result;
   }
 
-  /** Moves the right-panel action focus, preserving the existing PRACTICE/MAIN MENU actions. */
-  public MenuResult applyTable(MenuAction action) {
-    return tableActions.apply(action);
-  }
-
-  public String selectedActionId() { return tableActions.selectedId(); }
-
-  public void moveRight() { panel = Panel.TABLE; }
-  public void moveLeft() { panel = Panel.CIRCUITS; }
   public void focusCircuit(String circuitId) {
     if (circuitId == null) return;
     for (int i = 0; i < circuits.options().size(); i++) {

@@ -12,7 +12,6 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.race.HallOfFameNavigation;
 import com.davidpe.overdriverally.application.race.HallOfFameQuery;
 import com.davidpe.overdriverally.application.race.TrainingHallOfFameRepository;
 import com.davidpe.overdriverally.application.track.CircuitCatalog;
@@ -165,22 +164,26 @@ public final class Ove117EvidenceCapture extends ApplicationAdapter {
     repository.load(firstTrack);
     repository.save(TrainingHallOfFame.empty(firstTrack).register(
         new TrainingLapRecord("long-1", firstTrack, "TST", 90_000)));
+    String focusedTrack = circuits.get(10).trackId();
+    repository.load(focusedTrack);
+    repository.save(TrainingHallOfFame.empty(focusedTrack).register(
+        new TrainingLapRecord("long-11", focusedTrack, "TEN", 95_000)));
     CircuitCatalog catalog = new CircuitCatalog(circuits);
     HallOfFameQuery query = new HallOfFameQuery(catalog, repository);
     captureHallOfFame(query, width, height, "long-selector-sidebar", 10, false);
     log.append(String.format(
         "OVE-117 %dx%d phase=long-selector-sidebar catalog=%d focused=%s selected=%s "
-            + "window=%d-%d panel=CIRCUITS%n",
+            + "window=%d-%d actions=none%n",
         width, height, circuits.size(), "TEST CIRCUIT 11", "TEST CIRCUIT 01", 9, 12));
 
-    captureHallOfFame(query, width, height, "long-selector-table-focus", 10, true);
+    captureHallOfFame(query, width, height, "long-selector-confirmed", 10, true);
     log.append(String.format(
-        "OVE-117 %dx%d phase=long-selector-table-focus focused=%s panel=TABLE%n",
-        width, height, "TEST CIRCUIT 11"));
+        "OVE-117 %dx%d phase=long-selector-confirmed selected=%s records=%d actions=none%n",
+        width, height, "TEST CIRCUIT 11", query.ranking().entries().size()));
   }
 
   private void captureHallOfFame(HallOfFameQuery query, int width, int height, String phase,
-      int sidebarDownPresses, boolean moveToTable) {
+      int sidebarDownPresses, boolean confirmFocusedCircuit) {
     ScriptedKeys keys = new ScriptedKeys();
     GameInput input = new GameInput(keys);
     HallOfFameScreen screen = new HallOfFameScreen(input, request -> {}, query);
@@ -191,7 +194,7 @@ public final class Ove117EvidenceCapture extends ApplicationAdapter {
       for (int i = 0; i < sidebarDownPresses; i++) {
         tap(input, keys, screen, width, height, GameInput.KEY_DOWN);
       }
-      if (moveToTable) tap(input, keys, screen, width, height, GameInput.KEY_RIGHT);
+      if (confirmFocusedCircuit) tap(input, keys, screen, width, height, GameInput.KEY_CONFIRM);
       capture(width, height, phase);
     } finally {
       screen.dispose();
