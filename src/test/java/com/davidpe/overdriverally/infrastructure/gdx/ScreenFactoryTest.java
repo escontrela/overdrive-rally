@@ -4,7 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import com.davidpe.overdriverally.application.race.TrainingHallOfFameRepository;
+import com.davidpe.overdriverally.application.track.CircuitCatalog;
+import com.davidpe.overdriverally.domain.race.TrainingHallOfFame;
+import com.davidpe.overdriverally.domain.track.CircuitDescriptor;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -48,6 +53,22 @@ class ScreenFactoryTest {
     ScreenFactory factory = new ScreenFactory(input, request -> {}, shared);
     assertSame(shared, factory.cameraDistanceState());
     assertSame(CameraDistance.LEJANA, factory.cameraDistanceState().current());
+  }
+
+  @Test
+  void injectedCircuitCatalogIsUsedOnlyWhenExplicitlyProvided() {
+    CircuitCatalog injected = new CircuitCatalog(List.of(
+        new CircuitDescriptor("alpha", "ALPHA", "test-track-alpha"),
+        new CircuitDescriptor("beta", "BETA", "test-track-beta")));
+    GameInput input = new GameInput(new GameInput.KeyState() {
+      @Override public boolean pressed(int key) { return false; }
+      @Override public boolean justPressed(int key) { return false; }
+    });
+    ScreenFactory factory = new ScreenFactory(input, request -> {}, new CameraDistanceState(),
+        new EmptyRepository(), injected);
+    assertSame(injected, factory.circuitCatalog());
+    assertSame(injected, factory.hallOfFameQuery().catalog());
+    assertSame(injected.circuits().get(0), factory.hallOfFameQuery().selected());
   }
 
   @Test
@@ -101,6 +122,13 @@ class ScreenFactoryTest {
     org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
         () -> factory.saveCameraDistanceDefault(CameraDistance.LEJANA));
     assertSame(CameraDistance.MEDIA, factory.defaultCameraDistance());
+  }
+
+  private static final class EmptyRepository implements TrainingHallOfFameRepository {
+    @Override public LoadResult load(String trackId) {
+      return LoadResult.loaded(TrainingHallOfFame.empty(trackId));
+    }
+    @Override public void save(TrainingHallOfFame ranking) {}
   }
 
   private static final class MemoryCameraStore implements CameraDistanceSettingsStore {

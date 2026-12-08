@@ -1,0 +1,12 @@
+OVE-117 800x600 phase=welcome-hall-of-fame-option options=PRACTICE,HALL_OF_FAME,SETTINGS shortcut=H
+OVE-117 800x600 phase=monza-populated circuit=MONZA trackId=practice-track-monza-v6 records=10 file=practice-track-monza-v6.hof.tsv shortcut=ESC
+OVE-117 800x600 phase=monza-empty circuit=MONZA records=0 empty=true error=false shortcut=ESC
+OVE-117 800x600 phase=monza-error circuit=MONZA records=0 empty=true error=true message=Records unavailable - local file is corrupt shortcut=ESC
+OVE-117 800x600 phase=long-selector-sidebar catalog=12 focused=TEST CIRCUIT 11 selected=TEST CIRCUIT 01 window=9-12 actions=none shortcut=ESC
+OVE-117 800x600 phase=long-selector-confirmed selected=TEST CIRCUIT 11 records=1 actions=none shortcut=ESC
+OVE-117 1280x720 phase=welcome-hall-of-fame-option options=PRACTICE,HALL_OF_FAME,SETTINGS shortcut=H
+OVE-117 1280x720 phase=monza-populated circuit=MONZA trackId=practice-track-monza-v6 records=10 file=practice-track-monza-v6.hof.tsv shortcut=ESC
+OVE-117 1280x720 phase=monza-empty circuit=MONZA records=0 empty=true error=false shortcut=ESC
+OVE-117 1280x720 phase=monza-error circuit=MONZA records=0 empty=true error=true message=Records unavailable - local file is corrupt shortcut=ESC
+OVE-117 1280x720 phase=long-selector-sidebar catalog=12 focused=TEST CIRCUIT 11 selected=TEST CIRCUIT 01 window=9-12 actions=none shortcut=ESC
+OVE-117 1280x720 phase=long-selector-confirmed selected=TEST CIRCUIT 11 records=1 actions=none shortcut=ESC

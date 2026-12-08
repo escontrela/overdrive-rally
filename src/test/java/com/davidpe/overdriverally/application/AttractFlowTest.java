@@ -136,6 +136,39 @@ class AttractFlowTest {
   }
 
   @Test
+  void welcomeHallOfFameShortcutOpensTheRestScreenAndEscapeReturnsToWelcome() {
+    Harness h = new Harness();
+    h.player(ScreenTransitionRequest.OPEN_HALL_OF_FAME);
+    assertEquals(HALL_OF_FAME, h.current());
+    assertEquals(List.of("hall"), h.factory.lastExitEvents,
+        "opening the rest screen does not capture Stage 1 results");
+
+    h.player(ScreenTransitionRequest.EXIT_HALL_OF_FAME);
+    assertEquals(WELCOME, h.current());
+    assertEquals(2, h.factory.countCreated(WELCOME), "startup Welcome plus the returned screen");
+  }
+
+  @Test
+  void menuInteractionRestartsTheCompleteRestInterval() {
+    ToggleKeys keys = new ToggleKeys();
+    Harness h = new Harness(new GameInput(keys));
+    h.frame(INTERVAL - 1.0f);
+    assertEquals(WELCOME, h.current());
+
+    keys.hold(GameInput.KEY_DOWN);
+    h.input.poll();
+    h.frame(0.5f); // interaction restarts the interval instead of finishing it
+    assertEquals(WELCOME, h.current());
+
+    keys.release();
+    h.input.poll();
+    h.frame(INTERVAL - 0.6f);
+    assertEquals(WELCOME, h.current(), "the restart discarded the earlier elapsed time");
+    h.frame(0.2f);
+    assertEquals(HALL_OF_FAME, h.current());
+  }
+
+  @Test
   void focusLossPausesCurrentScreenOnceToStopScreenOwnedAudio() {
     Harness h = new Harness();
     h.player(ScreenTransitionRequest.START_STAGE_ONE);
@@ -251,14 +284,19 @@ class AttractFlowTest {
   // ---- harness -----------------------------------------------------------------------------
 
   private static final class Harness {
+    final GameInput input;
     final FakeScreenFactory factory;
     final OverdriveRallyGame game;
 
     Harness() {
-      GameInput input = new GameInput(new GameInput.KeyState() {
+      this(new GameInput(new GameInput.KeyState() {
         @Override public boolean pressed(int key) { return false; }
         @Override public boolean justPressed(int key) { return false; }
-      });
+      }));
+    }
+
+    Harness(GameInput input) {
+      this.input = input;
       factory = new FakeScreenFactory(input);
       game = new OverdriveRallyGame(input, factory);
       game.create();
@@ -316,6 +354,14 @@ class AttractFlowTest {
       created.add(screen);
       return screen;
     }
+  }
+
+  private static final class ToggleKeys implements GameInput.KeyState {
+    private final java.util.Set<Integer> held = new java.util.HashSet<>();
+    void hold(int key) { held.add(key); }
+    void release() { held.clear(); }
+    @Override public boolean pressed(int key) { return held.contains(key); }
+    @Override public boolean justPressed(int key) { return false; }
   }
 
   /** Trivial {@link Screen}; counts disposal. */
