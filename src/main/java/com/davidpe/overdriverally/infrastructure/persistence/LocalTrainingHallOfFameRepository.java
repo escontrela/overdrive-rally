@@ -12,8 +12,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -34,6 +38,10 @@ import java.util.regex.Pattern;
  * The v2, v3, v4 and v5 files are likewise kept but never read by the active game.
  * Track ids are validated against a strict kebab-case allowlist pattern and the resolved path
  * must stay inside the repository directory (no {@code ../} or absolute paths).
+ *
+ * <p>One repository instance can serve a catalog of circuits: load state, resolved file and
+ * writability are keyed by track id, so consulting circuit B cannot redirect or unlock a save for
+ * circuit A. A save still requires that exact track to have been loaded and writable.
  */
 public final class LocalTrainingHallOfFameRepository implements TrainingHallOfFameRepository {
   /** TSV schema version stored in the header; independent of the layout revision. */
@@ -49,10 +57,10 @@ public final class LocalTrainingHallOfFameRepository implements TrainingHallOfFa
   private static final Pattern SAFE_TRACK_ID = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
 
   private final Path directory;
-  private String loadedTrackId;
-  private Path file;
-  private boolean loaded;
-  private boolean writable;
+  /** Loaded track ids keep independent paths/writability so one repository can serve a catalog. */
+  private final Map<String, Path> files = new HashMap<>();
+  private final Set<String> loadedTracks = new HashSet<>();
+  private final Map<String, Boolean> writableByTrack = new HashMap<>();
 
   public LocalTrainingHallOfFameRepository() {
     this(Path.of(System.getProperty("user.home"), ".overdrive-rally", "hall-of-fame"));
@@ -88,30 +96,32 @@ public final class LocalTrainingHallOfFameRepository implements TrainingHallOfFa
       if (Files.notExists(target)) {
         result = LoadResult.loaded(empty);
       } else if (!Files.isRegularFile(target) || Files.size(target) > MAX_FILE_BYTES) {
-        result = LoadResult.failed(empty, "Records unavailable — invalid local file");
+        result = LoadResult.failed(empty, "Records unavailable - invalid local file");
       } else {
         result = LoadResult.loaded(parse(Files.readString(target, StandardCharsets.UTF_8), trackId));
       }
     } catch (IOException | SecurityException failure) {
-      result = LoadResult.failed(empty, "Records unavailable — local file could not be read");
+      result = LoadResult.failed(empty, "Records unavailable - local file could not be read");
     } catch (RuntimeException invalid) {
-      result = LoadResult.failed(empty, "Records unavailable — local file is corrupt");
+      result = LoadResult.failed(empty, "Records unavailable - local file is corrupt");
     }
-    loadedTrackId = trackId;
-    file = target;
-    loaded = true;
-    writable = result.writable();
+    files.put(trackId, target);
+    loadedTracks.add(trackId);
+    writableByTrack.put(trackId, result.writable());
     return result;
   }
 
   @Override
   public void save(TrainingHallOfFame ranking) {
     Objects.requireNonNull(ranking, "ranking");
-    if (!loaded) throw new IllegalStateException("load() must be called before save()");
-    if (!ranking.trackId().equals(loadedTrackId)) {
-      throw new IllegalStateException("Ranking belongs to another track");
+    String trackId = ranking.trackId();
+    if (!loadedTracks.contains(trackId)) {
+      throw new IllegalStateException("load() must be called before save() for " + trackId);
     }
-    if (!writable) throw new IllegalStateException("Refusing to overwrite unavailable Hall of Fame data");
+    if (!Boolean.TRUE.equals(writableByTrack.get(trackId))) {
+      throw new IllegalStateException("Refusing to overwrite unavailable Hall of Fame data for " + trackId);
+    }
+    Path file = files.get(trackId);
     Path temporary = null;
     try {
       Files.createDirectories(directory);

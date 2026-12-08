@@ -1,0 +1,80 @@
+package com.davidpe.overdriverally.application.track;
+
+import com.davidpe.overdriverally.domain.track.CircuitDescriptor;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Injectable, ordered catalog of selectable circuits. It contains product metadata only and never
+ * opens files, reads devices or draws. Production registers exactly Monza; tests may inject a small
+ * multi-circuit catalog without adding playable production circuits or a second track geometry.
+ *
+ * <p>The first descriptor is the fallback for an unknown selection. Production constructs the
+ * catalog with Monza first, so an unknown id always resolves back to the active Monza layout while
+ * preserving {@link TrackDefinition#FIRST_CIRCUIT_ID}.
+ */
+public final class CircuitCatalog {
+
+  public static final String MONZA_ID = "monza";
+  public static final String MONZA_NAME = "MONZA";
+
+  private final List<CircuitDescriptor> circuits;
+
+  public CircuitCatalog(Collection<CircuitDescriptor> circuits) {
+    Objects.requireNonNull(circuits, "circuits");
+    if (circuits.isEmpty()) throw new IllegalArgumentException("At least one circuit is required");
+    Set<String> ids = new HashSet<>();
+    Set<String> trackIds = new HashSet<>();
+    for (CircuitDescriptor circuit : circuits) {
+      Objects.requireNonNull(circuit, "circuit");
+      if (!ids.add(circuit.id())) {
+        throw new IllegalArgumentException("Duplicate circuit id: " + circuit.id());
+      }
+      if (!trackIds.add(circuit.trackId())) {
+        throw new IllegalArgumentException("Duplicate circuit track id: " + circuit.trackId());
+      }
+    }
+    this.circuits = List.copyOf(circuits);
+  }
+
+  /** Production catalog: only Monza, pointing at the current layout revision and records file. */
+  public static CircuitCatalog production() {
+    return new CircuitCatalog(List.of(monza()));
+  }
+
+  public static CircuitDescriptor monza() {
+    return new CircuitDescriptor(MONZA_ID, MONZA_NAME, TrackDefinition.FIRST_CIRCUIT_ID);
+  }
+
+  public List<CircuitDescriptor> circuits() { return circuits; }
+
+  /** Monza in production; the first injected descriptor for test/alternate catalogs. */
+  public CircuitDescriptor defaultCircuit() { return circuits.get(0); }
+
+  /** Resolves a stable catalog id, falling back to the default circuit for unknown/null ids. */
+  public CircuitDescriptor resolve(String circuitId) {
+    return find(circuitId).orElse(defaultCircuit());
+  }
+
+  public Optional<CircuitDescriptor> find(String circuitId) {
+    if (circuitId == null) return Optional.empty();
+    for (CircuitDescriptor circuit : circuits) {
+      if (circuit.id().equals(circuitId)) return Optional.of(circuit);
+    }
+    return Optional.empty();
+  }
+
+  /** Resolves the circuit that owns an authoritative track revision. */
+  public Optional<CircuitDescriptor> findByTrackId(String trackId) {
+    if (trackId == null) return Optional.empty();
+    for (CircuitDescriptor circuit : circuits) {
+      if (circuit.trackId().equals(trackId)) return Optional.of(circuit);
+    }
+    return Optional.empty();
+  }
+}

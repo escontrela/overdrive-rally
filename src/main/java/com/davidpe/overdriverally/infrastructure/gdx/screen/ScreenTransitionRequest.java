@@ -12,6 +12,9 @@ public enum ScreenTransitionRequest {
   /** Welcome F1 -> video Settings. */
   OPEN_SETTINGS,
 
+  /** Welcome menu/H -> Hall of Fame, retaining the last consulted circuit in memory. */
+  OPEN_HALL_OF_FAME,
+
   /** Settings Esc/Back -> Welcome with a fresh attract interval. */
   EXIT_SETTINGS,
 

@@ -37,7 +37,7 @@ public final class TrainingHallOfFameSession {
       message = result.message();
     } catch (RuntimeException failure) {
       writable = false;
-      message = "Records unavailable — storage could not be read";
+      message = "Records unavailable - storage could not be read";
     }
     loaded = true;
   }
@@ -73,7 +73,7 @@ public final class TrainingHallOfFameSession {
     try {
       repository.save(updated);
     } catch (RuntimeException failure) {
-      message = "Could not save record — press Enter to retry";
+      message = "Could not save record - press Enter to retry";
       return false;
     }
     ranking = updated;

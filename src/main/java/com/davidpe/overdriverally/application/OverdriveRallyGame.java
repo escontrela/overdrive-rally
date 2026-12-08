@@ -21,7 +21,8 @@ import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
  *
  * <p>OVE-7 arcade rest: an {@link AttractCycle} alternates Welcome ↔ Hall of Fame every
  * {@value AttractCycle#INTERVAL_SECONDS} seconds without interaction. Each entry to a rest screen
- * starts a complete interval; Stage 1 never counts nor rotates and stays visible until Esc, which
+ * starts a complete interval, and any held/pressed menu key restarts it so navigation never rotates
+ * under the player; Stage 1 never counts nor rotates and stays visible until Esc, which
  * returns to Hall of Fame with a fresh interval. Per frame, a player transition (e.g. Y starting
  * Stage 1) is applied first and, if applied, the timeout is not applied that frame; a single
  * attraction change happens at most once per frame. No pause, no visible timer.
@@ -156,6 +157,10 @@ public final class OverdriveRallyGame extends Game {
    * attraction loop. A player transition applied this frame suppresses the timeout for this frame.
    */
   void endFrame(float deltaSeconds) {
+    if (restPage != null && input.hasMenuInteraction()) {
+      // OVE-117: navigating a rest page is interaction; never rotate under the player's hands.
+      attractCycle.enter(restPage);
+    }
     if (applyPendingTransition()) {
       return;
     }
@@ -193,6 +198,7 @@ public final class OverdriveRallyGame extends Game {
       // Welcome / Hall of Fame start key -> Stage 1; timer stops counting.
       case START_STAGE_ONE -> showStage1Screen();
       case OPEN_SETTINGS -> showVideoSettingsScreen();
+      case OPEN_HALL_OF_FAME -> showHallOfFameScreen();
       case EXIT_SETTINGS -> showWelcomeScreen();
       case EXIT_HALL_OF_FAME -> showWelcomeScreen();
       case HALL_OF_FAME_ENTRY_SAVED -> showHallOfFameScreen();

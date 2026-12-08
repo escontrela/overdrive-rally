@@ -19,13 +19,15 @@ public final class WelcomeScreen extends ScreenBase {
   public static final String LOGO_PATH = "assets/images/ui/overdrive-rally-logo-v1.png";
   public static final String TITLE = "Overdrive Rally";
   public static final String PRACTICE = "PRACTICE TRACK";
+  public static final String HALL_OF_FAME = "HALL OF FAME";
   public static final String SETTINGS = "SETTINGS";
   public static final String HELP = "UP / DOWN SELECT     ENTER CONFIRM";
+  public static final String SHORTCUTS = "H HALL OF FAME     Y PRACTICE     F1 SETTINGS";
 
   private static final float PANEL_X = 238f;
   private static final float PANEL_Y = 74f;
   private static final float PANEL_WIDTH = 324f;
-  private static final float PANEL_HEIGHT = 118f;
+  private static final float PANEL_HEIGHT = 158f;
   private static final float ROW_X = PANEL_X + 14f;
   private static final float ROW_WIDTH = PANEL_WIDTH - 28f;
   private static final float ROW_HEIGHT = 38f;
@@ -41,7 +43,9 @@ public final class WelcomeScreen extends ScreenBase {
   private final Texture logo;
   private final ShapeRenderer shapes = new ShapeRenderer();
   private final MenuModel menu = new MenuModel(java.util.List.of(
-      new MenuOption("practice", PRACTICE), new MenuOption("settings", SETTINGS)), 2);
+      new MenuOption("practice", PRACTICE),
+      new MenuOption("hall-of-fame", HALL_OF_FAME),
+      new MenuOption("settings", SETTINGS)), 3);
 
   public WelcomeScreen(GameInput input, ScreenTransitionHandler transitions) {
     this.input = input;
@@ -55,6 +59,10 @@ public final class WelcomeScreen extends ScreenBase {
 
   @Override
   public void render(float delta) {
+    if (input.justPressed(GameInput.KEY_HALL_OF_FAME)) {
+      transitions.onTransitionRequested(ScreenTransitionRequest.OPEN_HALL_OF_FAME);
+      return;
+    }
     if (input.justPressed(GameInput.KEY_SETTINGS)) {
       transitions.onTransitionRequested(ScreenTransitionRequest.OPEN_SETTINGS);
       return;
@@ -69,8 +77,12 @@ public final class WelcomeScreen extends ScreenBase {
       menu.apply(MenuAction.DOWN);
     } else if (input.justPressed(GameInput.KEY_CONFIRM)) {
       String selectedId = menu.apply(MenuAction.CONFIRM).selectedId();
-      transitions.onTransitionRequested("practice".equals(selectedId)
-          ? ScreenTransitionRequest.START_STAGE_ONE : ScreenTransitionRequest.OPEN_SETTINGS);
+      ScreenTransitionRequest request = switch (selectedId) {
+        case "practice" -> ScreenTransitionRequest.START_STAGE_ONE;
+        case "hall-of-fame" -> ScreenTransitionRequest.OPEN_HALL_OF_FAME;
+        default -> ScreenTransitionRequest.OPEN_SETTINGS;
+      };
+      transitions.onTransitionRequested(request);
       return;
     }
 
@@ -85,21 +97,31 @@ public final class WelcomeScreen extends ScreenBase {
     camera.update();
     batch.setProjectionMatrix(camera.combined);
     batch.begin();
-    drawMenuText(menu.options().get(0).label(), 0);
-    drawMenuText(menu.options().get(1).label(), 1);
-    layout.setText(hintFont, HELP);
-    hintFont.setColor(Color.WHITE);
-    hintFont.draw(batch, HELP, Math.round((WORLD_WIDTH - layout.width) / 2f), 42f);
+    for (int row = 0; row < menu.options().size(); row++) {
+      drawMenuText(menu.options().get(row).label(), row);
+    }
+    drawCenteredLine(HELP, 46f);
+    drawCenteredLine(SHORTCUTS, 24f);
     batch.end();
   }
 
+  private void drawCenteredLine(String text, float baselineY) {
+    layout.setText(hintFont, text);
+    hintFont.setColor(Color.WHITE);
+    hintFont.draw(batch, text, Math.round((WORLD_WIDTH - layout.width) / 2f), baselineY);
+  }
+
   private void drawMenuText(String text, int row) {
-    float y = PANEL_Y + PANEL_HEIGHT - 14f - (row + 1) * ROW_HEIGHT - row * ROW_GAP;
+    float y = rowY(row);
     layout.setText(hintFont, text);
     float x = Math.round((WORLD_WIDTH - layout.width) / 2f);
     float baseline = Math.round(y + (ROW_HEIGHT + layout.height) / 2f);
     hintFont.setColor(Color.WHITE);
     hintFont.draw(batch, text, x, baseline);
+  }
+
+  private static float rowY(int row) {
+    return PANEL_Y + PANEL_HEIGHT - 14f - (row + 1) * ROW_HEIGHT - row * ROW_GAP;
   }
 
   @Override
@@ -116,8 +138,8 @@ public final class WelcomeScreen extends ScreenBase {
     shapes.begin(ShapeRenderer.ShapeType.Filled);
     shapes.setColor(PANEL_FILL);
     roundedRect(PANEL_X, PANEL_Y, PANEL_WIDTH, PANEL_HEIGHT, 10f, true);
-    for (int i = 0; i < 2; i++) {
-      float y = PANEL_Y + PANEL_HEIGHT - 14f - (i + 1) * ROW_HEIGHT - i * ROW_GAP;
+    for (int i = 0; i < menu.options().size(); i++) {
+      float y = rowY(i);
       shapes.setColor(i == menu.selectedIndex() ? SELECTED : IDLE);
       shapes.rect(ROW_X + 4f, y + 8f, 3f, ROW_HEIGHT - 16f);
     }
@@ -125,9 +147,9 @@ public final class WelcomeScreen extends ScreenBase {
     shapes.begin(ShapeRenderer.ShapeType.Line);
     shapes.setColor(PANEL_EDGE);
     roundedRect(PANEL_X, PANEL_Y, PANEL_WIDTH, PANEL_HEIGHT, 10f, false);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < menu.options().size(); i++) {
       if (i != menu.selectedIndex()) continue;
-      float y = PANEL_Y + PANEL_HEIGHT - 14f - (i + 1) * ROW_HEIGHT - i * ROW_GAP;
+      float y = rowY(i);
       roundedRect(ROW_X, y, ROW_WIDTH, ROW_HEIGHT, 7f, false);
     }
     shapes.end();

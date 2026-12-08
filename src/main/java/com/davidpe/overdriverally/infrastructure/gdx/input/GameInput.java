@@ -11,7 +11,8 @@ import java.util.Set;
  *
  * <p>OVE-6 tracks {@link Input.Keys#Y} (start) and {@link Input.Keys#ESCAPE} (exit); OVE-12 adds
  * {@link Input.Keys#PAGE_UP} (camera zoom out, aleja) and {@link Input.Keys#PAGE_DOWN} (camera
- * zoom in, acerca). OVE-32 adds the Settings navigation keys. {@link #poll()} runs once per frame from the composition root; screens only
+ * zoom in, acerca). OVE-32 adds the Settings navigation keys and OVE-117 adds H as a Welcome-only
+ * Hall of Fame shortcut. {@link #poll()} runs once per frame from the composition root; screens only
  * read the snapshot and never touch a physical device. Only Stage 1 consumes the camera keys;
  * Welcome and Hall of Fame never change camera selection.
  *
@@ -53,6 +54,8 @@ public final class GameInput {
   public static final int KEY_CAMERA_ZOOM_IN = Input.Keys.PAGE_DOWN;
   /** OVE-32: opens Settings from Welcome without changing Y's start action. */
   public static final int KEY_SETTINGS = Input.Keys.F1;
+  /** OVE-117: direct Hall of Fame shortcut, consumed only by Welcome. */
+  public static final int KEY_HALL_OF_FAME = Input.Keys.H;
   public static final int KEY_UP = Input.Keys.UP;
   public static final int KEY_DOWN = Input.Keys.DOWN;
   public static final int KEY_LEFT = Input.Keys.LEFT;
@@ -76,7 +79,7 @@ public final class GameInput {
 
   private static final int[] TRACKED_KEYS = {
       KEY_START, KEY_EXIT, KEY_CAMERA_ZOOM_OUT, KEY_CAMERA_ZOOM_IN,
-      KEY_SETTINGS, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_CONFIRM
+      KEY_SETTINGS, KEY_HALL_OF_FAME, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_CONFIRM
   };
 
   private static final int[] DRIVING_KEYS = {
@@ -147,6 +150,14 @@ public final class GameInput {
   /** True while the key is held this frame (edge keys and driving keys). */
   public boolean isDown(int key) {
     return down.contains(key) || drivingDown.contains(key);
+  }
+
+  /**
+   * True while any menu/navigation key is held or was pressed this frame. The attract loop uses
+   * this to restart its full interval while the player is interacting with a rest screen.
+   */
+  public boolean hasMenuInteraction() {
+    return !justPressed.isEmpty() || !down.isEmpty();
   }
 
   /**

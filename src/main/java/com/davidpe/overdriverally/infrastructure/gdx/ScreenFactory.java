@@ -2,9 +2,9 @@ package com.davidpe.overdriverally.infrastructure.gdx;
 
 import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.application.Stage1Session;
-import com.davidpe.overdriverally.application.race.TrainingHallOfFameSession;
+import com.davidpe.overdriverally.application.race.HallOfFameQuery;
 import com.davidpe.overdriverally.application.race.TrainingHallOfFameRepository;
-import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.application.track.CircuitCatalog;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.HallOfFameScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionHandler;
@@ -32,7 +32,8 @@ public class ScreenFactory {
   private final VideoDisplaySettings videoSettings;
   private final CameraDistanceSettingsStore cameraDistanceSettings;
   private final BooleanSupplier sessionSuspended;
-  private final TrainingHallOfFameSession trainingHallOfFame;
+  private final CircuitCatalog circuitCatalog;
+  private final HallOfFameQuery hallOfFame;
   private CameraDistance defaultCameraDistance = CameraDistance.DEFAULT;
   private VideoDisplaySettings.ApplyResult pendingStartupRestore;
 
@@ -80,7 +81,15 @@ public class ScreenFactory {
       CameraDistanceState cameraDistance,
       TrainingHallOfFameRepository trainingHallOfFameRepository) {
     this(input, transitions, cameraDistance, delta -> {}, null, null, () -> false,
-        true, trainingHallOfFameRepository);
+        true, trainingHallOfFameRepository, CircuitCatalog.production());
+  }
+
+  /** Test seam for a small injected circuit catalog without adding production circuits. */
+  public ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
+      CameraDistanceState cameraDistance,
+      TrainingHallOfFameRepository trainingHallOfFameRepository, CircuitCatalog circuitCatalog) {
+    this(input, transitions, cameraDistance, delta -> {}, null, null, () -> false,
+        true, trainingHallOfFameRepository, circuitCatalog);
   }
 
   /** Test seam for both video and camera-default persistence boundaries. */
@@ -97,14 +106,14 @@ public class ScreenFactory {
       BooleanSupplier sessionSuspended,
       boolean ignored) {
     this(input, transitions, cameraDistance, driving, videoSettings, cameraDistanceSettings,
-        sessionSuspended, ignored, null);
+        sessionSuspended, ignored, null, CircuitCatalog.production());
   }
 
   private ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
       CameraDistanceState cameraDistance, DoubleConsumer driving,
       VideoDisplaySettings videoSettings, CameraDistanceSettingsStore cameraDistanceSettings,
       BooleanSupplier sessionSuspended, boolean ignored,
-      TrainingHallOfFameRepository trainingHallOfFameRepository) {
+      TrainingHallOfFameRepository trainingHallOfFameRepository, CircuitCatalog circuitCatalog) {
     this.input = input;
     this.transitions = transitions;
     this.cameraDistance = cameraDistance != null ? cameraDistance : new CameraDistanceState();
@@ -116,7 +125,8 @@ public class ScreenFactory {
     this.sessionSuspended = sessionSuspended != null ? sessionSuspended : () -> false;
     TrainingHallOfFameRepository repository = trainingHallOfFameRepository != null
         ? trainingHallOfFameRepository : new LocalTrainingHallOfFameRepository();
-    this.trainingHallOfFame = new TrainingHallOfFameSession(repository, TrackDefinition.FIRST_CIRCUIT.id());
+    this.circuitCatalog = circuitCatalog != null ? circuitCatalog : CircuitCatalog.production();
+    this.hallOfFame = new HallOfFameQuery(this.circuitCatalog, repository);
   }
 
   /** Startup and attract rest screen. */
@@ -177,23 +187,26 @@ public class ScreenFactory {
 
   /** Current completed Stage 1 result; only a qualifying completed lap opens initials entry. */
   public boolean captureTrainingResult(Stage1Session session) {
-    trainingHallOfFame.load();
     if (session == null) return false;
-    return trainingHallOfFame.captureBestCompletedLap(session.lapTimer().completedLaps(),
-        session.lapTimer().bestSeconds());
+    return hallOfFame.captureBestCompletedLap(session.definition().id(),
+        session.lapTimer().completedLaps(), session.lapTimer().bestSeconds());
   }
 
   public boolean isEnteringTrainingInitials() {
-    trainingHallOfFame.load();
-    return trainingHallOfFame.pending().filter(record -> trainingHallOfFame.ranking()
-        .qualifies(record.durationMillis())).isPresent();
+    return hallOfFame.editingInitials();
   }
 
   /** Top-ten training records and optional initials editor. */
   public Screen createHallOfFameScreen() {
-    trainingHallOfFame.load();
-    return new HallOfFameScreen(input, transitions, trainingHallOfFame);
+    hallOfFame.reloadAfterSave();
+    return new HallOfFameScreen(input, transitions, hallOfFame);
   }
+
+  /** Hall of Fame query coordinator shared by the rest screen and Stage 1 exit capture. */
+  public HallOfFameQuery hallOfFameQuery() { return hallOfFame; }
+
+  /** Production catalog (Monza) or the injected test catalog. */
+  public CircuitCatalog circuitCatalog() { return circuitCatalog; }
 
   /** The single session camera-distance state injected into every Stage 1 entry. */
   public CameraDistanceState cameraDistanceState() {

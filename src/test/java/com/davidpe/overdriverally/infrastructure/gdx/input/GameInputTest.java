@@ -86,6 +86,40 @@ class GameInputTest {
   }
 
   @Test
+  void hallOfFameShortcutIsAnEdgeAndNeverADrivingAction() {
+    FakeKeys keys = new FakeKeys();
+    GameInput input = new GameInput(keys);
+
+    keys.hold(GameInput.KEY_HALL_OF_FAME);
+    input.poll();
+    assertTrue(input.justPressed(GameInput.KEY_HALL_OF_FAME), "H fires once on Welcome");
+    assertEquals(0f, input.drivingActions().throttle(), "H is not a driving key");
+    assertEquals(0f, input.drivingActions().brake());
+    assertEquals(0f, input.drivingActions().steering());
+    assertFalse(input.drivingActions().handbrake());
+
+    input.poll();
+    assertFalse(input.justPressed(GameInput.KEY_HALL_OF_FAME), "held H does not repeat");
+  }
+
+  @Test
+  void menuInteractionReportsHeldAndEdgeNavigationKeys() {
+    FakeKeys keys = new FakeKeys();
+    GameInput input = new GameInput(keys);
+    assertFalse(input.hasMenuInteraction());
+
+    keys.hold(GameInput.KEY_DOWN);
+    input.poll();
+    assertTrue(input.hasMenuInteraction(), "held navigation counts as interaction");
+    input.poll();
+    assertTrue(input.hasMenuInteraction(), "held navigation keeps the attract interval restarted");
+
+    keys.release(GameInput.KEY_DOWN);
+    input.poll();
+    assertFalse(input.hasMenuInteraction());
+  }
+
+  @Test
   void tapReleasedBetweenFramesStillCountsOnce() {
     FakeKeys keys = new FakeKeys();
     GameInput input = new GameInput(keys);
