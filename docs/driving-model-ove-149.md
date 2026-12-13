@@ -65,8 +65,8 @@ Claves de comportamiento:
 
 | Parámetro | Valor | Efecto principal |
 |---|---|---|
-| `STEERING_REDUCTION_REFERENCE_SPEED` | 550 u/s | Mantiene más ángulo de rueda efectivo a velocidad alta; elevado desde 300 tras la revisión de conducción para que el coche cierre curvas con menos subviraje |
-| `MAX_LATERAL_ACCEL` | 600 u/s² | Eleva la capacidad lateral en curva; el eje trasero conserva un presupuesto longitudinal independiente (ratio 0.667) para mantener wheelspin a gas pleno en 1ª |
+| `MAX_STEERING_DEGREES` / `STEERING_REDUCTION_REFERENCE_SPEED` | 32° / 800 u/s | Más autoridad de giro, especialmente a velocidad alta; afinado tras la revisión de conducción por subviraje fuerte |
+| `MAX_LATERAL_ACCEL` | 800 u/s² | Eleva la capacidad lateral en curva; el eje trasero conserva un presupuesto longitudinal independiente (ratio 0.50) para mantener wheelspin a gas pleno en 1ª |
 | `FRONT/REAR_CORNERING_STIFFNESS` | 1500 / 950 | La trasera cede antes que la delantera para que el coche rote hacia el interior de la curva; aumenta el sobreviraje disponible bajo potencia |
 | `YAW_INERTIA_SCALE` / `YAW_DAMPING` | 900 / 1.8 | Inercia y memoria de giro; el yaw persiste tras soltar el volante |
 | `DRIFT_ASSIST_GAIN` / `MAX_ACCEL` | 0.6 / 1.4 rad/s² | Asistencia arcade suave acotada; nunca autodirige |

@@ -36,7 +36,7 @@ public final class DrivingTuning {
   public static final float COAST_RESISTANCE = 120f;
 
   /** Maximum front wheel steering angle, degrees (positive = right). */
-  public static final float MAX_STEERING_DEGREES = 25f;
+  public static final float MAX_STEERING_DEGREES = 32f;
 
   /** Wheelbase: distance between the front and rear axles, world units. */
   public static final float WHEELBASE = 40f;
@@ -48,7 +48,7 @@ public final class DrivingTuning {
   public static final float STEERING_RESPONSE_DEGREES_PER_SECOND = 180f;
 
   /** Reference speed of the high-speed steering reduction {@code 1/(1+(|vLong|/this)²)}. */
-  public static final float STEERING_REDUCTION_REFERENCE_SPEED = 550f;
+  public static final float STEERING_REDUCTION_REFERENCE_SPEED = 800f;
 
   /** Central dead zone for selecting the STRAIGHT/LEFT/RIGHT pose, degrees. */
   public static final float POSE_DEADZONE_DEGREES = 2f;
@@ -160,10 +160,10 @@ public final class DrivingTuning {
    * full first-gear demand (220), so a flat-out launch still spins while part throttle grips;
    * load, surface and lateral demand move that boundary (OVE-153).
    */
-  public static final float MAX_LATERAL_ACCEL = 600f;
+  public static final float MAX_LATERAL_ACCEL = 800f;
 
   /** Longitudinal drive ellipse as a fraction of each driven axle's lateral capacity. */
-  public static final float DRIVE_TRACTION_BUDGET_RATIO = 0.667f;
+  public static final float DRIVE_TRACTION_BUDGET_RATIO = 0.50f;
 
   /** Yaw inertia divisor: yawAccel = (a·FyF − b·FyR) / this, rad/s^2. */
   public static final float YAW_INERTIA_SCALE = 900f;
