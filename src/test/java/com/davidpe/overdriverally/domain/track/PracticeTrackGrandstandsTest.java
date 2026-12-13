@@ -218,7 +218,7 @@ class PracticeTrackGrandstandsTest {
         assertEquals(STANDS.size(), definition.grandstands().size());
         assertEquals(STANDS.stream().map(Grandstand::id).toList(),
                 definition.grandstands().stream().map(Grandstand::id).toList());
-        assertEquals("practice-track-monza-v8", definition.id());
+        assertEquals("practice-track-monza-v9", definition.id());
         // OVE-132: the shared obstacle list now also carries the guard-barrier chunks after
         // the grandstands; the filtered grandstand view above is unchanged.
         List<String> obstacleIds = definition.obstacles().stream().map(obstacle -> obstacle.id()).toList();

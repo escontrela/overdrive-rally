@@ -36,8 +36,8 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
      * <p>OVE-87 changed the width from 160 to 194. OVE-93 added solid grass grandstands and then
      * enlarged their footprints. OVE-104 adds dynamic cones to minor-curve shoulders. OVE-132
      * adds sand runoff surfaces (grip and resistance between asphalt and grass) and a solid guard
-     * barrier, which together change what an off-track excursion costs, so the active revision id
-     * is {@code practice-track-monza-v8}. OVE-138 adds solid tree trunks only in deep green-grass
+     * barrier, which together change what an off-track excursion costs, so the revision id became
+     * {@code practice-track-monza-v8}. OVE-138 adds solid tree trunks only in deep green-grass
      * clearings, beyond the authoritative sand runoff and guard barrier and outside the reserved
      * finish-straight corridor; valid laps remain on asphalt/kerbs, so tree placement does not
      * warrant another revision. Earlier files {@code practice-track-monza-v7.hof.tsv} through
@@ -48,8 +48,13 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
      * ({@link PracticeTrackPitLane}) — whose covered length and achievable lap time differ from
      * the main straight, so the active revision becomes {@code practice-track-monza-v8}. The v7
      * file (sand runoff and barrier, no pit lane) is preserved intact and never mixed or migrated.
+     *
+     * <p>OVE-149 changes vehicle handling (per-axle grip, load transfer, traction-limited drive),
+     * which changes what lap times are achievable on the same geometry, so the active revision
+     * becomes {@code practice-track-monza-v9} through the existing identity mechanism. The v8
+     * file and every earlier TSV are preserved intact, never read, migrated or compared.
      */
-    public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v8";
+    public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v9";
 
     /**
      * Legacy identity of the replaced oval layout. Its Hall of Fame file is kept untouched; this

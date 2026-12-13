@@ -129,5 +129,125 @@ public final class DrivingTuning {
   /** Maximum simulation steps allowed in a single frame. */
   public static final int MAX_STEPS_PER_FRAME = 12;
 
+  // ---------------------------------------------------------------------------------------------
+  // OVE-149 driving dynamics (OVE-150 specification). All values below are arcade tuning points
+  // for PO calibration, not physical equivalences. Forces are accelerations (force/mass) in world
+  // units/second^2; yaw is integrated in radians/second. See docs/driving-model-ove-149.md.
+  // ---------------------------------------------------------------------------------------------
+
+  /** Distance from the centre of gravity to the front axle, world units (wheelbase/2). */
+  public static final float FRONT_AXLE_DISTANCE = WHEELBASE / 2f;
+
+  /** Distance from the centre of gravity to the rear axle, world units (wheelbase/2). */
+  public static final float REAR_AXLE_DISTANCE = WHEELBASE / 2f;
+
+  /** Static front-axle load fraction at rest (fractions sum to 1; rear = 1 − front). */
+  public static final float STATIC_FRONT_LOAD_FRACTION = 0.50f;
+
+  /** Driven axle is the rear axle (power-oversteer personality); set false for front drive. */
+  public static final boolean REAR_DRIVE = true;
+
+  /** Per-axle cornering stiffness, acceleration per radian of slip at neutral load on asphalt. */
+  public static final float FRONT_CORNERING_STIFFNESS = 1500f;
+
+  /** Rear stiffness below the front axle: the rear saturates at larger slip (power oversteer). */
+  public static final float REAR_CORNERING_STIFFNESS = 1250f;
+
+  /**
+   * Combined lateral capacity of both axles on asphalt at neutral load, u/s^2. The rear-axle
+   * share (200 u/s^2 at neutral load) sits just below full first-gear demand (220), so a flat-out
+   * launch spins the driven wheels while part throttle and second gear on asphalt grip; load,
+   * surface and lateral demand move that boundary (OVE-153).
+   */
+  public static final float MAX_LATERAL_ACCEL = 400f;
+
+  /** Yaw inertia divisor: yawAccel = (a·FyF − b·FyR) / this, rad/s^2. */
+  public static final float YAW_INERTIA_SCALE = 900f;
+
+  /** Passive yaw damping, 1/s. */
+  public static final float YAW_DAMPING = 1.8f;
+
+  /** Longitudinal speed floor for slip-angle denominators, u/s (low-speed robustness). */
+  public static final float LOW_SPEED_EPSILON = 6f;
+
+  /** Extra yaw damping gain while the rear axle is saturated (soft arcade assist), 1/s. */
+  public static final float DRIFT_ASSIST_GAIN = 0.6f;
+
+  /**
+   * Extra yaw damping while reversing, 1/s. The open-loop bicycle is laterally unstable in
+   * reverse, so this arcade assist (ramped in below 0 u/s) keeps sustained reverse steering
+   * opposite to forward, as in the product contract, without touching forward handling.
+   */
+  public static final float REVERSE_YAW_DAMPING_EXTRA = 5f;
+
+  /** Extra lateral velocity damping while reversing, 1/s (see {@link #REVERSE_YAW_DAMPING_EXTRA}). */
+  public static final float REVERSE_LATERAL_DAMPING = 3f;
+
+  /** Cap on assist yaw acceleration, rad/s^2 (assist never steers the car by itself). */
+  public static final float DRIFT_ASSIST_MAX_ACCEL = 1.4f;
+
+  /** Fraction of braking demand that consumes the combined lateral budget (0 = no consumption). */
+  public static final float BRAKE_BUDGET_CONSUMPTION = 0.45f;
+
+  /** First-order time constant for filtered longitudinal/lateral acceleration, seconds. */
+  public static final float ACCEL_FILTER_TAU = 0.14f;
+
+  /** Clamp for filtered accelerations used by load transfer and suspension, u/s^2. */
+  public static final float MAX_FILTERED_ACCEL = 900f;
+
+  /** Longitudinal load transfer per u/s^2 of filtered longitudinal acceleration. */
+  public static final float LONG_LOAD_TRANSFER_GAIN = 0.00040f;
+
+  /** Lateral (left/right) load transfer per u/s^2 of filtered lateral acceleration. */
+  public static final float LAT_LOAD_TRANSFER_GAIN = 0.00050f;
+
+  /** Minimum load fraction carried by either axle (positive grip at all times). */
+  public static final float MIN_AXLE_LOAD_FRACTION = 0.22f;
+
+  /** Minimum load fraction carried by either side (positive grip at all times). */
+  public static final float MIN_SIDE_LOAD_FRACTION = 0.25f;
+
+  /** Suspension pitch spring stiffness (rad-equivalent normalised units/s^2). */
+  public static final float PITCH_SPRING_STIFFNESS = 128f;
+
+  /** Suspension pitch damping (normalised units/s). */
+  public static final float PITCH_DAMPING = 20f;
+
+  /** Suspension roll spring stiffness (normalised units/s^2). */
+  public static final float ROLL_SPRING_STIFFNESS = 128f;
+
+  /** Suspension roll damping (normalised units/s). */
+  public static final float ROLL_DAMPING = 20f;
+
+  /** Pitch target per u/s^2 of filtered longitudinal acceleration (normalised, clamped ±1). */
+  public static final float PITCH_TARGET_GAIN = 0.0016f;
+
+  /** Roll target per u/s^2 of filtered lateral acceleration (normalised, clamped ±1). */
+  public static final float ROLL_TARGET_GAIN = 0.0018f;
+
+  /** Longitudinal slip-ratio denominator floor, u/s. */
+  public static final float SPIN_DENOMINATOR = 12f;
+
+  /** Excess driven-wheel speed built per u/s^2 of unmet drive demand (1/s). */
+  public static final float SPIN_BUILD_RATE = 2.2f;
+
+  /** Driven-wheel excess decay rate toward grip, 1/s (progressive recovery on lift-off). */
+  public static final float SPIN_RECOVERY_RATE = 3.0f;
+
+  /** Cap on driven-wheel excess speed, u/s. */
+  public static final float SPIN_MAX_EXCESS = 260f;
+
+  /** Fraction of wheelspin excess shown in RPM (RPM flares without ghost ratios). */
+  public static final float SPIN_RPM_WEIGHT = 0.75f;
+
+  /** Slip ratio above which automatic upshifts are held (no gearbox walk in a burnout). */
+  public static final float SPIN_UPSHIFT_HOLD_RATIO = 0.16f;
+
+  /** Body-pose enter threshold on normalised pitch/roll (hysteresis entry). */
+  public static final float BODY_POSE_ENTER = 0.38f;
+
+  /** Body-pose exit threshold on normalised pitch/roll (hysteresis exit). */
+  public static final float BODY_POSE_EXIT = 0.24f;
+
   private DrivingTuning() {}
 }

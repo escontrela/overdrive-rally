@@ -61,7 +61,21 @@ public final class EngineTransmission {
 
   /** Advances engine speed and automatic shift state once after Astra's longitudinal step. */
   void advance(float longitudinalSpeed, float effectiveThrottle, float deltaSeconds) {
-    advance(longitudinalSpeed, effectiveThrottle, deltaSeconds, false);
+    advance(longitudinalSpeed, effectiveThrottle, deltaSeconds, false,
+        longitudinalSpeed, 0f);
+  }
+
+  /**
+   * OVE-153: advances with the driven-wheel equivalent speed and its longitudinal slip ratio.
+   * RPM follows the wheel (blended by {@link DrivingTuning#SPIN_RPM_WEIGHT}) so a burnout flares
+   * the engine and audio, while upshifts are held above
+   * {@link DrivingTuning#SPIN_UPSHIFT_HOLD_RATIO} so the gearbox cannot walk through the ratios
+   * on wheelspin alone. Cooldown, shift duration and the downshift guard are unchanged.
+   */
+  void advance(float longitudinalSpeed, float effectiveThrottle, float deltaSeconds,
+      float wheelSpeedEquivalent, float slipRatio) {
+    advance(longitudinalSpeed, effectiveThrottle, deltaSeconds, false,
+        wheelSpeedEquivalent, slipRatio);
   }
 
   /**
@@ -73,8 +87,15 @@ public final class EngineTransmission {
    */
   void advance(float longitudinalSpeed, float effectiveThrottle, float deltaSeconds,
       boolean reverse) {
+    advance(longitudinalSpeed, effectiveThrottle, deltaSeconds, reverse,
+        longitudinalSpeed, 0f);
+  }
+
+  void advance(float longitudinalSpeed, float effectiveThrottle, float deltaSeconds,
+      boolean reverse, float wheelSpeedEquivalent, float slipRatio) {
     if (!Float.isFinite(longitudinalSpeed) || !Float.isFinite(effectiveThrottle)
-        || !Float.isFinite(deltaSeconds) || deltaSeconds < 0f) {
+        || !Float.isFinite(deltaSeconds) || !Float.isFinite(wheelSpeedEquivalent)
+        || !Float.isFinite(slipRatio) || deltaSeconds < 0f) {
       throw new IllegalArgumentException("engine inputs must be finite and delta non-negative");
     }
     if (effectiveThrottle < 0f || effectiveThrottle > 1f) {
@@ -85,6 +106,11 @@ public final class EngineTransmission {
 
     throttle = effectiveThrottle;
     float speed = Math.abs(longitudinalSpeed);
+    // OVE-153: RPM follows the driven wheel when it spins faster than the body; identical to
+    // body speed whenever there is no longitudinal slip.
+    float wheelAbs = Math.abs(wheelSpeedEquivalent);
+    float rpmSpeed = speed + Math.max(0f, wheelAbs - speed) * DrivingTuning.SPIN_RPM_WEIGHT;
+    boolean slipHold = Math.abs(slipRatio) > DrivingTuning.SPIN_UPSHIFT_HOLD_RATIO;
     if (reverse) {
       gear = 1;
       rpm = rpmForSpeed(speed, 1);
@@ -96,7 +122,7 @@ public final class EngineTransmission {
       limiterActive = rpm >= LIMITER_RPM;
       return;
     }
-    if (speed <= DrivingTuning.REST_EPSILON) {
+    if (rpmSpeed <= DrivingTuning.REST_EPSILON) {
       gear = 1;
       rpm = IDLE_RPM;
       shifting = false;
@@ -113,8 +139,8 @@ public final class EngineTransmission {
           shiftElapsedSeconds + deltaSeconds);
       cooldownRemainingSeconds = Math.max(0f, cooldownRemainingSeconds - deltaSeconds);
       float progress = shiftProgress();
-      float fromRpm = rpmForSpeed(speed, shiftFromGear);
-      float toRpm = rpmForSpeed(speed, shiftToGear);
+      float fromRpm = rpmForSpeed(rpmSpeed, shiftFromGear);
+      float toRpm = rpmForSpeed(rpmSpeed, shiftToGear);
       rpm = lerp(fromRpm, toRpm, progress);
       limiterActive = rpm >= LIMITER_RPM;
       if (shiftElapsedSeconds >= SHIFT_DURATION_SECONDS) {
@@ -128,11 +154,11 @@ public final class EngineTransmission {
     }
 
     cooldownRemainingSeconds = Math.max(0f, cooldownRemainingSeconds - deltaSeconds);
-    rpm = rpmForSpeed(speed, gear);
+    rpm = rpmForSpeed(rpmSpeed, gear);
     limiterActive = rpm >= LIMITER_RPM;
     if (cooldownRemainingSeconds > 0f) return;
 
-    if (effectiveThrottle > 0f && gear < GEAR_COUNT && rpm >= UPSHIFT_RPM) {
+    if (!slipHold && effectiveThrottle > 0f && gear < GEAR_COUNT && rpm >= UPSHIFT_RPM) {
       beginShift(gear + 1);
     } else if (effectiveThrottle <= 0f && gear > 1 && rpm < DOWNSHIFT_RPM) {
       int lowerGear = gear - 1;

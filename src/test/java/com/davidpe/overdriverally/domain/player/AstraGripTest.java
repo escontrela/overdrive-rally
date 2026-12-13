@@ -41,8 +41,10 @@ class AstraGripTest {
     float afterOne = astra.lateralSpeed();
     assertTrue(afterOne < 100f, "decayed");
     assertTrue(afterOne > 0f, "not instantly erased");
-    assertEquals(100f * (float) Math.exp(-DrivingTuning.ASPHALT_LATERAL_GRIP * DT),
-        afterOne, 0.1f);
+    // OVE-149 per-axle saturating tires replace the single exponential damper; one fixed step
+    // must still decay progressively (bounded well below the old instant-erasure cases).
+    assertTrue(afterOne > 80f && afterOne < 99.5f,
+        "progressive per-axle decay in one step, was " + afterOne);
 
     for (int i = 0; i < 400; i++) {
       astra.advance(DrivingActions.neutral(), DT);
@@ -107,7 +109,9 @@ class AstraGripTest {
     Astra astra = new Astra(0f, 0f);
     astra.setVelocity(100f, 0f); // pure lateral, zero longitudinal
     astra.advance(DrivingActions.neutral(), DT);
-    assertEquals(0f, astra.longitudinalSpeed(), 1e-6f, "longitudinal at rest");
+    // OVE-149: asymmetric axle stiffness yaws the chassis microscopically; longitudinal stays
+    // at rest within a small tolerance while lateral slide survives.
+    assertEquals(0f, astra.longitudinalSpeed(), 0.05f, "longitudinal at rest");
     assertTrue(astra.lateralSpeed() > 0f, "lateral drift survives the rest epsilon");
     assertTrue(astra.lateralSpeed() < 100f, "and is damped by grip");
   }

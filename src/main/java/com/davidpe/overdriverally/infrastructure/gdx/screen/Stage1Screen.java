@@ -11,11 +11,13 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
 import com.davidpe.overdriverally.domain.effect.BrakingFeedback;
+import com.davidpe.overdriverally.domain.effect.TireSlipFeedback;
 import com.davidpe.overdriverally.domain.effect.GrassTrail;
 import com.davidpe.overdriverally.domain.effect.TireRubberTrail;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
+import com.davidpe.overdriverally.domain.player.AstraSuspensionSheet;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.track.Spawn;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
@@ -97,6 +99,7 @@ public final class Stage1Screen extends ScreenBase {
 
   /** Resources created and owned by this screen (released in {@link #disposeExtra()}). */
   private final AstraSpriteSheet sprites;
+  private final AstraSuspensionSheet suspensionSprites;
   private final PracticeTrackTerrainRenderer renderer;
   private final BrakingPanelRenderer brakingPanels;
   private final GrandstandRenderer grandstands;
@@ -114,6 +117,7 @@ public final class Stage1Screen extends ScreenBase {
   private final AstraSandDustEffect sandDustEffect = new AstraSandDustEffect();
   private final AstraTireRubberEffect tireRubberEffect = new AstraTireRubberEffect();
   private final BrakingFeedback brakingFeedback = new BrakingFeedback();
+  private final TireSlipFeedback tireSlipFeedback = new TireSlipFeedback();
   private final AstraBrakingAudio brakingAudio;
 
   /** OVE-75: fixed upper-right HUD minimap; generic widget, Practice Track adapter at this seam. */
@@ -179,6 +183,7 @@ public final class Stage1Screen extends ScreenBase {
 
     // Astra is pure; the sprite sheet, renderer and smoke pass need a GL context. Build once, safely.
     AstraSpriteSheet createdSprites = null;
+    AstraSuspensionSheet createdSuspension = null;
     PracticeTrackTerrainRenderer createdRenderer = null;
     BrakingPanelRenderer createdBrakingPanels = null;
     GrandstandRenderer createdGrandstands = null;
@@ -194,6 +199,7 @@ public final class Stage1Screen extends ScreenBase {
     EngineAudio createdEngineAudio = null;
     try {
       createdSprites = new AstraSpriteSheet();
+      createdSuspension = AstraSuspensionSheet.tryLoad();
       createdRenderer = new PracticeTrackTerrainRenderer(circuit, TerrainMaterial.RALLY_FINE);
       createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
@@ -246,12 +252,16 @@ public final class Stage1Screen extends ScreenBase {
       if (createdRenderer != null) {
         try { createdRenderer.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
+      if (createdSuspension != null) {
+        try { createdSuspension.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
       if (createdSprites != null) {
         try { createdSprites.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
       throw failure;
     }
     this.sprites = createdSprites;
+    this.suspensionSprites = createdSuspension;
     this.renderer = createdRenderer;
     this.brakingPanels = createdBrakingPanels;
     this.grandstands = createdGrandstands;
@@ -381,9 +391,12 @@ public final class Stage1Screen extends ScreenBase {
     // car or a wheel off the sand lays nothing, and live puffs keep dissipating in the world.
     sandDustEffect.update(delta, session.sandMask(), snapshot);
 
-    // OVE-27: emit only on effective acceleration with real motion; existing puffs keep fading.
+    // OVE-27/157: exhaust puffs on effective acceleration, plus tire smoke on genuine slip
+    // (wheelspin/drift) with real motion; existing puffs keep fading when emission stops.
+    boolean tireSlipping = TireSlipFeedback.isSlipping(snapshot.rearSlipRatio(),
+        snapshot.slipAngle(), snapshot.speed());
     boolean smokeEmitting = !exitRequested
-        && AstraSmokeEffect.isEmitting(input.drivingActions(), snapshot.speed());
+        && (AstraSmokeEffect.isEmitting(input.drivingActions(), snapshot.speed()) || tireSlipping);
     smokeEffect.update(delta, smokeEmitting, snapshot);
 
     // OVE-47: one sound cue per sustained-brake/handbrake episode; neutralized input means
@@ -395,12 +408,17 @@ public final class Stage1Screen extends ScreenBase {
       boolean playBrakeSound = brakingFeedback.update(input.drivingActions(), snapshot.speed(),
           delta, snapshot.reverseEngaged());
       if (playBrakeSound) brakingAudio.playBrakeCue();
-      // Rubber motes also follow a genuine lateral slip, even after the handbrake/brake is
-      // released. Require both meaningful lateral velocity and a visible slip angle to avoid
-      // leaving rubber during ordinary cornering.
+      // OVE-157: sustained wheelspin/drift reuses the same guarded squeal voice (approved WAV
+      // and volume preserved; the single-voice guard prevents duplicated transients).
+      boolean playTireSound = tireSlipFeedback.update(snapshot.rearSlipRatio(),
+          snapshot.slipAngle(), snapshot.speed(), delta);
+      if (playTireSound) brakingAudio.playBrakeCue();
+      // Rubber motes also follow genuine slip (drift or wheelspin), even without braking.
+      // Require meaningful slip to avoid leaving rubber during ordinary cornering.
       boolean drifting = TireRubberTrail.isDrifting(snapshot.speed(), snapshot.lateralSpeed(),
           snapshot.slipAngle());
-      tireRubberEffect.update(delta, brakingFeedback.isActive() || drifting,
+      tireRubberEffect.update(delta, brakingFeedback.isActive() || drifting || tireSlipping
+              || tireSlipFeedback.isActive(),
           session.grassMask(), snapshot);
     }
 
@@ -429,7 +447,7 @@ public final class Stage1Screen extends ScreenBase {
     tireRubberEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     batch.setProjectionMatrix(worldCamera.combined);
     batch.begin();
-    snapshot.draw(batch, sprites);
+    snapshot.draw(batch, sprites, suspensionSprites);
     batch.end();
     // OVE-138: canopies draw over the car so foliage occludes it when passing under a tree;
     // placements sit only in deep grass clearings, far from the driving surface.
@@ -588,6 +606,15 @@ public final class Stage1Screen extends ScreenBase {
         }
       }
     }
+    if (suspensionSprites != null) {
+      try {
+        suspensionSprites.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
+      }
+    }
     if (sprites != null) {
       try {
         sprites.dispose();
@@ -627,6 +654,7 @@ public final class Stage1Screen extends ScreenBase {
 
   private void resetBrakingFeedback() {
     brakingFeedback.reset();
+    tireSlipFeedback.reset();
     tireRubberEffect.reset();
     brakingAudio.stop();
   }

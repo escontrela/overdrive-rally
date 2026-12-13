@@ -24,7 +24,7 @@ class TrackDefinitionTest {
     @Test
     void stableIdentity() {
         assertEquals(TrackDefinition.FIRST_CIRCUIT_ID, CONFIG.id());
-        assertEquals("practice-track-monza-v8", CONFIG.id(), "layout revision after adding the valid pit-lane route (OVE-139)");
+        assertEquals("practice-track-monza-v9", CONFIG.id(), "layout revision after OVE-149 handling change");
         assertEquals("first-circuit", TrackDefinition.LEGACY_OVAL_TRACK_ID, "preserved oval identity");
         assertEquals(CONFIG.id(), TrackDefinition.FIRST_CIRCUIT.id());
         assertEquals(9, CONFIG.cones().size(), "three groups of three cones");

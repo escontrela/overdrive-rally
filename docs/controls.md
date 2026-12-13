@@ -10,7 +10,8 @@ Stage 1 usa el teclado compartido de `GameInput`; las pantallas nunca leen tecla
 | Frenar / reversa | `S` / `↓` | Frena el avance. Desde reposo, mantener 0,35 s engrana `R`; en `R` acelera hacia atrás. |
 | Girar izquierda | `A` / `←` | Dirección progresiva. |
 | Girar derecha | `D` / `→` | Dirección progresiva. |
-| Freno de mano | `Espacio` | Frena en ambos sentidos y nunca engrana `R`. |
+| Freno de mano | `Espacio` | Frena en ambos sentidos y nunca engrana `R`. Afloja el eje trasero: sirve para iniciar un drift, no hace falta mantenerlo para sostenerlo. |
+| Drift (iniciar/sostener/recuperar) | `W`+giro, `Espacio` breve, contravolante, soltar `W` | Con peso (OVE-149): la entrada cargada o un toque de freno de mano inicia el sobreviraje; el gas lo sostiene y el contravolante (`A`/`D` opuesto al giro) lo modula —las ruedas visibles muestran el contravolante real—. Levantar el acelerador recupera de forma progresiva, sin giro instantáneo. A gas pleno en 1ª (y según carga/superficie/giro en 2ª) las ruedas motrices patinan: hay humo/huellas/chirrido por slip real, no por tecla. |
 | Zoom | `Re Pág` / `Av Pág` | Aleja / acerca un nivel la cámara entre Cercana, Media, Lejana, Ultra lejana y Extrema lejana, sin repetir al mantener la tecla ni saltar en los extremos. El cambio se guarda al momento (misma preferencia que Settings) y sobrevive al reinicio; también puede elegirse como distancia inicial en Settings (`F1` en Welcome). No pausa ni altera la conducción. |
 | Salir | `Esc` | Solicita volver al menú. |
 
@@ -25,7 +26,7 @@ Stage 1 usa el teclado compartido de `GameInput`; las pantallas nunca leen tecla
 | Consultar circuito | `Enter` | Confirma el circuito enfocado y carga su Top 10. |
 | Volver a Welcome | `Esc` | Sale de la consulta. |
 
-El circuito enfocado y el confirmado se muestran de forma distinta. Monza es el único circuito real visible; el nombre `MONZA` no cambia el `trackId` `practice-track-monza-v8` ni el fichero TSV. Una tabla sin marcas muestra `NO RECORDS YET`; un fallo de almacenamiento muestra `RECORDS UNAVAILABLE` y no habilita escritura. El panel de récords no muestra las opciones Practice Track ni Main Menu y no tiene navegación izquierda/derecha ni atajo `Y`: solo `Esc` vuelve a Welcome. Practice Track se inicia desde Welcome con `Y` o eligiendo su opción.
+El circuito enfocado y el confirmado se muestran de forma distinta. Monza es el único circuito real visible; el nombre `MONZA` no cambia el `trackId` `practice-track-monza-v9` ni el fichero TSV. Una tabla sin marcas muestra `NO RECORDS YET`; un fallo de almacenamiento muestra `RECORDS UNAVAILABLE` y no habilita escritura. El panel de récords no muestra las opciones Practice Track ni Main Menu y no tiene navegación izquierda/derecha ni atajo `Y`: solo `Esc` vuelve a Welcome. Practice Track se inicia desde Welcome con `Y` o eligiendo su opción.
 
 ## Reglas de marcha atrás
 
