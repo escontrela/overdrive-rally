@@ -84,8 +84,6 @@ public final class Stage1Screen extends ScreenBase {
   private static final Color HUD_BRAKE = new Color(1f, 0.12f, 0.10f, 1f);
   private static final Color HUD_STABILITY_OFF = new Color(0.52f, 0.56f, 0.60f, 1f);
   private static final Color HUD_STABILITY_ON = new Color(0.38f, 1f, 0.58f, 1f);
-  private static final Color HUD_STABILITY_BADGE_ON = new Color(0.10f, 0.34f, 0.20f, 0.82f);
-  private static final Color HUD_STABILITY_BADGE_OFF = new Color(0.02f, 0.03f, 0.04f, 0.62f);
 
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
@@ -490,7 +488,7 @@ public final class Stage1Screen extends ScreenBase {
         "(T)",
         Stage1HudLayout.STABILITY_STATUS_CENTER_X, Stage1HudLayout.STABILITY_STATUS_CENTER_Y,
         input.stabilityControlEnabled() ? HUD_STABILITY_ON
-            : (slipWarningLit ? HUD_PANEL : HUD_STABILITY_OFF));
+            : (slipWarningLit ? HUD_RPM_AMBER : HUD_STABILITY_OFF));
     titleFont.getData().setScale(0.98f);
     boolean handbrakeHeld = input.drivingActions().handbrake();
     drawCenteredHud(titleFont, handbrakeHeld ? "B" : gearLabel(engineSnapshot),
@@ -747,21 +745,12 @@ public final class Stage1Screen extends ScreenBase {
     smokeShapes.setColor(HUD_PANEL);
     roundedPanel(true);
     drawEngineMeter(rpm);
-    boolean stabilityOn = input.stabilityControlEnabled();
-    smokeShapes.setColor(stabilityOn ? HUD_STABILITY_BADGE_ON
-        : (slipWarningLit ? HUD_RPM_AMBER : HUD_STABILITY_BADGE_OFF));
-    smokeShapes.rect(Stage1HudLayout.STABILITY_BADGE_X, Stage1HudLayout.STABILITY_BADGE_Y,
-        Stage1HudLayout.STABILITY_BADGE_WIDTH, Stage1HudLayout.STABILITY_BADGE_HEIGHT);
     smokeShapes.end();
     smokeShapes.begin(ShapeRenderer.ShapeType.Line);
     smokeShapes.setColor(HUD_OUTLINE);
     roundedPanel(false);
     smokeShapes.rect(Stage1HudLayout.GEAR_BOX_X, Stage1HudLayout.GEAR_BOX_Y,
         Stage1HudLayout.GEAR_BOX_WIDTH, Stage1HudLayout.GEAR_BOX_HEIGHT);
-    smokeShapes.setColor(input.stabilityControlEnabled() ? HUD_STABILITY_ON
-        : (slipWarningLit ? HUD_RPM_AMBER : HUD_STABILITY_OFF));
-    smokeShapes.rect(Stage1HudLayout.STABILITY_BADGE_X, Stage1HudLayout.STABILITY_BADGE_Y,
-        Stage1HudLayout.STABILITY_BADGE_WIDTH, Stage1HudLayout.STABILITY_BADGE_HEIGHT);
     smokeShapes.setColor(HUD_OUTLINE);
     smokeShapes.line(Stage1HudLayout.DIVIDER_X, Stage1HudLayout.DIVIDER_BOTTOM,
         Stage1HudLayout.DIVIDER_X, Stage1HudLayout.DIVIDER_TOP);
