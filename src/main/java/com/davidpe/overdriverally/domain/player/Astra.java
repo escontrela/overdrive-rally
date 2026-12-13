@@ -396,6 +396,10 @@ public final class Astra {
   public void advance(DrivingActions actions, float dtSeconds, float lateralGrip, float coastResistance,
       float engineSpeedLimit) {
     Objects.requireNonNull(actions, "actions");
+    if (actions.stabilityControl()) {
+      advanceStable(actions, dtSeconds, lateralGrip, coastResistance, engineSpeedLimit);
+      return;
+    }
     if (!Float.isFinite(dtSeconds) || !Float.isFinite(lateralGrip) || !Float.isFinite(coastResistance)
         || !Float.isFinite(engineSpeedLimit)) {
       throw new IllegalArgumentException("advance inputs must be finite");
@@ -414,10 +418,7 @@ public final class Astra {
     }
 
     // 1. Wheels toward the steering target.
-    float steeringLimit = actions.stabilityControl()
-        ? DrivingTuning.STABILITY_CONTROL_MAX_STEERING_DEGREES
-        : DrivingTuning.MAX_STEERING_DEGREES;
-    float targetWheel = actions.steering() * steeringLimit;
+    float targetWheel = actions.steering() * DrivingTuning.MAX_STEERING_DEGREES;
     float nextWheel = approach(wheelAngleDegrees, targetWheel,
         DrivingTuning.STEERING_RESPONSE_DEGREES_PER_SECOND * dtSeconds);
 
@@ -508,27 +509,12 @@ public final class Astra {
       hasDragToZero = true;
     }
 
-    // Stability mode progressively cuts engine demand when the driven wheels keep spinning.
-    // The disabled mode leaves the current sport handling exactly as-is.
-    if (actions.stabilityControl() && driveActive) {
-      float spinAmount = clamp((Math.abs(rearSlipRatio)
-          - DrivingTuning.STABILITY_CONTROL_SLIP_START)
-          / (DrivingTuning.STABILITY_CONTROL_SLIP_FULL
-              - DrivingTuning.STABILITY_CONTROL_SLIP_START), 0f, 1f);
-      float driveScale = 1f - spinAmount * (1f - DrivingTuning.STABILITY_CONTROL_MIN_DRIVE);
-      driveDemand *= driveScale;
-      effectiveThrottle *= driveScale;
-    }
-
     // 5. Per-axle slip angles and saturating tire forces with a shared budget.
     float speed = (float) Math.hypot(vLong, vLat);
     float lowFactor = clamp(speed / (DrivingTuning.LOW_SPEED_EPSILON * 4f), 0f, 1f);
     float vDen = Math.abs(vLong) < DrivingTuning.LOW_SPEED_EPSILON
         ? (vLong < 0f ? -DrivingTuning.LOW_SPEED_EPSILON : DrivingTuning.LOW_SPEED_EPSILON) : vLong;
-    float steeringReferenceSpeed = actions.stabilityControl()
-        ? DrivingTuning.STABILITY_CONTROL_STEERING_REFERENCE_SPEED
-        : DrivingTuning.STEERING_REDUCTION_REFERENCE_SPEED;
-    float steerRatio = Math.abs(vLong) / steeringReferenceSpeed;
+    float steerRatio = Math.abs(vLong) / DrivingTuning.STEERING_REDUCTION_REFERENCE_SPEED;
     float deltaEffRad = (float) Math.toRadians(nextWheel / (1f + steerRatio * steerRatio));
     float vLatF = vLat + DrivingTuning.FRONT_AXLE_DISTANCE * yawRateRadPerSecond;
     float vLatR = vLat - DrivingTuning.REAR_AXLE_DISTANCE * yawRateRadPerSecond;
@@ -540,15 +526,7 @@ public final class Astra {
     float travelSign = vLong == 0f ? 0f : Math.signum(vLong);
     float alphaF = (float) Math.atan(vLatF / absDen) - travelSign * deltaEffRad;
     float alphaR = (float) Math.atan(vLatR / absDen);
-    float stabilityCorrection = actions.stabilityControl()
-        ? clamp((Math.abs(alphaR) - DrivingTuning.STABILITY_CONTROL_ANGLE_START_RAD)
-            / (DrivingTuning.STABILITY_CONTROL_ANGLE_FULL_RAD
-                - DrivingTuning.STABILITY_CONTROL_ANGLE_START_RAD), 0f, 1f)
-        : 0f;
-    float lateralAccelLimit = actions.stabilityControl()
-        ? DrivingTuning.STABILITY_CONTROL_MAX_LATERAL_ACCEL
-        : DrivingTuning.MAX_LATERAL_ACCEL;
-    float totalCap = lateralAccelLimit * surfaceScale;
+    float totalCap = DrivingTuning.MAX_LATERAL_ACCEL * surfaceScale;
     float brakeUtil = (brakeDemandMag > 0f && totalCap > 0f)
         ? clamp(brakeDemandMag / totalCap, 0f, 1f) : 0f;
     float brakeFactor = 1f - DrivingTuning.BRAKE_BUDGET_CONSUMPTION * brakeUtil * brakeUtil;
@@ -595,12 +573,10 @@ public final class Astra {
         - DrivingTuning.REVERSE_YAW_DAMPING_EXTRA * reverseBlend * yawRateRadPerSecond;
     float utilR = capR > 0.001f ? Math.abs(fyRLin) / capR : 0f;
     float excessR = Math.max(0f, utilR - 1f);
-    if (excessR > 0f && !actions.stabilityControl()) {
+    if (excessR > 0f) {
       yawAccel += clamp(-DrivingTuning.DRIFT_ASSIST_GAIN * excessR * yawRateRadPerSecond,
           -DrivingTuning.DRIFT_ASSIST_MAX_ACCEL, DrivingTuning.DRIFT_ASSIST_MAX_ACCEL);
     }
-    yawAccel -= DrivingTuning.STABILITY_CONTROL_YAW_DAMPING * stabilityCorrection
-        * yawRateRadPerSecond;
     float nextYawRate = clamp(yawRateRadPerSecond + yawAccel * dtSeconds, -3.5f, 3.5f);
     float nextHeading = headingDegrees() + (float) Math.toDegrees(nextYawRate) * dtSeconds;
 
@@ -618,10 +594,6 @@ public final class Astra {
       nextVLong = approach(nextVLong, engineSpeedLimit, coastResistance * dtSeconds);
     }
     float nextVLat = vLat + ay * dtSeconds;
-    float stabilityLateralDamping = DrivingTuning.STABILITY_CONTROL_LATERAL_DAMPING
-        * stabilityCorrection * surfaceScale;
-    nextVLat *= (float) Math.exp(-stabilityLateralDamping * dtSeconds);
-
     // Driven-wheel excess: unmet demand spins the wheel, grip/lift-off recovers it progressively.
     float unmet = driveDemand - fxDrive;
     float nextSpin = wheelSpinExcess + unmet * DrivingTuning.SPIN_BUILD_RATE * dtSeconds;
@@ -692,6 +664,162 @@ public final class Astra {
     this.wheelSpinExcess = nextSpin;
     this.rearSlipRatio = nextSlipRatio;
     engine.advance(nextVLong, effectiveThrottle, dtSeconds, reverseMode, wheelSpeed, nextSlipRatio);
+  }
+
+  /** Original main driving model, selected explicitly by the stability toggle. */
+  private void advanceStable(DrivingActions actions, float dtSeconds, float lateralGrip, float coastResistance,
+      float engineSpeedLimit) {
+    Objects.requireNonNull(actions, "actions");
+    if (!Float.isFinite(dtSeconds) || !Float.isFinite(lateralGrip) || !Float.isFinite(coastResistance)
+        || !Float.isFinite(engineSpeedLimit)) {
+      throw new IllegalArgumentException("advance inputs must be finite");
+    }
+    if (dtSeconds < 0f || engineSpeedLimit <= 0f || engineSpeedLimit > DrivingTuning.MAX_ENGINE_SPEED) {
+      throw new IllegalArgumentException("dtSeconds must be non-negative");
+    }
+    if (lateralGrip < 0f || coastResistance < 0f) {
+      throw new IllegalArgumentException("lateralGrip and coastResistance must be non-negative");
+    }
+
+    // Presentation-only: brake lights follow the real held actions, independent of speed, gear,
+    // audio or slip. Either service brake or handbrake keeps them on until both are released.
+    brakingLights = actions.brake() > 0f || actions.handbrake();
+    handbrakeHeld = actions.handbrake();
+
+    if (dtSeconds == 0f) {
+      return;
+    }
+
+    // 1. Progress the wheels toward the steering target (approach and return share the rate).
+    float targetWheel = actions.steering() * DrivingTuning.STABLE_MAX_STEERING_DEGREES;
+    float nextWheel = approach(wheelAngleDegrees, targetWheel,
+        DrivingTuning.STEERING_RESPONSE_DEGREES_PER_SECOND * dtSeconds);
+
+    // 2. Decompose velocity in the current chassis frame (before any heading change).
+    float fx = forwardX();
+    float fy = forwardY();
+    float rx = rightX();
+    float ry = rightY();
+    float vLong = velocityX * fx + velocityY * fy;
+    float vLat = velocityX * rx + velocityY * ry;
+
+    // 2b. OVE-111: select forward/reverse with the pure documented state machine. It only reads
+    // the pre-step signed longitudinal speed and the real held actions.
+    ReverseGear.DriveMode driveMode = reverseGear.update(actions, vLong, dtSeconds);
+
+    // 3. Signed longitudinal dynamics once (OVE-17/34/111), using transmission force and surface
+    // drag. Reverse uses its own moderate acceleration and 25 km/h ceiling.
+    float effectiveThrottle = engineThrottle(actions, driveMode);
+    float nextVLong = stepLongitudinal(vLong, actions, driveMode, dtSeconds, coastResistance,
+        engineSpeedLimit, engine.driveForceMultiplier());
+
+    // 4. Smooth the handbrake grip factor toward its target (no jump on activate/release).
+    float handbrakeTarget = actions.handbrake() ? DrivingTuning.HANDBRAKE_GRIP_MULTIPLIER : 1f;
+    float alpha = 1f - (float) Math.exp(-dtSeconds / DrivingTuning.GRIP_TRANSITION_TAU);
+    float nextHandbrakeFactor = handbrakeGripFactor + (handbrakeTarget - handbrakeGripFactor) * alpha;
+
+    // 5. Lateral damping: exponential grip recovery in the chassis frame.
+    float effectiveGrip = lateralGrip * nextHandbrakeFactor;
+    float nextVLat = vLat * (float) Math.exp(-effectiveGrip * dtSeconds);
+
+    // 6. Reconstruct world velocity with the OLD heading (velocity not rotated with the yaw).
+    float nextVx = fx * nextVLong + rx * nextVLat;
+    float nextVy = fy * nextVLong + ry * nextVLat;
+
+    // 7. Bicycle yaw: the chassis turns with speed and effective steering.
+    float nextHeading = headingDegrees() + stableYawDeltaDegrees(nextVLong, nextWheel, dtSeconds);
+
+    // 8. Semi-implicit Euler: advance position once with the already-updated velocity.
+    float nextX = x + nextVx * dtSeconds;
+    float nextY = y + nextVy * dtSeconds;
+
+    // Validate the complete next state before mutating anything, so a failed step is atomic.
+    if (!Float.isFinite(nextVx) || !Float.isFinite(nextVy)
+        || !Float.isFinite(nextX) || !Float.isFinite(nextY)
+        || !Float.isFinite(nextWheel) || !Float.isFinite(nextHeading)) {
+      throw new IllegalArgumentException("Astra advance must yield a finite state");
+    }
+
+    this.wheelAngleDegrees = nextWheel;
+    this.targetWheelAngleDegrees = targetWheel;
+    this.handbrakeGripFactor = nextHandbrakeFactor;
+    this.velocityX = nextVx;
+    this.velocityY = nextVy;
+    this.x = nextX;
+    this.y = nextY;
+    this.heading = new Heading(nextHeading);
+    // Clear sport-model memory so toggling back cannot revive an earlier drift or wheelspin.
+    yawRateRadPerSecond = (float) Math.toRadians(stableYawDeltaDegrees(nextVLong, nextWheel, dtSeconds)) / dtSeconds;
+    wheelSpinExcess = rearSlipRatio = frontSlipRad = rearSlipRad = 0f;
+    filteredAx = filteredAy = pitchNorm = pitchVelNormPerSecond = rollNorm = rollVelNormPerSecond = 0f;
+    loadFrontFraction = DrivingTuning.STATIC_FRONT_LOAD_FRACTION;
+    loadLeftFraction = 0.5f;
+    engine.advance(nextVLong, effectiveThrottle, dtSeconds, driveMode == ReverseGear.DriveMode.REVERSE);
+  }
+
+  static float stableYawDeltaDegrees(float vLong, float wheelAngleDegrees, float dtSeconds) {
+    float ratio = Math.abs(vLong) / DrivingTuning.STABLE_STEERING_REFERENCE_SPEED;
+    float effectiveWheel = wheelAngleDegrees / (1f + ratio * ratio);
+    float yawRateRad = (vLong / DrivingTuning.WHEELBASE)
+        * (float) Math.tan(Math.toRadians(effectiveWheel));
+    return (float) Math.toDegrees(yawRateRad) * dtSeconds;
+  }
+
+  private static float stepLongitudinal(float vLong, DrivingActions actions,
+      ReverseGear.DriveMode mode, float dtSeconds, float coastResistance, float engineSpeedLimit,
+      float driveForceMultiplier) {
+    boolean throttle = actions.throttle() > 0f;
+    boolean brake = actions.brake() > 0f;
+    boolean handbrake = actions.handbrake();
+    boolean simultaneous = throttle && brake;
+
+    if (handbrake || simultaneous) {
+      float deceleration = (brake ? DrivingTuning.SERVICE_BRAKE : 0f)
+          + (handbrake ? DrivingTuning.HANDBRAKE_EXTRA_BRAKE : 0f);
+      return decelerateTowardZero(vLong, Math.max(deceleration, DrivingTuning.REST_EPSILON),
+          dtSeconds);
+    }
+
+    if (mode == ReverseGear.DriveMode.REVERSE) {
+      if (brake && !throttle) {
+        if (vLong > 0f) {
+          return decelerateTowardZero(vLong, DrivingTuning.SERVICE_BRAKE, dtSeconds);
+        }
+        float reverseCeiling = Math.min(DrivingTuning.REVERSE_MAX_SPEED, engineSpeedLimit);
+        // Surface materials also moderate reverse acceleration. The blended motor ceiling is the
+        // existing surface signal; it never reaches zero, so reverse can always creep off grass.
+        float surfaceScale = Math.min(1f,
+            engineSpeedLimit / DrivingTuning.MAX_ENGINE_SPEED);
+        float next = vLong - DrivingTuning.REVERSE_ACCELERATION * surfaceScale
+            * actions.brake() * dtSeconds;
+        return Math.max(-reverseCeiling, next);
+      }
+      if (throttle && !brake) {
+        return decelerateTowardZero(vLong, DrivingTuning.SERVICE_BRAKE, dtSeconds);
+      }
+      return decelerateTowardZero(vLong, coastResistance, dtSeconds);
+    }
+
+    if (throttle && !brake) {
+      if (vLong < 0f) {
+        // W/Up at nonzero reverse (for example a rebound) brakes that motion before forward thrust.
+        return decelerateTowardZero(vLong, DrivingTuning.SERVICE_BRAKE, dtSeconds);
+      }
+      if (vLong < engineSpeedLimit) {
+        float driveAcceleration = DrivingTuning.ACCELERATION * actions.throttle()
+            * driveForceMultiplier;
+        return Math.min(engineSpeedLimit, vLong + driveAcceleration * dtSeconds);
+      }
+      if (vLong > engineSpeedLimit) {
+        return approach(vLong, engineSpeedLimit, coastResistance * dtSeconds);
+      }
+      return vLong; // at the surface ceiling
+    }
+
+    if (brake) {
+      return decelerateTowardZero(vLong, DrivingTuning.SERVICE_BRAKE, dtSeconds);
+    }
+    return decelerateTowardZero(vLong, coastResistance, dtSeconds);
   }
 
   /** Smooth saturating tire curve: linear stiffness near zero, asymptote at {@code cap}. */

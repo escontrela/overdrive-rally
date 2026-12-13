@@ -193,35 +193,9 @@ public final class DrivingTuning {
   /** Fraction of braking demand that consumes the combined lateral budget (0 = no consumption). */
   public static final float BRAKE_BUDGET_CONSUMPTION = 0.45f;
 
-  /** Rear wheel slip at which stability mode begins cutting drive torque. */
-  public static final float STABILITY_CONTROL_SLIP_START = 0.06f;
-
-  /** Rear wheel slip at which the stability mode reaches its minimum torque multiplier. */
-  public static final float STABILITY_CONTROL_SLIP_FULL = 0.09f;
-
-  /** Lowest engine torque multiplier while stability mode is correcting wheelspin. */
-  public static final float STABILITY_CONTROL_MIN_DRIVE = 0.08f;
-
-  /** Rear tire slip angle at which lateral/yaw correction begins, radians. */
-  public static final float STABILITY_CONTROL_ANGLE_START_RAD = 0.035f;
-
-  /** Rear tire slip angle at which the correction reaches full strength, radians. */
-  public static final float STABILITY_CONTROL_ANGLE_FULL_RAD = 0.14f;
-
-  /** Maximum added lateral velocity damping under stability control, 1/s. */
-  public static final float STABILITY_CONTROL_LATERAL_DAMPING = 16f;
-
-  /** Maximum added yaw damping under stability control, 1/s. */
-  public static final float STABILITY_CONTROL_YAW_DAMPING = 12f;
-
-  /** Steering authority while stability control is enabled, restored from the pre-retune model. */
-  public static final float STABILITY_CONTROL_MAX_STEERING_DEGREES = 25f;
-
-  /** Speed reference for steering reduction in stability mode, restored from the earlier model. */
-  public static final float STABILITY_CONTROL_STEERING_REFERENCE_SPEED = 550f;
-
-  /** Lateral tire force cap in stability mode, restored from the earlier model. */
-  public static final float STABILITY_CONTROL_MAX_LATERAL_ACCEL = 600f;
+  /** Original main steering parameters for the stable driving mode. */
+  public static final float STABLE_MAX_STEERING_DEGREES = 25f;
+  public static final float STABLE_STEERING_REFERENCE_SPEED = 300f;
 
   /** First-order time constant for filtered longitudinal/lateral acceleration, seconds. */
   public static final float ACCEL_FILTER_TAU = 0.14f;

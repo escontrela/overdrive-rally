@@ -63,9 +63,7 @@ Claves de comportamiento:
 
 ## 3. Control de estabilidad y tracción (`T`, Stage 1)
 
-El modo deportivo sigue siendo el predeterminado (`T` desactivado) y conserva el comportamiento actual. Al activar `T`, `DrivingActions` transporta el estado al modelo `Astra`: reduce progresivamente la demanda de motor cuando patinan las ruedas traseras, amortigua el yaw y la velocidad lateral cuando aumenta el ángulo de deslizamiento trasero y deja de aplicar la ayuda deportiva al sobreviraje. La corrección escala con el agarre de la superficie. El HUD integra `ESTAB ON (T)` / `ESTAB OFF (T)` en una placa compacta del tablero; aparece una sola vez el atajo `(T)`. El modo permanece seleccionado durante la sesión. Al activarlo se recupera la autoridad de giro y el cap lateral del tuning previo a los últimos aumentos (25° / 550 u/s / 600 u/s²), junto con correcciones de yaw y velocidad lateral más tempranas y fuertes y una reducción de par más marcada ante wheelspin.
-
-Los umbrales y límites están centralizados en `DrivingTuning` (`STABILITY_CONTROL_*`). Así el control ayuda a mantener la trayectoria en aceleración y curva sin cambiar de modo de forma automática.
+El modo deportivo sigue siendo el predeterminado. Al activar `T`, `Astra.advanceStable` ejecuta el modelo original de `main` anterior a OVE-149: dirección bicicleta directa (25°, referencia 300 u/s), amortiguación lateral exponencial con el agarre de la superficie y reglas longitudinales originales sin presupuesto de tracción ni wheelspin. Se conservan frenada, freno de mano, reversa y límites por superficie. No es una corrección sobre la física deportiva: usa las ecuaciones anteriores. Se limpia la memoria de derrape/suspensión del modelo deportivo para evitar arrastrarla al alternar. El HUD muestra exclusivamente `(T)` en verde activo o gris apagado dentro del panel original.
 
 ## 4. Parámetros (sliders PO, en `DrivingTuning`)
 

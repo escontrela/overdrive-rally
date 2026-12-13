@@ -435,3 +435,5 @@ El launcher incluye `-XstartOnFirstThread`, necesario en macOS. Los mensajes de 
 * No construyas recursos, fuentes, meshes o buffers nativos en `render()`.
 * Añade pruebas para reglas, límites, transiciones y fallback al extender un comportamiento.
 * Actualiza este documento y el mapa de `AGENT.md` cuando aparezcan, se muevan o cambien de responsabilidad paquetes o sistemas importantes.
+
+El atajo T de Stage 1 selecciona explícitamente el modelo original anterior a OVE-149 (`Astra.advanceStable`) o el deportivo por ejes. El modelo estable conserva las ecuaciones longitudinales originales, dirección bicicleta sin memoria de yaw y recuperación lateral exponencial por superficie. El HUD muestra solo `(T)` con color de estado.

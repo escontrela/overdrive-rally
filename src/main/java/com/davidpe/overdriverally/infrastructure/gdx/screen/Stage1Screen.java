@@ -82,6 +82,7 @@ public final class Stage1Screen extends ScreenBase {
   private static final Color HUD_RPM_AMBER = new Color(1f, 0.68f, 0.18f, 0.98f);
   private static final Color HUD_RPM_RED = new Color(1f, 0.19f, 0.12f, 1f);
   private static final Color HUD_BRAKE = new Color(1f, 0.12f, 0.10f, 1f);
+  private static final Color HUD_STABILITY_OFF = new Color(0.52f, 0.56f, 0.60f, 1f);
   private static final Color HUD_STABILITY_ON = new Color(0.38f, 1f, 0.58f, 1f);
   private static final Color HUD_STABILITY_BADGE_ON = new Color(0.10f, 0.34f, 0.20f, 0.82f);
   private static final Color HUD_STABILITY_BADGE_OFF = new Color(0.02f, 0.03f, 0.04f, 0.62f);
@@ -472,9 +473,9 @@ public final class Stage1Screen extends ScreenBase {
     drawCenteredHud(hintFont, "km/h", Stage1HudLayout.SPEED_X + 25f,
         Stage1HudLayout.SPEED_UNIT_BASELINE, HUD_SUBTEXT);
     drawCenteredHud(hintFont,
-        input.stabilityControlEnabled() ? "ESTAB ON (T)" : "ESTAB OFF (T)",
+        "(T)",
         Stage1HudLayout.STABILITY_STATUS_CENTER_X, Stage1HudLayout.STABILITY_STATUS_CENTER_Y,
-        input.stabilityControlEnabled() ? HUD_STABILITY_ON : HUD_SUBTEXT);
+        input.stabilityControlEnabled() ? HUD_STABILITY_ON : HUD_STABILITY_OFF);
     titleFont.getData().setScale(0.98f);
     boolean handbrakeHeld = input.drivingActions().handbrake();
     drawCenteredHud(titleFont, handbrakeHeld ? "B" : gearLabel(engineSnapshot),
@@ -744,6 +745,7 @@ public final class Stage1Screen extends ScreenBase {
     smokeShapes.setColor(input.stabilityControlEnabled() ? HUD_STABILITY_ON : HUD_OUTLINE);
     smokeShapes.rect(Stage1HudLayout.STABILITY_BADGE_X, Stage1HudLayout.STABILITY_BADGE_Y,
         Stage1HudLayout.STABILITY_BADGE_WIDTH, Stage1HudLayout.STABILITY_BADGE_HEIGHT);
+    smokeShapes.setColor(HUD_OUTLINE);
     smokeShapes.line(Stage1HudLayout.DIVIDER_X, Stage1HudLayout.DIVIDER_BOTTOM,
         Stage1HudLayout.DIVIDER_X, Stage1HudLayout.DIVIDER_TOP);
     smokeShapes.end();

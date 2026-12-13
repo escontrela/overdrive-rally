@@ -7,7 +7,7 @@ final class Stage1HudLayout {
 
   static final float LEFT = 20f;
   static final float BOTTOM = 20f;
-  static final float WIDTH = 344f;
+  static final float WIDTH = 264f;
   static final float HEIGHT = 50f;
   static final float SPEED_X = LEFT + 1f;
   static final float SPEED_VALUE_BASELINE = BOTTOM + 32f;
@@ -27,10 +27,10 @@ final class Stage1HudLayout {
   static final float METER_Y = BOTTOM + 11f;
   static final float METER_WIDTH = 137f;
   static final float METER_HEIGHT = 4f;
-  static final float STABILITY_BADGE_X = LEFT + WIDTH - 82f;
-  static final float STABILITY_BADGE_Y = BOTTOM + HEIGHT - 20f;
-  static final float STABILITY_BADGE_WIDTH = 76f;
-  static final float STABILITY_BADGE_HEIGHT = 14f;
+  static final float STABILITY_BADGE_X = LEFT + 102f;
+  static final float STABILITY_BADGE_Y = BOTTOM + HEIGHT - 16f;
+  static final float STABILITY_BADGE_WIDTH = 16f;
+  static final float STABILITY_BADGE_HEIGHT = 12f;
   static final float STABILITY_STATUS_CENTER_X = STABILITY_BADGE_X + STABILITY_BADGE_WIDTH / 2f;
   static final float STABILITY_STATUS_CENTER_Y = STABILITY_BADGE_Y + STABILITY_BADGE_HEIGHT / 2f;
 
