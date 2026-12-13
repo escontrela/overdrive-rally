@@ -31,6 +31,8 @@ import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BirdRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BrakingPanelRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.ConeRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.ProjectedShadowRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.ProjectedShadowStyle;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GrandstandRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GuardBarrierRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PitLaneRenderer;
@@ -108,6 +110,7 @@ public final class Stage1Screen extends ScreenBase {
   private final GuardBarrierRenderer guardBarrier;
   private final PitLaneRenderer pitLane;
   private final ConeRenderer cones;
+  private final ProjectedShadowRenderer carShadow;
   private final BirdRenderer birds;
   private final TreeRenderer trees;
   private final List<TreePlacement> treePlacements;
@@ -195,6 +198,7 @@ public final class Stage1Screen extends ScreenBase {
     GuardBarrierRenderer createdGuardBarrier = null;
     PitLaneRenderer createdPitLane = null;
     ConeRenderer createdCones = null;
+    ProjectedShadowRenderer createdCarShadow = null;
     BirdRenderer createdBirds = null;
     TreeRenderer createdTrees = null;
     TrackMinimap createdMinimap = null;
@@ -211,6 +215,8 @@ public final class Stage1Screen extends ScreenBase {
       createdGuardBarrier = new GuardBarrierRenderer(circuit.runoff().barrier());
       createdPitLane = new PitLaneRenderer(circuit.pitLane(), TerrainMaterial.RALLY_FINE);
       createdCones = new ConeRenderer();
+      createdCarShadow = new ProjectedShadowRenderer(new ProjectedShadowStyle(
+          1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f));
       createdBirds = new BirdRenderer();
       createdTrees = new TreeRenderer();
       createdMinimap = new TrackMinimap(new PracticeTrackMinimapPath(circuit.track()),
@@ -241,6 +247,9 @@ public final class Stage1Screen extends ScreenBase {
       }
       if (createdCones != null) {
         try { createdCones.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
+      if (createdCarShadow != null) {
+        try { createdCarShadow.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
       if (createdGuardBarrier != null) {
         try { createdGuardBarrier.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
@@ -273,6 +282,7 @@ public final class Stage1Screen extends ScreenBase {
     this.guardBarrier = createdGuardBarrier;
     this.pitLane = createdPitLane;
     this.cones = createdCones;
+    this.carShadow = createdCarShadow;
     this.birds = createdBirds;
     this.trees = createdTrees;
     this.treePlacements = circuit.trees();
@@ -586,6 +596,15 @@ public final class Stage1Screen extends ScreenBase {
         }
       }
     }
+    if (carShadow != null) {
+      try {
+        carShadow.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
+      }
+    }
     if (guardBarrier != null) {
       try {
         guardBarrier.dispose();
@@ -740,28 +759,28 @@ public final class Stage1Screen extends ScreenBase {
   private void drawSuspensionShadow(Astra.Snapshot snapshot) {
     float roll = Math.max(-1f, Math.min(1f, snapshot.rollNorm()));
     float pitch = Math.max(-1f, Math.min(1f, snapshot.pitchNorm()));
-    float lift = Math.max(0f, Math.min(1f, 0.35f + 0.25f * pitch + 0.12f * Math.abs(roll)));
-    float x = snapshot.x() + 1.5f - snapshot.rightX() * roll * 2f
-        - snapshot.forwardX() * pitch * 1.5f;
-    float y = snapshot.y() - 1.5f - snapshot.rightY() * roll * 2f
-        - snapshot.forwardY() * pitch * 1.5f;
-    float width = sprites.layout().visibleWidthWorld(snapshot.steeringPose()) * (0.78f + 0.08f * lift);
-    float length = sprites.layout().visibleLengthWorld(snapshot.steeringPose()) * (0.78f + 0.10f * lift);
-    boolean blendWasEnabled = Gdx.gl.glIsEnabled(GL20.GL_BLEND);
-    Gdx.gl.glEnable(GL20.GL_BLEND);
-    Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-    smokeShapes.setProjectionMatrix(worldCamera.combined);
-    smokeShapes.begin(ShapeRenderer.ShapeType.Filled);
+    float lift = Math.max(0f, Math.min(1f, 0.35f * Math.abs(pitch) + 0.55f * Math.abs(roll)));
+    float vehicleWidth = sprites.layout().visibleWidthWorld(snapshot.steeringPose());
+    float vehicleLength = sprites.layout().visibleLengthWorld(snapshot.steeringPose());
+    // Keep the projection on the ground, but let it trail and move away from the unloaded side.
+    // Both offsets use the car's local axes, so the shadow rotates with the chassis around bends.
+    float x = snapshot.x() - snapshot.forwardX() * vehicleLength * 0.16f
+        - snapshot.rightX() * roll * vehicleWidth * 0.72f
+        + snapshot.forwardX() * pitch * vehicleLength * 0.18f;
+    float y = snapshot.y() - snapshot.forwardY() * vehicleLength * 0.16f
+        - snapshot.rightY() * roll * vehicleWidth * 0.72f
+        + snapshot.forwardY() * pitch * vehicleLength * 0.18f;
+    float width = vehicleWidth * (1.55f + 0.12f * lift);
+    float length = vehicleLength * (1.65f + 0.22f * lift);
+    carShadow.begin(worldCamera);
     try {
-      smokeShapes.setColor(0f, 0f, 0f, 0.045f - 0.015f * lift);
-      smokeShapes.ellipse(x - width * 0.56f, y - length * 0.56f,
-          width * 1.12f, length * 1.12f, snapshot.spriteRotationDegrees(), 24);
-      smokeShapes.setColor(0f, 0f, 0f, 0.12f - 0.035f * lift);
-      smokeShapes.ellipse(x - width * 0.5f, y - length * 0.5f,
-          width, length, snapshot.spriteRotationDegrees(), 24);
+      float opacity = 1f - 0.28f * lift;
+      carShadow.drawOriented(x, y, width * 1.12f, length * 1.08f,
+          snapshot.spriteRotationDegrees(), 0.24f * opacity);
+      carShadow.drawOriented(x, y, width, length,
+          snapshot.spriteRotationDegrees(), 0.38f * opacity);
     } finally {
-      smokeShapes.end();
-      if (!blendWasEnabled) Gdx.gl.glDisable(GL20.GL_BLEND);
+      carShadow.end();
     }
   }
 
