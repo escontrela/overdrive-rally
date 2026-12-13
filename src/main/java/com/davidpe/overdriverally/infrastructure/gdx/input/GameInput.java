@@ -25,7 +25,8 @@ import java.util.Set;
  *
  * <p><b>OVE-16: driving actions.</b> The held driving keys (W/UP accelerate, S/DOWN brake, A/LEFT
  * and D/RIGHT steer, SPACE handbrake) are translated once per frame into an immutable
- * {@link DrivingActions} snapshot ({@link #drivingActions()}), separate from any physics effect.
+ * {@link DrivingActions} snapshot ({@link #drivingActions()}); T toggles the stability/traction
+ * mode consumed by Stage 1. Inputs are separate from any physics effect.
  * Alias keys combine by OR without doubling intensity; simultaneous left+right is neutral;
  * throttle+brake keeps both flags for the domain, which brakes and never engages R; handbrake and
  * brake combine. Screens
@@ -57,6 +58,8 @@ public final class GameInput {
   public static final int KEY_SETTINGS = Input.Keys.F1;
   /** OVE-117: direct Hall of Fame shortcut, consumed only by Welcome. */
   public static final int KEY_HALL_OF_FAME = Input.Keys.H;
+  /** Stage 1 toggle for stability and traction assistance. */
+  public static final int KEY_STABILITY_CONTROL_TOGGLE = Input.Keys.T;
   public static final int KEY_UP = Input.Keys.UP;
   public static final int KEY_DOWN = Input.Keys.DOWN;
   public static final int KEY_LEFT = Input.Keys.LEFT;
@@ -80,7 +83,8 @@ public final class GameInput {
 
   private static final int[] TRACKED_KEYS = {
       KEY_START, KEY_EXIT, KEY_CAMERA_ZOOM_OUT, KEY_CAMERA_ZOOM_IN,
-      KEY_SETTINGS, KEY_HALL_OF_FAME, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_CONFIRM
+      KEY_SETTINGS, KEY_HALL_OF_FAME, KEY_STABILITY_CONTROL_TOGGLE,
+      KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_CONFIRM
   };
 
   private static final int[] DRIVING_KEYS = {
@@ -98,6 +102,7 @@ public final class GameInput {
   private final Set<Integer> drivingDown = new HashSet<>();
   private DrivingActions drivingActions = DrivingActions.neutral();
   private boolean drivingNeutralRequired;
+  private boolean stabilityControlEnabled;
 
   /** Real keyboard backed by LibGDX; {@link #poll()} must run only after the context exists. */
   public GameInput() {
@@ -132,14 +137,14 @@ public final class GameInput {
       if (!anyDrivingKeyPressed()) {
         drivingNeutralRequired = false;
       }
-      drivingActions = DrivingActions.neutral();
+      drivingActions = DrivingActions.neutral().withStabilityControl(stabilityControlEnabled);
     } else {
       for (int key : DRIVING_KEYS) {
         if (keys.pressed(key)) {
           drivingDown.add(key);
         }
       }
-      drivingActions = translate(drivingDown);
+      drivingActions = translate(drivingDown).withStabilityControl(stabilityControlEnabled);
     }
   }
 
@@ -169,6 +174,17 @@ public final class GameInput {
     return drivingActions;
   }
 
+  /** Whether Stage 1's calmer traction/stability handling is active. */
+  public boolean stabilityControlEnabled() {
+    return stabilityControlEnabled;
+  }
+
+  /** Toggles the mode and updates this frame's driving snapshot before physics advances. */
+  public void toggleStabilityControl() {
+    stabilityControlEnabled = !stabilityControlEnabled;
+    drivingActions = drivingActions.withStabilityControl(stabilityControlEnabled);
+  }
+
   /** Clears edges and blocks currently held keys until released; called on screen replacement. */
   public void reset() {
     justPressed.clear();
@@ -193,7 +209,7 @@ public final class GameInput {
   private void neutralizeDriving() {
     drivingNeutralRequired = true;
     drivingDown.clear();
-    drivingActions = DrivingActions.neutral();
+    drivingActions = DrivingActions.neutral().withStabilityControl(stabilityControlEnabled);
   }
 
   private boolean anyDrivingKeyPressed() {

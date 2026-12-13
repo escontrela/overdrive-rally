@@ -192,7 +192,7 @@ class LocalTrainingHallOfFameRepositoryTest {
 
   @Test
   void fileNameSeparatesFormatVersionFromLayoutRevision() {
-    assertEquals("practice-track-monza-v8.hof.tsv", activeFile().getFileName().toString(),
+    assertEquals("practice-track-monza-v9.hof.tsv", activeFile().getFileName().toString(),
         "layout revision only; the format lives in the header");
     assertEquals("practice-track-monza-v5.hof.tsv",
         repository().fileFor("practice-track-monza-v5").getFileName().toString(),

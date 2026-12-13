@@ -151,11 +151,16 @@ class AstraReverseTest {
     float headingBefore = reverse.headingDegrees();
     reverse.setWheelAngles(DrivingTuning.MAX_STEERING_DEGREES,
         DrivingTuning.MAX_STEERING_DEGREES);
-    reverse.advance(new DrivingActions(0f, 1f, 1f, false), DT);
+    // OVE-149: yaw is persistent and builds through tire compliance; the signed-steering
+    // contract is the sustained reverse heading change, not the first-step transient.
+    for (int i = 0; i < 240; i++) {
+      reverse.advance(new DrivingActions(0f, 1f, 1f, false), DT);
+    }
 
     assertTrue(forward.headingDegrees() > 0f, "right steering turns right while moving forward");
     assertTrue(shortestArc(headingBefore, reverse.headingDegrees()) < 0f,
-        "the same right steering turns the other way while reversing");
+        "the same right steering turns the other way while reversing, net arc="
+            + shortestArc(headingBefore, reverse.headingDegrees()));
   }
 
   @Test

@@ -25,12 +25,25 @@ public final class AstraSpriteSheet implements Disposable {
   public static final int CELL_HEIGHT = 724;
   public static final int FRAME_COUNT = 3;
 
+  /**
+   * OVE-156 local lamp/halo rectangles in cell PNG pixels ({@code x0,y0,x1,y1} inclusive), the
+   * same approved masks used to compose the braking/reverse sheets. The renderer pastes these
+   * patches over an auxiliary suspension pose so lit lamps survive single-pose selection.
+   */
+  public static final int[][] LAMP_BOXES = {
+      {215, 533, 318, 645},
+      {402, 531, 510, 643},
+      {318, 531, 406, 583},
+  };
+
   private final Texture normalTexture;
   private final Texture brakingTexture;
   private final Texture reverseTexture;
   private final TextureRegion[] normalPoses;
   private final TextureRegion[] brakingPoses;
   private final TextureRegion[] reversePoses;
+  private final TextureRegion[][] brakingLampPatches;
+  private final TextureRegion[][] reverseLampPatches;
   private final AstraSpriteLayout layout;
 
   public AstraSpriteSheet() {
@@ -47,6 +60,8 @@ public final class AstraSpriteSheet implements Disposable {
       this.normalPoses = split(createdNormal);
       this.brakingPoses = split(createdBraking);
       this.reversePoses = split(createdReverse);
+      this.brakingLampPatches = lampPatches(this.brakingPoses);
+      this.reverseLampPatches = lampPatches(this.reversePoses);
       this.normalTexture = createdNormal;
       this.brakingTexture = createdBraking;
       this.reverseTexture = createdReverse;
@@ -82,6 +97,32 @@ public final class AstraSpriteSheet implements Disposable {
       case REVERSE -> reversePoses;
     };
     return poses[pose.ordinal()];
+  }
+
+  /** Cached lamp patch for a pose/box of the braking or reverse sheet (no per-frame allocation). */
+  public TextureRegion lampPatch(Astra.SteeringPose pose, Astra.LightState lightState, int boxIndex) {
+    Objects.requireNonNull(pose, "pose");
+    Objects.requireNonNull(lightState, "lightState");
+    if (boxIndex < 0 || boxIndex >= LAMP_BOXES.length) {
+      throw new IllegalArgumentException("lamp box index out of range");
+    }
+    TextureRegion[][] patches = switch (lightState) {
+      case BRAKING -> brakingLampPatches;
+      case REVERSE -> reverseLampPatches;
+      case NORMAL -> throw new IllegalArgumentException("normal sheet has no lit lamp patches");
+    };
+    return patches[pose.ordinal()][boxIndex];
+  }
+
+  private static TextureRegion[][] lampPatches(TextureRegion[] poses) {
+    TextureRegion[][] patches = new TextureRegion[FRAME_COUNT][LAMP_BOXES.length];
+    for (int pose = 0; pose < FRAME_COUNT; pose++) {
+      for (int box = 0; box < LAMP_BOXES.length; box++) {
+        int[] b = LAMP_BOXES[box];
+        patches[pose][box] = new TextureRegion(poses[pose], b[0], b[1], b[2] - b[0] + 1, b[3] - b[1] + 1);
+      }
+    }
+    return patches;
   }
 
   /** Shared world-unit scale/pivot layout; PNG pixels stay separate from world units. */

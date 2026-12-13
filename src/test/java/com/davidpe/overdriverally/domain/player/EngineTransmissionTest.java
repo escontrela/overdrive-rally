@@ -55,10 +55,12 @@ class EngineTransmissionTest {
     assertTrue(shift.shifting());
     assertEquals(1, shift.gear(), "source gear remains discrete during transition");
     assertEquals(2, shift.shiftToGear());
+    // OVE-153: the single step is traction-limited on the driven axle (neutral-load rear share
+    // of MAX_LATERAL_ACCEL) instead of the unlimited historic acceleration step.
     float speedAfterPhysicsStep = speedBefore
-        + DrivingTuning.ACCELERATION * DT;
-    assertEquals(speedAfterPhysicsStep, car.longitudinalSpeed(), 0.01f,
-        "the speed change is only the single integrated force step");
+        + DrivingTuning.MAX_LATERAL_ACCEL * 0.5f * DT;
+    assertEquals(speedAfterPhysicsStep, car.longitudinalSpeed(), 0.05f,
+        "the speed change is only the single traction-limited force step");
     assertEquals(EngineTransmission.UPSHIFT_RPM, shift.rpm(), 120f);
     car.advance(new DrivingActions(1f, 0f, 0f, false), 0.04f);
     shift = car.engineSnapshot();

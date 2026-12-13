@@ -28,11 +28,17 @@ class AstraAdvanceTest {
   void acceleratesProgressivelyTowardCeiling() {
     Astra astra = new Astra(0f, 0f); // heading 0: forward = +Y, right = +X
     astra.advance(throttle(), DT);
-    float launchAcceleration = DrivingTuning.ACCELERATION;
-    assertEquals(launchAcceleration * DT, astra.velocityY(), EPS);
+    // OVE-153: full first-gear demand (220 u/s^2) exceeds the rear-axle traction share
+    // (MAX_LATERAL_ACCEL x static rear fraction = 200), so the launch step is traction-limited
+    // and the excess spins the driven wheels instead of accelerating the body.
+    float tractionStep = DrivingTuning.MAX_LATERAL_ACCEL * 0.5f * DT;
+    assertEquals(tractionStep, astra.velocityY(), EPS);
+    assertTrue(astra.velocityY() < DrivingTuning.ACCELERATION * DT,
+        "launch is traction limited, not timer limited");
+    assertTrue(astra.rearSlipRatio() > 0f, "excess demand appears as wheelspin");
     assertEquals(0f, astra.velocityX(), EPS);
     // semi-implicit Euler: position advances with the updated velocity
-    assertEquals(launchAcceleration * DT * DT, astra.y(), EPS);
+    assertEquals(astra.velocityY() * DT, astra.y(), EPS);
 
     for (int i = 0; i < 4_000; i++) {
       astra.advance(throttle(), DT);
@@ -126,9 +132,11 @@ class AstraAdvanceTest {
     for (int i = 0; i < 4_000; i++) {
       astra.advance(throttle(), DT);
     }
-    assertEquals(DrivingTuning.MAX_ENGINE_SPEED, astra.velocityY(), EPS, "longitudinal ceiling");
-    // Lateral decays by grip (OVE-20): never clamped to a hard ceiling, never inverted.
-    assertTrue(astra.lateralSpeed() >= 0f, "lateral never inverts");
+    assertEquals(DrivingTuning.MAX_ENGINE_SPEED, astra.longitudinalSpeed(), 0.5f,
+        "longitudinal ceiling reached (world-axis component varies with heading wander)");
+    // Lateral decays by grip: never clamped to a hard ceiling. OVE-149 tire compliance can
+    // overshoot zero by a few u/s while settling; a large inversion would be a defect.
+    assertTrue(astra.lateralSpeed() >= -5f, "lateral never materially inverts");
     assertTrue(astra.lateralSpeed() < 500f, "lateral damped by grip, not preserved");
   }
 
@@ -152,9 +160,11 @@ class AstraAdvanceTest {
     astra.setHeadingDegrees(90f); // forward = +X, right = -Y
     astra.advance(throttle(), DT);
     assertEquals(90f, astra.headingDegrees(), 1e-4f, "heading unchanged");
-    assertEquals(DrivingTuning.ACCELERATION * DT, astra.velocityX(), EPS);
+    // OVE-153 traction-limited launch step (see acceleratesProgressivelyTowardCeiling).
+    float tractionStep = DrivingTuning.MAX_LATERAL_ACCEL * 0.5f * DT;
+    assertEquals(tractionStep, astra.velocityX(), EPS);
     assertEquals(0f, astra.velocityY(), EPS);
-    assertEquals(DrivingTuning.ACCELERATION * DT * DT, astra.x(), EPS);
+    assertEquals(tractionStep * DT, astra.x(), EPS);
   }
 
   @Test

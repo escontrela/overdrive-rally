@@ -1,0 +1,18 @@
+Scene ct-s00-north-drive-media: tower CT-S00-NORTH centre=(408,-4316) progress=2400 lateral=260 spriteRotation=180.0 mirrored=false; car drives the centreline from progress 1750 toward the tower with MEDIA follow camera.
+  capture ct-s00-north-drive-media-800x600 car=(308,-4056)
+Scene ct-s00-north-drive-media: tower CT-S00-NORTH centre=(408,-4316) progress=2400 lateral=260 spriteRotation=180.0 mirrored=false; car drives the centreline from progress 1750 toward the tower with MEDIA follow camera.
+  capture ct-s00-north-drive-media-1280x720 car=(308,-4056)
+Scene ct-s00-south-drive-media: tower CT-S00-SOUTH centre=(6197,-4310) progress=37200 lateral=260 spriteRotation=-179.0 mirrored=true; car drives the centreline from progress 36550 toward the tower with MEDIA follow camera.
+  capture ct-s00-south-drive-media-800x600 car=(6094,-4074)
+Scene ct-s00-south-drive-media: tower CT-S00-SOUTH centre=(6197,-4310) progress=37200 lateral=260 spriteRotation=-179.0 mirrored=true; car drives the centreline from progress 36550 toward the tower with MEDIA follow camera.
+  capture ct-s00-south-drive-media-1280x720 car=(6094,-4074)
+Scene ct-s00-north-cercana: tower CT-S00-NORTH centre=(408,-4316) progress=2400 lateral=260 spriteRotation=180.0 mirrored=false; car parked on the centreline abreast of it (408,-4056) with CERCANA follow camera.
+  capture ct-s00-north-cercana-800x600 car=(408,-4056)
+Scene ct-s00-north-media: tower CT-S00-NORTH centre=(408,-4316) progress=2400 lateral=260 spriteRotation=180.0 mirrored=false; car parked on the centreline abreast of it (408,-4056) with MEDIA follow camera.
+  capture ct-s00-north-media-800x600 car=(408,-4056)
+Scene ct-s00-north-lejana: tower CT-S00-NORTH centre=(408,-4316) progress=2400 lateral=260 spriteRotation=180.0 mirrored=false; car parked on the centreline abreast of it (408,-4056) with LEJANA follow camera.
+  capture ct-s00-north-lejana-800x600 car=(408,-4056)
+Scene ct-s00-north-ultra-lejana: tower CT-S00-NORTH centre=(408,-4316) progress=2400 lateral=260 spriteRotation=180.0 mirrored=false; car parked on the centreline abreast of it (408,-4056) with ULTRA_LEJANA follow camera.
+  capture ct-s00-north-ultra-lejana-800x600 car=(408,-4056)
+Scene ct-s00-north-extrema-lejana: tower CT-S00-NORTH centre=(408,-4316) progress=2400 lateral=260 spriteRotation=180.0 mirrored=false; car parked on the centreline abreast of it (408,-4056) with EXTREMA_LEJANA follow camera.
+  capture ct-s00-north-extrema-lejana-800x600 car=(408,-4056)

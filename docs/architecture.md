@@ -49,7 +49,8 @@ src/main/java/com/davidpe/overdriverally/
 │   │                 RunoffConfig, RunoffPlanner, PracticeTrackRunoffs, SandRunoff,
 │   │                 GuardBarrier, RunoffLayout, ProgressInterval,
 │   │                 PitLaneConfig, PitLaneLayout, PitBuilding, PitSeparationBlock,
-│   │                 PracticeTrackPitLane
+│   │                 PracticeTrackPitLane, ControlTowerVariant, ControlTowerPlacement,
+│   │                 PracticeTrackControlTowers
 │   ├── race/         LapTimer, CheckpointLapTracker, TrainingHallOfFame,
 │   │                 TrainingLapRecord
 │   ├── effect/       SmokeTrail, GrassTrail, TireRubberTrail, SandDustTrail,
@@ -62,7 +63,7 @@ src/main/java/com/davidpe/overdriverally/
     ├── screen/       bienvenida, Stage 1, ajustes, Hall of Fame,
     │                 layouts, HUD, adaptador del minimapa y efectos
     ├── scenery/      geometría, malla, texturas, renderer de pista, paneles, gradas,
-    │                 boxes, conos, pájaro ambiental y sombra proyectada genérica
+    │                 boxes, torres de control, conos, pájaro ambiental y sombra proyectada genérica
     ├── audio/        sonido de motor y frenada
     ├── input/        lectura de teclado y acciones de juego
     ├── ui/           TrackMinimap reutilizable
@@ -144,6 +145,8 @@ sprite elevado del pájaro, que queda por encima de Astra y nunca modifica su pr
 `EngineTransmission` calcula marcha, RPM, carga, aceleración disponible, cambio automático y limitador. Su `Snapshot` es la salida de lectura para la interfaz y el audio; desde OVE-111 incluye `reverse`. Las magnitudes continuas se interpolan con el mismo factor que el coche; la marcha y los extremos de un cambio conservan semántica discreta. Mientras R está engranada la transmisión se mantiene en primera, no recorre marchas hacia delante, no inicia cambios y deriva las RPM de la velocidad longitudinal absoluta.
 
 **OVE-111 — marcha atrás segura.** `domain.player.ReverseGear` es una máquina de estados pura y sin LibGDX para seleccionar avance/reversa. S/Down primero frena el avance con el freno de servicio; desde reposo debe mantenerse 0,35 s para engranar R. Un componente longitudinal negativo por rebote de colisión no se interpreta como solicitud. W/Up en R frena la reversa hasta reposo y espera 0,20 s antes de devolver el avance, de modo que la velocidad nunca se invierte en un solo paso. Freno de mano y W+S frenan en ambos sentidos y nunca solicitan R. La velocidad longitudinal conserva signo; la integración solo aplica empuje en el sentido ya no opuesto, el coast disipa ambos signos y el yaw bicycle usa el `vLong` con signo, por lo que la dirección es físicamente coherente al retroceder. La reversa acelera a 90 u/s² moderados, se limita a 25 km/h con la escala 0,22 km/h por unidad/s y reduce su aceleración con el techo de motor de superficie, sin llegar nunca a cero. `Astra.Snapshot` publica `reverseEngaged`, `handbrakeHeld` y `lightState`; el HUD muestra la magnitud positiva de velocidad y la casilla R, la B roja solo con freno de mano y las RPM en blanco. Pausa cancela solicitudes temporales conservando la marcha; reset devuelve a avance y reposo de transmisión.
+
+**OVE-149 — conducción con peso.** `Astra.advance` integra a paso fijo yaw persistente (velocidad angular del chasis con inercia), slip lateral delantero/trasero con curva saturante y presupuesto longitudinal/lateral combinado por eje (par limitado por tracción en el eje motriz trasero con velocidad de rueda equivalente y recuperación progresiva al levantar gas; RPM desde la rueda con subida inhibida en burnout), transferencia de carga conservada desde la aceleración filtrada del paso anterior (sin dependencia circular) y pitch/roll amortiguados. El freno de mano afloja solo el trasero; el drift se sostiene con gas y se modula con contravolante real (la pose visible sale del ángulo de ruedas), y lift-off recupera sin snap. La especificación, el orden de integración y los escenarios medibles viven en [docs/driving-model-ove-149.md](driving-model-ove-149.md). La presentación usa los tres sets base existentes para dirección/luces más los tres sets auxiliares de suspensión generados y validados (ROLL_LEFT/ROLL_RIGHT/NOSE_DIVE, 3 frames STRAIGHT/LEFT/RIGHT por set, misma rejilla y pivote, sin rotación horneada: el heading siempre es el físico), seleccionando **una sola pose de carrocería por frame** y componiendo las lámparas BRAKING/REVERSE con parches locales cacheados del set base; sin assets válidos, `AstraSuspensionSheet` queda desactivado y aplican transformaciones pitch/roll sutiles. Humo, huellas y chirrido consumen slip/carga/superficie del snapshot con histéresis, conservando el WAV y volumen de frenazos aprobados. La identidad activa pasa a `practice-track-monza-v9` por el mecanismo existente, con los TSV v8 y anteriores intactos.
 
 El audio de motor no añade voces: sigue usando los tres loops acotados y, en R, recibe carga de la acción de reversa y RPM de primera sin subir marchas hacia delante. `Stage1Session` interpolación y `CollisionSolver` compartido permiten alejarse tras un contacto frontal u oblicuo con grada recta/curva o cono: corrigen penetración, no invierten un impulso de separación, no teletransportan y mantienen la respuesta normal/tangencial con velocidad negativa. La validación direccional de vueltas y sectores ya ignora cruces y cobertura en sentido inverso, por lo que circular en R no arma meta, no completa puertas ni genera récord.
 
@@ -247,7 +250,7 @@ cacheados en chunks ≤6000 vértices y borde interior remetido bajo el piano pa
 nunca abra junta), y `GuardBarrierRenderer` genera sombra discreta, postes y carril claro desde
 exactamente los puntos y normales de los runs. La revisión de trazado pasó a
 `practice-track-monza-v7` porque la arena cambia el coste de salirse, y a
-`practice-track-monza-v8` en OVE-139 porque los boxes abren una ruta válida nueva; los ficheros
+`practice-track-monza-v9` en OVE-139 porque los boxes abren una ruta válida nueva; los ficheros
 v6 y v7 se conservan intactos sin migrar, como los anteriores.
 
 **Árboles decorativos (OVE-138).** `TreeVariant` identifica las tres copas preparadas (oliva,
@@ -301,6 +304,36 @@ exactamente la geometría física; se dibuja tras el terreno y libera batch, pí
 capturas GL reales están en `docs/evidence/ove-139/` y se regeneran con
 `scripts/capture_ove139_evidence.sh`.
 
+**Torres de control ovaladas (OVE-160–OVE-164).** `domain.track.ControlTowerVariant` describe el
+arte preparado (`control-tower-oval-v1.png`, 2172×724 con canal alfa: cubierta gris, frente
+curvo totalmente acristalado en el borde largo inferior de la imagen, pilares de hormigón
+salientes y escalera exterior inclinada en un extremo) y las fracciones de silueta visible
+(alpha > 10: 2060×623 px) de las que deriva la huella; el mate transparente con píxeles de
+color a alfa ≤ 10 se limpia con `scripts/prepare_control_tower_oval_asset.java` sin tocar ningún píxel
+visible. `ControlTowerPlacement` es un `TrackObstacle` inmutable con una única pieza convexa
+estadio (el óvalo alargado: lados rectos y extremos semicirculares) construida una vez desde
+centro, heading y dimensiones, dentro de la misma familia de contrato que `PitBuilding`:
+`TrackDefinition` la publica en `obstacles()` (tras los bloques de boxes, antes de los árboles)
+y `TrackDefinition.controlTowers()` la expone filtrada. `PracticeTrackControlTowers` ancla las
+gemelas de Monza por progreso de arco y lateral firmado reutilizable (+260, exterior): la del
+extremo de la primera chicane en progreso 2400 (341 unidades antes del panel de 150 m de S01) y
+la de la salida de la Parabolica en 37200 (670 tras la puerta `CP-S09-EXIT`), ambas dentro del
+intervalo de recta reservada que deriva `PracticeTrackRunoffs.metaStraightInterval` y validadas
+contra asfalto/piano y la banda transitable de boxes; el borde interior de la huella queda a
+lateral ≈197 (88 más allá del piano, en la misma línea de mobiliario que las gradas S00), fuera
+de arena, valla, gradas, paneles, conos, puertas, spawn y meta. La rotación del sprite se
+deriva de tangente y lado para que el frente acristalado mire a la recta desde cualquier lado,
+y `mirrored` pone la escalera en extremos opuestos (oeste la norte, este la sur) para que las
+gemelas no parezcan copias exactas. Como en OVE-138, son mobiliario sólido fuera de la ruta
+válida: no cambian checkpoints, timing, colisiones en ruta ni la revisión
+`practice-track-monza-v9`. `infrastructure.gdx.scenery.ControlTowerRenderer` carga cada textura
+de variante una vez (validando sus píxeles), dibuja con culling por `visualBounds`, blending
+restaurado y espejo por escala de batch negativa, sin recursos por frame; se dibuja en el pase
+de suelo tras la valla y libera batch y texturas en `dispose()` idempotente. Las capturas GL
+reales (conduciendo junto a cada torre a 800×600 y 1280×720, y la norte en los cinco niveles de
+cámara) están en `docs/evidence/ove-160/` y se regeneran con
+`scripts/capture_ove160_evidence.sh`.
+
 El HUD es una capa flotante que se dibuja sobre el mundo, con cámara y viewport propios; puede superponerse a un panel según el encuadre y el zoom, y eso se considera normal. El contrato de los paneles es de mundo: no invadir asfalto ni piano, mantener el orden 150→100→50 y la distancia de arco, y no recortarse por el viewport en los encuadres verificados. `BrakingPanelPlannerTest` cubre la colocación en césped, el orden y las distancias; `BrakingPanelRendererTest` comprueba que todos los vértices cacheados quedan fuera de asfalto/piano; `BrakingPanelViewportTest` comprueba que las placas de aproximación y paso caben completas en el viewport lógico de 800 × 600 en todos los niveles de cámara (`CameraDistance.values()`). El renderer no conoce ni consulta el HUD.
 
 ## Cámara, resolución y HUD
@@ -336,7 +369,7 @@ Los ajustes inválidos o inaccesibles deben degradar a valores iniciales seguros
 
 `TrainingHallOfFameRepository` es el puerto de persistencia. `LocalTrainingHallOfFameRepository` guarda una tabla TSV versionada bajo `<user.home>/.overdrive-rally/hall-of-fame/`, con dos rutas separadas por la identidad de trazado:
 
-* **Trazado activo** (`TrackDefinition.FIRST_CIRCUIT_ID = practice-track-monza-v8`): `practice-track-monza-v8.hof.tsv`. El nombre deriva solo de la revisión de trazado; la versión de formato (`FORMAT_VERSION = 1`) vive en la cabecera del fichero, no en el nombre. OVE-87 cambió la anchura (v2→v3), OVE-93 añadió gradas sólidas y después amplió sus huellas (v3→v4→v5), OVE-104 añade conos dinámicos en los márgenes (v5→v6), OVE-132 la arena y el guardarraíl sólido (v6→v7) y OVE-139 la vía de boxes válida en Training (v7→v8), así que cada revisión cambia lo alcanzable; `practice-track-monza-v7.hof.tsv`, `practice-track-monza-v6.hof.tsv` y `practice-track-monza-v5.hof.tsv`, `practice-track-monza-v4.hof.tsv`, `practice-track-monza-v3.hof.tsv` y `practice-track-monza-v2.hof.tsv` se conservan intactos y no se migran ni se muestran.
+* **Trazado activo** (`TrackDefinition.FIRST_CIRCUIT_ID = practice-track-monza-v9`): `practice-track-monza-v9.hof.tsv`. El nombre deriva solo de la revisión de trazado; la versión de formato (`FORMAT_VERSION = 1`) vive en la cabecera del fichero, no en el nombre. OVE-87 cambió la anchura (v2→v3), OVE-93 añadió gradas sólidas y después amplió sus huellas (v3→v4→v5), OVE-104 añade conos dinámicos en los márgenes (v5→v6), OVE-132 la arena y el guardarraíl sólido (v6→v7) y OVE-139 la vía de boxes válida en Training (v7→v8) y OVE-149 el handling con peso (v8→v9), así que cada revisión cambia lo alcanzable; `practice-track-monza-v8.hof.tsv`, `practice-track-monza-v7.hof.tsv`, `practice-track-monza-v6.hof.tsv` y `practice-track-monza-v5.hof.tsv`, `practice-track-monza-v4.hof.tsv`, `practice-track-monza-v3.hof.tsv` y `practice-track-monza-v2.hof.tsv` se conservan intactos y no se migran ni se muestran.
 * **Óvalo legacy** (`TrackDefinition.LEGACY_OVAL_TRACK_ID = first-circuit`): `practice-track-v1.tsv`, conservado literalmente. El juego activo nunca pide ese ID, así que sus tiempos no se migran, no se muestran y el fichero no se sobrescribe.
 
 Revisión de trazado y versión de formato son conceptos distintos: sustituir el circuito cambia el ID (y el fichero), mientras que el esquema TSV mantiene su `FORMAT_VERSION`. Los IDs de trazado se validan con un patrón kebab-case y el path resuelto debe quedar dentro del directorio (sin `../` ni rutas absolutas). El fichero se lee una vez por sesión, tiene límite de tamaño, valida versión/filas y se sustituye mediante temporal y movimiento atómico cuando el sistema lo permite. Si la carga falla, la pantalla informa que los récords no están disponibles y el adaptador bloquea escrituras para no reemplazar datos válidos por una tabla vacía; un fallo de escritura no se reporta como guardado y no toca otros ficheros. `ScreenFactory` inyecta el repositorio (local en desktop, sustituible por una implementación en memoria en pruebas); `render()` solo lee snapshots.
@@ -433,3 +466,5 @@ El launcher incluye `-XstartOnFirstThread`, necesario en macOS. Los mensajes de 
 * No construyas recursos, fuentes, meshes o buffers nativos en `render()`.
 * Añade pruebas para reglas, límites, transiciones y fallback al extender un comportamiento.
 * Actualiza este documento y el mapa de `AGENT.md` cuando aparezcan, se muevan o cambien de responsabilidad paquetes o sistemas importantes.
+
+El atajo T de Stage 1 selecciona explícitamente el modelo original anterior a OVE-149 (`Astra.advanceStable`) o el deportivo por ejes. El modelo estable conserva las ecuaciones longitudinales originales, dirección bicicleta sin memoria de yaw y recuperación lateral exponencial por superficie. El HUD muestra solo `(T)` con color de estado.

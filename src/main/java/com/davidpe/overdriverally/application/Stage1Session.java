@@ -225,9 +225,19 @@ public final class Stage1Session {
         currentState.headingDegrees(), alpha);
     Astra.SteeringPose pose = Astra.SteeringPose.fromWheelAngle(wheel,
         DrivingTuning.POSE_DEADZONE_DEGREES);
+    // OVE-149: dynamic telemetry/presentation follows the same fixed-step alpha. Steering pose
+    // still derives from the interpolated wheel angle, so counter-steer is the real wheel state.
     return new Astra.Snapshot(x, y, new Heading(heading), vx, vy, wheel, targetWheel, pose,
-        currentState.brakingLights(), currentState.reverseEngaged(),
-        currentState.handbrakeHeld());
+        currentState.brakingLights(), currentState.reverseEngaged(), currentState.handbrakeHeld(),
+        lerp(previousState.yawRateRadPerSecond(), currentState.yawRateRadPerSecond(), alpha),
+        lerp(previousState.pitchNorm(), currentState.pitchNorm(), alpha),
+        lerp(previousState.rollNorm(), currentState.rollNorm(), alpha),
+        lerp(previousState.frontSlipRad(), currentState.frontSlipRad(), alpha),
+        lerp(previousState.rearSlipRad(), currentState.rearSlipRad(), alpha),
+        lerp(previousState.rearSlipRatio(), currentState.rearSlipRatio(), alpha),
+        lerp(previousState.wheelSpeed(), currentState.wheelSpeed(), alpha),
+        lerp(previousState.loadFrontFraction(), currentState.loadFrontFraction(), alpha),
+        lerp(previousState.loadLeftFraction(), currentState.loadLeftFraction(), alpha));
   }
 
   /**
@@ -316,7 +326,7 @@ public final class Stage1Session {
             candidate.velocityX(), candidate.velocityY(), ASTRA_FOOTPRINT, obstacles, dt);
         if (resolved.collided()) {
           astra.setPosition(resolved.pose().x(), resolved.pose().y());
-          astra.setVelocity(resolved.velocityX(), resolved.velocityY());
+          astra.applyCollisionVelocity(resolved.velocityX(), resolved.velocityY());
           currentState = astra.snapshot();
           // Do not lerp from the pre-impact pose to the post-bounce pose: that would draw the car
           // through the solid for this tick. The resolved pose is authoritative immediately.
@@ -351,7 +361,7 @@ public final class Stage1Session {
           }
           cone.applyCarImpulse(pair);
           astra.setPosition(pair.pose().x(), pair.pose().y());
-          astra.setVelocity(pair.velocityX(), pair.velocityY());
+          astra.applyCollisionVelocity(pair.velocityX(), pair.velocityY());
           carCandidate = new CollisionSolver.Pose(astra.x(), astra.y(),
               astra.headingDegrees());
           carChanged = true;
@@ -406,6 +416,7 @@ public final class Stage1Session {
     }
     birds.reset();
     astra.resetReverseGear();
+    astra.resetDynamics();
     synchroniseInterpolation();
   }
 

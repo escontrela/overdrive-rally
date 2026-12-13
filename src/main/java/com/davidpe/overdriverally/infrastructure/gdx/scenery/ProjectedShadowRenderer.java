@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.BufferUtils;
 import com.badlogic.gdx.utils.Disposable;
 import java.nio.IntBuffer;
@@ -32,6 +33,7 @@ public final class ProjectedShadowRenderer implements Disposable {
 
     private final ProjectedShadowStyle style;
     private final Texture texture;
+    private final TextureRegion textureRegion;
     private final SpriteBatch batch;
     private final IntBuffer blendState = BufferUtils.newIntBuffer(BLEND_STATE_SIZE);
     private final IntBuffer glScratch = BufferUtils.newIntBuffer(4);
@@ -63,6 +65,7 @@ public final class ProjectedShadowRenderer implements Disposable {
             throw failure;
         }
         this.texture = createdTexture;
+        this.textureRegion = new TextureRegion(createdTexture);
         this.batch = createdBatch;
     }
 
@@ -114,6 +117,25 @@ public final class ProjectedShadowRenderer implements Disposable {
         batch.setColor(style.tintR(), style.tintG(), style.tintB(), alpha);
         batch.draw(texture, groundX + offsetX - size / 2f, groundY + offsetY - size / 2f,
                 size, size);
+    }
+
+    /** Draws a soft, oriented ground ellipse for a vehicle whose shadow follows its heading. */
+    public void drawOriented(float centerX, float centerY, float width, float length,
+            float rotationDegrees, float alpha) {
+        if (disposed) {
+            throw new IllegalStateException("ProjectedShadowRenderer already disposed");
+        }
+        if (!drawing) {
+            throw new IllegalStateException("ProjectedShadowRenderer pass is not open");
+        }
+        if (!Float.isFinite(centerX) || !Float.isFinite(centerY) || !Float.isFinite(width)
+                || !Float.isFinite(length) || !Float.isFinite(rotationDegrees)
+                || !Float.isFinite(alpha) || width < 0f || length < 0f) {
+            throw new IllegalArgumentException("Oriented shadow parameters must be finite and non-negative in size");
+        }
+        batch.setColor(style.tintR(), style.tintG(), style.tintB(), Math.max(0f, Math.min(1f, alpha)));
+        batch.draw(textureRegion, centerX - width / 2f, centerY - length / 2f,
+                width / 2f, length / 2f, width, length, 1f, 1f, rotationDegrees);
     }
 
     /** Closes the pass and restores the previous GL blend state. Safe to call once per begin. */

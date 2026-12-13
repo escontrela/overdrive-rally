@@ -218,7 +218,7 @@ class PracticeTrackGrandstandsTest {
         assertEquals(STANDS.size(), definition.grandstands().size());
         assertEquals(STANDS.stream().map(Grandstand::id).toList(),
                 definition.grandstands().stream().map(Grandstand::id).toList());
-        assertEquals("practice-track-monza-v8", definition.id());
+        assertEquals("practice-track-monza-v9", definition.id());
         // OVE-132: the shared obstacle list now also carries the guard-barrier chunks after
         // the grandstands; the filtered grandstand view above is unchanged.
         List<String> obstacleIds = definition.obstacles().stream().map(obstacle -> obstacle.id()).toList();
@@ -229,9 +229,16 @@ class PracticeTrackGrandstandsTest {
         assertTrue(obstacleIds.subList(STANDS.size(), STANDS.size() + barrierCount).stream()
                 .allMatch(id -> id.startsWith("BARRIER-")),
                 "barrier chunks follow the grandstands in the shared obstacle list");
-        assertTrue(obstacleIds.subList(STANDS.size() + barrierCount, treeStart).stream()
+        int pitCount = definition.pitBuildings().size()
+                + definition.pitSeparationBlocks().size();
+        assertTrue(obstacleIds.subList(STANDS.size() + barrierCount,
+                        STANDS.size() + barrierCount + pitCount).stream()
                 .allMatch(id -> id.startsWith("PIT-")),
                 "pit structures follow the barrier chunks in the shared obstacle list (OVE-142)");
+        // OVE-160–OVE-164: the twin control towers follow the pit structures, before the trees.
+        assertEquals(definition.controlTowers().stream().map(ControlTowerPlacement::id).toList(),
+                obstacleIds.subList(STANDS.size() + barrierCount + pitCount, treeStart),
+                "control towers follow the pit structures in the shared obstacle list");
         assertEquals(definition.trees().stream().map(TreePlacement::id).toList(),
                 obstacleIds.subList(treeStart, obstacleIds.size()));
     }

@@ -95,11 +95,25 @@ class AstraSteeringTest {
 
   @Test
   void authorityIsReducedAtHighSpeed() {
-    // curvature (turn per unit distance) must be lower at high speed for the same wheel angle
-    float lowSpeedRate = Astra.yawDeltaDegrees(10f, DrivingTuning.MAX_STEERING_DEGREES, 1f);
-    float highSpeedRate = Astra.yawDeltaDegrees(650f, DrivingTuning.MAX_STEERING_DEGREES, 1f);
-    assertTrue(lowSpeedRate / 10f > highSpeedRate / 650f,
-        "authority must be reduced at high speed");
+    // OVE-149: curvature (yaw rate per unit speed) after settling must be lower at high speed
+    // for the same full wheel angle (integrated dynamic yaw replaces the kinematic estimate).
+    float[] low = settleYawRateAndSpeed(80f);
+    float[] high = settleYawRateAndSpeed(500f);
+    assertTrue(low[0] / low[1] > high[0] / high[1],
+        "authority must be reduced at high speed: low=" + low[0] / low[1]
+            + " high=" + high[0] / high[1]);
+  }
+
+  private static float[] settleYawRateAndSpeed(float initialSpeed) {
+    Astra astra = new Astra(0f, 0f);
+    astra.setVelocity(0f, initialSpeed);
+    astra.setWheelAngles(DrivingTuning.MAX_STEERING_DEGREES,
+        DrivingTuning.MAX_STEERING_DEGREES);
+    DrivingActions throttleRight = new DrivingActions(1f, 0f, 1f, false);
+    for (int i = 0; i < 180; i++) {
+      astra.advance(throttleRight, DT);
+    }
+    return new float[] {Math.abs(astra.yawRateRadPerSecond()), Math.max(astra.speed(), 1f)};
   }
 
   @Test
@@ -110,23 +124,30 @@ class AstraSteeringTest {
     astra.advance(steer(1f), DT);
 
     assertTrue(astra.headingDegrees() > 0f, "chassis turned right");
-    assertEquals(0f, astra.velocityX(), EPS, "velocity not rotated with heading");
+    // OVE-149: front tire force legitimately curves the velocity path in the same step, but the
+    // velocity vector is never rotated with the heading (small lateral change, coast on forward).
+    assertTrue(astra.velocityX() > 0f && astra.velocityX() < 10f,
+        "small tire-force lateral change, not a heading rotation, was " + astra.velocityX());
     assertTrue(astra.velocityY() > 0f && astra.velocityY() < 100f,
         "velocity keeps its world direction");
   }
 
   @Test
   void headingWrapsClockwiseAndCounterClockwise() {
-    // left turn from north wraps near 360
+    // OVE-149 yaw builds with inertia over several steps; sustained steering still wraps.
     Astra left = movingWithSteering(0f, 100f, -1f);
-    left.advance(steer(-1f), DT);
-    assertTrue(left.headingDegrees() > 270f, "left from north wraps near 360");
+    for (int i = 0; i < 60 && left.headingDegrees() < 270f; i++) {
+      left.advance(steer(-1f), DT);
+    }
+    assertTrue(left.headingDegrees() > 270f && left.headingDegrees() < 360f,
+        "left from north wraps near 360, was " + left.headingDegrees());
 
-    // right turn just below north wraps past 360 into a small positive angle
     Astra right = movingWithSteering(359.9f, 100f, 1f);
-    right.advance(steer(1f), DT);
-    assertTrue(right.headingDegrees() >= 0f && right.headingDegrees() < 10f,
-        "right from 359.9 wraps past 360");
+    for (int i = 0; i < 60 && right.headingDegrees() > 350f; i++) {
+      right.advance(steer(1f), DT);
+    }
+    assertTrue(right.headingDegrees() >= 0f && right.headingDegrees() < 45f,
+        "right from 359.9 wraps past 360, was " + right.headingDegrees());
   }
 
   @Test

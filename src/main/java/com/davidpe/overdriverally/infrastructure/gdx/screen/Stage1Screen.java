@@ -11,12 +11,15 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
 import com.davidpe.overdriverally.domain.effect.BrakingFeedback;
+import com.davidpe.overdriverally.domain.effect.TireSlipFeedback;
 import com.davidpe.overdriverally.domain.effect.GrassTrail;
 import com.davidpe.overdriverally.domain.effect.TireRubberTrail;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
+import com.davidpe.overdriverally.domain.player.AstraSuspensionSheet;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
+import com.davidpe.overdriverally.domain.track.ControlTowerPlacement;
 import com.davidpe.overdriverally.domain.track.Spawn;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TreePlacement;
@@ -29,6 +32,9 @@ import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BirdRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BrakingPanelRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.ConeRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.ControlTowerRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.ProjectedShadowRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.ProjectedShadowStyle;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GrandstandRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GuardBarrierRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PitLaneRenderer;
@@ -80,6 +86,7 @@ public final class Stage1Screen extends ScreenBase {
   private static final Color HUD_RPM_AMBER = new Color(1f, 0.68f, 0.18f, 0.98f);
   private static final Color HUD_RPM_RED = new Color(1f, 0.19f, 0.12f, 1f);
   private static final Color HUD_BRAKE = new Color(1f, 0.12f, 0.10f, 1f);
+  private static final Color HUD_STABILITY_OFF = new Color(0.52f, 0.56f, 0.60f, 1f);
 
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
@@ -97,15 +104,20 @@ public final class Stage1Screen extends ScreenBase {
 
   /** Resources created and owned by this screen (released in {@link #disposeExtra()}). */
   private final AstraSpriteSheet sprites;
+  private final AstraSuspensionSheet suspensionSprites;
+  private AstraSuspensionSheet.FrameSet suspensionPose;
   private final PracticeTrackTerrainRenderer renderer;
   private final BrakingPanelRenderer brakingPanels;
   private final GrandstandRenderer grandstands;
   private final GuardBarrierRenderer guardBarrier;
   private final PitLaneRenderer pitLane;
   private final ConeRenderer cones;
+  private final ProjectedShadowRenderer carShadow;
   private final BirdRenderer birds;
   private final TreeRenderer trees;
   private final List<TreePlacement> treePlacements;
+  private final ControlTowerRenderer controlTowers;
+  private final List<ControlTowerPlacement> controlTowerPlacements;
 
   /** OVE-27: one owned {@link ShapeRenderer} for the smoke pass and the bounded trail adapter. */
   private final ShapeRenderer smokeShapes;
@@ -114,6 +126,10 @@ public final class Stage1Screen extends ScreenBase {
   private final AstraSandDustEffect sandDustEffect = new AstraSandDustEffect();
   private final AstraTireRubberEffect tireRubberEffect = new AstraTireRubberEffect();
   private final BrakingFeedback brakingFeedback = new BrakingFeedback();
+  private float slipWarningSeconds;
+  private boolean slipWarningLit;
+
+  private final TireSlipFeedback tireSlipFeedback = new TireSlipFeedback();
   private final AstraBrakingAudio brakingAudio;
 
   /** OVE-75: fixed upper-right HUD minimap; generic widget, Practice Track adapter at this seam. */
@@ -179,14 +195,17 @@ public final class Stage1Screen extends ScreenBase {
 
     // Astra is pure; the sprite sheet, renderer and smoke pass need a GL context. Build once, safely.
     AstraSpriteSheet createdSprites = null;
+    AstraSuspensionSheet createdSuspension = null;
     PracticeTrackTerrainRenderer createdRenderer = null;
     BrakingPanelRenderer createdBrakingPanels = null;
     GrandstandRenderer createdGrandstands = null;
     GuardBarrierRenderer createdGuardBarrier = null;
     PitLaneRenderer createdPitLane = null;
     ConeRenderer createdCones = null;
+    ProjectedShadowRenderer createdCarShadow = null;
     BirdRenderer createdBirds = null;
     TreeRenderer createdTrees = null;
+    ControlTowerRenderer createdControlTowers = null;
     TrackMinimap createdMinimap = null;
     ShapeRenderer createdSmokeShapes = null;
     AstraSmokeEffect createdSmokeEffect = null;
@@ -194,14 +213,18 @@ public final class Stage1Screen extends ScreenBase {
     EngineAudio createdEngineAudio = null;
     try {
       createdSprites = new AstraSpriteSheet();
+      createdSuspension = AstraSuspensionSheet.tryLoad();
       createdRenderer = new PracticeTrackTerrainRenderer(circuit, TerrainMaterial.RALLY_FINE);
       createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
       createdGuardBarrier = new GuardBarrierRenderer(circuit.runoff().barrier());
       createdPitLane = new PitLaneRenderer(circuit.pitLane(), TerrainMaterial.RALLY_FINE);
       createdCones = new ConeRenderer();
+      createdCarShadow = new ProjectedShadowRenderer(new ProjectedShadowStyle(
+          1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f));
       createdBirds = new BirdRenderer();
       createdTrees = new TreeRenderer();
+      createdControlTowers = new ControlTowerRenderer();
       createdMinimap = new TrackMinimap(new PracticeTrackMinimapPath(circuit.track()),
           WORLD_WIDTH, WORLD_HEIGHT);
       // OVE-146: parallel pit route as a dimmer spur under the single vehicle marker; the main
@@ -225,11 +248,17 @@ public final class Stage1Screen extends ScreenBase {
       if (createdTrees != null) {
         try { createdTrees.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
+      if (createdControlTowers != null) {
+        try { createdControlTowers.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
       if (createdBirds != null) {
         try { createdBirds.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
       if (createdCones != null) {
         try { createdCones.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
+      if (createdCarShadow != null) {
+        try { createdCarShadow.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
       if (createdGuardBarrier != null) {
         try { createdGuardBarrier.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
@@ -246,21 +275,28 @@ public final class Stage1Screen extends ScreenBase {
       if (createdRenderer != null) {
         try { createdRenderer.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
+      if (createdSuspension != null) {
+        try { createdSuspension.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
       if (createdSprites != null) {
         try { createdSprites.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
       throw failure;
     }
     this.sprites = createdSprites;
+    this.suspensionSprites = createdSuspension;
     this.renderer = createdRenderer;
     this.brakingPanels = createdBrakingPanels;
     this.grandstands = createdGrandstands;
     this.guardBarrier = createdGuardBarrier;
     this.pitLane = createdPitLane;
     this.cones = createdCones;
+    this.carShadow = createdCarShadow;
     this.birds = createdBirds;
     this.trees = createdTrees;
     this.treePlacements = circuit.trees();
+    this.controlTowers = createdControlTowers;
+    this.controlTowerPlacements = circuit.controlTowers();
     this.minimap = createdMinimap;
     this.smokeShapes = createdSmokeShapes;
     this.smokeEffect = createdSmokeEffect;
@@ -353,12 +389,15 @@ public final class Stage1Screen extends ScreenBase {
   public void render(float delta) {
     // Camera level input (Page Up/Down edge); updates the world zoom only.
     handleCameraInput();
-
     // Esc first: request the exit and skip the simulation this frame.
     boolean exitRequested = input.justPressed(GameInput.KEY_EXIT);
     if (exitRequested) {
       transitions.onTransitionRequested(ScreenTransitionRequest.EXIT_STAGE_ONE);
     } else {
+      if (!input.neutralRequired() && !sessionSuspended.getAsBoolean()
+          && input.justPressed(GameInput.KEY_STABILITY_CONTROL_TOGGLE)) {
+        input.toggleStabilityControl();
+      }
       driving.accept(delta); // physics steps (suspended-aware), once
     }
 
@@ -381,9 +420,12 @@ public final class Stage1Screen extends ScreenBase {
     // car or a wheel off the sand lays nothing, and live puffs keep dissipating in the world.
     sandDustEffect.update(delta, session.sandMask(), snapshot);
 
-    // OVE-27: emit only on effective acceleration with real motion; existing puffs keep fading.
+    // OVE-27/157: exhaust puffs on effective acceleration, plus tire smoke on genuine slip
+    // (wheelspin/drift) with real motion; existing puffs keep fading when emission stops.
+    boolean tireSlipping = TireSlipFeedback.isSlipping(snapshot.rearSlipRatio(),
+        snapshot.slipAngle(), snapshot.speed());
     boolean smokeEmitting = !exitRequested
-        && AstraSmokeEffect.isEmitting(input.drivingActions(), snapshot.speed());
+        && (AstraSmokeEffect.isEmitting(input.drivingActions(), snapshot.speed()) || tireSlipping);
     smokeEffect.update(delta, smokeEmitting, snapshot);
 
     // OVE-47: one sound cue per sustained-brake/handbrake episode; neutralized input means
@@ -395,13 +437,29 @@ public final class Stage1Screen extends ScreenBase {
       boolean playBrakeSound = brakingFeedback.update(input.drivingActions(), snapshot.speed(),
           delta, snapshot.reverseEngaged());
       if (playBrakeSound) brakingAudio.playBrakeCue();
-      // Rubber motes also follow a genuine lateral slip, even after the handbrake/brake is
-      // released. Require both meaningful lateral velocity and a visible slip angle to avoid
-      // leaving rubber during ordinary cornering.
+      // OVE-157: sustained wheelspin/drift reuses the same guarded squeal voice (approved WAV
+      // and volume preserved; the single-voice guard prevents duplicated transients).
+      boolean playTireSound = tireSlipFeedback.update(snapshot.rearSlipRatio(),
+          snapshot.slipAngle(), snapshot.speed(), delta);
+      if (playTireSound) brakingAudio.playBrakeCue();
+      // Rubber motes also follow genuine slip (drift or wheelspin), even without braking.
+      // Require meaningful slip to avoid leaving rubber during ordinary cornering.
       boolean drifting = TireRubberTrail.isDrifting(snapshot.speed(), snapshot.lateralSpeed(),
           snapshot.slipAngle());
-      tireRubberEffect.update(delta, brakingFeedback.isActive() || drifting,
+      tireRubberEffect.update(delta, brakingFeedback.isActive() || drifting || tireSlipping
+              || tireSlipFeedback.isActive(),
           session.grassMask(), snapshot);
+    }
+
+    boolean warnSlip = !input.stabilityControlEnabled() && !exitRequested
+        && !input.neutralRequired() && !sessionSuspended.getAsBoolean()
+        && (tireSlipping || tireSlipFeedback.isActive());
+    if (warnSlip) {
+      slipWarningSeconds = (slipWarningSeconds + Math.max(0f, Math.min(delta, 0.1f))) % 0.32f;
+      slipWarningLit = slipWarningSeconds < 0.16f;
+    } else {
+      slipWarningSeconds = 0f;
+      slipWarningLit = false;
     }
 
     ScreenUtils.clear(CLEAR_COLOR);
@@ -417,6 +475,9 @@ public final class Stage1Screen extends ScreenBase {
     grandstands.render(worldCamera);
     // OVE-132: guard barrier drawn from the same runs as its collision pieces.
     guardBarrier.render(worldCamera);
+    // OVE-160–OVE-164: elevated oval control towers derive sprite, rotation and footprint from
+    // the same placements as their collision stadium; ground pass, before cones and the car.
+    controlTowers.render(worldCamera, controlTowerPlacements);
     // OVE-104: cones read only the session's interpolated views; shadows stay at ground level.
     cones.render(worldCamera, session.coneRenderStates());
     // OVE-110: the ambient bird's projected shadow is ground furniture, so it goes under effects
@@ -427,9 +488,11 @@ public final class Stage1Screen extends ScreenBase {
     sandDustEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     smokeEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     tireRubberEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
+    // Keep Astra's shadow visible over the effects when the car is sliding with stability off.
+    drawSuspensionShadow(snapshot);
     batch.setProjectionMatrix(worldCamera.combined);
     batch.begin();
-    snapshot.draw(batch, sprites);
+    suspensionPose = snapshot.draw(batch, sprites, suspensionSprites, suspensionPose);
     batch.end();
     // OVE-138: canopies draw over the car so foliage occludes it when passing under a tree;
     // placements sit only in deep grass clearings, far from the driving surface.
@@ -446,6 +509,11 @@ public final class Stage1Screen extends ScreenBase {
         Stage1HudLayout.SPEED_X + 25f, Stage1HudLayout.SPEED_VALUE_BASELINE, HUD_TEXT);
     drawCenteredHud(hintFont, "km/h", Stage1HudLayout.SPEED_X + 25f,
         Stage1HudLayout.SPEED_UNIT_BASELINE, HUD_SUBTEXT);
+    drawCenteredHud(hintFont,
+        "(T)",
+        Stage1HudLayout.STABILITY_STATUS_CENTER_X, Stage1HudLayout.STABILITY_STATUS_CENTER_Y,
+        input.stabilityControlEnabled() ? HUD_TEXT
+            : (slipWarningLit ? HUD_RPM_AMBER : HUD_STABILITY_OFF));
     titleFont.getData().setScale(0.98f);
     boolean handbrakeHeld = input.drivingActions().handbrake();
     drawCenteredHud(titleFont, handbrakeHeld ? "B" : gearLabel(engineSnapshot),
@@ -534,9 +602,27 @@ public final class Stage1Screen extends ScreenBase {
         }
       }
     }
+    if (controlTowers != null) {
+      try {
+        controlTowers.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
+      }
+    }
     if (cones != null) {
       try {
         cones.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
+      }
+    }
+    if (carShadow != null) {
+      try {
+        carShadow.dispose();
       } catch (RuntimeException e) {
         if (first == null) {
           first = e;
@@ -588,6 +674,15 @@ public final class Stage1Screen extends ScreenBase {
         }
       }
     }
+    if (suspensionSprites != null) {
+      try {
+        suspensionSprites.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
+      }
+    }
     if (sprites != null) {
       try {
         sprites.dispose();
@@ -627,6 +722,7 @@ public final class Stage1Screen extends ScreenBase {
 
   private void resetBrakingFeedback() {
     brakingFeedback.reset();
+    tireSlipFeedback.reset();
     tireRubberEffect.reset();
     brakingAudio.stop();
   }
@@ -683,6 +779,35 @@ public final class Stage1Screen extends ScreenBase {
     return rpmText;
   }
 
+  /** Soft ground shadow from the physical pitch/roll, anchored to the wheel contact plane. */
+  private void drawSuspensionShadow(Astra.Snapshot snapshot) {
+    float roll = Math.max(-1f, Math.min(1f, snapshot.rollNorm()));
+    float pitch = Math.max(-1f, Math.min(1f, snapshot.pitchNorm()));
+    float lift = Math.max(0f, Math.min(1f, 0.35f * Math.abs(pitch) + 0.55f * Math.abs(roll)));
+    float vehicleWidth = sprites.layout().visibleWidthWorld(snapshot.steeringPose());
+    float vehicleLength = sprites.layout().visibleLengthWorld(snapshot.steeringPose());
+    // Keep the projection on the ground, but let it trail and move away from the unloaded side.
+    // Both offsets use the car's local axes, so the shadow rotates with the chassis around bends.
+    float x = snapshot.x() - snapshot.forwardX() * vehicleLength * 0.16f
+        - snapshot.rightX() * roll * vehicleWidth * 0.72f
+        + snapshot.forwardX() * pitch * vehicleLength * 0.18f;
+    float y = snapshot.y() - snapshot.forwardY() * vehicleLength * 0.16f
+        - snapshot.rightY() * roll * vehicleWidth * 0.72f
+        + snapshot.forwardY() * pitch * vehicleLength * 0.18f;
+    float width = vehicleWidth * (1.55f + 0.12f * lift);
+    float length = vehicleLength * (1.65f + 0.22f * lift);
+    carShadow.begin(worldCamera);
+    try {
+      float opacity = 1f - 0.28f * lift;
+      carShadow.drawOriented(x, y, width * 1.12f, length * 1.08f,
+          snapshot.spriteRotationDegrees(), 0.24f * opacity);
+      carShadow.drawOriented(x, y, width, length,
+          snapshot.spriteRotationDegrees(), 0.38f * opacity);
+    } finally {
+      carShadow.end();
+    }
+  }
+
   /** Translucent dashboard panel and linear RPM bar, reusing the existing screen renderer. */
   private void drawDashboard(float rpm) {
     Gdx.gl.glEnable(GL20.GL_BLEND);
@@ -698,6 +823,7 @@ public final class Stage1Screen extends ScreenBase {
     roundedPanel(false);
     smokeShapes.rect(Stage1HudLayout.GEAR_BOX_X, Stage1HudLayout.GEAR_BOX_Y,
         Stage1HudLayout.GEAR_BOX_WIDTH, Stage1HudLayout.GEAR_BOX_HEIGHT);
+    smokeShapes.setColor(HUD_OUTLINE);
     smokeShapes.line(Stage1HudLayout.DIVIDER_X, Stage1HudLayout.DIVIDER_BOTTOM,
         Stage1HudLayout.DIVIDER_X, Stage1HudLayout.DIVIDER_TOP);
     smokeShapes.end();

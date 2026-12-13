@@ -19,7 +19,7 @@ class CircuitCatalogTest {
     CircuitDescriptor monza = catalog.circuits().get(0);
     assertEquals(CircuitCatalog.MONZA_ID, monza.id());
     assertEquals("MONZA", monza.displayName());
-    assertEquals("practice-track-monza-v8", monza.trackId());
+    assertEquals("practice-track-monza-v9", monza.trackId());
     assertEquals(TrackDefinition.FIRST_CIRCUIT_ID, monza.trackId());
     assertSame(monza, catalog.defaultCircuit());
     assertSame(monza, catalog.resolve("unknown-or-stale"));
@@ -53,9 +53,9 @@ class CircuitCatalogTest {
   @Test
   void descriptorRequiresStableIdentityAndVisibleName() {
     assertThrows(IllegalArgumentException.class,
-        () -> new CircuitDescriptor("", "MONZA", "practice-track-monza-v8"));
+        () -> new CircuitDescriptor("", "MONZA", "practice-track-monza-v9"));
     assertThrows(IllegalArgumentException.class,
-        () -> new CircuitDescriptor("monza", " ", "practice-track-monza-v8"));
+        () -> new CircuitDescriptor("monza", " ", "practice-track-monza-v9"));
     assertThrows(IllegalArgumentException.class,
         () -> new CircuitDescriptor("monza", "MONZA", ""));
   }
