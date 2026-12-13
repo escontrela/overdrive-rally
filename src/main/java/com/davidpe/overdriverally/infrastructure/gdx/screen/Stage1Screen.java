@@ -470,11 +470,12 @@ public final class Stage1Screen extends ScreenBase {
     // and the car; the elevated sprite is drawn after the car further down this method.
     BirdSnapshot bird = session.birdRenderState();
     birds.renderShadow(worldCamera, bird);
-    drawSuspensionShadow(snapshot);
     grassEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     sandDustEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     smokeEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     tireRubberEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
+    // Keep Astra's shadow visible over the effects when the car is sliding with stability off.
+    drawSuspensionShadow(snapshot);
     batch.setProjectionMatrix(worldCamera.combined);
     batch.begin();
     suspensionPose = snapshot.draw(batch, sprites, suspensionSprites, suspensionPose);
