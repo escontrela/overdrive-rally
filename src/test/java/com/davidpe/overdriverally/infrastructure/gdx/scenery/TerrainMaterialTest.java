@@ -22,6 +22,32 @@ class TerrainMaterialTest {
     assertEquals("assets/images/terrain/asphalt-rally-fine-v1.png",
         TerrainMaterial.RALLY_FINE.asphaltPath());
     assertEquals(TerrainMaterial.DEFAULT_TILE_SIZE, TerrainMaterial.RALLY_FINE.tileSize(), 0f);
+    assertEquals("assets/images/terrain/sand-yellow-fine-v1.png",
+        TerrainMaterial.RALLY_FINE.sandPath());
+    assertEquals(TerrainMaterial.DEFAULT_SAND_TILE_SIZE, TerrainMaterial.RALLY_FINE.sandTileSize(), 0f);
+    assertEquals(96f, TerrainMaterial.RALLY_FINE.sandTileSize(), 0f);
+  }
+
+  @Test
+  void yellowSandAssetIsFineGrainWithoutGravel() throws Exception {
+    try (InputStream input = TerrainMaterialTest.class.getClassLoader()
+        .getResourceAsStream(TerrainMaterial.RALLY_FINE.sandPath())) {
+      assertNotNull(input, "OVE-133 sand texture must be packaged");
+      BufferedImage image = ImageIO.read(input);
+      assertNotNull(image, "sand PNG must be readable");
+      assertEquals(512, image.getWidth());
+      assertEquals(512, image.getHeight());
+      // Every pixel is a warm yellow sand tone (R > G > B, bright): no grey stones or dark gravel.
+      for (int y = 0; y < image.getHeight(); y += 7) {
+        for (int x = 0; x < image.getWidth(); x += 7) {
+          int rgb = image.getRGB(x, y);
+          int r = (rgb >> 16) & 0xFF;
+          int g = (rgb >> 8) & 0xFF;
+          int b = rgb & 0xFF;
+          assertTrue(r > g && g > b && r > 150, "pixel must be yellow sand at " + x + "," + y);
+        }
+      }
+    }
   }
 
   @Test
@@ -35,15 +61,21 @@ class TerrainMaterialTest {
   @Test
   void rejectsInvalidMaterialConfiguration() {
     assertThrows(NullPointerException.class,
-        () -> new TerrainMaterial(null, "asphalt.png", 512f));
+        () -> new TerrainMaterial(null, "asphalt.png", 512f, "sand.png", 96f));
     assertThrows(IllegalArgumentException.class,
-        () -> new TerrainMaterial("", "asphalt.png", 512f));
+        () -> new TerrainMaterial("", "asphalt.png", 512f, "sand.png", 96f));
     assertThrows(IllegalArgumentException.class,
-        () -> new TerrainMaterial("grass.png", " ", 512f));
+        () -> new TerrainMaterial("grass.png", " ", 512f, "sand.png", 96f));
     assertThrows(IllegalArgumentException.class,
-        () -> new TerrainMaterial("grass.png", "asphalt.png", 0f));
+        () -> new TerrainMaterial("grass.png", "asphalt.png", 0f, "sand.png", 96f));
     assertThrows(IllegalArgumentException.class,
-        () -> new TerrainMaterial("grass.png", "asphalt.png", Float.NaN));
+        () -> new TerrainMaterial("grass.png", "asphalt.png", Float.NaN, "sand.png", 96f));
+    assertThrows(IllegalArgumentException.class,
+        () -> new TerrainMaterial("grass.png", "asphalt.png", 512f, " ", 96f));
+    assertThrows(IllegalArgumentException.class,
+        () -> new TerrainMaterial("grass.png", "asphalt.png", 512f, "sand.png", 0f));
+    assertThrows(NullPointerException.class,
+        () -> new TerrainMaterial("grass.png", "asphalt.png", 512f, null, 96f));
   }
 
   private static void assertTexture(String path) throws Exception {

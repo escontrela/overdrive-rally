@@ -9,10 +9,12 @@ import java.util.Objects;
  *
  * <p>Samples the four wheel contact points (front/rear at ±WHEELBASE/2 along the chassis forward
  * axis, left/right at ±TRACK_WIDTH/2 along the chassis right axis), rotated by the heading and
- * translated to the car center. Each sample is classified asphalt-like or grass (kerbs count as
- * asphalt) and the resulting asphalt fraction (0, 0.25, 0.5, 0.75 or 1) blends the lateral grip and
- * coast resistance. The coefficients are smoothed over time with {@link
- * DrivingTuning#GRIP_TRANSITION_TAU} so crossing an edge never produces a step.
+ * translated to the car center. Each sample is classified asphalt-like (kerbs count as asphalt),
+ * sand runoff (OVE-132, geometric via {@link TrackSurface#isSand}) or grass, and the resulting
+ * wheel fractions blend the lateral grip, coast resistance and motor ceiling between the three
+ * surfaces. The coefficients are smoothed over time with {@link
+ * DrivingTuning#GRIP_TRANSITION_TAU} so crossing an edge never produces a step. A surface built
+ * without sand keeps the historic asphalt/grass behaviour exactly.
  */
 public final class SurfaceSampler {
 
@@ -21,7 +23,9 @@ public final class SurfaceSampler {
   private float coastResistance = DrivingTuning.COAST_RESISTANCE;
   private float engineSpeedLimit = DrivingTuning.MAX_ENGINE_SPEED;
   private float asphaltFraction = 1f;
+  private float sandFraction;
   private int grassMask;
+  private int sandMask;
 
   public SurfaceSampler(TrackSurface surface) {
     this.surface = Objects.requireNonNull(surface, "surface");
@@ -47,9 +51,22 @@ public final class SurfaceSampler {
     return asphaltFraction;
   }
 
-  /** Bit mask of the last wheel sample on grass; bit 0 is front-left, bit 3 rear-right. */
+  /**
+   * Bit mask of the last wheel sample off asphalt-like surface (sand or grass); bit 0 is
+   * front-left, bit 3 rear-right. Kept as the historic "off asphalt" contact for effects.
+   */
   public int grassMask() {
     return grassMask;
+  }
+
+  /** Last sampled sand fraction: 0, 0.25, 0.5, 0.75 or 1. Asphalt + sand + grass fractions sum to 1. */
+  public float sandFraction() {
+    return sandFraction;
+  }
+
+  /** Bit mask of the last wheel samples on sand; bit 0 is front-left, bit 3 rear-right. */
+  public int sandMask() {
+    return sandMask;
   }
 
   /** Samples the wheels at the given pose and advances the smoothed coefficients by {@code dt}. */
@@ -62,11 +79,23 @@ public final class SurfaceSampler {
       throw new IllegalArgumentException("dtSeconds must be non-negative");
     }
 
-    int mask = grassMaskAt(centerX, centerY, headingDegrees);
-    float fraction = (4 - Integer.bitCount(mask)) / 4f;
-    float targetGrip = blendGrip(fraction);
-    float targetResistance = blendResistance(fraction);
-    float targetSpeedLimit = blendEngineSpeedLimit(fraction);
+    int offAsphaltMask = 0;
+    int onSandMask = 0;
+    for (int wheel = 0; wheel < 4; wheel++) {
+      float wx = wheelX(centerX, centerY, headingDegrees, wheel);
+      float wy = wheelY(centerX, centerY, headingDegrees, wheel);
+      if (!surface.isAsphaltLike(wx, wy)) {
+        offAsphaltMask |= 1 << wheel;
+        if (surface.isSand(wx, wy)) {
+          onSandMask |= 1 << wheel;
+        }
+      }
+    }
+    float asphalt = (4 - Integer.bitCount(offAsphaltMask)) / 4f;
+    float sand = Integer.bitCount(onSandMask) / 4f;
+    float targetGrip = blendGrip(asphalt, sand);
+    float targetResistance = blendResistance(asphalt, sand);
+    float targetSpeedLimit = blendEngineSpeedLimit(asphalt, sand);
 
     if (dtSeconds > 0f) {
       float alpha = 1f - (float) Math.exp(-dtSeconds / DrivingTuning.GRIP_TRANSITION_TAU);
@@ -74,8 +103,10 @@ public final class SurfaceSampler {
       coastResistance += (targetResistance - coastResistance) * alpha;
       engineSpeedLimit += (targetSpeedLimit - engineSpeedLimit) * alpha;
     }
-    asphaltFraction = fraction;
-    grassMask = mask;
+    asphaltFraction = asphalt;
+    sandFraction = sand;
+    grassMask = offAsphaltMask;
+    sandMask = onSandMask;
   }
 
   /** Fraction of the four wheel samples that are asphalt-like (kerbs count as asphalt). */
@@ -86,7 +117,34 @@ public final class SurfaceSampler {
     return (4 - Integer.bitCount(grassMaskAt(centerX, centerY, headingDegrees))) / 4f;
   }
 
-  /** Returns the four-wheel grass mask without creating a contact array. */
+  /** Fraction of the four wheel samples on sand runoff (OVE-132). */
+  public float sandFractionAt(float centerX, float centerY, float headingDegrees) {
+    if (!Float.isFinite(centerX) || !Float.isFinite(centerY) || !Float.isFinite(headingDegrees)) {
+      throw new IllegalArgumentException("sampler inputs must be finite");
+    }
+    return Integer.bitCount(sandMaskAt(centerX, centerY, headingDegrees)) / 4f;
+  }
+
+  /** Returns the four-wheel sand mask without creating a contact array. */
+  public int sandMaskAt(float centerX, float centerY, float headingDegrees) {
+    if (!Float.isFinite(centerX) || !Float.isFinite(centerY) || !Float.isFinite(headingDegrees)) {
+      throw new IllegalArgumentException("sampler inputs must be finite");
+    }
+    int mask = 0;
+    for (int wheel = 0; wheel < 4; wheel++) {
+      float wx = wheelX(centerX, centerY, headingDegrees, wheel);
+      float wy = wheelY(centerX, centerY, headingDegrees, wheel);
+      if (!surface.isAsphaltLike(wx, wy) && surface.isSand(wx, wy)) {
+        mask |= 1 << wheel;
+      }
+    }
+    return mask;
+  }
+
+  /**
+   * Returns the four-wheel off-asphalt mask (sand or grass) without creating a contact array.
+   * The historic name is kept for effects and tests; use {@link #sandMaskAt} for sand itself.
+   */
   public int grassMaskAt(float centerX, float centerY, float headingDegrees) {
     if (!Float.isFinite(centerX) || !Float.isFinite(centerY) || !Float.isFinite(headingDegrees)) {
       throw new IllegalArgumentException("sampler inputs must be finite");
@@ -149,5 +207,26 @@ public final class SurfaceSampler {
   static float blendEngineSpeedLimit(float asphaltFraction) {
     return asphaltFraction * DrivingTuning.MAX_ENGINE_SPEED
         + (1f - asphaltFraction) * DrivingTuning.GRASS_ENGINE_SPEED_LIMIT;
+  }
+
+  /** Three-surface grip blend; the remaining fraction is grass. */
+  static float blendGrip(float asphaltFraction, float sandFraction) {
+    return asphaltFraction * DrivingTuning.ASPHALT_LATERAL_GRIP
+        + sandFraction * DrivingTuning.SAND_LATERAL_GRIP
+        + (1f - asphaltFraction - sandFraction) * DrivingTuning.GRASS_LATERAL_GRIP;
+  }
+
+  /** Three-surface coast-resistance blend; the remaining fraction is grass. */
+  static float blendResistance(float asphaltFraction, float sandFraction) {
+    return asphaltFraction * DrivingTuning.COAST_RESISTANCE
+        + sandFraction * DrivingTuning.SAND_COAST_RESISTANCE
+        + (1f - asphaltFraction - sandFraction) * DrivingTuning.GRASS_COAST_RESISTANCE;
+  }
+
+  /** Three-surface motor-ceiling blend; the remaining fraction is grass. */
+  static float blendEngineSpeedLimit(float asphaltFraction, float sandFraction) {
+    return asphaltFraction * DrivingTuning.MAX_ENGINE_SPEED
+        + sandFraction * DrivingTuning.SAND_ENGINE_SPEED_LIMIT
+        + (1f - asphaltFraction - sandFraction) * DrivingTuning.GRASS_ENGINE_SPEED_LIMIT;
   }
 }

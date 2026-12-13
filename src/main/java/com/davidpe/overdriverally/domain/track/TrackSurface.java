@@ -4,14 +4,20 @@ import java.util.Objects;
 
 /**
  * Pure, GL-free surface classification for a {@link PracticeTrack}: drivable asphalt (including
- * the kerb "piano" bands) versus grass. Reuses the authoritative centerline geometry without
- * duplicating any boundary or a second circuit.
+ * the kerb "piano" bands) versus sand runoff and grass. Reuses the authoritative centerline
+ * geometry without duplicating any boundary or a second circuit. Lap coverage and gate rules
+ * keep using only {@link #isAsphaltLike}: sand counts as off-track exactly like grass there, so
+ * the sand bands (OVE-132) cannot change timing, records or sector validation.
  *
  * <p><b>Kerbs.</b> A kerb is a band of width {@link #KERB_WIDTH} immediately outside each asphalt
  * edge, on both sides of the centerline: lateral distance in {@code (halfWidth, halfWidth +
  * KERB_WIDTH]}. Kerbs count as asphalt for driving. {@link #KERB_WIDTH} is shared with the
  * renderer so the visual and physical kerb agree. The per-section kerb policy of the new layout
  * belongs to OVE-66.
+ *
+ * <p><b>Sand.</b> {@link #isSand(float, float)} delegates to the circuit's {@link SandRunoff},
+ * whose inner edge is the outer kerb edge. The single-argument constructor keeps the historic
+ * grass-only behaviour with an empty runoff.
  */
 public final class TrackSurface {
 
@@ -19,13 +25,27 @@ public final class TrackSurface {
   public static final float KERB_WIDTH = 12f;
 
   private final PracticeTrack track;
+  private final SandRunoff sand;
 
   public TrackSurface(PracticeTrack track) {
+    this(track, SandRunoff.empty(Objects.requireNonNull(track, "track")));
+  }
+
+  public TrackSurface(PracticeTrack track, SandRunoff sand) {
     this.track = Objects.requireNonNull(track, "track");
+    this.sand = Objects.requireNonNull(sand, "sand");
+    if (sand.track() != track) {
+      throw new IllegalArgumentException("sand runoff belongs to a different track");
+    }
   }
 
   public PracticeTrack track() {
     return track;
+  }
+
+  /** The sand geometry consulted by {@link #isSand(float, float)} (empty when opted out). */
+  public SandRunoff sand() {
+    return sand;
   }
 
   /** True if the point is drivable: on the asphalt band or on a kerb band. */
@@ -34,6 +54,14 @@ public final class TrackSurface {
       throw new IllegalArgumentException("surface coordinates must be finite");
     }
     return Math.abs(track.lateralDistanceAt(x, y)) <= track.halfWidth() + KERB_WIDTH;
+  }
+
+  /** True if the point lies in a sand runoff band (beyond the kerb, inside the sand edge). */
+  public boolean isSand(float x, float y) {
+    if (!Float.isFinite(x) || !Float.isFinite(y)) {
+      throw new IllegalArgumentException("surface coordinates must be finite");
+    }
+    return sand.isSand(x, y);
   }
 
   /** True if the point lies on a kerb band (strictly outside the asphalt edges). */

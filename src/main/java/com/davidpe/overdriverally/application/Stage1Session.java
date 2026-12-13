@@ -96,7 +96,8 @@ public final class Stage1Session {
     this.obstacles = List.copyOf(definition.obstacles());
     this.astra = new Astra(definition.spawn().position().x(), definition.spawn().position().y());
     this.astra.setHeadingDegrees(definition.spawn().orientationDegrees());
-    this.sampler = new SurfaceSampler(new TrackSurface(definition.track()));
+    this.sampler = new SurfaceSampler(new TrackSurface(definition.track(),
+        definition.runoff().sand()));
     this.sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
     this.cones = createCones(definition);
     this.previousConeSnapshots = new ConeSnapshot[cones.size()];
@@ -199,6 +200,16 @@ public final class Stage1Session {
   /** Last fixed-step asphalt wheel fraction, used by diagnostics and surface effects. */
   public float asphaltFraction() {
     return sampler.asphaltFraction();
+  }
+
+  /** Last fixed-step sand wheel mask (OVE-132); grass effects subtract it from the off-asphalt mask. */
+  public int sandMask() {
+    return sampler.sandMask();
+  }
+
+  /** Last fixed-step sand wheel fraction, used by diagnostics and surface effects. */
+  public float sandFraction() {
+    return sampler.sandFraction();
   }
 
   /** The shared interpolated visual snapshot for the car and the camera. */
