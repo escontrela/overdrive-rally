@@ -28,7 +28,7 @@ final class Stage1HudLayout {
   static final float METER_WIDTH = 137f;
   static final float METER_HEIGHT = 4f;
   static final float STABILITY_STATUS_CENTER_X = LEFT + 124f;
-  static final float STABILITY_STATUS_CENTER_Y = BOTTOM + 25f;
+  static final float STABILITY_STATUS_CENTER_Y = RPM_BASELINE;
 
   private Stage1HudLayout() {}
 
