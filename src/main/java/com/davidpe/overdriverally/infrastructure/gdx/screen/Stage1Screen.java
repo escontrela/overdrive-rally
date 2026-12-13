@@ -122,6 +122,9 @@ public final class Stage1Screen extends ScreenBase {
   private final AstraSandDustEffect sandDustEffect = new AstraSandDustEffect();
   private final AstraTireRubberEffect tireRubberEffect = new AstraTireRubberEffect();
   private final BrakingFeedback brakingFeedback = new BrakingFeedback();
+  private float slipWarningSeconds;
+  private boolean slipWarningLit;
+
   private final TireSlipFeedback tireSlipFeedback = new TireSlipFeedback();
   private final AstraBrakingAudio brakingAudio;
 
@@ -430,6 +433,17 @@ public final class Stage1Screen extends ScreenBase {
           session.grassMask(), snapshot);
     }
 
+    boolean warnSlip = !input.stabilityControlEnabled() && !exitRequested
+        && !input.neutralRequired() && !sessionSuspended.getAsBoolean()
+        && (tireSlipping || tireSlipFeedback.isActive());
+    if (warnSlip) {
+      slipWarningSeconds = (slipWarningSeconds + Math.max(0f, Math.min(delta, 0.1f))) % 0.32f;
+      slipWarningLit = slipWarningSeconds < 0.16f;
+    } else {
+      slipWarningSeconds = 0f;
+      slipWarningLit = false;
+    }
+
     ScreenUtils.clear(CLEAR_COLOR);
     // World viewport + terrain + smoke (under the car) + rotated sprite.
     worldViewport.apply();
@@ -475,7 +489,8 @@ public final class Stage1Screen extends ScreenBase {
     drawCenteredHud(hintFont,
         "(T)",
         Stage1HudLayout.STABILITY_STATUS_CENTER_X, Stage1HudLayout.STABILITY_STATUS_CENTER_Y,
-        input.stabilityControlEnabled() ? HUD_STABILITY_ON : HUD_STABILITY_OFF);
+        input.stabilityControlEnabled() ? HUD_STABILITY_ON
+            : (slipWarningLit ? HUD_PANEL : HUD_STABILITY_OFF));
     titleFont.getData().setScale(0.98f);
     boolean handbrakeHeld = input.drivingActions().handbrake();
     drawCenteredHud(titleFont, handbrakeHeld ? "B" : gearLabel(engineSnapshot),
@@ -733,7 +748,8 @@ public final class Stage1Screen extends ScreenBase {
     roundedPanel(true);
     drawEngineMeter(rpm);
     boolean stabilityOn = input.stabilityControlEnabled();
-    smokeShapes.setColor(stabilityOn ? HUD_STABILITY_BADGE_ON : HUD_STABILITY_BADGE_OFF);
+    smokeShapes.setColor(stabilityOn ? HUD_STABILITY_BADGE_ON
+        : (slipWarningLit ? HUD_RPM_AMBER : HUD_STABILITY_BADGE_OFF));
     smokeShapes.rect(Stage1HudLayout.STABILITY_BADGE_X, Stage1HudLayout.STABILITY_BADGE_Y,
         Stage1HudLayout.STABILITY_BADGE_WIDTH, Stage1HudLayout.STABILITY_BADGE_HEIGHT);
     smokeShapes.end();
@@ -742,7 +758,8 @@ public final class Stage1Screen extends ScreenBase {
     roundedPanel(false);
     smokeShapes.rect(Stage1HudLayout.GEAR_BOX_X, Stage1HudLayout.GEAR_BOX_Y,
         Stage1HudLayout.GEAR_BOX_WIDTH, Stage1HudLayout.GEAR_BOX_HEIGHT);
-    smokeShapes.setColor(input.stabilityControlEnabled() ? HUD_STABILITY_ON : HUD_OUTLINE);
+    smokeShapes.setColor(input.stabilityControlEnabled() ? HUD_STABILITY_ON
+        : (slipWarningLit ? HUD_RPM_AMBER : HUD_STABILITY_OFF));
     smokeShapes.rect(Stage1HudLayout.STABILITY_BADGE_X, Stage1HudLayout.STABILITY_BADGE_Y,
         Stage1HudLayout.STABILITY_BADGE_WIDTH, Stage1HudLayout.STABILITY_BADGE_HEIGHT);
     smokeShapes.setColor(HUD_OUTLINE);

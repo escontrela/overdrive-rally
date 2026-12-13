@@ -69,3 +69,7 @@ correspondencia de contactos con el set base. Si el canvas no es exactamente 217
 celdas iguales registradas, la hoja **no** entra en producción: registrar el bloqueo en
 `manifest.json` y repetir la generación. No recortar ni repaquetar con herramientas raster
 improvisadas.
+
+## Roll shadow correction
+
+Built-in image_gen edit; inputs: the corresponding roll atlas and original NORMAL atlas. Final instruction for each left/right roll: preserve the 2172×724 RGBA grid, three steering poses and roll geometry; remove all cast/ground shadows, bumper shadow, halos and excess side darkening; match original neutral illumination and transparency outside the car silhouette; preserve unlit lamps. The first candidate with added rear shadow was rejected. Final edited images replace the two roll atlases in assets/images/vehicles. Nose dive/braking unchanged.
