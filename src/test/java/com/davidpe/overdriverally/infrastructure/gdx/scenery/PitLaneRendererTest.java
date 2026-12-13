@@ -94,6 +94,37 @@ final class PitLaneRendererTest {
   }
 
   @Test
+  void bandEndpointsMatchMainCrossSectionAtForkAndMerge() {
+    // OVE-144 seam: the rendered lane band must end flush with the main asphalt
+    // cross-section at both anchors — no square shoulder past the main edges.
+    PitLaneLayout layout = TrackDefinition.FIRST_CIRCUIT.pitLane();
+    PitLaneRenderer renderer = new PitLaneRenderer(layout, TerrainMaterial.RALLY_FINE);
+    try {
+      TrackMesh band = renderer.cachedMeshes().get(0);
+      float[] vertices = band.rawVertices();
+      int floats = TrackMesh.FLOATS_PER_VERTEX;
+      float mainHalf = layout.track().halfWidth();
+      int last = layout.sampleCount() - 1;
+      for (int sample : new int[] {0, last}) {
+        float towardLateral = lateralOf(layout, vertices, floats, sample * 2);
+        float awayLateral = lateralOf(layout, vertices, floats, sample * 2 + 1);
+        assertEquals(mainHalf, towardLateral, 0.5f,
+            "toward band vertex at sample " + sample + " flush with main edge");
+        assertEquals(-mainHalf, awayLateral, 0.5f,
+            "away band vertex at sample " + sample + " flush with main edge");
+      }
+    } finally {
+      renderer.dispose();
+    }
+  }
+
+  private static float lateralOf(PitLaneLayout layout, float[] vertices, int floats, int vertex) {
+    float x = vertices[vertex * floats];
+    float y = vertices[vertex * floats + 1];
+    return layout.track().lateralDistanceAt(x, y);
+  }
+
+  @Test
   void emptyLayoutRendersNothingAndDisposesIdempotently() {
     PitLaneRenderer renderer = new PitLaneRenderer(
         PitLaneLayout.empty(TrackDefinition.FIRST_CIRCUIT.track()), TerrainMaterial.RALLY_FINE);

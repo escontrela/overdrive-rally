@@ -109,12 +109,50 @@ final class PitLaneLayoutTest {
     float mid = PIT.centreLateralAtSample(midRamp);
     assertTrue(mid < -100f && mid > -320f,
         "entry ramp lateral halfway through should be mid-transition, got " + mid);
-    // Edges taper at the anchors: main-track width at fork/merge, full band at full offset.
-    assertEquals(115f, PIT.edgeLateralAtSample(0, true), 0.01f, "fork toward edge = +115");
-    assertEquals(-115f, PIT.edgeLateralAtSample(0, false), 0.01f,
-        "fork away edge tapers to the inner half-width (no rectangular slab at the mouth)");
-    assertEquals(-115f, PIT.edgeLateralAtSample(last, false), 0.01f,
-        "merge away edge tapers likewise");
+    // Edges taper at the anchors (OVE-144 seam): both edges match the main asphalt
+    // half-width (97), so the band cross-section at fork/merge is exactly the main-track
+    // cross-section — no rectangular shoulder protruding past the main edges.
+    float mainHalf = TRACK.halfWidth();
+    assertEquals(mainHalf, PIT.edgeLateralAtSample(0, true), 0.01f,
+        "fork toward edge = main half-width (no square shoulder at the mouth)");
+    assertEquals(-mainHalf, PIT.edgeLateralAtSample(0, false), 0.01f,
+        "fork away edge = main half-width (no rectangular slab at the mouth)");
+    assertEquals(mainHalf, PIT.edgeLateralAtSample(last, true), 0.01f,
+        "merge toward edge = main half-width");
+    assertEquals(-mainHalf, PIT.edgeLateralAtSample(last, false), 0.01f,
+        "merge away edge = main half-width (no square apron edge at the seam)");
+    assertEquals(TRACK.width(),
+        PIT.edgeLateralAtSample(0, true) - PIT.edgeLateralAtSample(0, false), 0.01f,
+        "fork band width is exactly the main asphalt width");
+    // The circulation/apron boundary coincides with the away edge at both anchors, so the
+    // apron depth is zero there and only grows along the ramps (no square apron slab).
+    assertEquals(PIT.edgeLateralAtSample(0, false), PIT.circulationLateralAtSample(0), 0.01f,
+        "fork apron depth zero: circulation boundary = away edge");
+    assertEquals(PIT.edgeLateralAtSample(last, false), PIT.circulationLateralAtSample(last), 0.01f,
+        "merge apron depth zero: circulation boundary = away edge");
+  }
+
+  @Test
+  void circulationBoundarySplitsLaneAndApronAtFullOffset() {
+    int finish = sampleNearCanonical(0f);
+    // Centre -330, inner half 115: circulation boundary -445; apron runs -445 -> -575.
+    assertEquals(-445f, PIT.circulationLateralAtSample(finish), 0.01f,
+        "circulation/apron boundary at full offset");
+    assertEquals(-130f,
+        PIT.edgeLateralAtSample(finish, false) - PIT.circulationLateralAtSample(finish), 0.01f,
+        "apron depth at full offset = outer 245 - inner 115, signed toward the infield side");
+    // Apron depth grows monotonically along the merge ramp: zero at merge, full at full-to.
+    int last = PIT.sampleCount() - 1;
+    float previousDepth = -1f;
+    for (int i = last; i >= 0; i--) {
+      float depth = Math.abs(PIT.edgeLateralAtSample(i, false) - PIT.circulationLateralAtSample(i));
+      if (depth > 129.9f) {
+        break; // reached the full-offset stretch
+      }
+      assertTrue(depth >= previousDepth - 0.01f,
+          "apron depth never shrinks walking back from the merge (sample " + i + ")");
+      previousDepth = depth;
+    }
   }
 
   @Test

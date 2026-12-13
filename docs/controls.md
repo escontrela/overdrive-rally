@@ -11,7 +11,7 @@ Stage 1 usa el teclado compartido de `GameInput`; las pantallas nunca leen tecla
 | Girar izquierda | `A` / `←` | Dirección progresiva. |
 | Girar derecha | `D` / `→` | Dirección progresiva. |
 | Freno de mano | `Espacio` | Frena en ambos sentidos y nunca engrana `R`. |
-| Zoom | `Re Pág` / `Av Pág` | Aleja / acerca la cámara. |
+| Zoom | `Re Pág` / `Av Pág` | Aleja / acerca un nivel la cámara entre Cercana, Media, Lejana, Ultra lejana y Extrema lejana, sin repetir al mantener la tecla ni saltar en los extremos. El cambio se guarda al momento (misma preferencia que Settings) y sobrevive al reinicio; también puede elegirse como distancia inicial en Settings (`F1` en Welcome). No pausa ni altera la conducción. |
 | Salir | `Esc` | Solicita volver al menú. |
 
 ## Menú principal y Hall of Fame

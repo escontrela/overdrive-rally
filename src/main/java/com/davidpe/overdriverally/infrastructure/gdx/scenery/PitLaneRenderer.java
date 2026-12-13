@@ -375,10 +375,11 @@ public final class PitLaneRenderer implements Disposable {
         float side = layout.config().sideSign();
         int samples = layout.sampleCount();
         for (int i = 0; i + 1 < samples; i++) {
-            float centre0 = layout.centreLateralAtSample(i);
-            float centre1 = layout.centreLateralAtSample(i + 1);
-            float circ0 = centre0 + side * layout.config().laneInnerHalfWidth();
-            float circ1 = centre1 + side * layout.config().laneInnerHalfWidth();
+            // Circulation/apron boundary from the layout: it tapers to the away edge at the
+            // fork/merge anchors, so the apron tint narrows to zero there instead of ending
+            // in a square slab (OVE-144 seam).
+            float circ0 = layout.circulationLateralAtSample(i);
+            float circ1 = layout.circulationLateralAtSample(i + 1);
             float away0 = layout.edgeLateralAtSample(i, false);
             float away1 = layout.edgeLateralAtSample(i + 1, false);
             // Apron tint (circulation outer edge -> building front edge).
@@ -386,9 +387,12 @@ public final class PitLaneRenderer implements Disposable {
                     samplePointX(layout, i, away0), samplePointY(layout, i, away0),
                     samplePointX(layout, i + 1, away1), samplePointY(layout, i + 1, away1),
                     samplePointX(layout, i + 1, circ1), samplePointY(layout, i + 1, circ1), APRON);
-            // Edge lines: toward-main boundary and circulation/apron boundary.
+            // Edge lines, both painted just inside their paved edge: toward-main boundary
+            // (inset toward the lane interior) and circulation/apron boundary (inset into
+            // the apron). Inside-only insets keep both lines flush with the band at the
+            // anchors, with no tick protruding past the main-track cross-section.
             appendEdgeStrip(out, layout, i, layout.edgeLateralAtSample(i, true),
-                    layout.edgeLateralAtSample(i + 1, true), -side * EDGE_LINE_WIDTH);
+                    layout.edgeLateralAtSample(i + 1, true), side * EDGE_LINE_WIDTH);
             appendEdgeStrip(out, layout, i, circ0, circ1, side * EDGE_LINE_WIDTH);
         }
     }

@@ -38,6 +38,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimap;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 
 /**
@@ -61,8 +62,9 @@ import java.util.function.DoubleConsumer;
  * per frame.
  *
  * <p><b>Camera.</b> North-fixed follow camera (OVE-22) reusing the shared {@link CameraDistanceState}
- * levels; Page Up/Page Down edges change the world zoom and preserve it between Stage 1 visits. The
- * HUD stays at zoom 1. Resize updates both viewports.
+ * levels; Page Up/Page Down edges change the world zoom, and every effective change is saved
+ * through the injected sink so gameplay, Settings and the next Stage 1 entry stay synchronized
+ * (OVE-148). The HUD stays at zoom 1. Resize updates both viewports.
  */
 public final class Stage1Screen extends ScreenBase {
 
@@ -82,6 +84,7 @@ public final class Stage1Screen extends ScreenBase {
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
   private final CameraDistanceState cameraDistance;
+  private final Consumer<CameraDistance> cameraDistanceSaver;
   private final Stage1Session session;
   private final DoubleConsumer driving;
   private final BooleanSupplier sessionSuspended;
@@ -144,9 +147,22 @@ public final class Stage1Screen extends ScreenBase {
   /** OVE-45 production wiring; the suspension supplier is the game's real pause/focus coordinator. */
   public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
       Stage1Session session, DoubleConsumer driving, BooleanSupplier sessionSuspended) {
+    this(input, transitions, cameraDistance, session, driving, sessionSuspended, distance -> {});
+  }
+
+  /**
+   * OVE-148 production wiring: {@code cameraDistanceSaver} persists every effective in-game
+   * Page Up/Page Down change through the same Settings boundary the Settings screen uses, so
+   * the level selected while driving is the level Settings shows and the next entry starts at.
+   * Test/harness constructors pass a no-op saver and keep the pure session behaviour.
+   */
+  public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
+      Stage1Session session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
+      Consumer<CameraDistance> cameraDistanceSaver) {
     this.input = input;
     this.transitions = transitions;
     this.cameraDistance = cameraDistance != null ? cameraDistance : new CameraDistanceState();
+    this.cameraDistanceSaver = cameraDistanceSaver != null ? cameraDistanceSaver : distance -> {};
     this.session = session;
     this.driving = driving != null ? driving : delta -> {};
     this.sessionSuspended = sessionSuspended != null ? sessionSuspended : () -> false;
@@ -586,7 +602,13 @@ public final class Stage1Screen extends ScreenBase {
     }
   }
 
-  /** Page Up/Page Down edges; no wrap; held changes once; deterministic tie-break. */
+  /**
+   * Page Up/Page Down edges; no wrap; held changes once; deterministic tie-break. An effective
+   * change updates the world zoom and is saved through the Settings boundary (OVE-148) so the
+   * in-game level, the persisted Settings selection and the next entry never disagree. A saver
+   * failure (preferences unavailable) never breaks driving: the session zoom stands and the
+   * previous persisted default simply stays in force for the next entry.
+   */
   private void handleCameraInput() {
     CameraDistance before = cameraDistance.current();
     boolean zoomOut = input.justPressed(GameInput.KEY_CAMERA_ZOOM_OUT);
@@ -594,6 +616,12 @@ public final class Stage1Screen extends ScreenBase {
     cameraDistance.applyInput(zoomOut, zoomIn);
     if (cameraDistance.current() != before) {
       worldCamera.zoom = cameraDistance.current().zoomFactor();
+      try {
+        cameraDistanceSaver.accept(cameraDistance.current());
+      } catch (RuntimeException saveFailure) {
+        // Session zoom stands; Settings keeps its previous default (OVE-148 sync is best-effort
+        // against an unavailable store, never at the cost of the driving frame).
+      }
     }
   }
 

@@ -13,7 +13,7 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
  *
  * <p><b>Framing rule</b> (FitViewport, virtual 800x600 in Stage 1; letterbox bars excluded):
  * <ul>
- *   <li>{@code zoom = distance.zoomFactor()} (1 / 1.125 / 1.25).</li>
+ *   <li>{@code zoom = distance.zoomFactor()} (1 / 1.125 / 1.25 / 1.375 / 1.5).</li>
  *   <li>{@code visibleWidth  = viewportWidth  * zoom}; {@code visibleHeight = viewportHeight * zoom}.</li>
  *   <li>{@code cameraX = spawnX + (HORIZONTAL_FRACTION - 0.5) * visibleWidth}; with
  *       {@link #HORIZONTAL_FRACTION}=0.5 this is {@code cameraX = spawnX}: the car sits at
@@ -24,7 +24,8 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
  * </ul>
  *
  * <p>For spawn {@code (450, -80)} and 800x600 the car is always at 50%/35% and
- * {@code cameraX = 450}; {@code cameraY = 10 / 21.25 / 32.5} for Cercana / Media / Lejana.
+ * {@code cameraX = 450}; {@code cameraY = 10 / 21.25 / 32.5 / 43.75 / 55} for
+ * Cercana / Media / Lejana / Ultra lejana / Extrema lejana.
  * North is up: {@code camera.up = (0,1,0)} and {@code camera.direction = (0,0,-1)}; there is no
  * yaw. Camera zoom never rescales any HUD; this helper only frames the world camera.
  */

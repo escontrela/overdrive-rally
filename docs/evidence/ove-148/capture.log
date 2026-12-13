@@ -1,0 +1,35 @@
+Scene settings-extrema: persisted store restored EXTREMA_LEJANA (default shown in Settings).
+  capture ove148-settings-extrema-800x600
+  capture ove148-settings-extrema-1280x720
+  save -> MEDIA
+Cycle PageUp CERCANA->MEDIA                  level=MEDIA zoom=1.125
+  save -> LEJANA
+Cycle PageUp MEDIA->LEJANA                   level=LEJANA zoom=1.250
+  save -> ULTRA_LEJANA
+Cycle PageUp LEJANA->ULTRA                   level=ULTRA_LEJANA zoom=1.375
+  save -> EXTREMA_LEJANA
+Cycle PageUp ULTRA->EXTREMA                  level=EXTREMA_LEJANA zoom=1.500
+Cycle PageUp at EXTREMA stays                level=EXTREMA_LEJANA zoom=1.500
+Cycle held PageUp x3 no repeat               level=EXTREMA_LEJANA zoom=1.500
+  save -> ULTRA_LEJANA
+Cycle PageDown EXTREMA->ULTRA                level=ULTRA_LEJANA zoom=1.375
+Cycle both PageUp+PageDown same frame cancels level=ULTRA_LEJANA zoom=1.375
+  save -> LEJANA
+Cycle PageDown ULTRA->LEJANA                 level=LEJANA zoom=1.250
+  save -> MEDIA
+Cycle PageDown LEJANA->MEDIA                 level=MEDIA zoom=1.125
+  save -> LEJANA
+Cycle PageUp MEDIA->LEJANA                   level=LEJANA zoom=1.250
+  save -> ULTRA_LEJANA
+Cycle PageUp LEJANA->ULTRA                   level=ULTRA_LEJANA zoom=1.375
+  save -> EXTREMA_LEJANA
+Cycle PageUp ULTRA->EXTREMA final            level=EXTREMA_LEJANA zoom=1.500
+Cycle saves=[MEDIA, LEJANA, ULTRA_LEJANA, EXTREMA_LEJANA, ULTRA_LEJANA, LEJANA, MEDIA, LEJANA, ULTRA_LEJANA, EXTREMA_LEJANA] expected=[MEDIA, LEJANA, ULTRA_LEJANA, EXTREMA_LEJANA, ULTRA_LEJANA, LEJANA, MEDIA, LEJANA, ULTRA_LEJANA, EXTREMA_LEJANA]
+  capture ove148-gameplay-extrema-800x600 car=(3432,-4056) level=EXTREMA_LEJANA zoom=1.500
+  capture ove148-gameplay-extrema-1280x720 car=(3432,-4056) level=EXTREMA_LEJANA zoom=1.500
+Scene pit-fork-seam: main track at the fork (progress 37650), MEDIA zoom; band cross-section must match the main asphalt at the mouth.
+  capture ove148-pit-fork-seam-800x600 level=MEDIA zoom=1.125
+  capture ove148-pit-fork-seam-1280x720 level=MEDIA zoom=1.125
+Scene pit-merge-seam: parked on the pit centreline at canonical 1262 (250 before the merge at 1500), MEDIA zoom; the apron wedge must taper into the main straight with no square edge.
+  capture ove148-pit-merge-seam-800x600 level=MEDIA zoom=1.125
+  capture ove148-pit-merge-seam-1280x720 level=MEDIA zoom=1.125

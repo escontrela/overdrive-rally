@@ -22,8 +22,8 @@ import java.util.Objects;
  * <p><b>Drivable band.</b> {@link #isDrivable(float, float)} classifies against the sampled pit
  * centreline explicitly (nearest segment, asymmetric half-widths from {@link PitLaneConfig})
  * rather than projecting onto the main centreline, whose nearest arm can change far into the
- * infield. At the anchors the band fully overlaps the main asphalt band, so the fork and merge
- * are continuous with no seams.
+ * infield. At the anchors the band cross-section coincides with the main asphalt cross-section
+ * (centre and width), so the fork and merge are continuous with no square shoulder or seam.
  */
 public final class PitLaneLayout {
 
@@ -41,6 +41,7 @@ public final class PitLaneLayout {
     private final float[] tangentYs;
     private final float[] centreLaterals;
     private final float[] edgeTowardLaterals;
+    private final float[] circulationLaterals;
     private final float[] edgeAwayLaterals;
     private final float[] canonicalAt;
     private final float[] arcAt;
@@ -51,8 +52,8 @@ public final class PitLaneLayout {
     private PitLaneLayout(PracticeTrack track, PitLaneConfig config, boolean empty,
             float forkProgress, float fullFromProgress, float fullToProgress, float mergeProgress,
             float canonicalSpan, float[] xs, float[] ys, float[] tangentXs, float[] tangentYs,
-            float[] centreLaterals, float[] edgeTowardLaterals, float[] edgeAwayLaterals,
-            float[] canonicalAt, float[] arcAt, float pitArcLength,
+            float[] centreLaterals, float[] edgeTowardLaterals, float[] circulationLaterals,
+            float[] edgeAwayLaterals, float[] canonicalAt, float[] arcAt, float pitArcLength,
             List<PitBuilding> buildings, List<PitSeparationBlock> separationBlocks) {
         this.track = track;
         this.config = config;
@@ -68,6 +69,7 @@ public final class PitLaneLayout {
         this.tangentYs = tangentYs;
         this.centreLaterals = centreLaterals;
         this.edgeTowardLaterals = edgeTowardLaterals;
+        this.circulationLaterals = circulationLaterals;
         this.edgeAwayLaterals = edgeAwayLaterals;
         this.canonicalAt = canonicalAt;
         this.arcAt = arcAt;
@@ -81,7 +83,7 @@ public final class PitLaneLayout {
         Objects.requireNonNull(track, "track");
         float[] none = new float[0];
         return new PitLaneLayout(track, PitLaneConfig.defaults(), true, 0f, 0f, 0f, 0f, 0f,
-                none, none, none, none, none, none, none, none, none, 0f, List.of(), List.of());
+                none, none, none, none, none, none, none, none, none, none, 0f, List.of(), List.of());
     }
 
     /**
@@ -116,6 +118,7 @@ public final class PitLaneLayout {
         float[] tys = new float[steps + 1];
         float[] lats = new float[steps + 1];
         float[] edgeToward = new float[steps + 1];
+        float[] circulation = new float[steps + 1];
         float[] edgeAway = new float[steps + 1];
         float[] canonical = new float[steps + 1];
         float[] arc = new float[steps + 1];
@@ -143,22 +146,32 @@ public final class PitLaneLayout {
             txs[i] = tangent.x();
             tys[i] = tangent.y();
             lats[i] = lateral;
-            // Band edges taper at the anchors: at fork/merge the away half-width shrinks to the
-            // inner half-width, so the band is exactly main-track width there and widens with
-            // the ramp instead of starting as a rectangular slab (render and physics share this).
+            // Band edges taper at the anchors (OVE-144 seam): at fork/merge both half-widths
+            // shrink to the main asphalt half-width, so the band cross-section there is exactly
+            // the main-track cross-section (same centre, same width, same tangent) and widens
+            // with the ramp instead of starting/ending as a rectangular slab protruding past
+            // the main edges. The circulation/apron boundary tapers with the toward edge, so
+            // the apron depth is zero at the anchors and grows with the ramp. Render and
+            // physics share these stored values. Anchor halves are clamped to the configured
+            // halves so a hypothetical wider main track can never invert the band.
             float taper = config.laneCentreLateral() == 0f ? 1f
                     : Math.max(0f, Math.min(1f, lateral / config.laneCentreLateral()));
-            float awayHalf = config.laneInnerHalfWidth()
-                    + (config.laneOuterHalfWidth() - config.laneInnerHalfWidth()) * taper;
-            edgeToward[i] = lateral - config.sideSign() * config.laneInnerHalfWidth();
+            float anchorTowardHalf = Math.min(track.halfWidth(), config.laneInnerHalfWidth());
+            float anchorAwayHalf = Math.min(track.halfWidth(), config.laneOuterHalfWidth());
+            float towardHalf = anchorTowardHalf
+                    + (config.laneInnerHalfWidth() - anchorTowardHalf) * taper;
+            float awayHalf = anchorAwayHalf
+                    + (config.laneOuterHalfWidth() - anchorAwayHalf) * taper;
+            edgeToward[i] = lateral - config.sideSign() * towardHalf;
+            circulation[i] = lateral + config.sideSign() * towardHalf;
             edgeAway[i] = lateral + config.sideSign() * awayHalf;
             canonical[i] = progress;
             arc[i] = accumulated;
         }
         return new PitLaneLayout(track, config, false, fork, wrap(fullFromProgress, length),
                 wrap(fullToProgress, length), wrap(mergeProgress, length), span, xs, ys, txs, tys,
-                lats, edgeToward, edgeAway, canonical, arc, accumulated, List.copyOf(buildings),
-                List.copyOf(separationBlocks));
+                lats, edgeToward, circulation, edgeAway, canonical, arc, accumulated,
+                List.copyOf(buildings), List.copyOf(separationBlocks));
     }
 
     public PracticeTrack track() {
@@ -269,6 +282,18 @@ public final class PitLaneLayout {
     public float edgeLateralAtSample(int index, boolean towardMain) {
         requireSample(index);
         return towardMain ? edgeTowardLaterals[index] : edgeAwayLaterals[index];
+    }
+
+    /**
+     * Signed lateral of the circulation/apron boundary at a sample: the outer edge of the
+     * asphalt circulation lane, where the concrete apron tint starts. It tapers with the toward
+     * edge, so at the fork/merge anchors it coincides with the away edge (apron depth zero,
+     * no square apron slab at the seam) and at full offset it is the inner half-width from the
+     * pit centreline. The renderer draws the apron between this lateral and the away edge.
+     */
+    public float circulationLateralAtSample(int index) {
+        requireSample(index);
+        return circulationLaterals[index];
     }
 
     /**
