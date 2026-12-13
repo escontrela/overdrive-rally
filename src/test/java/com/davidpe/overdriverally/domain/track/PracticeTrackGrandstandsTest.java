@@ -224,9 +224,12 @@ class PracticeTrackGrandstandsTest {
         List<String> obstacleIds = definition.obstacles().stream().map(obstacle -> obstacle.id()).toList();
         assertEquals(STANDS.stream().map(Grandstand::id).toList(),
                 obstacleIds.subList(0, STANDS.size()));
-        assertTrue(obstacleIds.subList(STANDS.size(), obstacleIds.size()).stream()
+        int treeStart = obstacleIds.size() - definition.trees().size();
+        assertTrue(obstacleIds.subList(STANDS.size(), treeStart).stream()
                 .allMatch(id -> id.startsWith("BARRIER-")),
                 "barrier chunks follow the grandstands in the shared obstacle list");
+        assertEquals(definition.trees().stream().map(TreePlacement::id).toList(),
+                obstacleIds.subList(treeStart, obstacleIds.size()));
     }
 
     @Test

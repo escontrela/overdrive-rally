@@ -1,0 +1,38 @@
+OVE-138 trees=18 minLateralThreshold=449.0 (halfWidth 97 + kerb 12 + sand reserve 340 beyond kerb)
+  TREE-G1-1 OLIVE centre=(-4028,3205) drawn=242 rot=-26.0 exclusionR=201 worstPerimeterLateral=649 progress=19800
+  TREE-G1-2 FOREST centre=(-3906,3078) drawn=248 rot=26.8 exclusionR=174 worstPerimeterLateral=735 progress=19979
+  TREE-G1-3 SAGE centre=(-3892,3342) drawn=277 rot=-20.2 exclusionR=177 worstPerimeterLateral=853 progress=19723
+  TREE-G2-1 OLIVE centre=(-1506,38) drawn=241 rot=-7.7 exclusionR=201 worstPerimeterLateral=649 progress=24300
+  TREE-G2-2 SAGE centre=(-1340,-18) drawn=244 rot=8.0 exclusionR=163 worstPerimeterLateral=747 progress=24471
+  TREE-G2-3 FOREST centre=(-1449,222) drawn=240 rot=10.6 exclusionR=171 worstPerimeterLateral=859 progress=24223
+  TREE-G3-1 OLIVE centre=(1908,-2906) drawn=253 rot=29.5 exclusionR=207 worstPerimeterLateral=524 progress=28690
+  TREE-G3-2 FOREST centre=(1743,-2966) drawn=286 rot=-12.8 exclusionR=192 worstPerimeterLateral=605 progress=28531
+  TREE-G3-3 SAGE centre=(1978,-3086) drawn=253 rot=-7.6 exclusionR=167 worstPerimeterLateral=742 progress=28760
+  TREE-G4-1 OLIVE centre=(-5565,-4848) drawn=242 rot=-24.4 exclusionR=201 worstPerimeterLateral=649 progress=8550
+  TREE-G4-2 SAGE centre=(-5740,-4846) drawn=243 rot=-2.7 exclusionR=163 worstPerimeterLateral=752 progress=8668
+  TREE-G4-3 FOREST centre=(-5563,-5041) drawn=280 rot=5.3 exclusionR=189 worstPerimeterLateral=842 progress=8499
+  TREE-G5-1 OLIVE centre=(6088,-1334) drawn=260 rot=-31.4 exclusionR=211 worstPerimeterLateral=639 progress=32850
+  TREE-G5-2 FOREST centre=(6253,-1274) drawn=291 rot=-8.6 exclusionR=194 worstPerimeterLateral=716 progress=33015
+  TREE-G5-3 SAGE centre=(6018,-1154) drawn=246 rot=28.8 exclusionR=164 worstPerimeterLateral=866 progress=32780
+  TREE-G6-1 OLIVE centre=(-7833,1529) drawn=266 rot=22.4 exclusionR=215 worstPerimeterLateral=636 progress=14850
+  TREE-G6-2 SAGE centre=(-7932,1674) drawn=245 rot=-22.4 exclusionR=164 worstPerimeterLateral=747 progress=15005
+  TREE-G6-3 FOREST centre=(-7990,1417) drawn=279 rot=-19.5 exclusionR=189 worstPerimeterLateral=842 progress=14782
+  minimum worst-perimeter lateral over all trees = 524.1
+Scene finish-straight-reserved: car on the finish straight at (1308.0,-4056.0); nearest tree TREE-G3-2 at 1173.6 units; no tree inside the reserved corridor
+  capture ove138-finish-straight-reserved-800x600 car=(1308,-4056) camera=(1308,-3932) zoom=1.375
+  capture ove138-finish-straight-reserved-1280x720 car=(1308,-4056) camera=(1308,-3932) zoom=1.375
+Scene cluster-tree-g1: car parked at (-4270.9,3062.0) lateral=570.0 from centreline; cluster trees: TREE-G1-1=OLIVE(-4028,3205) TREE-G1-2=FOREST(-3906,3078) TREE-G1-3=SAGE(-3892,3342)
+  capture ove138-cluster-g1-800x600 car=(-4271,3062) camera=(-4271,3186) zoom=1.375
+  capture ove138-cluster-g1-1280x720 car=(-4271,3062) camera=(-4271,3186) zoom=1.375
+Scene cluster-tree-g2: car parked at (-1618.3,-154.2) lateral=630.0 from centreline; cluster trees: TREE-G2-1=OLIVE(-1506,38) TREE-G2-2=SAGE(-1340,-18) TREE-G2-3=FOREST(-1449,222)
+  capture ove138-cluster-g2-800x600 car=(-1618,-154) camera=(-1618,-30) zoom=1.375
+  capture ove138-cluster-g2-1280x720 car=(-1618,-154) camera=(-1618,-30) zoom=1.375
+Scene cluster-tree-g4: car parked at (-5316.2,-5010.6) lateral=925.2 from centreline; cluster trees: TREE-G4-1=OLIVE(-5565,-4848) TREE-G4-2=SAGE(-5740,-4846) TREE-G4-3=FOREST(-5563,-5041)
+  capture ove138-cluster-g4-800x600 car=(-5316,-5011) camera=(-5316,-4887) zoom=1.375
+  capture ove138-cluster-g4-1280x720 car=(-5316,-5011) camera=(-5316,-4887) zoom=1.375
+Scene cluster-tree-g5: car parked at (6119.6,-1524.0) lateral=660.0 from centreline; cluster trees: TREE-G5-1=OLIVE(6088,-1334) TREE-G5-2=FOREST(6253,-1274) TREE-G5-3=SAGE(6018,-1154)
+  capture ove138-cluster-g5-800x600 car=(6120,-1524) camera=(6120,-1400) zoom=1.375
+  capture ove138-cluster-g5-1280x720 car=(6120,-1524) camera=(6120,-1400) zoom=1.375
+  capture ove138-panorama-full-layout-800x600 centre=(-15,-497) zoom=21.20 visibleTrees=18
+  capture ove138-panorama-full-layout-1280x720 centre=(-15,-497) zoom=13.57 visibleTrees=18
+Panorama uses the production terrain/panel/grandstand/cone/tree renderers with a wide static camera; gameplay zooms cannot frame the whole layout.

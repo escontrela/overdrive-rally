@@ -20,8 +20,10 @@ import java.util.Set;
  * nose toward the west, the finish line across the full new width at the arc-length origin, the
  * OVE-93 empty grandstands on the grass, the OVE-104 dynamic cones on minor-curve shoulders and,
  * since OVE-132, the sand runoff bands with the guard barrier derived by
- * {@link PracticeTrackRunoffs} (both sides of the reserved pit straight excluded). Spawn sits on
- * asphalt behind the line in the driving direction. See {@link Spawn} for the angular convention.
+ * {@link PracticeTrackRunoffs} (both sides of the reserved pit straight excluded); OVE-138 adds
+ * decorative trees in deep green-grass clearings, outside sand, barrier and the finish-straight
+ * boxes corridor. Spawn sits on asphalt behind the line in the driving direction. See
+ * {@link Spawn} for the angular convention.
  */
 public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
         List<BrakingZone> brakingZones, List<TrackObstacle> obstacles,
@@ -35,9 +37,11 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
      * enlarged their footprints. OVE-104 adds dynamic cones to minor-curve shoulders. OVE-132
      * adds sand runoff surfaces (grip and resistance between asphalt and grass) and a solid guard
      * barrier, which together change what an off-track excursion costs, so the active revision id
-     * is {@code practice-track-monza-v7}. Earlier files {@code practice-track-monza-v6.hof.tsv}
-     * through {@code -v2} are kept untouched and are never read, migrated or compared with new
-     * times.
+     * is {@code practice-track-monza-v7}. OVE-138 adds solid tree trunks only in deep green-grass
+     * clearings, beyond the authoritative sand runoff and guard barrier and outside the reserved
+     * finish-straight corridor; valid laps remain on asphalt/kerbs, so tree placement does not
+     * warrant another revision. Earlier files {@code practice-track-monza-v6.hof.tsv} through
+     * {@code -v2} are kept untouched and are never read, migrated or compared with new times.
      */
     public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v7";
 
@@ -146,6 +150,10 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         // after every other piece of furniture exists, so clamps can resolve against all of it.
         RunoffLayout runoff = PracticeTrackRunoffs.create(track, grandstands, cones, panels);
         obstacles.addAll(runoff.barrier().obstacles());
+        // OVE-138: trees are planned against the same authoritative runoff and barrier geometry.
+        List<TreePlacement> trees = PracticeTrackTrees.create(track, panels, grandstands, cones,
+                spawn, finishLine, runoff);
+        obstacles.addAll(trees);
         return new TrackDefinition(FIRST_CIRCUIT_ID, track, spawn, finishLine,
                 PracticeTrackBrakingZones.ZONES, obstacles, cones, runoff);
     }
@@ -161,6 +169,17 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         for (TrackObstacle obstacle : obstacles) {
             if (obstacle instanceof Grandstand grandstand) {
                 result.add(grandstand);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /** Decorative tree placements among the static obstacles, in configuration order. */
+    public List<TreePlacement> trees() {
+        List<TreePlacement> result = new ArrayList<>();
+        for (TrackObstacle obstacle : obstacles) {
+            if (obstacle instanceof TreePlacement tree) {
+                result.add(tree);
             }
         }
         return List.copyOf(result);
