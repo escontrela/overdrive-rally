@@ -193,6 +193,27 @@ public final class DrivingTuning {
   /** Fraction of braking demand that consumes the combined lateral budget (0 = no consumption). */
   public static final float BRAKE_BUDGET_CONSUMPTION = 0.45f;
 
+  /** Rear wheel slip at which stability mode begins cutting drive torque. */
+  public static final float STABILITY_CONTROL_SLIP_START = 0.06f;
+
+  /** Rear wheel slip at which the stability mode reaches its minimum torque multiplier. */
+  public static final float STABILITY_CONTROL_SLIP_FULL = 0.20f;
+
+  /** Lowest engine torque multiplier while stability mode is correcting wheelspin. */
+  public static final float STABILITY_CONTROL_MIN_DRIVE = 0.28f;
+
+  /** Rear tire slip angle at which lateral/yaw correction begins, radians. */
+  public static final float STABILITY_CONTROL_ANGLE_START_RAD = 0.0873f;
+
+  /** Rear tire slip angle at which the correction reaches full strength, radians. */
+  public static final float STABILITY_CONTROL_ANGLE_FULL_RAD = 0.3142f;
+
+  /** Maximum added lateral velocity damping under stability control, 1/s. */
+  public static final float STABILITY_CONTROL_LATERAL_DAMPING = 6f;
+
+  /** Maximum added yaw damping under stability control, 1/s. */
+  public static final float STABILITY_CONTROL_YAW_DAMPING = 4f;
+
   /** First-order time constant for filtered longitudinal/lateral acceleration, seconds. */
   public static final float ACCEL_FILTER_TAU = 0.14f;
 

@@ -61,7 +61,13 @@ Claves de comportamiento:
   aceleración filtrada (morro bajo al frenar, alto al acelerar —presentación—, balanceo al
   exterior). Sin excitación aleatoria; sin realimentación instantánea a las fuerzas.
 
-## 3. Parámetros (sliders PO, en `DrivingTuning`)
+## 3. Control de estabilidad y tracción (`T`, Stage 1)
+
+El modo deportivo sigue siendo el predeterminado (`T` desactivado) y conserva el comportamiento actual. Al activar `T`, `DrivingActions` transporta el estado al modelo `Astra`: reduce progresivamente la demanda de motor cuando patinan las ruedas traseras, amortigua el yaw y la velocidad lateral cuando aumenta el ángulo de deslizamiento trasero y deja de aplicar la ayuda deportiva al sobreviraje. La corrección escala con el agarre de la superficie. El HUD muestra `STAB ON (T)` en verde o `STAB OFF (T)`; el modo permanece seleccionado durante la sesión.
+
+Los umbrales y límites están centralizados en `DrivingTuning` (`STABILITY_CONTROL_*`). Así el control ayuda a mantener la trayectoria en aceleración y curva sin cambiar de modo de forma automática.
+
+## 4. Parámetros (sliders PO, en `DrivingTuning`)
 
 | Parámetro | Valor | Efecto principal |
 |---|---|---|
@@ -81,7 +87,7 @@ Superficies: la escala de agarre deriva del `lateralGrip` ya mezclado por `Surfa
 (asfalto 8, arena 3.5, hierba 2 → escala 1 / 0.44 / 0.25) sobre los mismos caps y rigideces;
 freno de mano multiplica rigidez y capacidad **traseras** por su factor suavizado (0.25).
 
-## 4. Escenarios de aceptación (deterministas, `AstraDynamicsTest`)
+## 5. Escenarios de aceptación (deterministas, `AstraDynamicsTest`)
 
 | Escenario | Criterio medible |
 |---|---|
@@ -101,14 +107,14 @@ Los umbrales de diversión (sensación al mando y lectura visual de los seis set
 niveles de cámara) quedan **pendientes de revisión PO**: este documento fija las medidas, no
 aprueba la sensación.
 
-## 5. Telemetría (`Astra.Snapshot`, interpolada en `Stage1Session`)
+## 6. Telemetría (`Astra.Snapshot`, interpolada en `Stage1Session`)
 
 `yawRateRadPerSecond`, `pitchNorm`, `rollNorm`, `frontSlipRad`, `rearSlipRad`,
 `rearSlipRatio` (rueda motriz), `wheelSpeed`, `loadFrontFraction`, `loadLeftFraction`, más
 los clásicos velocidad/slipAngle/marcha/RPM. Los efectos consumen slip/carga/superficie de
 este snapshot; la física no lee presentación.
 
-## 6. Arte asociado (OVE-155/156, matriz de seis sets)
+## 7. Arte asociado (OVE-155/156, matriz de seis sets)
 
 Sets base NORMAL/BRAKING/REVERSE (dirección+luces, activos) + auxiliares ROLL_LEFT/
 ROLL_RIGHT/NOSE_DIVE generados por el orquestador (3 frames cada uno, mismo orden/pivote,
@@ -119,7 +125,7 @@ parches locales cacheados del set base sobre las carcasas traseras; sin assets v
 degrada a transformaciones sutiles (ruta de seguridad). Ver
 `docs/art/ove-149/manifest.json` y `prompts.md`.
 
-## 7. Identidad de competición (OVE-158)
+## 8. Identidad de competición (OVE-158)
 
 El cambio de handling sube la revisión activa a `practice-track-monza-v9` por el mecanismo
 existente (`TrackDefinition.FIRST_CIRCUIT_ID`). Los TSV v8 y anteriores quedan intactos, sin

@@ -505,6 +505,18 @@ public final class Astra {
       hasDragToZero = true;
     }
 
+    // Stability mode progressively cuts engine demand when the driven wheels keep spinning.
+    // The disabled mode leaves the current sport handling exactly as-is.
+    if (actions.stabilityControl() && driveActive) {
+      float spinAmount = clamp((Math.abs(rearSlipRatio)
+          - DrivingTuning.STABILITY_CONTROL_SLIP_START)
+          / (DrivingTuning.STABILITY_CONTROL_SLIP_FULL
+              - DrivingTuning.STABILITY_CONTROL_SLIP_START), 0f, 1f);
+      float driveScale = 1f - spinAmount * (1f - DrivingTuning.STABILITY_CONTROL_MIN_DRIVE);
+      driveDemand *= driveScale;
+      effectiveThrottle *= driveScale;
+    }
+
     // 5. Per-axle slip angles and saturating tire forces with a shared budget.
     float speed = (float) Math.hypot(vLong, vLat);
     float lowFactor = clamp(speed / (DrivingTuning.LOW_SPEED_EPSILON * 4f), 0f, 1f);
@@ -522,6 +534,11 @@ public final class Astra {
     float travelSign = vLong == 0f ? 0f : Math.signum(vLong);
     float alphaF = (float) Math.atan(vLatF / absDen) - travelSign * deltaEffRad;
     float alphaR = (float) Math.atan(vLatR / absDen);
+    float stabilityCorrection = actions.stabilityControl()
+        ? clamp((Math.abs(alphaR) - DrivingTuning.STABILITY_CONTROL_ANGLE_START_RAD)
+            / (DrivingTuning.STABILITY_CONTROL_ANGLE_FULL_RAD
+                - DrivingTuning.STABILITY_CONTROL_ANGLE_START_RAD), 0f, 1f)
+        : 0f;
     float totalCap = DrivingTuning.MAX_LATERAL_ACCEL * surfaceScale;
     float brakeUtil = (brakeDemandMag > 0f && totalCap > 0f)
         ? clamp(brakeDemandMag / totalCap, 0f, 1f) : 0f;
@@ -569,10 +586,12 @@ public final class Astra {
         - DrivingTuning.REVERSE_YAW_DAMPING_EXTRA * reverseBlend * yawRateRadPerSecond;
     float utilR = capR > 0.001f ? Math.abs(fyRLin) / capR : 0f;
     float excessR = Math.max(0f, utilR - 1f);
-    if (excessR > 0f) {
+    if (excessR > 0f && !actions.stabilityControl()) {
       yawAccel += clamp(-DrivingTuning.DRIFT_ASSIST_GAIN * excessR * yawRateRadPerSecond,
           -DrivingTuning.DRIFT_ASSIST_MAX_ACCEL, DrivingTuning.DRIFT_ASSIST_MAX_ACCEL);
     }
+    yawAccel -= DrivingTuning.STABILITY_CONTROL_YAW_DAMPING * stabilityCorrection
+        * yawRateRadPerSecond;
     float nextYawRate = clamp(yawRateRadPerSecond + yawAccel * dtSeconds, -3.5f, 3.5f);
     float nextHeading = headingDegrees() + (float) Math.toDegrees(nextYawRate) * dtSeconds;
 
@@ -590,6 +609,9 @@ public final class Astra {
       nextVLong = approach(nextVLong, engineSpeedLimit, coastResistance * dtSeconds);
     }
     float nextVLat = vLat + ay * dtSeconds;
+    float stabilityLateralDamping = DrivingTuning.STABILITY_CONTROL_LATERAL_DAMPING
+        * stabilityCorrection * surfaceScale;
+    nextVLat *= (float) Math.exp(-stabilityLateralDamping * dtSeconds);
 
     // Driven-wheel excess: unmet demand spins the wheel, grip/lift-off recovers it progressively.
     float unmet = driveDemand - fxDrive;
