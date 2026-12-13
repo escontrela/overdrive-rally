@@ -19,6 +19,7 @@ import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.track.Spawn;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TreePlacement;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.FollowCamera;
@@ -31,7 +32,9 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.ConeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GrandstandRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimap;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
 
@@ -50,7 +53,8 @@ import java.util.function.DoubleConsumer;
  * north-fixed {@link FollowCamera} and the minimap marker; the screen clears once, applies the world
  * viewport, renders the terrain, braking panels, grandstands, dynamic cones and the ambient bird's
  * ground shadow, draws the OVE-28 grass disturbance and OVE-27 smoke trail between the world and
- * the car, draws the car and then the elevated bird sprite, and finally the zoom-1 compact
+ * the car, draws the car, then the OVE-138 tree canopies (so foliage occludes the car passing
+ * under a tree) and the elevated bird sprite, and finally the zoom-1 compact
  * translucent dashboard, lap times and the fixed upper-right minimap. No geometry/texture is built
  * per frame.
  *
@@ -93,6 +97,8 @@ public final class Stage1Screen extends ScreenBase {
   private final GrandstandRenderer grandstands;
   private final ConeRenderer cones;
   private final BirdRenderer birds;
+  private final TreeRenderer trees;
+  private final List<TreePlacement> treePlacements;
 
   /** OVE-27: one owned {@link ShapeRenderer} for the smoke pass and the bounded trail adapter. */
   private final ShapeRenderer smokeShapes;
@@ -157,6 +163,7 @@ public final class Stage1Screen extends ScreenBase {
     GrandstandRenderer createdGrandstands = null;
     ConeRenderer createdCones = null;
     BirdRenderer createdBirds = null;
+    TreeRenderer createdTrees = null;
     TrackMinimap createdMinimap = null;
     ShapeRenderer createdSmokeShapes = null;
     AstraSmokeEffect createdSmokeEffect = null;
@@ -169,6 +176,7 @@ public final class Stage1Screen extends ScreenBase {
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
       createdCones = new ConeRenderer();
       createdBirds = new BirdRenderer();
+      createdTrees = new TreeRenderer();
       createdMinimap = new TrackMinimap(new PracticeTrackMinimapPath(circuit.track()),
           WORLD_WIDTH, WORLD_HEIGHT);
       createdSmokeShapes = new ShapeRenderer();
@@ -183,6 +191,9 @@ public final class Stage1Screen extends ScreenBase {
       }
       if (createdMinimap != null) {
         try { createdMinimap.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
+      if (createdTrees != null) {
+        try { createdTrees.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
       if (createdBirds != null) {
         try { createdBirds.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
@@ -210,6 +221,8 @@ public final class Stage1Screen extends ScreenBase {
     this.grandstands = createdGrandstands;
     this.cones = createdCones;
     this.birds = createdBirds;
+    this.trees = createdTrees;
+    this.treePlacements = circuit.trees();
     this.minimap = createdMinimap;
     this.smokeShapes = createdSmokeShapes;
     this.smokeEffect = createdSmokeEffect;
@@ -359,6 +372,9 @@ public final class Stage1Screen extends ScreenBase {
     batch.begin();
     snapshot.draw(batch, sprites);
     batch.end();
+    // OVE-138: canopies draw over the car so foliage occludes it when passing under a tree;
+    // placements sit only in deep grass clearings, far from the driving surface.
+    trees.render(worldCamera, treePlacements);
     // OVE-110: the bird flies above Astra, so its sprite is the last world element.
     birds.renderSprite(worldCamera, bird);
 
@@ -443,6 +459,15 @@ public final class Stage1Screen extends ScreenBase {
     if (birds != null) {
       try {
         birds.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
+      }
+    }
+    if (trees != null) {
+      try {
+        trees.dispose();
       } catch (RuntimeException e) {
         if (first == null) {
           first = e;

@@ -43,7 +43,8 @@ src/main/java/com/davidpe/overdriverally/
 │   │                 Spawn, FinishLine, TrackBounds, TrackPoint, TrackSurface, BrakingZone,
 │   │                 BrakingPanel, BrakingPanelPlanner, TrackDistanceScale,
 │   │                 Grandstand, StraightGrandstand, CurvedGrandstand,
-│   │                 PracticeTrackGrandstands, ConePlacement, PracticeTrackCones,
+│   │                 PracticeTrackGrandstands, TreeVariant, TreePlacement, PracticeTrackTrees,
+│   │                 ConePlacement, PracticeTrackCones,
 │   │                 ConeCurveSelector, ConeTrackPlanner, ConeGroupRequest,
 │   │                 ConeBody, ConeSnapshot, ConeState, ConeSpriteSheet
 │   ├── race/         LapTimer, CheckpointLapTracker, TrainingHallOfFame,
@@ -58,7 +59,7 @@ src/main/java/com/davidpe/overdriverally/
     ├── screen/       bienvenida, Stage 1, ajustes, Hall of Fame,
     │                 layouts, HUD, adaptador del minimapa y efectos
     ├── scenery/      geometría, malla, texturas, renderer de pista, paneles, gradas,
-    │                 conos, pájaro ambiental y sombra proyectada genérica
+    │                 conos, árboles, pájaro ambiental y sombra proyectada genérica
     ├── audio/        sonido de motor y frenada
     ├── input/        lectura de teclado y acciones de juego
     ├── ui/           TrackMinimap reutilizable
@@ -211,6 +212,35 @@ en la proyección al suelo y eleva/rota el sprite; posee el `ConeSpriteSheet` (a
 libera en `dispose()`. `Stage1Screen` lo crea una vez, lo dibuja tras las gradas y antes de los
 efectos/coche y lo libera en `disposeExtra()`.
 
+**Árboles decorativos (OVE-138).** `domain.track.TreeVariant` identifica las tres copas preparadas
+(oliva, bosque, salvia) con su ruta y la fracción de radio visible medida sobre el alfa del PNG
+(copa más sombra horneada); `TreePlacement` es inmutable e implementa `TrackObstacle` con un
+tronco sólido de 18 × 18, comparte centro/giro/tamaño con el render y publica
+`exclusionRadius()` (copa visible + 60 de margen). `TrackDefinition.trees()` filtra los árboles de
+`obstacles()`, igual que `grandstands()`. `PracticeTrackTrees` coloca seis clusters escasos de tres
+árboles (18 en total, variantes alternadas sin repetir vecinas, escala/giro suaves deterministas):
+baraja las anclas candidatas con splitmix64 sembrado, exige separación entre anclas de cluster ≥ 4000 y por
+árbol ≥ 130, y solo acepta un árbol si **cada muestra de su disco de exclusión** queda en hierba:
+nunca `TrackSurface.isAsphaltLike` (asfalto o piano), lateral absoluto ≥ semiancho + piano + 340,
+fuera del corredor reservado de la recta de meta (recta completa por desviación ≤ 6° más 700 de
+arco en cada extremo, en ambos lados hasta 1100 de lateral) y con despejes medidos a gradas,
+paneles, conos, puertas, spawn y meta. La reserva de 340 más allá del piano dimensiona la arena y
+la valla de OVE-132 (todavía en su propia rama, sin `isSand` en esta): su tuning documentado llega
+a 225 × 1,30 = 292,5 de arena y sitúa la valla a ~81,8 del piano, de modo que el disco completo
+mantiene hierba verde visible frente a ambos bordes cuando aquella integración aterrice; al
+fusionarla hay que revalidar la constante contra `SandRunoff`. Los troncos quedan tan lejos de la
+superficie rodada que una vuelta válida (cobertura solo sobre asfalto/piano) nunca los alcanza: la
+identidad `practice-track-monza-v6` no cambia. `infrastructure.gdx.scenery.TreeRenderer` carga las
+tres texturas 512 × 512 una sola vez, cachea regiones, hace culling por `visualBounds`, restaura el
+blending y libera todo en `dispose()` idempotente. Se dibuja **después** del coche y antes del
+pájaro elevado, para que la copa oculte Astra al pasar bajo un árbol, y se libera en
+`disposeExtra()`. `PracticeTrackTreesTest` muestrea el disco completo de cada árbol contra
+asfalto/piano, la reserva de arena/valla, el corredor de meta y el mobiliario, además de
+determinismo, variantes y contacto con el tronco por `Stage1Session`; `TreeRendererTest` cubre
+culling y ciclo de vida. La evidencia GL real está en `docs/evidence/ove-138/` (escenas Stage 1 a
+800 × 600 y 1280 × 720, recta de meta reservada y panorama del trazado completo con los renderers
+de producción; regenerable con `scripts/capture_ove138_evidence.sh`).
+
 El HUD es una capa flotante que se dibuja sobre el mundo, con cámara y viewport propios; puede superponerse a un panel según el encuadre y el zoom, y eso se considera normal. El contrato de los paneles es de mundo: no invadir asfalto ni piano, mantener el orden 150→100→50 y la distancia de arco, y no recortarse por el viewport en los encuadres verificados. `BrakingPanelPlannerTest` cubre la colocación en césped, el orden y las distancias; `BrakingPanelRendererTest` comprueba que todos los vértices cacheados quedan fuera de asfalto/piano; `BrakingPanelViewportTest` comprueba que las placas de aproximación y paso caben completas en el viewport lógico de 800 × 600 en los cuatro zooms. El renderer no conoce ni consulta el HUD.
 
 ## Cámara, resolución y HUD
@@ -263,7 +293,7 @@ La captura de iniciales pausa el ciclo `AttractCycle` hasta que el registro se g
 
 Las reglas y estados temporales de efectos reutilizables están en `domain.effect`: `SmokeTrail`, `GrassTrail`, `TireRubberTrail` y `BrakingFeedback`. Los adaptadores LibGDX `AstraSmokeEffect`, `AstraGrassEffect` y `AstraTireRubberEffect` convierten esos estados en dibujo. Las estelas y partículas tienen límites de vida/cantidad para controlar memoria; una huella persistente debe tener expiración y no crecer sin límite. OVE-111 distingue la solicitud de reversa del freno de servicio: `BrakingFeedback` recibe `reverseEngaged` y no dispara el WAV de frenada ni la goma por usar S/Down como acelerador en R; el freno de mano sigue generando la frenada real en ambos sentidos.
 
-Stage 1 define el orden de dibujo: terreno, paneles, gradas, conos (sombras y sprites), sombra de suelo del pájaro, efectos de hierba/humo/goma, vehículo, sprite elevado del pájaro y luego HUD. La sombra del pájaro se dibuja antes del coche para permanecer en el suelo; el sprite se dibuja después para leerse por encima de Astra. Los efectos que siguen al coche reciben el snapshot visual y la superficie derivada de la simulación; no mueven la pista ni el mundo. Los adaptadores son dueños de los renderers que crean y se liberan al disponer la pantalla.
+Stage 1 define el orden de dibujo: terreno, paneles, gradas, conos (sombras y sprites), sombra de suelo del pájaro, efectos de hierba/humo/goma, vehículo, árboles (OVE-138, para que la copa oculte el coche bajo ella), sprite elevado del pájaro y luego HUD. La sombra del pájaro se dibuja antes del coche para permanecer en el suelo; el sprite se dibuja después para leerse por encima de Astra. Los efectos que siguen al coche reciben el snapshot visual y la superficie derivada de la simulación; no mueven la pista ni el mundo. Los adaptadores son dueños de los renderers que crean y se liberan al disponer la pantalla.
 
 `EngineAudio` y `AstraBrakingAudio` viven en `infrastructure.gdx.audio`. Reciben datos de la sesión o las acciones de frenada, convierten el estado a sonido LibGDX y administran las voces/loops. La simulación produce el snapshot de motor una vez; HUD y audio consumen el mismo estado. Pausa, pérdida de foco y salida de Stage 1 deben detener o suspender el audio de esa sesión.
 
@@ -275,7 +305,7 @@ El contenido de audio está organizado en `assets/audio/engine/`, `assets/audio/
 
 ## Recursos y ciclo de vida LibGDX
 
-Un objeto que crea `Texture`, `SpriteBatch`, `ShapeRenderer`, `BitmapFont`, `Sound`, `Music` u otro recurso nativo de LibGDX es responsable de liberarlo. `Stage1Screen` dispone de sus sprites, renderer de pista, renderer de efectos, `ConeRenderer`, `BirdRenderer`, `ProjectedShadowRenderer` implícito y audio. `AstraSpriteSheet` posee y libera las tres texturas (normal, frenado y reversa), incluso si la construcción falla después de cargar solo una. `BirdSpriteSheet` libera su única textura; `BirdRenderer` libera el atlas, su batch y su componente de sombra; cada `ProjectedShadowRenderer` libera su textura y su batch. `ScreenBase.dispose()` libera lo que crea la base una sola vez y delega recursos adicionales al hook de la subclase.
+Un objeto que crea `Texture`, `SpriteBatch`, `ShapeRenderer`, `BitmapFont`, `Sound`, `Music` u otro recurso nativo de LibGDX es responsable de liberarlo. `Stage1Screen` dispone de sus sprites, renderer de pista, renderer de efectos, `ConeRenderer`, `BirdRenderer`, `TreeRenderer` (tres texturas de árbol y su batch), `ProjectedShadowRenderer` implícito y audio. `AstraSpriteSheet` posee y libera las tres texturas (normal, frenado y reversa), incluso si la construcción falla después de cargar solo una. `BirdSpriteSheet` libera su única textura; `BirdRenderer` libera el atlas, su batch y su componente de sombra; cada `ProjectedShadowRenderer` libera su textura y su batch. `ScreenBase.dispose()` libera lo que crea la base una sola vez y delega recursos adicionales al hook de la subclase.
 
 Reglas de ciclo de vida:
 
@@ -308,7 +338,7 @@ OverdriveRallyGame.render()
   │   ├─ obtiene snapshots interpolados del coche y motor y la vista del pájaro
   │   ├─ actualiza cámara, efectos y audio desde esos snapshots
   │   ├─ dibuja pista → paneles → gradas → conos → sombra del pájaro →
-  │   │  efectos → Astra → sprite del pájaro en el viewport del mundo
+  │   │  efectos → Astra → árboles → sprite del pájaro en el viewport del mundo
   │   ├─ dibuja HUD de velocidad/tiempos en el viewport independiente
   │   └─ actualiza y dibuja el minimapa HUD con el mismo snapshot
   └─ endFrame(): transición solicitada, si existe

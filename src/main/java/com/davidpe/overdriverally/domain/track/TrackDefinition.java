@@ -18,8 +18,9 @@ import java.util.Set;
  * <p>{@link #FIRST_CIRCUIT} is Stage 1: {@link PracticeTrack#FIRST_CIRCUIT} (asphalt width 194,
  * widened by one car in OVE-87), Astra spawning behind the finish line on the bottom straight,
  * nose toward the west, the finish line across the full new width at the arc-length origin, the
- * OVE-93 empty grandstands on the grass and the OVE-104 dynamic cones on minor-curve shoulders.
- * Spawn sits on asphalt behind the line in the driving direction. See {@link Spawn} for the
+ * OVE-93 empty grandstands on the grass, the OVE-104 dynamic cones on minor-curve shoulders and
+ * the OVE-138 decorative trees in deep grass clearings. Spawn sits on asphalt behind the line in
+ * the driving direction. See {@link Spawn} for the
  * angular convention.
  */
 public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
@@ -32,7 +33,11 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
      *
      * <p>OVE-87 changed the width from 160 to 194. OVE-93 added solid grass grandstands and then
      * enlarged their footprints. OVE-104 adds dynamic cones to minor-curve shoulders, which can
-     * change a lap, so the active revision id is {@code practice-track-monza-v6}. Earlier files
+     * change a lap, so the active revision id is {@code practice-track-monza-v6}. OVE-138 adds
+     * solid tree trunks only in deep grass clearings (complete footprint at least 340 units beyond
+     * the kerb, outside the reserved finish-straight corridor): a valid lap never leaves asphalt/
+     * kerb coverage, so a trunk cannot be reached by, advantage or penalise a timed lap and the
+     * revision id is deliberately unchanged. Earlier files
      * {@code practice-track-monza-v5.hof.tsv}, {@code -v4}, {@code -v3} and {@code -v2} are kept
      * untouched and are never read, migrated or compared with new times.
      */
@@ -129,6 +134,11 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
                 PracticeTrackBrakingZones.ZONES).panels();
         List<ConePlacement> cones = PracticeTrackCones.create(track, panels, grandstands,
                 spawn, finishLine);
+        // OVE-138: trees derive after every other piece of furniture exists, so the planner can
+        // keep every canopy footprint clear of grandstands, panels and cones on green grass.
+        List<TreePlacement> trees = PracticeTrackTrees.create(track, panels, grandstands, cones,
+                spawn, finishLine);
+        obstacles.addAll(trees);
         return new TrackDefinition(FIRST_CIRCUIT_ID, track, spawn, finishLine,
                 PracticeTrackBrakingZones.ZONES, obstacles, cones);
     }
@@ -144,6 +154,17 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         for (TrackObstacle obstacle : obstacles) {
             if (obstacle instanceof Grandstand grandstand) {
                 result.add(grandstand);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /** Decorative tree placements among the static obstacles, in configuration order. */
+    public List<TreePlacement> trees() {
+        List<TreePlacement> result = new ArrayList<>();
+        for (TrackObstacle obstacle : obstacles) {
+            if (obstacle instanceof TreePlacement tree) {
+                result.add(tree);
             }
         }
         return List.copyOf(result);

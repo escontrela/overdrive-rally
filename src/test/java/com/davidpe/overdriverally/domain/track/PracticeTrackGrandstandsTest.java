@@ -220,7 +220,9 @@ class PracticeTrackGrandstandsTest {
                 definition.grandstands().stream().map(Grandstand::id).toList());
         assertEquals("practice-track-monza-v6", definition.id());
         assertEquals(STANDS.stream().map(Grandstand::id).toList(),
-                definition.obstacles().stream().map(obstacle -> obstacle.id()).toList());
+                definition.obstacles().stream()
+                        .filter(obstacle -> obstacle instanceof Grandstand)
+                        .map(obstacle -> obstacle.id()).toList());
     }
 
     @Test
