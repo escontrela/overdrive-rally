@@ -219,8 +219,14 @@ class PracticeTrackGrandstandsTest {
         assertEquals(STANDS.stream().map(Grandstand::id).toList(),
                 definition.grandstands().stream().map(Grandstand::id).toList());
         assertEquals("practice-track-monza-v7", definition.id());
+        // OVE-132: the shared obstacle list now also carries the guard-barrier chunks after
+        // the grandstands; the filtered grandstand view above is unchanged.
+        List<String> obstacleIds = definition.obstacles().stream().map(obstacle -> obstacle.id()).toList();
         assertEquals(STANDS.stream().map(Grandstand::id).toList(),
-                definition.obstacles().stream().map(obstacle -> obstacle.id()).toList());
+                obstacleIds.subList(0, STANDS.size()));
+        assertTrue(obstacleIds.subList(STANDS.size(), obstacleIds.size()).stream()
+                .allMatch(id -> id.startsWith("BARRIER-")),
+                "barrier chunks follow the grandstands in the shared obstacle list");
     }
 
     @Test
