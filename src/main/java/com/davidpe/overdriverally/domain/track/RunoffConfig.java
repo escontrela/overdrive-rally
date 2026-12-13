@@ -17,7 +17,9 @@ package com.davidpe.overdriverally.domain.track;
  *   <li>a deterministic organic ripple of up to ±30 % so no uniform yellow band appears;</li>
  *   <li>a 700-unit smooth taper where the reserved pit straight begins and ends;</li>
  *   <li>the barrier rail centre 5 m beyond the kerb (81.8 world units, about 2.45 car widths of
- *       runoff), 7 units thick, with posts every 80 units (about 4.9 m).</li>
+ *       runoff), 7 units thick, with posts every 80 units (about 4.9 m); on the inside of a
+ *       curve tight enough that the offset radius would fall below 120 units the rail is
+ *       omitted instead of folding back on itself.</li>
  * </ul>
  */
 public record RunoffConfig(
@@ -36,12 +38,13 @@ public record RunoffConfig(
         float neighborClearanceBeyondKerb,
         float grandstandSandMargin,
         float grandstandBarrierClearance,
-        float localExclusionArc) {
+        float localExclusionArc,
+        float minInteriorBarrierRadius) {
 
     /** Active Practice Track tuning described in the class documentation. */
     public static final RunoffConfig DEFAULT = new RunoffConfig(
             40f, 95f, 75f, 225f, 45f, 200f, 14f, 0.30f, 700f,
-            5f, 7f, 80f, 30f, 14f, 45f, 600f);
+            5f, 7f, 80f, 30f, 14f, 45f, 600f, 120f);
 
     public RunoffConfig {
         requirePositiveFinite(sampleStep, "sampleStep");
@@ -59,6 +62,7 @@ public record RunoffConfig(
         requirePositiveFinite(grandstandSandMargin, "grandstandSandMargin");
         requirePositiveFinite(grandstandBarrierClearance, "grandstandBarrierClearance");
         requirePositiveFinite(localExclusionArc, "localExclusionArc");
+        requirePositiveFinite(minInteriorBarrierRadius, "minInteriorBarrierRadius");
         if (!Float.isFinite(organicAmplitude) || organicAmplitude < 0f || organicAmplitude > 0.9f) {
             throw new IllegalArgumentException("organicAmplitude must be in [0, 0.9]");
         }
@@ -81,7 +85,8 @@ public record RunoffConfig(
                 maxExteriorWidthBeyondKerb, minWidthBeyondKerb, curvatureWindow,
                 curvatureFullTurnDegrees, organicAmplitude, pitTransitionLength, metres,
                 barrierThickness, barrierPostSpacing, neighborClearanceBeyondKerb,
-                grandstandSandMargin, grandstandBarrierClearance, localExclusionArc);
+                grandstandSandMargin, grandstandBarrierClearance, localExclusionArc,
+                minInteriorBarrierRadius);
     }
 
     /** Copy with a different maximum curve-exterior sand width beyond the kerb. */
@@ -91,7 +96,7 @@ public record RunoffConfig(
                 curvatureFullTurnDegrees, organicAmplitude, pitTransitionLength,
                 barrierDistanceMetres, barrierThickness, barrierPostSpacing,
                 neighborClearanceBeyondKerb, grandstandSandMargin, grandstandBarrierClearance,
-                localExclusionArc);
+                localExclusionArc, minInteriorBarrierRadius);
     }
 
     private static void requirePositiveFinite(float value, String name) {

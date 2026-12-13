@@ -48,6 +48,8 @@ public final class RunoffPlanner {
     private static final float LANDMARK_BEFORE_MARGIN = 15f;
     /** Largest widening accepted to clear a landmark footprint instead of narrowing before it. */
     private static final float LANDMARK_MAX_WIDEN = 90f;
+    /** Lateral step of the ray scan that clamps a sand edge at its first obstruction. */
+    private static final float CLAMP_SCAN_STEP = 20f;
 
     private RunoffPlanner() {
     }
@@ -225,18 +227,36 @@ public final class RunoffPlanner {
                 float leftX = -tangent.y();
                 float leftY = tangent.x();
                 float desired = inner + width;
-                if (sandPointClear(point, leftX, leftY, sign, desired, progress, forbiddenOther,
-                        grandstands, reference, config)) {
-                    continue;
-                }
+                // The clearance predicate is not monotonic along the ray: a desired edge can
+                // sit clear *beyond* a grandstand while the band between kerb and edge passes
+                // through it. Scan from the kerb outward and clamp at the first obstruction, so
+                // the band always stops before whatever blocks it.
                 if (!sandPointClear(point, leftX, leftY, sign, inner + 1f, progress,
                         forbiddenOther, grandstands, reference, config)) {
                     widths[sideIndex][i] = 0f;
                     continue;
                 }
-                float low = inner;
-                float high = desired;
-                for (int iteration = 0; iteration < 12; iteration++) {
+                float lastClear = inner;
+                float blockedAt = -1f;
+                for (float lateral = inner + CLAMP_SCAN_STEP; lateral < desired;
+                        lateral += CLAMP_SCAN_STEP) {
+                    if (!sandPointClear(point, leftX, leftY, sign, lateral, progress,
+                            forbiddenOther, grandstands, reference, config)) {
+                        blockedAt = lateral;
+                        break;
+                    }
+                    lastClear = lateral;
+                }
+                if (blockedAt < 0f) {
+                    if (sandPointClear(point, leftX, leftY, sign, desired, progress,
+                            forbiddenOther, grandstands, reference, config)) {
+                        continue;
+                    }
+                    blockedAt = desired;
+                }
+                float low = lastClear;
+                float high = blockedAt;
+                for (int iteration = 0; iteration < 10; iteration++) {
                     float middle = (low + high) * 0.5f;
                     if (sandPointClear(point, leftX, leftY, sign, middle, progress,
                             forbiddenOther, grandstands, reference, config)) {
@@ -337,6 +357,21 @@ public final class RunoffPlanner {
     private static GuardBarrier buildBarrier(PracticeTrack track, float[][] widths, int count,
             float step, float inner, List<? extends Grandstand> grandstands,
             ProgressInterval pitInterval, ReferencePoints reference, RunoffConfig config) {
+        // The interior-offset radius must use a short heading window: over a long window an
+        // S-transition averages opposite bends away and can hide a tight local radius where the
+        // offset curve would cusp. Eighty units with a 3-sample smoothing tracks the local bend.
+        float[] localTurn = new float[count];
+        for (int i = 0; i < count; i++) {
+            float progress = i * step;
+            float delta = headingDegrees(track.tangentAt(progress + 40f))
+                    - headingDegrees(track.tangentAt(progress - 40f));
+            localTurn[i] = shortestArcDegrees(delta);
+        }
+        float[] smoothedLocalTurn = new float[count];
+        for (int i = 0; i < count; i++) {
+            smoothedLocalTurn[i] = (localTurn[Math.floorMod(i - 1, count)] + localTurn[i]
+                    + localTurn[Math.floorMod(i + 1, count)]) / 3f;
+        }
         float barrierLateral = inner
                 + TrackDistanceScale.metresToWorldUnits(config.barrierDistanceMetres());
         float forbiddenOther = track.halfWidth() + TrackSurface.KERB_WIDTH
@@ -358,6 +393,7 @@ public final class RunoffPlanner {
                 float y = point.y() + leftY * sign * barrierLateral;
                 points[i] = new GuardBarrier.Point(progress, x, y, -leftX * sign, -leftY * sign);
                 present[i] = widths[sideIndex][i] > 0f
+                        && interiorRadiusAllows(smoothedLocalTurn[i], 80f, sign, barrierLateral, config)
                         && !pitInterval.contains(progress)
                         && reference.distanceToOtherArms(x, y, progress) >= forbiddenOther
                         && distanceToGrandstands(x, y, grandstands)
@@ -374,7 +410,15 @@ public final class RunoffPlanner {
                 float midProgress = (points[i].progress()
                         + points[next].progress() + (next == 0 ? track.centerlineLength() : 0f))
                         * 0.5f;
-                segmentPresent[i] = !pitInterval.contains(midProgress)
+                // Geometric guard: on an offset curve that folds, the chord between samples
+                // stops advancing along the track tangent. Rejecting those chords keeps every
+                // emitted quad convex whatever the local curvature estimate said.
+                TrackPoint midTangent = track.tangentAt(midProgress);
+                float chordX = points[next].x() - points[i].x();
+                float chordY = points[next].y() - points[i].y();
+                float forward = chordX * midTangent.x() + chordY * midTangent.y();
+                segmentPresent[i] = forward > step * 0.25f
+                        && !pitInterval.contains(midProgress)
                         && reference.distanceToOtherArms(midX, midY, midProgress) >= forbiddenOther
                         && distanceToGrandstands(midX, midY, grandstands)
                                 >= config.grandstandBarrierClearance() * 0.75f;
@@ -404,6 +448,25 @@ public final class RunoffPlanner {
             }
         }
         return new GuardBarrier(runs, obstacles, config.barrierThickness(), postSpacing);
+    }
+
+    /**
+     * On the inside of a curve the barrier is an offset curve of radius {@code R - lateral};
+     * below {@link RunoffConfig#minInteriorBarrierRadius()} the rail would bunch or fold, so the
+     * segment is omitted. The outside of a curve always grows the radius and is unaffected.
+     */
+    private static boolean interiorRadiusAllows(float turnDegrees, float windowArc, float sign,
+            float barrierLateral, RunoffConfig config) {
+        float exteriorSign = turnDegrees >= 0f ? 1f : -1f;
+        if (sign == exteriorSign) {
+            return true;
+        }
+        double turnRadians = Math.toRadians(Math.abs(turnDegrees));
+        if (turnRadians < 1e-6) {
+            return true;
+        }
+        float radius = (float) (windowArc / turnRadians);
+        return radius - barrierLateral >= config.minInteriorBarrierRadius();
     }
 
     private static ConvexPolygon segmentPiece(GuardBarrier.Point a, GuardBarrier.Point b,
