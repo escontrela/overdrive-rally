@@ -283,7 +283,9 @@ public final class HallOfFameScreen extends ScreenBase {
     drawCrispCentered(titleFont, "NEW LAP RECORD", WORLD_WIDTH / 2f, 386f, CYAN);
     drawCrispCentered(hintFont, pending.circuit().displayName(), WORLD_WIDTH / 2f, 356f, CYAN);
     drawCrispCentered(hintFont, "ENTER YOUR INITIALS", WORLD_WIDTH / 2f, 330f, WHITE);
-    drawCrispCentered(hintFont, formatTime(candidate.durationMillis()), WORLD_WIDTH / 2f, 302f,
+    // Keep the result time clearly above the initial boxes; the previous baseline touched the
+    // selected box border at normal 16:9 sizing and looked like the timer overlapped the initials.
+    drawCrispCentered(hintFont, formatTime(candidate.durationMillis()), WORLD_WIDTH / 2f, 314f,
         AMBER);
     float firstX = WORLD_WIDTH / 2f - 66f;
     for (int i = 0; i < TrainingInitialsEditor.LENGTH; i++) {
