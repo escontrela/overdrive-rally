@@ -789,12 +789,21 @@ public final class Astra {
       AstraSuspensionSheet suspension, SteeringPose pose,
       float x, float y, float orientationDegrees, LightState lightState,
       float pitchNorm, float rollNorm) {
+    drawPose(batch, sprites, suspension, pose, x, y, orientationDegrees, lightState,
+        pitchNorm, rollNorm, null);
+  }
+
+  /** Draws with the latched pose to keep transitions out of the threshold band. */
+  public static void drawPose(SpriteBatch batch, AstraSpriteSheet sprites,
+      AstraSuspensionSheet suspension, SteeringPose pose,
+      float x, float y, float orientationDegrees, LightState lightState,
+      float pitchNorm, float rollNorm, AstraSuspensionSheet.FrameSet previousSet) {
     Objects.requireNonNull(batch, "batch");
     Objects.requireNonNull(sprites, "sprites");
     Objects.requireNonNull(pose, "pose");
     Objects.requireNonNull(lightState, "lightState");
     AstraSuspensionSheet.FrameSet set = (suspension != null && suspension.available())
-        ? suspensionSet(pitchNorm, rollNorm, null) : null;
+        ? suspensionSet(pitchNorm, rollNorm, previousSet) : null;
     if (set == null) {
       drawPose(batch, sprites, pose, x, y, orientationDegrees, lightState, pitchNorm, rollNorm);
       return;
@@ -961,8 +970,17 @@ public final class Astra {
 
     /** OVE-156: base draw plus the auxiliary suspension overlay when a sheet is available. */
     public void draw(SpriteBatch batch, AstraSpriteSheet sprites, AstraSuspensionSheet suspension) {
+      draw(batch, sprites, suspension, null);
+    }
+
+    /** Draws and returns the latched auxiliary pose for the next rendered frame. */
+    public AstraSuspensionSheet.FrameSet draw(SpriteBatch batch, AstraSpriteSheet sprites,
+        AstraSuspensionSheet suspension, AstraSuspensionSheet.FrameSet previousSet) {
+      AstraSuspensionSheet.FrameSet selected = suspension != null && suspension.available()
+          ? suspensionSet(pitchNorm, rollNorm, previousSet) : null;
       drawPose(batch, sprites, suspension, steeringPose, x, y, spriteRotationDegrees(),
-          lightState(), pitchNorm, rollNorm);
+          lightState(), pitchNorm, rollNorm, selected);
+      return selected;
     }
   }
 

@@ -100,6 +100,7 @@ public final class Stage1Screen extends ScreenBase {
   /** Resources created and owned by this screen (released in {@link #disposeExtra()}). */
   private final AstraSpriteSheet sprites;
   private final AstraSuspensionSheet suspensionSprites;
+  private AstraSuspensionSheet.FrameSet suspensionPose;
   private final PracticeTrackTerrainRenderer renderer;
   private final BrakingPanelRenderer brakingPanels;
   private final GrandstandRenderer grandstands;
@@ -447,7 +448,7 @@ public final class Stage1Screen extends ScreenBase {
     tireRubberEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     batch.setProjectionMatrix(worldCamera.combined);
     batch.begin();
-    snapshot.draw(batch, sprites, suspensionSprites);
+    suspensionPose = snapshot.draw(batch, sprites, suspensionSprites, suspensionPose);
     batch.end();
     // OVE-138: canopies draw over the car so foliage occludes it when passing under a tree;
     // placements sit only in deep grass clearings, far from the driving surface.
