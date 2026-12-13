@@ -22,8 +22,10 @@ import java.util.Set;
  * since OVE-132, the sand runoff bands with the guard barrier derived by
  * {@link PracticeTrackRunoffs} (both sides of the reserved pit straight excluded); OVE-138 adds
  * decorative trees in deep green-grass clearings, outside sand, barrier and the finish-straight
- * boxes corridor. Spawn sits on asphalt behind the line in the driving direction. See
- * {@link Spawn} for the angular convention.
+ * boxes corridor; OVE-160–OVE-164 add the twin elevated oval control towers (solid placements
+ * on the outside grass of the reserved straight, clear of asphalt, kerb, pit band, sand and
+ * barrier, so no valid route or record changes). Spawn sits on asphalt behind the line in the
+ * driving direction. See {@link Spawn} for the angular convention.
  */
 public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
         List<BrakingZone> brakingZones, List<TrackObstacle> obstacles,
@@ -178,6 +180,12 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         PitLaneLayout pitLane = PracticeTrackPitLane.create(track);
         obstacles.addAll(pitLane.buildings());
         obstacles.addAll(pitLane.separationBlocks());
+        // OVE-160–OVE-164: twin elevated oval control towers on the outside grass of the
+        // reserved finish straight (both ends), validated against the pit band; their solid
+        // stadium footprints join the same obstacle list as every other building.
+        List<ControlTowerPlacement> controlTowers =
+                PracticeTrackControlTowers.create(track, pitLane);
+        obstacles.addAll(controlTowers);
         // OVE-138: trees are planned against the same authoritative runoff and barrier geometry.
         List<TreePlacement> trees = PracticeTrackTrees.create(track, panels, grandstands, cones,
                 spawn, finishLine, runoff, pitLane);
@@ -219,6 +227,17 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         for (TrackObstacle obstacle : obstacles) {
             if (obstacle instanceof PitSeparationBlock block) {
                 result.add(block);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /** Elevated oval control towers among the static obstacles, in configuration order. */
+    public List<ControlTowerPlacement> controlTowers() {
+        List<ControlTowerPlacement> result = new ArrayList<>();
+        for (TrackObstacle obstacle : obstacles) {
+            if (obstacle instanceof ControlTowerPlacement tower) {
+                result.add(tower);
             }
         }
         return List.copyOf(result);

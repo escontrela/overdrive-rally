@@ -229,9 +229,16 @@ class PracticeTrackGrandstandsTest {
         assertTrue(obstacleIds.subList(STANDS.size(), STANDS.size() + barrierCount).stream()
                 .allMatch(id -> id.startsWith("BARRIER-")),
                 "barrier chunks follow the grandstands in the shared obstacle list");
-        assertTrue(obstacleIds.subList(STANDS.size() + barrierCount, treeStart).stream()
+        int pitCount = definition.pitBuildings().size()
+                + definition.pitSeparationBlocks().size();
+        assertTrue(obstacleIds.subList(STANDS.size() + barrierCount,
+                        STANDS.size() + barrierCount + pitCount).stream()
                 .allMatch(id -> id.startsWith("PIT-")),
                 "pit structures follow the barrier chunks in the shared obstacle list (OVE-142)");
+        // OVE-160–OVE-164: the twin control towers follow the pit structures, before the trees.
+        assertEquals(definition.controlTowers().stream().map(ControlTowerPlacement::id).toList(),
+                obstacleIds.subList(STANDS.size() + barrierCount + pitCount, treeStart),
+                "control towers follow the pit structures in the shared obstacle list");
         assertEquals(definition.trees().stream().map(TreePlacement::id).toList(),
                 obstacleIds.subList(treeStart, obstacleIds.size()));
     }

@@ -19,6 +19,7 @@ import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
 import com.davidpe.overdriverally.domain.player.AstraSuspensionSheet;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
+import com.davidpe.overdriverally.domain.track.ControlTowerPlacement;
 import com.davidpe.overdriverally.domain.track.Spawn;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TreePlacement;
@@ -31,6 +32,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BirdRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BrakingPanelRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.ConeRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.ControlTowerRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.ProjectedShadowRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.ProjectedShadowStyle;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GrandstandRenderer;
@@ -114,6 +116,8 @@ public final class Stage1Screen extends ScreenBase {
   private final BirdRenderer birds;
   private final TreeRenderer trees;
   private final List<TreePlacement> treePlacements;
+  private final ControlTowerRenderer controlTowers;
+  private final List<ControlTowerPlacement> controlTowerPlacements;
 
   /** OVE-27: one owned {@link ShapeRenderer} for the smoke pass and the bounded trail adapter. */
   private final ShapeRenderer smokeShapes;
@@ -201,6 +205,7 @@ public final class Stage1Screen extends ScreenBase {
     ProjectedShadowRenderer createdCarShadow = null;
     BirdRenderer createdBirds = null;
     TreeRenderer createdTrees = null;
+    ControlTowerRenderer createdControlTowers = null;
     TrackMinimap createdMinimap = null;
     ShapeRenderer createdSmokeShapes = null;
     AstraSmokeEffect createdSmokeEffect = null;
@@ -219,6 +224,7 @@ public final class Stage1Screen extends ScreenBase {
           1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f));
       createdBirds = new BirdRenderer();
       createdTrees = new TreeRenderer();
+      createdControlTowers = new ControlTowerRenderer();
       createdMinimap = new TrackMinimap(new PracticeTrackMinimapPath(circuit.track()),
           WORLD_WIDTH, WORLD_HEIGHT);
       // OVE-146: parallel pit route as a dimmer spur under the single vehicle marker; the main
@@ -241,6 +247,9 @@ public final class Stage1Screen extends ScreenBase {
       }
       if (createdTrees != null) {
         try { createdTrees.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
+      if (createdControlTowers != null) {
+        try { createdControlTowers.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
       if (createdBirds != null) {
         try { createdBirds.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
@@ -286,6 +295,8 @@ public final class Stage1Screen extends ScreenBase {
     this.birds = createdBirds;
     this.trees = createdTrees;
     this.treePlacements = circuit.trees();
+    this.controlTowers = createdControlTowers;
+    this.controlTowerPlacements = circuit.controlTowers();
     this.minimap = createdMinimap;
     this.smokeShapes = createdSmokeShapes;
     this.smokeEffect = createdSmokeEffect;
@@ -464,6 +475,9 @@ public final class Stage1Screen extends ScreenBase {
     grandstands.render(worldCamera);
     // OVE-132: guard barrier drawn from the same runs as its collision pieces.
     guardBarrier.render(worldCamera);
+    // OVE-160–OVE-164: elevated oval control towers derive sprite, rotation and footprint from
+    // the same placements as their collision stadium; ground pass, before cones and the car.
+    controlTowers.render(worldCamera, controlTowerPlacements);
     // OVE-104: cones read only the session's interpolated views; shadows stay at ground level.
     cones.render(worldCamera, session.coneRenderStates());
     // OVE-110: the ambient bird's projected shadow is ground furniture, so it goes under effects
@@ -582,6 +596,15 @@ public final class Stage1Screen extends ScreenBase {
     if (trees != null) {
       try {
         trees.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
+      }
+    }
+    if (controlTowers != null) {
+      try {
+        controlTowers.dispose();
       } catch (RuntimeException e) {
         if (first == null) {
           first = e;

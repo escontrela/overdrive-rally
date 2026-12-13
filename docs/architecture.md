@@ -49,7 +49,8 @@ src/main/java/com/davidpe/overdriverally/
 │   │                 RunoffConfig, RunoffPlanner, PracticeTrackRunoffs, SandRunoff,
 │   │                 GuardBarrier, RunoffLayout, ProgressInterval,
 │   │                 PitLaneConfig, PitLaneLayout, PitBuilding, PitSeparationBlock,
-│   │                 PracticeTrackPitLane
+│   │                 PracticeTrackPitLane, ControlTowerVariant, ControlTowerPlacement,
+│   │                 PracticeTrackControlTowers
 │   ├── race/         LapTimer, CheckpointLapTracker, TrainingHallOfFame,
 │   │                 TrainingLapRecord
 │   ├── effect/       SmokeTrail, GrassTrail, TireRubberTrail, SandDustTrail,
@@ -62,7 +63,7 @@ src/main/java/com/davidpe/overdriverally/
     ├── screen/       bienvenida, Stage 1, ajustes, Hall of Fame,
     │                 layouts, HUD, adaptador del minimapa y efectos
     ├── scenery/      geometría, malla, texturas, renderer de pista, paneles, gradas,
-    │                 boxes, conos, pájaro ambiental y sombra proyectada genérica
+    │                 boxes, torres de control, conos, pájaro ambiental y sombra proyectada genérica
     ├── audio/        sonido de motor y frenada
     ├── input/        lectura de teclado y acciones de juego
     ├── ui/           TrackMinimap reutilizable
@@ -302,6 +303,36 @@ exactamente la geometría física; se dibuja tras el terreno y libera batch, pí
 (OVE-143) y aparece en el minimapa como ramal atenuado sin cambiar la escala (OVE-146). Las
 capturas GL reales están en `docs/evidence/ove-139/` y se regeneran con
 `scripts/capture_ove139_evidence.sh`.
+
+**Torres de control ovaladas (OVE-160–OVE-164).** `domain.track.ControlTowerVariant` describe el
+arte preparado (`control-tower-oval-v1.png`, 2172×724 con canal alfa: cubierta gris, frente
+curvo totalmente acristalado en el borde largo inferior de la imagen, pilares de hormigón
+salientes y escalera exterior inclinada en un extremo) y las fracciones de silueta visible
+(alpha > 10: 2060×623 px) de las que deriva la huella; el mate transparente con píxeles de
+color a alfa ≤ 10 se limpia con `scripts/prepare_control_tower_oval_asset.java` sin tocar ningún píxel
+visible. `ControlTowerPlacement` es un `TrackObstacle` inmutable con una única pieza convexa
+estadio (el óvalo alargado: lados rectos y extremos semicirculares) construida una vez desde
+centro, heading y dimensiones, dentro de la misma familia de contrato que `PitBuilding`:
+`TrackDefinition` la publica en `obstacles()` (tras los bloques de boxes, antes de los árboles)
+y `TrackDefinition.controlTowers()` la expone filtrada. `PracticeTrackControlTowers` ancla las
+gemelas de Monza por progreso de arco y lateral firmado reutilizable (+260, exterior): la del
+extremo de la primera chicane en progreso 2400 (341 unidades antes del panel de 150 m de S01) y
+la de la salida de la Parabolica en 37200 (670 tras la puerta `CP-S09-EXIT`), ambas dentro del
+intervalo de recta reservada que deriva `PracticeTrackRunoffs.metaStraightInterval` y validadas
+contra asfalto/piano y la banda transitable de boxes; el borde interior de la huella queda a
+lateral ≈197 (88 más allá del piano, en la misma línea de mobiliario que las gradas S00), fuera
+de arena, valla, gradas, paneles, conos, puertas, spawn y meta. La rotación del sprite se
+deriva de tangente y lado para que el frente acristalado mire a la recta desde cualquier lado,
+y `mirrored` pone la escalera en extremos opuestos (oeste la norte, este la sur) para que las
+gemelas no parezcan copias exactas. Como en OVE-138, son mobiliario sólido fuera de la ruta
+válida: no cambian checkpoints, timing, colisiones en ruta ni la revisión
+`practice-track-monza-v9`. `infrastructure.gdx.scenery.ControlTowerRenderer` carga cada textura
+de variante una vez (validando sus píxeles), dibuja con culling por `visualBounds`, blending
+restaurado y espejo por escala de batch negativa, sin recursos por frame; se dibuja en el pase
+de suelo tras la valla y libera batch y texturas en `dispose()` idempotente. Las capturas GL
+reales (conduciendo junto a cada torre a 800×600 y 1280×720, y la norte en los cinco niveles de
+cámara) están en `docs/evidence/ove-160/` y se regeneran con
+`scripts/capture_ove160_evidence.sh`.
 
 El HUD es una capa flotante que se dibuja sobre el mundo, con cámara y viewport propios; puede superponerse a un panel según el encuadre y el zoom, y eso se considera normal. El contrato de los paneles es de mundo: no invadir asfalto ni piano, mantener el orden 150→100→50 y la distancia de arco, y no recortarse por el viewport en los encuadres verificados. `BrakingPanelPlannerTest` cubre la colocación en césped, el orden y las distancias; `BrakingPanelRendererTest` comprueba que todos los vértices cacheados quedan fuera de asfalto/piano; `BrakingPanelViewportTest` comprueba que las placas de aproximación y paso caben completas en el viewport lógico de 800 × 600 en todos los niveles de cámara (`CameraDistance.values()`). El renderer no conoce ni consulta el HUD.
 
