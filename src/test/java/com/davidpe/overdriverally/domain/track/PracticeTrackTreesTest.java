@@ -92,12 +92,14 @@ class PracticeTrackTreesTest {
     void everyFootprintSampleStaysOnGreenGrassBeyondSandAndFenceReserves() {
         TrackSurface surface = new TrackSurface(TRACK, DEFINITION.runoff().sand());
         float minLateral = PracticeTrackTrees.minLateralFromCentreline(TRACK);
-        // The extra reserve remains a future tuning guard; the actual current SandRunoff and
-        // barrier geometry are also checked directly below.
-        float widestSandLateral = TRACK.halfWidth() + TrackSurface.KERB_WIDTH + 292.5f;
-        float barrierLateral = TRACK.halfWidth() + TrackSurface.KERB_WIDTH + 81.8f;
-        assertTrue(minLateral > widestSandLateral + 40f, "reserve clears the widest sand edge");
-        assertTrue(minLateral > barrierLateral + 200f, "reserve clears the fence line wide");
+        // OVE-145: the uniform 340 reserve becomes metric per-sample margins — a grass floor
+        // beyond the kerb (6-10 m band), the interpolated sand edge plus margin, and a fence
+        // clearance — each re-checked sample by sample directly below.
+        float kerbEdge = TRACK.halfWidth() + TrackSurface.KERB_WIDTH;
+        assertEquals(kerbEdge + PracticeTrackTrees.MIN_GRASS_BEYOND_KERB, minLateral, EPS);
+        assertTrue(PracticeTrackTrees.MIN_GRASS_BEYOND_KERB >= 98f
+                        && PracticeTrackTrees.MIN_GRASS_BEYOND_KERB <= 164f,
+                "grass floor stays inside the agreed 6-10 m band beyond the kerb");
 
         float[] pit = PracticeTrackTrees.metaStraightInterval(TRACK);
         float length = TRACK.centerlineLength();
@@ -116,8 +118,18 @@ class PracticeTrackTreesTest {
                             tree.id() + " footprint overlaps authoritative sand at " + x + "," + y);
                     float lateral = TRACK.lateralDistanceAt(x, y);
                     assertTrue(Math.abs(lateral) >= minLateral,
-                            tree.id() + " footprint enters the sand/fence reserve at "
+                            tree.id() + " footprint enters the grass floor at "
                                     + x + "," + y + " lateral=" + lateral);
+                    float sampleProgress = TRACK.progressAt(x, y);
+                    TrackSide sampleSide = lateral >= 0f
+                            ? TrackSide.LEFT_OF_TRAVEL : TrackSide.RIGHT_OF_TRAVEL;
+                    assertTrue(Math.abs(lateral) >= surface.sand().outerLateralAt(
+                                    sampleProgress, sampleSide)
+                            + PracticeTrackTrees.SAND_EDGE_MARGIN - 1f,
+                            tree.id() + " footprint crosses the sand-edge margin at "
+                                    + x + "," + y);
+                    assertFalse(DEFINITION.pitLane().isDrivable(x, y),
+                            tree.id() + " footprint invades the pit band at " + x + "," + y);
                     if (Math.abs(lateral) < PracticeTrackTrees.PIT_CORRIDOR_LATERAL) {
                         float progress = TRACK.progressAt(x, y);
                         assertTrue(PracticeTrackTrees.pitDistanceOutside(progress, pit, length)
@@ -128,7 +140,7 @@ class PracticeTrackTreesTest {
             }
             for (var barrier : DEFINITION.runoff().barrier().obstacles()) {
                 assertTrue(distanceToAabb(tree.centerX(), tree.centerY(), barrier.bounds())
-                                >= radius + PracticeTrackTrees.OBSTACLE_CLEARANCE - 1f,
+                                >= radius + PracticeTrackTrees.BARRIER_CLEARANCE - 1f,
                         tree.id() + " clears guard barrier " + barrier.id());
             }
             float finishDistance = distanceToSegment(tree.centerX(), tree.centerY(),
@@ -193,7 +205,8 @@ class PracticeTrackTreesTest {
         }
         List<TreePlacement> again = PracticeTrackTrees.create(TRACK,
                 DEFINITION.planBrakingPanels().panels(), DEFINITION.grandstands(),
-                DEFINITION.cones(), DEFINITION.spawn(), DEFINITION.finishLine(), DEFINITION.runoff());
+                DEFINITION.cones(), DEFINITION.spawn(), DEFINITION.finishLine(), DEFINITION.runoff(),
+                DEFINITION.pitLane());
         assertEquals(trees, again);
     }
 
@@ -250,6 +263,43 @@ class PracticeTrackTreesTest {
             assertTrue(variant.canopyRadiusFraction() <= required + 0.01f,
                     variant.id() + " fraction stays tight to the measured silhouette");
         }
+    }
+
+    @Test
+    void nearSubsetEntersTheNormalFollowCameraViewport() {
+        // OVE-145 acceptance: with the car on the centreline, the closest canopy edge of the
+        // near subset must fall inside the MEDIA gameplay framing (half-height 337.5 world
+        // units at zoom 1.125 over the 600-unit logical height) — measured on the drawn canopy
+        // ring, not asserted from anchor arithmetic.
+        float nearestCanopyEdge = Float.MAX_VALUE;
+        int visibleTrees = 0;
+        for (TreePlacement tree : DEFINITION.trees()) {
+            float canopyRing = tree.canopyRadius();
+            float worst = Float.MAX_VALUE;
+            for (int step = 0; step < 36; step++) {
+                double angle = 2.0 * Math.PI * step / 36.0;
+                float x = tree.centerX() + (float) (canopyRing * Math.cos(angle));
+                float y = tree.centerY() + (float) (canopyRing * Math.sin(angle));
+                worst = Math.min(worst, Math.abs(TRACK.lateralDistanceAt(x, y)));
+            }
+            nearestCanopyEdge = Math.min(nearestCanopyEdge, worst);
+            if (worst <= 380f) {
+                visibleTrees++;
+            }
+            // Same samples must still be green grass outside the pit band (whole-canopy rule).
+            assertFalse(surfaceForTrees().isSand(tree.centerX(), tree.centerY()),
+                    tree.id() + " centre on sand");
+            assertFalse(DEFINITION.pitLane().isDrivable(tree.centerX(), tree.centerY()),
+                    tree.id() + " centre in the pit band");
+        }
+        assertTrue(nearestCanopyEdge <= 350f,
+                "nearest canopy edge enters normal framing: " + nearestCanopyEdge);
+        assertTrue(visibleTrees >= 3,
+                "at least the near subset (3 trees) is visible in normal driving: " + visibleTrees);
+    }
+
+    private static TrackSurface surfaceForTrees() {
+        return new TrackSurface(TRACK, DEFINITION.runoff().sand(), DEFINITION.pitLane());
     }
 
     @Test

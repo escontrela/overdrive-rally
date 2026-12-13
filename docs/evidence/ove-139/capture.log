@@ -1,0 +1,18 @@
+Scene dust-birth: car centred on sand at progress 4800 lateral 190, driven along the band with pursuit steering so the cloud keeps being born at the sand wheels.
+  capture ove139-dust-birth-800x600 car=(-2310,-3776) sandMask=15 dustPuffs=114
+  capture ove139-dust-birth-1280x720 car=(-2310,-3776) sandMask=15 dustPuffs=114
+Scene dust-dissipation: drive the sand band, then aim back at the centreline and cross to asphalt; the cloud must linger and fade behind the car after emission stops.
+  capture ove139-dust-dissipation-800x600 car=(-2260,-3780) sandMask=13 dustPuffs=103
+  capture ove139-dust-dissipation-1280x720 car=(-2260,-3780) sandMask=13 dustPuffs=103
+Scene trees-normal: nearest canopy TREE-G3-1 centre-lateral-edge 314; car parked on the centreline abreast of it (progress 31910) with LEJANA follow camera.
+  capture ove139-trees-normal-800x600 car=(5148,-2184) sandMask=0 dustPuffs=0
+  capture ove139-trees-normal-1280x720 car=(5148,-2184) sandMask=0 dustPuffs=0
+Scene pit-entry: main track at the fork (progress 37650); the lane branches to the infield (right of travel) with no blocks in the mouth.
+  capture ove139-pit-entry-800x600 car=(5742,-4055) sandMask=0 dustPuffs=0
+  capture ove139-pit-entry-1280x720 car=(5742,-4055) sandMask=0 dustPuffs=0
+Scene pit-buildings: driving the lane before the finish (canonical -600); buildings row, apron stalls and separation blocks in frame.
+  capture ove139-pit-buildings-800x600 car=(3155,-3726) sandMask=0 dustPuffs=0
+  capture ove139-pit-buildings-1280x720 car=(3155,-3726) sandMask=0 dustPuffs=0
+Scene pit-exit: driving the merge ramp (canonical 800); lane rejoins the main straight ahead of the S01 panels.
+  capture ove139-pit-exit-800x600 car=(1784,-3855) sandMask=0 dustPuffs=0
+  capture ove139-pit-exit-1280x720 car=(1784,-3855) sandMask=0 dustPuffs=0

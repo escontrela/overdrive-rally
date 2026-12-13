@@ -79,11 +79,11 @@ class Stage1PracticeTrackIntegrationTest {
 
     // storage is keyed by the active revision, not a duplicated string
     LocalTrainingHallOfFameRepository repository = new LocalTrainingHallOfFameRepository(directory);
-    assertEquals(directory.resolve("practice-track-monza-v7.hof.tsv"),
+    assertEquals(directory.resolve("practice-track-monza-v8.hof.tsv"),
         repository.fileFor(TrackDefinition.FIRST_CIRCUIT_ID));
     assertEquals(directory.resolve("practice-track-v1.tsv"),
         repository.fileFor(TrackDefinition.LEGACY_OVAL_TRACK_ID));
-    assertEquals("practice-track-monza-v7", TrackDefinition.FIRST_CIRCUIT_ID);
+    assertEquals("practice-track-monza-v8", TrackDefinition.FIRST_CIRCUIT_ID);
     assertEquals(directory.resolve("practice-track-monza-v5.hof.tsv"),
         repository.fileFor("practice-track-monza-v5"), "previous grandstand revision is preserved");
     assertEquals(directory.resolve("practice-track-monza-v4.hof.tsv"),

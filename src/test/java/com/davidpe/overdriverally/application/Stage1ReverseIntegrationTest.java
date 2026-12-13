@@ -108,7 +108,9 @@ class Stage1ReverseIntegrationTest {
     ConePlacement cone = new ConePlacement("test-reverse-cone", "test-reverse-group",
         0f, 0f, x + fx * 82f, y + fy * 82f, heading);
     TrackDefinition definition = new TrackDefinition("test-reverse-cone", base.track(),
-        base.spawn(), base.finishLine(), List.of(), List.of(), List.of(cone), RunoffLayout.empty(base.track()));
+        base.spawn(), base.finishLine(), List.of(), List.of(), List.of(cone),
+        RunoffLayout.empty(base.track()),
+        com.davidpe.overdriverally.domain.track.PitLaneLayout.empty(base.track()));
     Stage1Session session = new Stage1Session(definition);
 
     step(session, THROTTLE, 90);

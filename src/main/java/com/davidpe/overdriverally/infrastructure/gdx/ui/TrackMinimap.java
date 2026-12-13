@@ -30,6 +30,11 @@ import java.util.Objects;
  * thickness is visible on every GL profile. It does not depend on {@code glLineWidth}, which core
  * profiles commonly clamp to one pixel, and therefore never mutates that GL state.
  *
+ * <p><b>Optional spur (OVE-146).</b> A circuit with a parallel route (pit lane) can attach a
+ * secondary open polyline via {@link #setSpurPath}: it is drawn thinner and dimmer with the same
+ * uniform projection, so the main loop keeps its scale and the vehicle marker stays unique. Spur
+ * points are expected inside the main path bounds; the projection itself never changes.
+ *
  * <p><b>Lifecycle and per-frame cost.</b> The widget owns exactly one {@link ShapeRenderer}; it is
  * sized for the current path, including the filled stroke and joins, and disposed once in {@link
  * #dispose()}. Rendering reads primitive coordinates and reuses static colors, an {@link IntBuffer}
@@ -56,7 +61,13 @@ public final class TrackMinimap implements Disposable {
   private static final float MIN_SEGMENT_LENGTH_SQUARED = 1e-8f;
   private static final int MINIMUM_SHAPE_VERTICES = 128;
 
+  private static final float SPUR_STROKE_WIDTH = 1.4f;
+  private static final float SPUR_STROKE_RADIUS = SPUR_STROKE_WIDTH * 0.5f;
+  private static final int SPUR_JOIN_SEGMENTS = 6;
+  private static final int VERTICES_PER_SPUR_JOIN = SPUR_JOIN_SEGMENTS * 3 + 3;
+
   private static final Color TRACK_COLOR = new Color(1f, 1f, 1f, 0.96f);
+  private static final Color SPUR_COLOR = new Color(1f, 1f, 1f, 0.55f);
   private static final Color MARKER_COLOR = new Color(1f, 0.66f, 0.2f, 1f);
 
   private final IntBuffer blendFunctions = BufferUtils.newIntBuffer(4);
@@ -64,6 +75,8 @@ public final class TrackMinimap implements Disposable {
   private int shapeCapacity;
   private MinimapProjection projection;
   private ClosedTrackPath path;
+  /** Optional open spur polyline (parallel route), or null when the circuit has none. */
+  private ClosedTrackPath spurPath;
   private float viewportWidth;
   private float viewportHeight;
   private float panelX;
@@ -90,10 +103,26 @@ public final class TrackMinimap implements Disposable {
   public void setPath(ClosedTrackPath path) {
     ensureActive();
     ClosedTrackPath replacement = Objects.requireNonNull(path, "path");
-    ensureShapeCapacity(capacityVertices(replacement.pointCount()));
+    ensureShapeCapacity(capacityVertices(replacement.pointCount()) + spurCapacity(spurPath));
     this.path = replacement;
     this.projection = new MinimapProjection(replacement.bounds());
     layoutProjection();
+  }
+
+  /**
+   * Attaches (or, with {@code null}, detaches) an open secondary polyline — e.g. a pit-lane
+   * centreline — drawn under the marker with the unchanged main projection. Points are drawn in
+   * order without a closing segment and are expected inside the main path bounds.
+   */
+  public void setSpurPath(ClosedTrackPath spur) {
+    ensureActive();
+    this.spurPath = spur;
+    ensureShapeCapacity(capacityVertices(path.pointCount()) + spurCapacity(spur));
+  }
+
+  /** True while a secondary spur polyline is attached. */
+  public boolean hasSpurPath() {
+    return spurPath != null;
   }
 
   /** Updates pose primitives directly; callers pass the shared visual snapshot without allocation. */
@@ -148,6 +177,10 @@ public final class TrackMinimap implements Disposable {
           shapes.rectLine(x1, y1, x2, y2, TRACK_STROKE_WIDTH);
         }
       }
+      if (spurPath != null) {
+        shapes.setColor(SPUR_COLOR);
+        drawSpur();
+      }
       shapes.setColor(MARKER_COLOR);
       drawVehicleMarker();
       shapes.end();
@@ -180,6 +213,28 @@ public final class TrackMinimap implements Disposable {
     if (!disposed) {
       disposed = true;
       shapes.dispose();
+    }
+  }
+
+  /** Open spur polyline (no closing segment) just under the vehicle marker. */
+  private void drawSpur() {
+    int points = spurPath.pointCount();
+    for (int i = 0; i + 1 < points; i++) {
+      float x1 = projection.projectX(spurPath.pointX(i));
+      float y1 = projection.projectY(spurPath.pointY(i));
+      float x2 = projection.projectX(spurPath.pointX(i + 1));
+      float y2 = projection.projectY(spurPath.pointY(i + 1));
+      shapes.circle(x1, y1, SPUR_STROKE_RADIUS, SPUR_JOIN_SEGMENTS);
+      float dx = x2 - x1;
+      float dy = y2 - y1;
+      if (dx * dx + dy * dy > MIN_SEGMENT_LENGTH_SQUARED) {
+        shapes.rectLine(x1, y1, x2, y2, SPUR_STROKE_WIDTH);
+      }
+    }
+    if (points > 0) {
+      shapes.circle(projection.projectX(spurPath.pointX(points - 1)),
+          projection.projectY(spurPath.pointY(points - 1)), SPUR_STROKE_RADIUS,
+          SPUR_JOIN_SEGMENTS);
     }
   }
 
@@ -226,6 +281,18 @@ public final class TrackMinimap implements Disposable {
       throw new IllegalArgumentException("Minimap path has too many points");
     }
     return (int) Math.max(MINIMUM_SHAPE_VERTICES, required);
+  }
+
+  private static int spurCapacity(ClosedTrackPath spur) {
+    if (spur == null) {
+      return 0;
+    }
+    long required = (long) spur.pointCount() * (VERTICES_PER_SEGMENT + VERTICES_PER_SPUR_JOIN)
+        + VERTEX_HEADROOM;
+    if (required > Integer.MAX_VALUE) {
+      throw new IllegalArgumentException("Minimap spur has too many points");
+    }
+    return (int) required;
   }
 
   private static void validateViewport(float viewportWidth, float viewportHeight) {
