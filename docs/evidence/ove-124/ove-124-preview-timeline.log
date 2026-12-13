@@ -1,0 +1,75 @@
+OVE-124 offline audible preview (port of EngineAudioMixer on shipped derived assets)
+t_s phase gear rpm load idleVol gearVol pitch events
+  0.00 idle 20s-class rest (preview truncated) gear=1 rpm=1000 load=0.0 idleV=0.09 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.0, 0.93, 0.93, 0.93, 0.93, 0.93, 0.93] event=-
+  0.50 idle 20s-class rest (preview truncated) gear=1 rpm=1000 load=0.0 idleV=0.42 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.0, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+  1.00 idle 20s-class rest (preview truncated) gear=1 rpm=1000 load=0.0 idleV=0.42 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.0, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+  1.50 idle 20s-class rest (preview truncated) gear=1 rpm=1000 load=0.0 idleV=0.42 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.0, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+  2.00 launch accel gear1 gear=1 rpm=1200 load=1.0 idleV=0.46 gearV=[0.09, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.03, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+  2.50 launch accel gear1 gear=1 rpm=2414 load=1.0 idleV=0.00 gearV=[0.7, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 0.81, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+  3.00 launch accel gear1 gear=1 rpm=3627 load=1.0 idleV=0.00 gearV=[0.7, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 1.09, 0.91, 0.91, 0.91, 0.91, 0.91] event=-
+  3.50 launch accel gear1 gear=1 rpm=4841 load=1.0 idleV=0.00 gearV=[0.7, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 1.34, 1.12, 1.12, 1.12, 1.12, 1.12] event=-
+  4.00 launch accel gear1 gear=1 rpm=6055 load=1.0 idleV=0.00 gearV=[0.7, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 1.45, 1.32, 1.32, 1.32, 1.32, 1.32] event=-
+  4.20 upshift 1->2 + switch gear=2 rpm=6500 load=1.0 idleV=0.00 gearV=[0.7, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 1.45, 1.39, 1.39, 1.39, 1.39, 1.39] event=switch
+  4.37 accel gear2 gear=2 rpm=4977 load=1.0 idleV=0.00 gearV=[0.09, 0.67, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 1.42, 1.23, 1.23, 1.23, 1.23, 1.23] event=-
+  4.87 accel gear2 gear=2 rpm=5404 load=1.0 idleV=0.00 gearV=[0.0, 0.7, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 1.45, 1.23, 1.23, 1.23, 1.23, 1.23] event=-
+  5.37 accel gear2 gear=2 rpm=5831 load=1.0 idleV=0.00 gearV=[0.0, 0.7, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 1.45, 1.29, 1.29, 1.29, 1.29, 1.29] event=-
+  5.87 accel gear2 gear=2 rpm=6258 load=1.0 idleV=0.00 gearV=[0.0, 0.7, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 1.45, 1.36, 1.36, 1.36, 1.36, 1.36] event=-
+  6.17 upshift 2->3 + switch gear=3 rpm=6500 load=1.0 idleV=0.00 gearV=[0.0, 0.7, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 1.45, 1.4, 1.4, 1.4, 1.4, 1.4] event=switch
+  6.33 accel gear3 gear=3 rpm=4988 load=1.0 idleV=0.00 gearV=[0.0, 0.09, 0.67, 0.0, 0.0, 0.0] pitch=[1.2, 1.42, 1.23, 1.23, 1.23, 1.23, 1.23] event=-
+  6.83 accel gear3 gear=3 rpm=5412 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.7, 0.0, 0.0, 0.0] pitch=[1.2, 1.45, 1.23, 1.23, 1.23, 1.23, 1.23] event=-
+  7.33 accel gear3 gear=3 rpm=5836 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.7, 0.0, 0.0, 0.0] pitch=[1.2, 1.45, 1.3, 1.3, 1.3, 1.3, 1.3] event=-
+  7.83 accel gear3 gear=3 rpm=6260 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.7, 0.0, 0.0, 0.0] pitch=[1.2, 1.45, 1.36, 1.36, 1.36, 1.36, 1.36] event=-
+  8.13 upshift 3->4 + switch gear=4 rpm=6500 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.7, 0.0, 0.0, 0.0] pitch=[1.2, 1.45, 1.4, 1.4, 1.4, 1.4, 1.4] event=switch
+  8.30 accel gear4 gear=4 rpm=4979 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.09, 0.67, 0.0, 0.0] pitch=[1.2, 1.42, 1.23, 1.23, 1.23, 1.23, 1.23] event=-
+  8.80 accel gear4 gear=4 rpm=5405 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.7, 0.0, 0.0] pitch=[1.2, 1.45, 1.23, 1.23, 1.23, 1.23, 1.23] event=-
+  9.30 accel gear4 gear=4 rpm=5832 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.7, 0.0, 0.0] pitch=[1.2, 1.45, 1.29, 1.29, 1.29, 1.29, 1.29] event=-
+  9.80 accel gear4 gear=4 rpm=6258 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.7, 0.0, 0.0] pitch=[1.2, 1.45, 1.36, 1.36, 1.36, 1.36, 1.36] event=-
+ 10.10 upshift 4->5 + switch gear=5 rpm=6500 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.7, 0.0, 0.0] pitch=[1.2, 1.45, 1.4, 1.4, 1.4, 1.4, 1.4] event=switch
+ 10.27 accel gear5 gear=5 rpm=4965 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.09, 0.67, 0.0] pitch=[1.2, 1.42, 1.23, 1.23, 1.23, 1.23, 1.23] event=-
+ 10.77 accel gear5 gear=5 rpm=5395 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.7, 0.0] pitch=[1.2, 1.45, 1.23, 1.23, 1.23, 1.23, 1.23] event=-
+ 11.27 accel gear5 gear=5 rpm=5826 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.7, 0.0] pitch=[1.2, 1.45, 1.29, 1.29, 1.29, 1.29, 1.29] event=-
+ 11.77 accel gear5 gear=5 rpm=6256 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.7, 0.0] pitch=[1.2, 1.45, 1.36, 1.36, 1.36, 1.36, 1.36] event=-
+ 12.07 upshift 5->6 + switch gear=6 rpm=6500 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.7, 0.0] pitch=[1.2, 1.45, 1.4, 1.4, 1.4, 1.4, 1.4] event=switch
+ 12.23 accel+sustained gear6 near limiter gear=6 rpm=4845 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.09, 0.67] pitch=[1.2, 1.41, 1.21, 1.21, 1.21, 1.21, 1.21] event=-
+ 12.73 accel+sustained gear6 near limiter gear=6 rpm=5439 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.7] pitch=[1.2, 1.45, 1.23, 1.23, 1.23, 1.23, 1.23] event=-
+ 13.23 accel+sustained gear6 near limiter gear=6 rpm=6032 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.7] pitch=[1.2, 1.45, 1.32, 1.32, 1.32, 1.32, 1.32] event=-
+ 13.73 accel+sustained gear6 near limiter gear=6 rpm=6626 load=1.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.7] pitch=[1.2, 1.45, 1.41, 1.41, 1.41, 1.41, 1.41] event=-
+ 14.23 partial throttle sustained gear6 load0.35 gear=6 rpm=7200 load=0.35 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.66] pitch=[1.2, 1.45, 1.45, 1.45, 1.45, 1.45, 1.45] event=-
+ 14.73 partial throttle sustained gear6 load0.35 gear=6 rpm=6526 load=0.35 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.52] pitch=[1.2, 1.45, 1.42, 1.42, 1.42, 1.42, 1.42] event=-
+ 15.23 partial throttle sustained gear6 load0.35 gear=6 rpm=5852 load=0.35 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.52] pitch=[1.2, 1.45, 1.32, 1.32, 1.32, 1.32, 1.32] event=-
+ 15.73 coast decel gear6 load0 -> downshift 6->5 + brake cue starts gear=6 rpm=5200 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.5] pitch=[1.2, 1.44, 1.21, 1.21, 1.21, 1.21, 1.21] event=-
+ 16.23 coast decel gear6 load0 -> downshift 6->5 + brake cue starts gear=6 rpm=4017 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.42] pitch=[1.2, 1.23, 1.03, 1.03, 1.03, 1.03, 1.03] event=-
+ 16.33 coast decel gear6 load0 -> downshift 6->5 + brake cue starts gear=6 rpm=3780 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.42] pitch=[1.2, 1.18, 0.98, 0.98, 0.98, 0.98, 0.98] event=+brakeCue
+ 16.73 coast decel gear6 load0 -> downshift 6->5 + brake cue starts gear=6 rpm=2834 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.42] pitch=[1.2, 0.97, 0.81, 0.81, 0.81, 0.81, 0.81] event=-
+ 16.93 downshift 6->5 + down transient (brake overlapping) gear=5 rpm=2400 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.42] pitch=[1.2, 0.86, 0.72, 0.72, 0.72, 0.72, 0.72] event=down
+ 17.10 braking decel gear5 load0 -> downshift 5->4 gear=5 rpm=3354 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.4, 0.06] pitch=[1.2, 1.0, 0.84, 0.84, 0.84, 0.84, 0.84] event=-
+ 17.60 braking decel gear5 load0 -> downshift 5->4 gear=5 rpm=3009 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.42, 0.0] pitch=[1.2, 0.99, 0.83, 0.83, 0.83, 0.83, 0.83] event=-
+ 18.10 braking decel gear5 load0 -> downshift 5->4 gear=5 rpm=2664 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.42, 0.0] pitch=[1.2, 0.91, 0.76, 0.76, 0.76, 0.76, 0.76] event=-
+ 18.50 downshift 5->4 + down transient (brake tail overlapping) gear=4 rpm=2400 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.0, 0.42, 0.0] pitch=[1.2, 0.84, 0.71, 0.71, 0.71, 0.71, 0.71] event=down
+ 18.67 braking decel gear4 load0 -> downshift 4->3 gear=4 rpm=3264 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.4, 0.06, 0.0] pitch=[1.2, 0.98, 0.82, 0.82, 0.82, 0.82, 0.82] event=-
+ 19.17 braking decel gear4 load0 -> downshift 4->3 gear=4 rpm=2825 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.42, 0.0, 0.0] pitch=[1.2, 0.95, 0.79, 0.79, 0.79, 0.79, 0.79] event=-
+ 19.67 downshift 4->3 + down transient gear=3 rpm=2400 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.0, 0.42, 0.0, 0.0] pitch=[1.2, 0.85, 0.71, 0.71, 0.71, 0.71, 0.71] event=down
+ 19.83 braking decel gear3 load0 -> downshift 3->2 gear=3 rpm=3265 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.4, 0.06, 0.0, 0.0] pitch=[1.2, 0.99, 0.82, 0.82, 0.82, 0.82, 0.82] event=-
+ 20.33 braking decel gear3 load0 -> downshift 3->2 gear=3 rpm=2825 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.42, 0.0, 0.0, 0.0] pitch=[1.2, 0.95, 0.79, 0.79, 0.79, 0.79, 0.79] event=-
+ 20.83 downshift 3->2 + down transient gear=2 rpm=2400 load=0.0 idleV=0.00 gearV=[0.0, 0.0, 0.42, 0.0, 0.0, 0.0] pitch=[1.2, 0.85, 0.71, 0.71, 0.71, 0.71, 0.71] event=down
+ 21.00 braking decel gear2 load0 -> downshift 2->1 gear=2 rpm=3266 load=0.0 idleV=0.00 gearV=[0.0, 0.4, 0.06, 0.0, 0.0, 0.0] pitch=[1.2, 0.99, 0.82, 0.82, 0.82, 0.82, 0.82] event=-
+ 21.50 braking decel gear2 load0 -> downshift 2->1 gear=2 rpm=2826 load=0.0 idleV=0.00 gearV=[0.0, 0.42, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 0.95, 0.79, 0.79, 0.79, 0.79, 0.79] event=-
+ 22.00 downshift 2->1 + down transient gear=1 rpm=2400 load=0.0 idleV=0.00 gearV=[0.0, 0.42, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 0.85, 0.71, 0.71, 0.71, 0.71, 0.71] event=down
+ 22.17 braking to rest gear1, rpm falls to idle gear=1 rpm=3135 load=0.0 idleV=0.00 gearV=[0.4, 0.06, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 0.96, 0.81, 0.81, 0.81, 0.81, 0.81] event=-
+ 22.67 braking to rest gear1, rpm falls to idle gear=1 rpm=2461 load=0.0 idleV=0.00 gearV=[0.42, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 0.87, 0.73, 0.73, 0.73, 0.73, 0.73] event=-
+ 23.17 braking to rest gear1, rpm falls to idle gear=1 rpm=1787 load=0.0 idleV=0.00 gearV=[0.42, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 0.71, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+ 23.67 braking to rest gear1, rpm falls to idle gear=1 rpm=1112 load=0.0 idleV=0.34 gearV=[0.21, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.12, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+ 23.77 return to idle gear=1 rpm=1000 load=0.0 idleV=0.40 gearV=[0.06, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.04, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+ 24.27 return to idle gear=1 rpm=1000 load=0.0 idleV=0.42 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.0, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+ 24.77 return to idle gear=1 rpm=1000 load=0.0 idleV=0.42 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.0, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+ 25.27 return to idle gear=1 rpm=1000 load=0.0 idleV=0.42 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.0, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+ 25.77 pause/focus loss (silence, no events) gear=1 rpm=1000 load=0.0 idleV=0.42 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.0, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+ 26.27 pause/focus loss (silence, no events) gear=1 rpm=1000 load=0.0 idleV=0.42 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.0, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+ 26.57 relaunch after resume gear1 accel gear=1 rpm=1000 load=1.0 idleV=0.48 gearV=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.0, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+ 27.07 relaunch after resume gear1 accel gear=1 rpm=2352 load=1.0 idleV=0.00 gearV=[0.7, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 0.79, 0.7, 0.7, 0.7, 0.7, 0.7] event=-
+ 27.57 relaunch after resume gear1 accel gear=1 rpm=3704 load=1.0 idleV=0.00 gearV=[0.7, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 1.1, 0.92, 0.92, 0.92, 0.92, 0.92] event=-
+ 27.77 upshift 1->2 after resume (fresh event) gear=2 rpm=4200 load=1.0 idleV=0.00 gearV=[0.7, 0.0, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 1.21, 1.01, 1.01, 1.01, 1.01, 1.01] event=switch
+ 27.93 gear2 sustained partial then gas released gear=2 rpm=3215 load=0.3 idleV=0.00 gearV=[0.09, 0.63, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 1.08, 0.9, 0.9, 0.9, 0.9, 0.9] event=-
+ 28.43 gear2 sustained partial then gas released gear=2 rpm=3075 load=0.3 idleV=0.00 gearV=[0.0, 0.5, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 1.0, 0.83, 0.83, 0.83, 0.83, 0.83] event=-
+ 28.93 gear2 sustained partial then gas released gear=2 rpm=2935 load=0.3 idleV=0.00 gearV=[0.0, 0.5, 0.0, 0.0, 0.0, 0.0] pitch=[1.2, 0.97, 0.81, 0.81, 0.81, 0.81, 0.81] event=-
+duration=29.43s peakBeforeNormalize=0.486 scale=1.000

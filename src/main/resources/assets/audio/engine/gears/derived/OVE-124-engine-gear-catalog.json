@@ -1,0 +1,375 @@
+{
+  "issue": "OVE-124",
+  "note": "Originals preserved unmodified under engine/gears/. Derived loops/transients only.",
+  "originals": [
+    {
+      "file": "src/main/resources/assets/audio/engine/gears/engine_idle.wav",
+      "sha256": "31ccd659f3a7ce703d5617c10633d0db4bc504fae0f0e483d15471b952bf6a8d",
+      "bytes": 41594,
+      "durationSeconds": 0.235,
+      "stats": {
+        "peak": 0.3353,
+        "rms": 0.1436,
+        "clipFraction": 0.0,
+        "medianStep": 0.0029,
+        "seamStep": 0.1382
+      }
+    },
+    {
+      "file": "src/main/resources/assets/audio/engine/gears/gear_shift_01.wav",
+      "sha256": "13549995f30d5929b99b20044fc5e665254ad9a663989a510adbfcae15b70026",
+      "bytes": 147786,
+      "durationSeconds": 0.837,
+      "stats": {
+        "peak": 0.4467,
+        "rms": 0.1436,
+        "clipFraction": 0.0,
+        "medianStep": 0.0169,
+        "seamStep": 0.1702
+      }
+    },
+    {
+      "file": "src/main/resources/assets/audio/engine/gears/gear_shift_02.wav",
+      "sha256": "8dc6cc25386a1323e3ecdae3fc30524a5f8db8646ce709782ee5e8033e860068",
+      "bytes": 152982,
+      "durationSeconds": 0.8664,
+      "stats": {
+        "peak": 0.4119,
+        "rms": 0.1239,
+        "clipFraction": 0.0,
+        "medianStep": 0.0191,
+        "seamStep": 0.0895
+      }
+    },
+    {
+      "file": "src/main/resources/assets/audio/engine/gears/gear_shift_03.wav",
+      "sha256": "f4da2c183ded9c3a5ec1398cedd649d78d4fc024b88bcd40b5e308cfabdcce54",
+      "bytes": 300918,
+      "durationSeconds": 1.7051,
+      "stats": {
+        "peak": 0.4146,
+        "rms": 0.14,
+        "clipFraction": 0.0,
+        "medianStep": 0.0162,
+        "seamStep": 0.1026
+      }
+    },
+    {
+      "file": "src/main/resources/assets/audio/engine/gears/gear_shift_04.wav",
+      "sha256": "ecfa4c5bf26fb611fda92e16654a9585c319ee21e9c3127e0ed9de997fa16064",
+      "bytes": 630222,
+      "durationSeconds": 3.5719,
+      "stats": {
+        "peak": 0.454,
+        "rms": 0.1344,
+        "clipFraction": 0.0,
+        "medianStep": 0.018,
+        "seamStep": 0.0459
+      }
+    },
+    {
+      "file": "src/main/resources/assets/audio/engine/gears/gear_shift_05.wav",
+      "sha256": "a4b54e31689e562bcdc98ad2dc301cbc534eb8f937a7fe30256c70f83f9cbf99",
+      "bytes": 1127178,
+      "durationSeconds": 6.3891,
+      "stats": {
+        "peak": 0.4425,
+        "rms": 0.1339,
+        "clipFraction": 0.0,
+        "medianStep": 0.0186,
+        "seamStep": 0.0646
+      }
+    },
+    {
+      "file": "src/main/resources/assets/audio/engine/gears/gear_shift_06.wav",
+      "sha256": "689498bbfbc49230baa7eab457b0164782ccbbf93078bf77db39168d5244445b",
+      "bytes": 2263362,
+      "durationSeconds": 12.83,
+      "stats": {
+        "peak": 0.4686,
+        "rms": 0.1342,
+        "clipFraction": 0.0,
+        "medianStep": 0.0186,
+        "seamStep": 0.2874
+      }
+    },
+    {
+      "file": "src/main/resources/assets/audio/engine/gears/gear_shift_switch.wav",
+      "sha256": "f8993ceec3b4a4eaf9f4f46cc66b258c215f944f143e0397b8459ea4b556edef",
+      "bytes": 38362,
+      "durationSeconds": 0.2166,
+      "stats": {
+        "peak": 0.4317,
+        "rms": 0.139,
+        "clipFraction": 0.0,
+        "medianStep": 0.0178,
+        "seamStep": 0.0357
+      }
+    },
+    {
+      "file": "src/main/resources/assets/audio/engine/gears/gear_shift_down.wav",
+      "sha256": "8d17391eeaa491cb8eff78365fb5a67c12e3877ccd9f7cb6f0d37af32e6d5a80",
+      "bytes": 615614,
+      "durationSeconds": 3.489,
+      "stats": {
+        "peak": 0.4631,
+        "rms": 0.1388,
+        "clipFraction": 0.0,
+        "medianStep": 0.0087,
+        "seamStep": 0.0978
+      }
+    }
+  ],
+  "samples": [
+    {
+      "kind": "loop",
+      "sourceFile": "src/main/resources/assets/audio/engine/gears/engine_idle.wav",
+      "sourceIntervalSeconds": [
+        0.0,
+        0.235
+      ],
+      "file": "src/main/resources/assets/audio/engine/gears/derived/engine-idle-loop-v1.wav",
+      "sha256": "49ac9c604d764ac0f5cb1815a97e51eaa75d826957144947baf03061e2ed97ab",
+      "loopFrames": 9480,
+      "durationSeconds": 0.215,
+      "referenceRpm": 1000,
+      "calibratedRpmRange": [
+        1000,
+        1500
+      ],
+      "pitchRange": [
+        0.85,
+        1.2
+      ],
+      "pitchExponent": 0.7,
+      "loopSeamCrossfadeMilliseconds": 20.0,
+      "stats": {
+        "peak": 0.3353,
+        "rms": 0.1406,
+        "clipFraction": 0.0,
+        "medianStep": 0.0028,
+        "seamStep": 0.0081
+      }
+    },
+    {
+      "kind": "loop",
+      "sourceFile": "src/main/resources/assets/audio/engine/gears/gear_shift_01.wav",
+      "sourceIntervalSeconds": [
+        0.15,
+        0.75
+      ],
+      "file": "src/main/resources/assets/audio/engine/gears/derived/gear-1-loop-v1.wav",
+      "sha256": "0df7aab2dded4e9ba49477e3d6f12513b19fae68c7cf722b6bce75e4b2f318e8",
+      "loopFrames": 25578,
+      "durationSeconds": 0.58,
+      "referenceRpm": 3100,
+      "calibratedRpmRange": [
+        1500,
+        6500
+      ],
+      "pitchRange": [
+        0.7,
+        1.45
+      ],
+      "pitchExponent": 0.7,
+      "loopSeamCrossfadeMilliseconds": 20.0,
+      "stats": {
+        "peak": 0.4453,
+        "rms": 0.1407,
+        "clipFraction": 0.0,
+        "medianStep": 0.0163,
+        "seamStep": 0.0291
+      }
+    },
+    {
+      "kind": "loop",
+      "sourceFile": "src/main/resources/assets/audio/engine/gears/gear_shift_02.wav",
+      "sourceIntervalSeconds": [
+        0.15,
+        0.75
+      ],
+      "file": "src/main/resources/assets/audio/engine/gears/derived/gear-2-loop-v1.wav",
+      "sha256": "e8012523a76ab033bb0f0c360f6947585d0a55283d9fabc171e626b07df670fc",
+      "loopFrames": 25578,
+      "durationSeconds": 0.58,
+      "referenceRpm": 4000,
+      "calibratedRpmRange": [
+        2500,
+        6500
+      ],
+      "pitchRange": [
+        0.7,
+        1.45
+      ],
+      "pitchExponent": 0.7,
+      "loopSeamCrossfadeMilliseconds": 20.0,
+      "stats": {
+        "peak": 0.4119,
+        "rms": 0.1248,
+        "clipFraction": 0.0,
+        "medianStep": 0.0194,
+        "seamStep": 0.049
+      }
+    },
+    {
+      "kind": "loop",
+      "sourceFile": "src/main/resources/assets/audio/engine/gears/gear_shift_03.wav",
+      "sourceIntervalSeconds": [
+        0.55,
+        1.15
+      ],
+      "file": "src/main/resources/assets/audio/engine/gears/derived/gear-3-loop-v1.wav",
+      "sha256": "41ab079f3c6e5d34c45f14748488975645ceeb086465fbb53591532bf43ffc52",
+      "loopFrames": 25578,
+      "durationSeconds": 0.58,
+      "referenceRpm": 4000,
+      "calibratedRpmRange": [
+        2500,
+        6500
+      ],
+      "pitchRange": [
+        0.7,
+        1.45
+      ],
+      "pitchExponent": 0.7,
+      "loopSeamCrossfadeMilliseconds": 20.0,
+      "stats": {
+        "peak": 0.4041,
+        "rms": 0.1443,
+        "clipFraction": 0.0,
+        "medianStep": 0.0164,
+        "seamStep": 0.01
+      }
+    },
+    {
+      "kind": "loop",
+      "sourceFile": "src/main/resources/assets/audio/engine/gears/gear_shift_04.wav",
+      "sourceIntervalSeconds": [
+        1.45,
+        2.05
+      ],
+      "file": "src/main/resources/assets/audio/engine/gears/derived/gear-4-loop-v1.wav",
+      "sha256": "9004b475b1774575bec033f821b74c704ad2ea0446a838ef221520177db007f2",
+      "loopFrames": 25578,
+      "durationSeconds": 0.58,
+      "referenceRpm": 4000,
+      "calibratedRpmRange": [
+        2500,
+        6500
+      ],
+      "pitchRange": [
+        0.7,
+        1.45
+      ],
+      "pitchExponent": 0.7,
+      "loopSeamCrossfadeMilliseconds": 20.0,
+      "stats": {
+        "peak": 0.4469,
+        "rms": 0.1281,
+        "clipFraction": 0.0,
+        "medianStep": 0.0204,
+        "seamStep": 0.0514
+      }
+    },
+    {
+      "kind": "loop",
+      "sourceFile": "src/main/resources/assets/audio/engine/gears/gear_shift_05.wav",
+      "sourceIntervalSeconds": [
+        2.85,
+        3.45
+      ],
+      "file": "src/main/resources/assets/audio/engine/gears/derived/gear-5-loop-v1.wav",
+      "sha256": "25d00e4b0ad448d3277b8c7b45ab4fa09697e235c381645ed05c4e0f49d480b0",
+      "loopFrames": 25578,
+      "durationSeconds": 0.58,
+      "referenceRpm": 4000,
+      "calibratedRpmRange": [
+        2500,
+        6500
+      ],
+      "pitchRange": [
+        0.7,
+        1.45
+      ],
+      "pitchExponent": 0.7,
+      "loopSeamCrossfadeMilliseconds": 20.0,
+      "stats": {
+        "peak": 0.4113,
+        "rms": 0.1376,
+        "clipFraction": 0.0,
+        "medianStep": 0.0167,
+        "seamStep": 0.0191
+      }
+    },
+    {
+      "kind": "loop",
+      "sourceFile": "src/main/resources/assets/audio/engine/gears/gear_shift_06.wav",
+      "sourceIntervalSeconds": [
+        6.1,
+        6.7
+      ],
+      "file": "src/main/resources/assets/audio/engine/gears/derived/gear-6-loop-v1.wav",
+      "sha256": "e60ca1f2bcf6fe832442906f1feba039152ae78abc3b46d7da109fd181b0410d",
+      "loopFrames": 25578,
+      "durationSeconds": 0.58,
+      "referenceRpm": 4000,
+      "calibratedRpmRange": [
+        2500,
+        7500
+      ],
+      "pitchRange": [
+        0.7,
+        1.45
+      ],
+      "pitchExponent": 0.7,
+      "loopSeamCrossfadeMilliseconds": 20.0,
+      "stats": {
+        "peak": 0.4243,
+        "rms": 0.1441,
+        "clipFraction": 0.0,
+        "medianStep": 0.0163,
+        "seamStep": 0.0093
+      }
+    },
+    {
+      "kind": "transient",
+      "sourceFile": "src/main/resources/assets/audio/engine/gears/gear_shift_switch.wav",
+      "sourceIntervalSeconds": [
+        0.0,
+        0.2166
+      ],
+      "file": "src/main/resources/assets/audio/engine/gears/derived/gear-shift-switch-v1.wav",
+      "sha256": "0d7de3d39d4948f84d1dc9ef4d798e135554ce70afb953348987a3469534d8c4",
+      "durationSeconds": 0.2166,
+      "fadeInMilliseconds": 5.0,
+      "fadeOutMilliseconds": 15.0,
+      "stats": {
+        "peak": 0.4317,
+        "rms": 0.1341,
+        "clipFraction": 0.0,
+        "medianStep": 0.0166,
+        "seamStep": 0.0
+      }
+    },
+    {
+      "kind": "transient",
+      "sourceFile": "src/main/resources/assets/audio/engine/gears/gear_shift_down.wav",
+      "sourceIntervalSeconds": [
+        0.0,
+        0.92
+      ],
+      "file": "src/main/resources/assets/audio/engine/gears/derived/gear-shift-down-v1.wav",
+      "sha256": "f8a9dfb3750c0517f4f6a0e48fab1aba9e2e830bc86702d23e7be5c423d695de",
+      "durationSeconds": 0.92,
+      "fadeInMilliseconds": 5.0,
+      "fadeOutMilliseconds": 80.0,
+      "stats": {
+        "peak": 0.4631,
+        "rms": 0.112,
+        "clipFraction": 0.0,
+        "medianStep": 0.0209,
+        "seamStep": 0.0
+      }
+    }
+  ]
+}
