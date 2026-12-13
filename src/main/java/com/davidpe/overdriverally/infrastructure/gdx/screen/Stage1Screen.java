@@ -460,6 +460,7 @@ public final class Stage1Screen extends ScreenBase {
     // and the car; the elevated sprite is drawn after the car further down this method.
     BirdSnapshot bird = session.birdRenderState();
     birds.renderShadow(worldCamera, bird);
+    drawSuspensionShadow(snapshot);
     grassEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     sandDustEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     smokeEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
@@ -733,6 +734,35 @@ public final class Stage1Screen extends ScreenBase {
       rpmText.append(" RPM");
     }
     return rpmText;
+  }
+
+  /** Soft ground shadow from the physical pitch/roll, anchored to the wheel contact plane. */
+  private void drawSuspensionShadow(Astra.Snapshot snapshot) {
+    float roll = Math.max(-1f, Math.min(1f, snapshot.rollNorm()));
+    float pitch = Math.max(-1f, Math.min(1f, snapshot.pitchNorm()));
+    float lift = Math.max(0f, Math.min(1f, 0.35f + 0.25f * pitch + 0.12f * Math.abs(roll)));
+    float x = snapshot.x() + 1.5f - snapshot.rightX() * roll * 2f
+        - snapshot.forwardX() * pitch * 1.5f;
+    float y = snapshot.y() - 1.5f - snapshot.rightY() * roll * 2f
+        - snapshot.forwardY() * pitch * 1.5f;
+    float width = sprites.layout().visibleWidthWorld(snapshot.steeringPose()) * (0.78f + 0.08f * lift);
+    float length = sprites.layout().visibleLengthWorld(snapshot.steeringPose()) * (0.78f + 0.10f * lift);
+    boolean blendWasEnabled = Gdx.gl.glIsEnabled(GL20.GL_BLEND);
+    Gdx.gl.glEnable(GL20.GL_BLEND);
+    Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+    smokeShapes.setProjectionMatrix(worldCamera.combined);
+    smokeShapes.begin(ShapeRenderer.ShapeType.Filled);
+    try {
+      smokeShapes.setColor(0f, 0f, 0f, 0.045f - 0.015f * lift);
+      smokeShapes.ellipse(x - width * 0.56f, y - length * 0.56f,
+          width * 1.12f, length * 1.12f, snapshot.spriteRotationDegrees(), 24);
+      smokeShapes.setColor(0f, 0f, 0f, 0.12f - 0.035f * lift);
+      smokeShapes.ellipse(x - width * 0.5f, y - length * 0.5f,
+          width, length, snapshot.spriteRotationDegrees(), 24);
+    } finally {
+      smokeShapes.end();
+      if (!blendWasEnabled) Gdx.gl.glDisable(GL20.GL_BLEND);
+    }
   }
 
   /** Translucent dashboard panel and linear RPM bar, reusing the existing screen renderer. */

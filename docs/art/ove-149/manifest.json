@@ -73,6 +73,6 @@
     "In-game visual review at gameplay size in five camera levels, 800x600 and 1280x720 (PO): single-pose suspension readability and lamp-patch seams"
   ],
   "runtimeActivated": true,
-  "auxiliaryRuntimeActivated": true,
+  "auxiliaryRuntimeActivated": "nose-dive only; roll uses original sprite plus calculated ground shadow",
   "rollLightingCorrection": "ROLL_LEFT/ROLL_RIGHT edited with built-in image_gen against NORMAL reference: remove cast shadows/halos and match neutral original lighting. Three aligned RGBA frames per sheet. NOSE_DIVE and base braking atlases unchanged. Visual gameplay review pending."
 }

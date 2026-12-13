@@ -1134,18 +1134,22 @@ public final class Astra {
       draw(batch, sprites, null);
     }
 
-    /** OVE-156: base draw plus the auxiliary suspension overlay when a sheet is available. */
+    /** Base body on turns, nose-dive atlas on braking, and a ground shadow drawn by Stage 1. */
     public void draw(SpriteBatch batch, AstraSpriteSheet sprites, AstraSuspensionSheet suspension) {
       draw(batch, sprites, suspension, null);
     }
 
-    /** Draws and returns the latched auxiliary pose for the next rendered frame. */
+    /** Draws and returns the latched nose-dive pose for the next rendered frame. */
     public AstraSuspensionSheet.FrameSet draw(SpriteBatch batch, AstraSpriteSheet sprites,
         AstraSuspensionSheet suspension, AstraSuspensionSheet.FrameSet previousSet) {
+      // Roll is shown by the projected ground shadow. Keep the original body sprite for turns;
+      // the nose-down atlas remains available for braking.
+      AstraSuspensionSheet.FrameSet previousDive = previousSet == AstraSuspensionSheet.FrameSet.NOSE_DIVE
+          ? previousSet : null;
       AstraSuspensionSheet.FrameSet selected = suspension != null && suspension.available()
-          ? suspensionSet(pitchNorm, rollNorm, previousSet) : null;
+          ? suspensionSet(pitchNorm, 0f, previousDive) : null;
       drawPose(batch, sprites, suspension, steeringPose, x, y, spriteRotationDegrees(),
-          lightState(), pitchNorm, rollNorm, selected);
+          lightState(), pitchNorm, 0f, selected);
       return selected;
     }
   }

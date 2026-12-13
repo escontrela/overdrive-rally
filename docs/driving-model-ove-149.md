@@ -129,3 +129,7 @@ El cambio de handling sube la revisión activa a `practice-track-monza-v9` por e
 existente (`TrackDefinition.FIRST_CIRCUIT_ID`). Los TSV v8 y anteriores quedan intactos, sin
 migración ni comparación; `FORMAT_VERSION` no cambia. Training, boxes, cobertura, puertas y
 sectores no cambian de reglas.
+
+## Sombra dinámica de suspensión
+
+La sesión sigue calculando `rollNorm` y `pitchNorm`. Stage 1 proyecta una sombra suave bajo el coche: el alabeo desplaza ligeramente la sombra hacia el lado que baja, y la altura longitudinal inferida del pitch varía su extensión y opacidad. Las curvas dibujan la carrocería con el sprite base original; la frenada conserva la pose auxiliar `NOSE_DIVE`. El rumbo y los puntos de contacto de las ruedas siguen gobernados por la física. Los dos atlas de alabeo permanecen como recursos históricos, pero ya no se seleccionan durante la partida.
