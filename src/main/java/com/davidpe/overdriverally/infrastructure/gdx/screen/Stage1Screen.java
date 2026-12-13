@@ -83,6 +83,8 @@ public final class Stage1Screen extends ScreenBase {
   private static final Color HUD_RPM_RED = new Color(1f, 0.19f, 0.12f, 1f);
   private static final Color HUD_BRAKE = new Color(1f, 0.12f, 0.10f, 1f);
   private static final Color HUD_STABILITY_ON = new Color(0.38f, 1f, 0.58f, 1f);
+  private static final Color HUD_STABILITY_BADGE_ON = new Color(0.10f, 0.34f, 0.20f, 0.82f);
+  private static final Color HUD_STABILITY_BADGE_OFF = new Color(0.02f, 0.03f, 0.04f, 0.62f);
 
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
@@ -470,7 +472,7 @@ public final class Stage1Screen extends ScreenBase {
     drawCenteredHud(hintFont, "km/h", Stage1HudLayout.SPEED_X + 25f,
         Stage1HudLayout.SPEED_UNIT_BASELINE, HUD_SUBTEXT);
     drawCenteredHud(hintFont,
-        input.stabilityControlEnabled() ? "STAB ON (T)" : "STAB OFF (T)",
+        input.stabilityControlEnabled() ? "ESTAB ON (T)" : "ESTAB OFF (T)",
         Stage1HudLayout.STABILITY_STATUS_CENTER_X, Stage1HudLayout.STABILITY_STATUS_CENTER_Y,
         input.stabilityControlEnabled() ? HUD_STABILITY_ON : HUD_SUBTEXT);
     titleFont.getData().setScale(0.98f);
@@ -729,12 +731,19 @@ public final class Stage1Screen extends ScreenBase {
     smokeShapes.setColor(HUD_PANEL);
     roundedPanel(true);
     drawEngineMeter(rpm);
+    boolean stabilityOn = input.stabilityControlEnabled();
+    smokeShapes.setColor(stabilityOn ? HUD_STABILITY_BADGE_ON : HUD_STABILITY_BADGE_OFF);
+    smokeShapes.rect(Stage1HudLayout.STABILITY_BADGE_X, Stage1HudLayout.STABILITY_BADGE_Y,
+        Stage1HudLayout.STABILITY_BADGE_WIDTH, Stage1HudLayout.STABILITY_BADGE_HEIGHT);
     smokeShapes.end();
     smokeShapes.begin(ShapeRenderer.ShapeType.Line);
     smokeShapes.setColor(HUD_OUTLINE);
     roundedPanel(false);
     smokeShapes.rect(Stage1HudLayout.GEAR_BOX_X, Stage1HudLayout.GEAR_BOX_Y,
         Stage1HudLayout.GEAR_BOX_WIDTH, Stage1HudLayout.GEAR_BOX_HEIGHT);
+    smokeShapes.setColor(input.stabilityControlEnabled() ? HUD_STABILITY_ON : HUD_OUTLINE);
+    smokeShapes.rect(Stage1HudLayout.STABILITY_BADGE_X, Stage1HudLayout.STABILITY_BADGE_Y,
+        Stage1HudLayout.STABILITY_BADGE_WIDTH, Stage1HudLayout.STABILITY_BADGE_HEIGHT);
     smokeShapes.line(Stage1HudLayout.DIVIDER_X, Stage1HudLayout.DIVIDER_BOTTOM,
         Stage1HudLayout.DIVIDER_X, Stage1HudLayout.DIVIDER_TOP);
     smokeShapes.end();

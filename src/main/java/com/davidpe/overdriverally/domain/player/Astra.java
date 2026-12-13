@@ -414,7 +414,10 @@ public final class Astra {
     }
 
     // 1. Wheels toward the steering target.
-    float targetWheel = actions.steering() * DrivingTuning.MAX_STEERING_DEGREES;
+    float steeringLimit = actions.stabilityControl()
+        ? DrivingTuning.STABILITY_CONTROL_MAX_STEERING_DEGREES
+        : DrivingTuning.MAX_STEERING_DEGREES;
+    float targetWheel = actions.steering() * steeringLimit;
     float nextWheel = approach(wheelAngleDegrees, targetWheel,
         DrivingTuning.STEERING_RESPONSE_DEGREES_PER_SECOND * dtSeconds);
 
@@ -522,7 +525,10 @@ public final class Astra {
     float lowFactor = clamp(speed / (DrivingTuning.LOW_SPEED_EPSILON * 4f), 0f, 1f);
     float vDen = Math.abs(vLong) < DrivingTuning.LOW_SPEED_EPSILON
         ? (vLong < 0f ? -DrivingTuning.LOW_SPEED_EPSILON : DrivingTuning.LOW_SPEED_EPSILON) : vLong;
-    float steerRatio = Math.abs(vLong) / DrivingTuning.STEERING_REDUCTION_REFERENCE_SPEED;
+    float steeringReferenceSpeed = actions.stabilityControl()
+        ? DrivingTuning.STABILITY_CONTROL_STEERING_REFERENCE_SPEED
+        : DrivingTuning.STEERING_REDUCTION_REFERENCE_SPEED;
+    float steerRatio = Math.abs(vLong) / steeringReferenceSpeed;
     float deltaEffRad = (float) Math.toRadians(nextWheel / (1f + steerRatio * steerRatio));
     float vLatF = vLat + DrivingTuning.FRONT_AXLE_DISTANCE * yawRateRadPerSecond;
     float vLatR = vLat - DrivingTuning.REAR_AXLE_DISTANCE * yawRateRadPerSecond;
@@ -539,7 +545,10 @@ public final class Astra {
             / (DrivingTuning.STABILITY_CONTROL_ANGLE_FULL_RAD
                 - DrivingTuning.STABILITY_CONTROL_ANGLE_START_RAD), 0f, 1f)
         : 0f;
-    float totalCap = DrivingTuning.MAX_LATERAL_ACCEL * surfaceScale;
+    float lateralAccelLimit = actions.stabilityControl()
+        ? DrivingTuning.STABILITY_CONTROL_MAX_LATERAL_ACCEL
+        : DrivingTuning.MAX_LATERAL_ACCEL;
+    float totalCap = lateralAccelLimit * surfaceScale;
     float brakeUtil = (brakeDemandMag > 0f && totalCap > 0f)
         ? clamp(brakeDemandMag / totalCap, 0f, 1f) : 0f;
     float brakeFactor = 1f - DrivingTuning.BRAKE_BUDGET_CONSUMPTION * brakeUtil * brakeUtil;
