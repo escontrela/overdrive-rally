@@ -4,4 +4,4 @@
 
 El campo suave usa frecuencias enteras periódicas en X/Y; el grano de baja amplitud mantiene uniforme la unión de tiles. Usar Repeat + Linear, UV ancladas al mundo. Empezar con tile de 96 unidades y ajustar visualmente con el zoom del juego. El contorno irregular corresponde a geometría, no al PNG.
 
-Recurso preparatorio: todavía no se carga en producción. OVE-134/135 integrarán las escapatorias; excluir ambos lados de la recta completa de meta y reservar el corredor de boxes. OVE-136 dibujará el guardarraíl mediante geometría propia con colisión compartida; no necesita una textura de valla recta.
+Estado (OVE-132/135): la textura ya se carga en producción. `TerrainMaterial.RALLY_FINE` la referencia como `sandPath` con `sandTileSize = 96` unidades de mundo, `TerrainTextures` la carga una vez con Repeat/Linear y `PracticeTrackTerrainRenderer` la dibuja solo dentro de las bandas de `SandRunoff` (nunca sobre la recta de meta reservada). El guardarraíl es geometría procedural con colisión compartida; no necesita una textura de valla recta.
