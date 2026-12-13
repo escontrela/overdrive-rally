@@ -2,6 +2,7 @@ package com.davidpe.overdriverally.infrastructure.gdx;
 
 import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Files;
 import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.utils.GdxNativesLoader;
@@ -17,6 +18,7 @@ import java.nio.IntBuffer;
  */
 public final class HeadlessGdx {
 
+  private static Files previousFiles;
   private static Graphics previousGraphics;
   private static GL20 previousGl;
   private static GL20 previousGl20;
@@ -29,6 +31,7 @@ public final class HeadlessGdx {
   /** Installs the no-op globals; call once from {@code @BeforeAll}. */
   public static void install() {
     GdxNativesLoader.load();
+    previousFiles = Gdx.files;
     previousGraphics = Gdx.graphics;
     previousGl = Gdx.gl;
     previousGl20 = Gdx.gl20;
@@ -37,6 +40,8 @@ public final class HeadlessGdx {
     Gdx.app = (Application) Proxy.newProxyInstance(
         Application.class.getClassLoader(), new Class<?>[] {Application.class},
         (proxy, method, args) -> defaultValue(method.getReturnType()));
+    // File-backed textures by internal path resolve against the test classpath (target/classes).
+    Gdx.files = new com.badlogic.gdx.backends.lwjgl3.Lwjgl3Files();
     Gdx.graphics = (Graphics) Proxy.newProxyInstance(
         Graphics.class.getClassLoader(), new Class<?>[] {Graphics.class},
         (proxy, method, args) -> {
@@ -71,6 +76,7 @@ public final class HeadlessGdx {
 
   /** Restores the globals saved by {@link #install()}; call from {@code @AfterAll}. */
   public static void restore() {
+    Gdx.files = previousFiles;
     Gdx.graphics = previousGraphics;
     Gdx.gl = previousGl;
     Gdx.gl20 = previousGl20;

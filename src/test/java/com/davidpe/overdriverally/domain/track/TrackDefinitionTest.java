@@ -24,7 +24,7 @@ class TrackDefinitionTest {
     @Test
     void stableIdentity() {
         assertEquals(TrackDefinition.FIRST_CIRCUIT_ID, CONFIG.id());
-        assertEquals("practice-track-monza-v6", CONFIG.id(), "layout revision after adding dynamic cones");
+        assertEquals("practice-track-monza-v7", CONFIG.id(), "layout revision after adding sand runoff and guard barrier (OVE-132)");
         assertEquals("first-circuit", TrackDefinition.LEGACY_OVAL_TRACK_ID, "preserved oval identity");
         assertEquals(CONFIG.id(), TrackDefinition.FIRST_CIRCUIT.id());
         assertEquals(9, CONFIG.cones().size(), "three groups of three cones");
@@ -122,7 +122,7 @@ class TrackDefinitionTest {
     void recordsAreImmutableValueTypes() {
         TrackDefinition copy = new TrackDefinition(
                 CONFIG.id(), CONFIG.track(), CONFIG.spawn(), CONFIG.finishLine(),
-                CONFIG.brakingZones(), CONFIG.obstacles(), CONFIG.cones());
+                CONFIG.brakingZones(), CONFIG.obstacles(), CONFIG.cones(), CONFIG.runoff());
         assertEquals(CONFIG, copy);
         assertEquals(CONFIG.hashCode(), copy.hashCode());
     }

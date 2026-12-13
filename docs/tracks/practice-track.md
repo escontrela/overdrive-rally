@@ -437,6 +437,36 @@ la sombra y el `SpriteBatch` se crean una vez y se liberan en `dispose()`; no se
 La evidencia real está en `docs/evidence/ove-104/`: grupos iniciales, vuelo del primer impacto,
 rodadura del segundo, capturas de Stage 1 a 800×600 y 1280×720, y `cones.log`.
 
+## Escapatorias de arena y guardarraíl (OVE-132)
+
+`RunoffPlanner` deriva del eje dos bandas de arena por lado (muestras cada ~40 unidades): el
+borde interior es siempre el borde exterior del piano y el exterior varía con la curvatura
+(95 unidades tras el piano en recta, hasta 225 fuera de curvas cerradas y 75 dentro), con una
+ondulación determinista de baja frecuencia de hasta ±30 % y mínimo de 45 cuando la banda está
+presente fuera de las transiciones. Cada borde candidato se recorta además contra el resto del
+circuito: ningún punto del borde queda a menos de 30 unidades tras el piano de otro brazo,
+las gradas quedan al menos 14 unidades fuera del borde de arena (45 para la valla), y conos y
+paneles nunca quedan cortados por el borde (se ensancha hasta dejarlos dentro o se estrecha
+antes de su huella). La recta completa de la meta — derivada caminando desde el progreso 0
+mientras el rumbo se desvía ≤6° del de la meta: progreso `[36444, 4320)` con wrap, 8460
+unidades — queda reservada en ambos lados para futuros boxes, sin arena ni valla, con
+transiciones suaves de 700 unidades a cada extremo.
+
+El guardarraíl metálico claro sigue el circuito a 5 m del piano (81,8 unidades vía
+`TrackDistanceScale`; centro del carril a 190,8 del eje, unas 2,45 anchuras de coche de
+escapatoria), con 7 unidades de grosor y postes cada ~80. Deja huecos en la recta reservada,
+ante las gradas cuya huella quedaría a menos de 45 unidades y donde el radio interior de la
+curva dejaría el carril con radio <120 (con una guardia geométrica por segmento que rechaza
+cuerdas sin avance sobre la tangente en transiciones en S). Las mismas esquinas de cada
+segmento forman las piezas convexas que consume `CollisionSolver` en chunks de ≤8 segmentos.
+
+La arena es superficie física propia (`DrivingTuning`: agarre lateral 3,5, resistencia al
+rodar 190 y techo de motor 620, entre asfalto y hierba), clasificada geométricamente por
+`SandRunoff.isSand` en `SurfaceSampler`. No cuenta como asfalto/piano para la cobertura de
+vueltas ni para las puertas, así que cronometraje, sectores, récords, HUD y audio (incluidos
+los frenazos intactos) se conservan. Como la escapatoria cambia el coste de salirse, la
+identidad activa pasa a `practice-track-monza-v7` (fichero v6 conservado sin migrar).
+
 ## Comparación con la referencia
 
 Rasgos confirmados sobre los planos:
@@ -450,10 +480,11 @@ Rasgos confirmados sobre los planos:
 ## Identidad de trazado y récords
 
 OVE-87 cambió la dificultad al ensanchar la calzada, OVE-93 la volvió a cambiar al añadir gradas
-sólidas en el césped y después ampliar sus huellas, y OVE-104 añade conos dinámicos que pueden
-alterar una vuelta. Por eso la revisión activa de identidad es **`practice-track-monza-v6`**. El
-Hall of Fame usa un fichero por revisión (`practice-track-monza-v6.hof.tsv`) con el mismo
-`FORMAT_VERSION = 1`; los ficheros anteriores `practice-track-monza-v5.hof.tsv`,
+sólidas en el césped y después ampliar sus huellas, OVE-104 añade conos dinámicos que pueden
+alterar una vuelta y OVE-132 añade la arena y el guardarraíl sólido. Por eso la revisión activa
+de identidad es **`practice-track-monza-v7`**. El Hall of Fame usa un fichero por revisión
+(`practice-track-monza-v7.hof.tsv`) con el mismo `FORMAT_VERSION = 1`; los ficheros anteriores
+`practice-track-monza-v6.hof.tsv`, `practice-track-monza-v5.hof.tsv`,
 `practice-track-monza-v4.hof.tsv`, `practice-track-monza-v3.hof.tsv` y
 `practice-track-monza-v2.hof.tsv` se conservan intactos y no se migran ni se comparan con las marcas
 nuevas. El óvalo legacy `practice-track-v1.tsv` sigue también sin tocar. No se añaden pantallas ni se

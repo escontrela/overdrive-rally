@@ -45,7 +45,9 @@ src/main/java/com/davidpe/overdriverally/
 │   │                 Grandstand, StraightGrandstand, CurvedGrandstand,
 │   │                 PracticeTrackGrandstands, ConePlacement, PracticeTrackCones,
 │   │                 ConeCurveSelector, ConeTrackPlanner, ConeGroupRequest,
-│   │                 ConeBody, ConeSnapshot, ConeState, ConeSpriteSheet
+│   │                 ConeBody, ConeSnapshot, ConeState, ConeSpriteSheet,
+│   │                 RunoffConfig, RunoffPlanner, PracticeTrackRunoffs, SandRunoff,
+│   │                 GuardBarrier, RunoffLayout, ProgressInterval
 │   ├── race/         LapTimer, CheckpointLapTracker, TrainingHallOfFame,
 │   │                 TrainingLapRecord
 │   ├── effect/       SmokeTrail, GrassTrail, TireRubberTrail,
@@ -143,7 +145,7 @@ sprite elevado del pájaro, que queda por encima de Astra y nunca modifica su pr
 
 El audio de motor no añade voces: sigue usando los tres loops acotados y, en R, recibe carga de la acción de reversa y RPM de primera sin subir marchas hacia delante. `Stage1Session` interpolación y `CollisionSolver` compartido permiten alejarse tras un contacto frontal u oblicuo con grada recta/curva o cono: corrigen penetración, no invierten un impulso de separación, no teletransportan y mantienen la respuesta normal/tangencial con velocidad negativa. La validación direccional de vueltas y sectores ya ignora cruces y cobertura en sentido inverso, por lo que circular en R no arma meta, no completa puertas ni genera récord.
 
-`SurfaceSampler` consulta la pista en las cuatro posiciones de rueda y produce fracción de asfalto, máscara de ruedas sobre hierba, agarre lateral, resistencia al rodar y límite del motor según superficie. Las reglas de agarre y conducción no deben duplicarse en los renderers.
+`SurfaceSampler` consulta la pista en las cuatro posiciones de rueda y produce fracción de asfalto, máscara de ruedas fuera del asfalto (arena o hierba), máscara y fracción de arena (OVE-132, vía `TrackSurface.isSand` geométrico), agarre lateral, resistencia al rodar y límite del motor mezclados entre asfalto, arena e hierba con el mismo suavizado temporal. Una superficie construida sin arena conserva el comportamiento histórico asfalto/hierba. Las reglas de agarre y conducción no deben duplicarse en los renderers; la arena no cuenta como asfalto/piano para cobertura de vueltas ni puertas, así que el cronometraje no cambia.
 
 ### Pista y superficies
 
@@ -211,6 +213,40 @@ en la proyección al suelo y eleva/rota el sprite; posee el `ConeSpriteSheet` (a
 libera en `dispose()`. `Stage1Screen` lo crea una vez, lo dibuja tras las gradas y antes de los
 efectos/coche y lo libera en `disposeExtra()`.
 
+**Escapatorias de arena y guardarraíl (OVE-132).** `domain.track.RunoffConfig` concentra el
+tuning (anchuras tras el piano, ondulación, transición de la recta reservada, distancia de la
+valla en metros vía `TrackDistanceScale`, gruesos y márgenes) y `RunoffPlanner` deriva en una
+sola pasada, desde el eje muestreado cada ~40 unidades, las bandas de arena (`SandRunoff`, borde
+interior siempre en el borde exterior del piano) y los runs de valla (`GuardBarrier`): anchura
+base 95 tras el piano, hasta 225 fuera de curvas cerradas, 75 dentro, ondulación determinista de
+baja frecuencia de ±30 % por lado, mínimo 45 fuera de transiciones y suavizado de pendiente.
+El clamp escanea cada rayo lateral desde el piano y se detiene en la primera obstrucción (otro
+brazo a menos de 30 tras su piano, o una grada a menos de 14 del borde), de modo que un borde
+deseado más allá de una grada nunca deja la banda dentro de su huella; conos y paneles se
+resuelven ensanchando el borde hasta dejar la huella dentro (o estrechándolo antes si haría
+falta demasiado). `PracticeTrackRunoffs` deriva la recta reservada caminando desde el progreso
+0 mientras el rumbo se desvía ≤6° del de la meta —intervalo con wrap `[36444, 4320)`, 8460
+unidades— y excluye ambos lados de arena y valla con transiciones suaves de 700; no se construye
+ningún box. El guardarraíl se coloca a 5 m del piano (81,8 unidades; centro a 190,8 del eje,
+unas 2,45 anchuras de coche), con 7 de grosor y postes cada ~80, y se omite en la recta
+reservada, a menos de 45 de una grada, sin margen frente a otro brazo, o en interiores de curva
+con radio de desplazamiento <120 (ventana corta de curvatura más una guardia geométrica por
+segmento que rechaza cuerdas sin avance en transiciones en S). Sus piezas convexas se agrupan en
+chunks `StaticObstacle` de ≤8 segmentos (material restitución 0,12 / fricción 0,42) junto a las
+gradas en `TrackDefinition.obstacles()`; el solver existente resuelve impactos frontales,
+oblicuos, a 909 u/s y en marcha atrás sin túneles y sin rotar el rumbo.
+
+La física de la arena vive en `DrivingTuning` (agarre lateral 3,5, resistencia 190 y techo de
+motor 620, entre asfalto y hierba) y el `SurfaceSampler` mezcla las tres superficies por ruedas
+con el mismo tau de transición; los efectos de hierba restan la máscara de arena para no emitir
+motes verdes sobre la arena. El renderer de terreno dibuja la arena tras el piano con la textura
+amarilla fina de OVE-133 (`TerrainMaterial.sandPath`, tile de 96 con UV de mundo, meshes
+cacheados en chunks ≤6000 vértices y borde interior remetido bajo el piano para que la unión
+nunca abra junta), y `GuardBarrierRenderer` genera sombra discreta, postes y carril claro desde
+exactamente los puntos y normales de los runs. La revisión de trazado pasa a
+`practice-track-monza-v7` porque la arena cambia el coste de salirse; el fichero v6 se conserva
+intacto sin migrar, como los anteriores.
+
 El HUD es una capa flotante que se dibuja sobre el mundo, con cámara y viewport propios; puede superponerse a un panel según el encuadre y el zoom, y eso se considera normal. El contrato de los paneles es de mundo: no invadir asfalto ni piano, mantener el orden 150→100→50 y la distancia de arco, y no recortarse por el viewport en los encuadres verificados. `BrakingPanelPlannerTest` cubre la colocación en césped, el orden y las distancias; `BrakingPanelRendererTest` comprueba que todos los vértices cacheados quedan fuera de asfalto/piano; `BrakingPanelViewportTest` comprueba que las placas de aproximación y paso caben completas en el viewport lógico de 800 × 600 en los cuatro zooms. El renderer no conoce ni consulta el HUD.
 
 ## Cámara, resolución y HUD
@@ -246,7 +282,7 @@ Los ajustes inválidos o inaccesibles deben degradar a valores iniciales seguros
 
 `TrainingHallOfFameRepository` es el puerto de persistencia. `LocalTrainingHallOfFameRepository` guarda una tabla TSV versionada bajo `<user.home>/.overdrive-rally/hall-of-fame/`, con dos rutas separadas por la identidad de trazado:
 
-* **Trazado activo** (`TrackDefinition.FIRST_CIRCUIT_ID = practice-track-monza-v6`): `practice-track-monza-v6.hof.tsv`. El nombre deriva solo de la revisión de trazado; la versión de formato (`FORMAT_VERSION = 1`) vive en la cabecera del fichero, no en el nombre. OVE-87 cambió la anchura (v2→v3), OVE-93 añadió gradas sólidas y después amplió sus huellas (v3→v4→v5), y OVE-104 añade conos dinámicos en los márgenes (v5→v6), así que cada revisión cambia la dificultad; `practice-track-monza-v5.hof.tsv`, `practice-track-monza-v4.hof.tsv`, `practice-track-monza-v3.hof.tsv` y `practice-track-monza-v2.hof.tsv` se conservan intactos y no se migran ni se muestran.
+* **Trazado activo** (`TrackDefinition.FIRST_CIRCUIT_ID = practice-track-monza-v7`): `practice-track-monza-v7.hof.tsv`. El nombre deriva solo de la revisión de trazado; la versión de formato (`FORMAT_VERSION = 1`) vive en la cabecera del fichero, no en el nombre. OVE-87 cambió la anchura (v2→v3), OVE-93 añadió gradas sólidas y después amplió sus huellas (v3→v4→v5), y OVE-104 añade conos dinámicos en los márgenes (v5→v6) y OVE-132 la arena y el guardarraíl sólido (v6→v7), así que cada revisión cambia la dificultad; `practice-track-monza-v6.hof.tsv` y `practice-track-monza-v5.hof.tsv`, `practice-track-monza-v4.hof.tsv`, `practice-track-monza-v3.hof.tsv` y `practice-track-monza-v2.hof.tsv` se conservan intactos y no se migran ni se muestran.
 * **Óvalo legacy** (`TrackDefinition.LEGACY_OVAL_TRACK_ID = first-circuit`): `practice-track-v1.tsv`, conservado literalmente. El juego activo nunca pide ese ID, así que sus tiempos no se migran, no se muestran y el fichero no se sobrescribe.
 
 Revisión de trazado y versión de formato son conceptos distintos: sustituir el circuito cambia el ID (y el fichero), mientras que el esquema TSV mantiene su `FORMAT_VERSION`. Los IDs de trazado se validan con un patrón kebab-case y el path resuelto debe quedar dentro del directorio (sin `../` ni rutas absolutas). El fichero se lee una vez por sesión, tiene límite de tamaño, valida versión/filas y se sustituye mediante temporal y movimiento atómico cuando el sistema lo permite. Si la carga falla, la pantalla informa que los récords no están disponibles y el adaptador bloquea escrituras para no reemplazar datos válidos por una tabla vacía; un fallo de escritura no se reporta como guardado y no toca otros ficheros. `ScreenFactory` inyecta el repositorio (local en desktop, sustituible por una implementación en memoria en pruebas); `render()` solo lee snapshots.
@@ -263,7 +299,7 @@ La captura de iniciales pausa el ciclo `AttractCycle` hasta que el registro se g
 
 Las reglas y estados temporales de efectos reutilizables están en `domain.effect`: `SmokeTrail`, `GrassTrail`, `TireRubberTrail` y `BrakingFeedback`. Los adaptadores LibGDX `AstraSmokeEffect`, `AstraGrassEffect` y `AstraTireRubberEffect` convierten esos estados en dibujo. Las estelas y partículas tienen límites de vida/cantidad para controlar memoria; una huella persistente debe tener expiración y no crecer sin límite. OVE-111 distingue la solicitud de reversa del freno de servicio: `BrakingFeedback` recibe `reverseEngaged` y no dispara el WAV de frenada ni la goma por usar S/Down como acelerador en R; el freno de mano sigue generando la frenada real en ambos sentidos.
 
-Stage 1 define el orden de dibujo: terreno, paneles, gradas, conos (sombras y sprites), sombra de suelo del pájaro, efectos de hierba/humo/goma, vehículo, sprite elevado del pájaro y luego HUD. La sombra del pájaro se dibuja antes del coche para permanecer en el suelo; el sprite se dibuja después para leerse por encima de Astra. Los efectos que siguen al coche reciben el snapshot visual y la superficie derivada de la simulación; no mueven la pista ni el mundo. Los adaptadores son dueños de los renderers que crean y se liberan al disponer la pantalla.
+Stage 1 define el orden de dibujo: terreno (con la arena inmediatamente tras el piano), paneles, gradas, guardarraíl, conos (sombras y sprites), sombra de suelo del pájaro, efectos de hierba/humo/goma, vehículo, sprite elevado del pájaro y luego HUD. La sombra del pájaro se dibuja antes del coche para permanecer en el suelo; el sprite se dibuja después para leerse por encima de Astra. Los efectos que siguen al coche reciben el snapshot visual y la superficie derivada de la simulación; no mueven la pista ni el mundo. Los adaptadores son dueños de los renderers que crean y se liberan al disponer la pantalla.
 
 `EngineAudio` y `AstraBrakingAudio` viven en `infrastructure.gdx.audio`. Reciben datos de la sesión o las acciones de frenada, convierten el estado a sonido LibGDX y administran las voces/loops. La simulación produce el snapshot de motor una vez; HUD y audio consumen el mismo estado. Pausa, pérdida de foco y salida de Stage 1 deben detener o suspender el audio de esa sesión.
 
@@ -275,7 +311,7 @@ El contenido de audio está organizado en `assets/audio/engine/`, `assets/audio/
 
 ## Recursos y ciclo de vida LibGDX
 
-Un objeto que crea `Texture`, `SpriteBatch`, `ShapeRenderer`, `BitmapFont`, `Sound`, `Music` u otro recurso nativo de LibGDX es responsable de liberarlo. `Stage1Screen` dispone de sus sprites, renderer de pista, renderer de efectos, `ConeRenderer`, `BirdRenderer`, `ProjectedShadowRenderer` implícito y audio. `AstraSpriteSheet` posee y libera las tres texturas (normal, frenado y reversa), incluso si la construcción falla después de cargar solo una. `BirdSpriteSheet` libera su única textura; `BirdRenderer` libera el atlas, su batch y su componente de sombra; cada `ProjectedShadowRenderer` libera su textura y su batch. `ScreenBase.dispose()` libera lo que crea la base una sola vez y delega recursos adicionales al hook de la subclase.
+Un objeto que crea `Texture`, `SpriteBatch`, `ShapeRenderer`, `BitmapFont`, `Sound`, `Music` u otro recurso nativo de LibGDX es responsable de liberarlo. `Stage1Screen` dispone de sus sprites, renderer de pista (propietario también de las tres texturas de terreno —hierba, asfalto y arena— vía `TerrainTextures`), renderer de efectos, `ConeRenderer`, `GuardBarrierRenderer`, `BirdRenderer`, `ProjectedShadowRenderer` implícito y audio. `AstraSpriteSheet` posee y libera las tres texturas (normal, frenado y reversa), incluso si la construcción falla después de cargar solo una. `BirdSpriteSheet` libera su única textura; `BirdRenderer` libera el atlas, su batch y su componente de sombra; cada `ProjectedShadowRenderer` libera su textura y su batch. `ScreenBase.dispose()` libera lo que crea la base una sola vez y delega recursos adicionales al hook de la subclase.
 
 Reglas de ciclo de vida:
 
@@ -307,7 +343,7 @@ OverdriveRallyGame.render()
   │   ├─ avance por Stage1Session (paso fijo, incluido el ambiente determinista)
   │   ├─ obtiene snapshots interpolados del coche y motor y la vista del pájaro
   │   ├─ actualiza cámara, efectos y audio desde esos snapshots
-  │   ├─ dibuja pista → paneles → gradas → conos → sombra del pájaro →
+  │   ├─ dibuja pista → paneles → gradas → guardarraíl → conos → sombra del pájaro →
   │   │  efectos → Astra → sprite del pájaro en el viewport del mundo
   │   ├─ dibuja HUD de velocidad/tiempos en el viewport independiente
   │   └─ actualiza y dibuja el minimapa HUD con el mismo snapshot
@@ -321,7 +357,7 @@ La sesión actualiza la lógica a 120 Hz máximo, independientemente de los FPS 
 
 La mayoría de reglas puras se prueban con JUnit 5 sin crear ventana. Las pruebas de integración cubren pasos de sesión, interacción conducción/superficie, selección/ciclo de cámara, navegación de Settings, transiciones, framing y expiración de efectos. Hay utilidades de test LibGDX headless cuando una clase necesita un contexto mínimo. OVE-93 añade pruebas puras de geometría convexa, gradas rectas/curvas sin huecos, colocación segura y paneles, separación y visibilidad conjunta de los tres grupos de S00 en la panorámica, y del solver (frontal, oblicuo, tangencia, esquina, interior de curva, dos caras, contacto persistente, separación, máxima velocidad y muro fino), además de integración de sesión a 30/60/144 FPS y de renderer cacheado con culling y dispose. OVE-104 añade pruebas de impulso entre masas finitas, separación sin impulso, conservación de energía, estático↔dinámico y no tunneling del cuerpo pequeño a 200 km/h; colocación de conos contra toda la pista y objetos existentes; atlas con alfa; y transiciones de sesión de primer lanzamiento, aterrizaje, segundo golpe/rodadura, reposo, pausa y reset. OVE-110 añade pruebas puras del planificador (primer vuelo dentro de su ventana, un solo pájaro, separación entre vuelos, misma semilla → mismo vuelo, reset), de la animación de alas, del atlas original con cuatro siluetas distintas y alfa real, de la proyección genérica de sombra (tamaño, desplazamiento y opacidad frente a altura) y del ciclo de vida de los renderers (culling, dispose idempotente, fallo tras dispose). La integración comprueba que pausa congela y reanuda el mismo vuelo, que reset lo descarta, que la trayectoria es determinista a 30/60/120 FPS, que cada vuelo cruza el viewport vivo de la cámara de seguimiento en todos los zooms con el coche conduciendo, que la frecuencia no depende del recorrido del foco ni de la longitud de pista y que coche, conos, cronómetro y transmisión son idénticos con el pájaro activo o desactivado, incluso durante un impacto contra un cono. OVE-111 añade pruebas puras y de sesión del temporizador de solicitud, cancelación por pausa/reset, rechazo de rebote, W→avance tras transición, freno de mano y W+S, tope de 25 km/h, coast y dirección con signo, materiales de hierba, determinismo a 30/60/120 FPS, escape tras impacto frontal/oblicuo contra gradas rectas y curvas y tras un cono, y del atlas de reversa (alfa, silueta, pivote, regiones y tres poses).
 
-OVE-117 añade pruebas puras del catálogo (Monza único, identidad `practice-track-monza-v6`, duplicados/fallback), del coordinador de consulta (dos circuitos aislados, A→B→A sin escrituras, candidato ligado al origen, error de almacenamiento seguro, conservación byte a byte del fichero Monza actual), de la navegación (una/varias/muchas opciones, scroll y paneles) y del acceso H/OPEN_HALL_OF_FAME. La evidencia GL `docs/evidence/ove-117/` usa el `WelcomeScreen` y `HallOfFameScreen` de producción con repositorios temporales y un catálogo largo solo de prueba, a 800×600 y 1280×720. OVE-124 añade pruebas del mixer por capas (ralentí, fundido de reposo, pitch comprimido/acotado, parcial/sostener/soltar gas, fundido origen→destino con `shiftProgress`, reversa en 1ª), eventos únicos de subida/reducción con sincronización de base tras pausa/stop, lifecycle acotado y fallo parcial del adaptador, recursos intactos/derivados con seams continuos, y la regresión obligatoria de frenazos simultáneos con motor y reducción; la evidencia audible/renderizada y la matriz de aceptación viven en `docs/evidence/ove-124/`.
+OVE-117 añade pruebas puras del catálogo (Monza único, identidad `practice-track-monza-v6`, duplicados/fallback), del coordinador de consulta (dos circuitos aislados, A→B→A sin escrituras, candidato ligado al origen, error de almacenamiento seguro, conservación byte a byte del fichero Monza actual), de la navegación (una/varias/muchas opciones, scroll y paneles) y del acceso H/OPEN_HALL_OF_FAME. La evidencia GL `docs/evidence/ove-117/` usa el `WelcomeScreen` y `HallOfFameScreen` de producción con repositorios temporales y un catálogo largo solo de prueba, a 800×600 y 1280×720. OVE-124 añade pruebas del mixer por capas (ralentí, fundido de reposo, pitch comprimido/acotado, parcial/sostener/soltar gas, fundido origen→destino con `shiftProgress`, reversa en 1ª), eventos únicos de subida/reducción con sincronización de base tras pausa/stop, lifecycle acotado y fallo parcial del adaptador, recursos intactos/derivados con seams continuos, y la regresión obligatoria de frenazos simultáneos con motor y reducción; la evidencia audible/renderizada y la matriz de aceptación viven en `docs/evidence/ove-124/`. OVE-132 añade pruebas de la geometría de arena (reserva de la recta, exteriores de curva, clamp por rayo con anchuras extremas, determinismo), de la valla (distancia configurada en metros, huecos ante gradas, chunks y continuidad), del sampler de tres superficies, de la integración en sesión (arena e impactos frontal/oblicuo/a 909/marcha atrás contra la valla, pausa/reset) y de los meshes cacheados; la evidencia GL real a 800×600 y 1280×720 vive en `docs/evidence/ove-132/`.
 
 Comandos habituales:
 

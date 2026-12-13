@@ -69,6 +69,21 @@ public final class DrivingTuning {
   public static final float GRASS_ENGINE_SPEED_LIMIT = 420f;
 
   /**
+   * OVE-132 sand runoff tuning. Sand sits deliberately between asphalt and grass: looser than
+   * Tarmac laterally, but the car keeps rolling and pulling better than on grass, so a runoff
+   * excursion costs time without becoming a bog. All three values blend smoothly by wheel
+   * fraction through {@code SurfaceSampler} and never touch timing, HUD or audio.
+   */
+  /** Lateral grip on sand, 1/seconds (asphalt 8, grass 2). */
+  public static final float SAND_LATERAL_GRIP = 3.5f;
+
+  /** Coast resistance on sand, world units/second² (asphalt 120, grass 240). */
+  public static final float SAND_COAST_RESISTANCE = 190f;
+
+  /** Maximum motor speed on full sand, world units/second (asphalt 909.1, grass 420). */
+  public static final float SAND_ENGINE_SPEED_LIMIT = 620f;
+
+  /**
    * OVE-111: maximum reverse speed, world units/second. The HUD contract is 25 km/h at the same
    * 0.22 km/h per world-unit/second scale used for the 200 km/h forward ceiling, so
    * {@code 25 / 0.22 = 113.636…}. Reverse is deliberately much slower than forward.

@@ -1,0 +1,33 @@
+OVE-132 800x600 scene=meta-reserved car=(1308,-4056) lateral=-0 sand=0,00 asphalt=1,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-meta-reserved-800x600.png (800x600)
+OVE-132 1280x720 scene=meta-reserved car=(1308,-4056) lateral=-0 sand=0,00 asphalt=1,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-meta-reserved-1280x720.png (1280x720)
+OVE-132 800x600 scene=s01-chicane-exterior car=(-2348,-3693) lateral=145 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-s01-chicane-exterior-800x600.png (800x600)
+OVE-132 1280x720 scene=s01-chicane-exterior car=(-2348,-3693) lateral=145 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-s01-chicane-exterior-1280x720.png (1280x720)
+OVE-132 800x600 scene=s04-curve-exterior car=(-7211,3708) lateral=150 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-s04-curve-exterior-800x600.png (800x600)
+OVE-132 1280x720 scene=s04-curve-exterior car=(-7211,3708) lateral=150 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-s04-curve-exterior-1280x720.png (1280x720)
+OVE-132 800x600 scene=s04-curve-interior car=(-7009,3499) lateral=-140 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-s04-curve-interior-800x600.png (800x600)
+OVE-132 1280x720 scene=s04-curve-interior car=(-7009,3499) lateral=-140 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-s04-curve-interior-1280x720.png (1280x720)
+OVE-132 800x600 scene=s07-cones car=(-597,-1824) lateral=-150 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-s07-cones-800x600.png (800x600)
+OVE-132 1280x720 scene=s07-cones car=(-597,-1824) lateral=-150 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-s07-cones-1280x720.png (1280x720)
+OVE-132 800x600 scene=s08-grandstand car=(3738,-2044) lateral=140 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-s08-grandstand-800x600.png (800x600)
+OVE-132 1280x720 scene=s08-grandstand car=(3738,-2044) lateral=140 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-s08-grandstand-1280x720.png (1280x720)
+OVE-132 800x600 scene=s09-uturn-exterior car=(7935,-3028) lateral=150 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-s09-uturn-exterior-800x600.png (800x600)
+OVE-132 1280x720 scene=s09-uturn-exterior car=(7935,-3028) lateral=150 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-s09-uturn-exterior-1280x720.png (1280x720)
+OVE-132 800x600 scene=barrier-contact car=(3238,-2029) lateral=155 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-barrier-contact-800x600.png (800x600)
+OVE-132 1280x720 scene=barrier-contact car=(3238,-2029) lateral=155 sand=1,00 asphalt=0,00 speed=0
+OVE-132 wrote docs/evidence/ove-132/ove132-barrier-contact-1280x720.png (1280x720)
+OVE-132 evidence captures written: 16 -> docs/evidence/ove-132
