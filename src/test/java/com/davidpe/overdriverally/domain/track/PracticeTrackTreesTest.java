@@ -21,9 +21,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * OVE-138: trees are scarce deterministic clusters whose complete visible footprint (canopy,
- * baked shadow and margin) stays on green grass: never on asphalt/kerb, never inside the widest
- * sand/fence reserve documented for OVE-132, never in the reserved finish-straight corridor and
- * clear of every existing piece of circuit furniture.
+ * baked shadow and margin) stays on green grass: never on asphalt/kerb or authoritative OVE-132
+ * sand, clear of guard-barrier chunks, never in the reserved finish-straight corridor, and clear
+ * of every existing piece of circuit furniture.
  */
 class PracticeTrackTreesTest {
 
@@ -90,11 +90,10 @@ class PracticeTrackTreesTest {
 
     @Test
     void everyFootprintSampleStaysOnGreenGrassBeyondSandAndFenceReserves() {
-        TrackSurface surface = new TrackSurface(TRACK);
+        TrackSurface surface = new TrackSurface(TRACK, DEFINITION.runoff().sand());
         float minLateral = PracticeTrackTrees.minLateralFromCentreline(TRACK);
-        // OVE-132 documented tuning (separate branch): sand 225 beyond the kerb times the +30%
-        // organic ripple = 292.5; barrier rail 5 m beyond the kerb = about 81.8. The planner
-        // reserve (340 beyond the kerb) must exceed both with margin.
+        // The extra reserve remains a future tuning guard; the actual current SandRunoff and
+        // barrier geometry are also checked directly below.
         float widestSandLateral = TRACK.halfWidth() + TrackSurface.KERB_WIDTH + 292.5f;
         float barrierLateral = TRACK.halfWidth() + TrackSurface.KERB_WIDTH + 81.8f;
         assertTrue(minLateral > widestSandLateral + 40f, "reserve clears the widest sand edge");
@@ -113,6 +112,8 @@ class PracticeTrackTreesTest {
                     float y = tree.centerY() + (float) (radius * fraction * Math.sin(angle));
                     assertFalse(surface.isAsphaltLike(x, y),
                             tree.id() + " footprint invades asphalt/kerb at " + x + "," + y);
+                    assertFalse(surface.isSand(x, y),
+                            tree.id() + " footprint overlaps authoritative sand at " + x + "," + y);
                     float lateral = TRACK.lateralDistanceAt(x, y);
                     assertTrue(Math.abs(lateral) >= minLateral,
                             tree.id() + " footprint enters the sand/fence reserve at "
@@ -124,6 +125,11 @@ class PracticeTrackTreesTest {
                                 tree.id() + " footprint enters the reserved finish corridor");
                     }
                 }
+            }
+            for (var barrier : DEFINITION.runoff().barrier().obstacles()) {
+                assertTrue(distanceToAabb(tree.centerX(), tree.centerY(), barrier.bounds())
+                                >= radius + PracticeTrackTrees.OBSTACLE_CLEARANCE - 1f,
+                        tree.id() + " clears guard barrier " + barrier.id());
             }
             float finishDistance = distanceToSegment(tree.centerX(), tree.centerY(),
                     DEFINITION.finishLine().start(), DEFINITION.finishLine().end());
@@ -187,7 +193,7 @@ class PracticeTrackTreesTest {
         }
         List<TreePlacement> again = PracticeTrackTrees.create(TRACK,
                 DEFINITION.planBrakingPanels().panels(), DEFINITION.grandstands(),
-                DEFINITION.cones(), DEFINITION.spawn(), DEFINITION.finishLine());
+                DEFINITION.cones(), DEFINITION.spawn(), DEFINITION.finishLine(), DEFINITION.runoff());
         assertEquals(trees, again);
     }
 

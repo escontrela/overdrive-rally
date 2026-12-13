@@ -30,6 +30,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.BirdRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BrakingPanelRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.ConeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GrandstandRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.GuardBarrierRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
@@ -95,6 +96,7 @@ public final class Stage1Screen extends ScreenBase {
   private final PracticeTrackTerrainRenderer renderer;
   private final BrakingPanelRenderer brakingPanels;
   private final GrandstandRenderer grandstands;
+  private final GuardBarrierRenderer guardBarrier;
   private final ConeRenderer cones;
   private final BirdRenderer birds;
   private final TreeRenderer trees;
@@ -161,6 +163,7 @@ public final class Stage1Screen extends ScreenBase {
     PracticeTrackTerrainRenderer createdRenderer = null;
     BrakingPanelRenderer createdBrakingPanels = null;
     GrandstandRenderer createdGrandstands = null;
+    GuardBarrierRenderer createdGuardBarrier = null;
     ConeRenderer createdCones = null;
     BirdRenderer createdBirds = null;
     TreeRenderer createdTrees = null;
@@ -174,6 +177,7 @@ public final class Stage1Screen extends ScreenBase {
       createdRenderer = new PracticeTrackTerrainRenderer(circuit, TerrainMaterial.RALLY_FINE);
       createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
+      createdGuardBarrier = new GuardBarrierRenderer(circuit.runoff().barrier());
       createdCones = new ConeRenderer();
       createdBirds = new BirdRenderer();
       createdTrees = new TreeRenderer();
@@ -201,6 +205,9 @@ public final class Stage1Screen extends ScreenBase {
       if (createdCones != null) {
         try { createdCones.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
+      if (createdGuardBarrier != null) {
+        try { createdGuardBarrier.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
       if (createdGrandstands != null) {
         try { createdGrandstands.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
@@ -219,6 +226,7 @@ public final class Stage1Screen extends ScreenBase {
     this.renderer = createdRenderer;
     this.brakingPanels = createdBrakingPanels;
     this.grandstands = createdGrandstands;
+    this.guardBarrier = createdGuardBarrier;
     this.cones = createdCones;
     this.birds = createdBirds;
     this.trees = createdTrees;
@@ -326,7 +334,7 @@ public final class Stage1Screen extends ScreenBase {
     followCamera.update(snapshot, delta);
 
     // OVE-28: actual wheel grass contacts create persistent motes and volatile particles.
-    grassEffect.update(delta, session.grassMask(), snapshot);
+    grassEffect.update(delta, session.grassMask() & ~session.sandMask(), snapshot);
 
     // OVE-27: emit only on effective acceleration with real motion; existing puffs keep fading.
     boolean smokeEmitting = !exitRequested
@@ -359,6 +367,8 @@ public final class Stage1Screen extends ScreenBase {
     brakingPanels.render(worldCamera);
     // OVE-93: empty grandstands derive meshes from the same geometry as their collision pieces.
     grandstands.render(worldCamera);
+    // OVE-132: guard barrier drawn from the same runs as its collision pieces.
+    guardBarrier.render(worldCamera);
     // OVE-104: cones read only the session's interpolated views; shadows stay at ground level.
     cones.render(worldCamera, session.coneRenderStates());
     // OVE-110: the ambient bird's projected shadow is ground furniture, so it goes under effects
@@ -477,6 +487,15 @@ public final class Stage1Screen extends ScreenBase {
     if (cones != null) {
       try {
         cones.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
+      }
+    }
+    if (guardBarrier != null) {
+      try {
+        guardBarrier.dispose();
       } catch (RuntimeException e) {
         if (first == null) {
           first = e;

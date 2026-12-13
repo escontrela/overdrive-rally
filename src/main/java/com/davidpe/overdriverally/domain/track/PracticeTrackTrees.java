@@ -1,6 +1,7 @@
 package com.davidpe.overdriverally.domain.track;
 
 import com.davidpe.overdriverally.domain.collision.Aabb;
+import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -21,16 +22,11 @@ import java.util.Objects;
  *       the finish line, and separated from the other trees.</li>
  * </ul>
  *
- * <p><b>Sand and fence reserve.</b> The yellow sand runoffs and guard barrier of OVE-132 live on a
- * separate branch that is not part of this circuit yet, so there is no {@code TrackSurface.isSand}
- * to query here. The reserve is therefore dimensioned from that work's documented tuning
- * ({@code RunoffConfig.DEFAULT} on {@code codex/ove-132-yellow-sand-barriers}): sand reaches at
- * most 225 units beyond the kerb times the +30% organic ripple, i.e. 292.5 units, and the barrier
- * rail sits 5 m (about 81.8 units) beyond the kerb. Requiring 340 units beyond the kerb for the
- * complete footprint disc leaves a visible grass margin to the widest possible sand edge and a
- * much larger one to the fence, so these placements stay on green grass when OVE-132 lands. When
- * the sand geometry is merged, {@link #SAND_RESERVE_BEYOND_KERB} should be rechecked against
- * {@code SandRunoff} itself.
+ * <p><b>Sand and fence reserve.</b> The planner uses the circuit's authoritative
+ * {@link RunoffLayout}: every canopy-footprint sample must be outside {@link SandRunoff#isSand}
+ * and clear of every guard-barrier collision chunk. It also retains a 340-unit beyond-kerb
+ * reserve as a conservative margin, greater than the maximum configured sand width plus organic
+ * ripple, so future tuning cannot silently put foliage on yellow sand.
  *
  * <p><b>Reserved finish straight.</b> The whole straight containing the finish line (progress 0),
  * derived by walking the centreline while the heading stays within
@@ -125,15 +121,19 @@ public final class PracticeTrackTrees {
      */
     public static List<TreePlacement> create(PracticeTrack track, List<BrakingPanel> panels,
             List<? extends Grandstand> grandstands, List<ConePlacement> cones, Spawn spawn,
-            FinishLine finishLine) {
+            FinishLine finishLine, RunoffLayout runoff) {
         Objects.requireNonNull(track, "track");
         List<BrakingPanel> safePanels = List.copyOf(Objects.requireNonNull(panels, "panels"));
         List<Grandstand> safeStands = List.copyOf(Objects.requireNonNull(grandstands, "grandstands"));
         List<ConePlacement> safeCones = List.copyOf(Objects.requireNonNull(cones, "cones"));
         Objects.requireNonNull(spawn, "spawn");
         Objects.requireNonNull(finishLine, "finishLine");
+        Objects.requireNonNull(runoff, "runoff");
+        if (runoff.sand().track() != track) {
+            throw new IllegalArgumentException("runoff belongs to a different track");
+        }
 
-        TrackSurface surface = new TrackSurface(track);
+        TrackSurface surface = new TrackSurface(track, runoff.sand());
         float minLateral = minLateralFromCentreline(track);
         float[] pit = metaStraightInterval(track);
         List<Aabb> panelBounds = new ArrayList<>(safePanels.size());
@@ -196,7 +196,7 @@ public final class PracticeTrackTrees {
                         "TREE-G" + (clusters + 1) + "-" + (k + 1), variant,
                         "TREE-G" + (clusters + 1), x, y, rotation, BASE_DRAWN_SIZE * scale);
                 if (!footprintClear(candidate, track, surface, minLateral, pit, panelBounds,
-                        safeStands, safeCones, spawn, finishLine, occupied)) {
+                        safeStands, safeCones, spawn, finishLine, runoff, occupied)) {
                     valid = false;
                     break;
                 }
@@ -309,7 +309,7 @@ public final class PracticeTrackTrees {
     private static boolean footprintClear(TreePlacement candidate, PracticeTrack track,
             TrackSurface surface, float minLateral, float[] pit, List<Aabb> panelBounds,
             List<Grandstand> grandstands, List<ConePlacement> cones, Spawn spawn,
-            FinishLine finishLine, List<TreePlacement> occupied) {
+            FinishLine finishLine, RunoffLayout runoff, List<TreePlacement> occupied) {
         for (TreePlacement other : occupied) {
             if (Math.hypot(candidate.centerX() - other.centerX(),
                     candidate.centerY() - other.centerY()) < MIN_TREE_SPACING) {
@@ -322,7 +322,7 @@ public final class PracticeTrackTrees {
         float[] ringFractions = {0.45f, 0.75f, 1f};
         int[] ringSteps = {12, 24, 24};
         if (!sampleClear(candidate.centerX(), candidate.centerY(), track, surface, minLateral,
-                pit, length, panelBounds, grandstands, cones, spawn, finishLine)) {
+                pit, length, panelBounds, grandstands, cones, spawn, finishLine, runoff)) {
             return false;
         }
         for (int ring = 0; ring < ringFractions.length; ring++) {
@@ -332,7 +332,7 @@ public final class PracticeTrackTrees {
                 float x = candidate.centerX() + (float) (ringRadius * Math.cos(angle));
                 float y = candidate.centerY() + (float) (ringRadius * Math.sin(angle));
                 if (!sampleClear(x, y, track, surface, minLateral, pit, length, panelBounds,
-                        grandstands, cones, spawn, finishLine)) {
+                        grandstands, cones, spawn, finishLine, runoff)) {
                     return false;
                 }
             }
@@ -343,9 +343,14 @@ public final class PracticeTrackTrees {
     private static boolean sampleClear(float x, float y, PracticeTrack track, TrackSurface surface,
             float minLateral, float[] pit, float length, List<Aabb> panelBounds,
             List<Grandstand> grandstands, List<ConePlacement> cones, Spawn spawn,
-            FinishLine finishLine) {
-        if (surface.isAsphaltLike(x, y)) {
+            FinishLine finishLine, RunoffLayout runoff) {
+        if (surface.isAsphaltLike(x, y) || surface.isSand(x, y)) {
             return false;
+        }
+        for (TrackObstacle barrier : runoff.barrier().obstacles()) {
+            if (barrier.bounds().expanded(OBSTACLE_CLEARANCE).contains(x, y)) {
+                return false;
+            }
         }
         float lateral = track.lateralDistanceAt(x, y);
         if (Math.abs(lateral) < minLateral) {

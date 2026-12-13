@@ -15,7 +15,8 @@ import java.util.Objects;
  * <p>OVE-104 deliberately touches no other circuit dimension: centerline, width, kerbs, panels,
  * grandstands, spawn, gates, timing, camera, HUD and car tuning stay unchanged. Because the cones
  * add a new recoverable obstacle to the driving surface, the layout identity advances to
- * {@code practice-track-monza-v6}; earlier record files are preserved untouched.
+ * {@code practice-track-monza-v6} (later superseded by the OVE-132 runoff revision, which
+ * preserves the v6 file untouched like every earlier revision).
  */
 public final class PracticeTrackCones {
 

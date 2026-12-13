@@ -2,7 +2,9 @@ package com.davidpe.overdriverally.infrastructure.gdx.scenery;
 
 import com.davidpe.overdriverally.domain.track.FinishLine;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
+import com.davidpe.overdriverally.domain.track.SandRunoff;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
+import com.davidpe.overdriverally.domain.track.TrackSide;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -96,6 +98,232 @@ final class PracticeTrackGeometry {
             triangles[index + 5] = (short) (b + 1);
         }
         return new TrackMesh(vertices, triangles);
+    }
+
+    // ------------------------------------------------------------------ sand runoff (OVE-132)
+
+    /** Maximum vertices in one cached sand chunk (one draw), safely below batch capacity. */
+    static final int MAX_SAND_CHUNK_VERTICES = 6000;
+
+    /**
+     * Cached sand runoff meshes built from the pure {@link SandRunoff} samples. The visible
+     * inner edge is tucked {@code innerLateral - innerVisualLateral} under the kerb band (the
+     * renderer draws sand before asphalt/kerbs), so the seam at the piano can never gap; the
+     * outer edge is exactly the domain outer edge. Runs end in tip triangles at the last
+     * zero-width sample (pit-straight tapers, clamps), so no degenerate zero-area triangles are
+     * emitted. UVs are world-space {@code (x / tileSize, -y / tileSize)} like the asphalt.
+     */
+    static List<TrackMesh> sandMeshes(SandRunoff sand, float tileSize,
+            float innerVisualLateral, float packedColor) {
+        if (sand == null) {
+            throw new IllegalArgumentException("sand runoff is required");
+        }
+        if (!(tileSize > 0f) || !Float.isFinite(tileSize)) {
+            throw new IllegalArgumentException("tileSize must be positive finite");
+        }
+        if (!(innerVisualLateral > 0f) || !Float.isFinite(innerVisualLateral)
+                || innerVisualLateral >= sand.innerLateral()) {
+            throw new IllegalArgumentException(
+                    "innerVisualLateral must be positive and tucked under the kerb edge");
+        }
+        PracticeTrack track = sand.track();
+        SandMeshBuilder builder = new SandMeshBuilder();
+        for (TrackSide side : TrackSide.values()) {
+            appendSandSide(builder, sand, track, side, tileSize, innerVisualLateral, packedColor);
+        }
+        builder.flush();
+        return List.copyOf(builder.chunks());
+    }
+
+    private static void appendSandSide(SandMeshBuilder builder, SandRunoff sand,
+            PracticeTrack track, TrackSide side, float tileSize, float innerVisualLateral,
+            float packedColor) {
+        int count = sand.sampleCount();
+        float sign = side.sign();
+        boolean[] present = new boolean[count];
+        int presentCount = 0;
+        for (int i = 0; i < count; i++) {
+            present[i] = sand.outerLateralAtSample(i, side) > sand.innerLateral();
+            if (present[i]) {
+                presentCount++;
+            }
+        }
+        if (presentCount == 0) {
+            return;
+        }
+        if (presentCount == count) {
+            // Closed band with no exclusion: quads wrap from the last sample to the first.
+            for (int i = 0; i < count; i++) {
+                int next = (i + 1) % count;
+                appendSandQuad(builder, sand, track, side, i, next, tileSize,
+                        innerVisualLateral, packedColor);
+            }
+            return;
+        }
+        // Rotate the walk to start just after a zero-width sample so runs are linear.
+        int start = 0;
+        for (int i = 0; i < count; i++) {
+            if (!present[i]) {
+                start = (i + 1) % count;
+                break;
+            }
+        }
+        int runStart = -1;
+        int previous = -1;
+        for (int offset = 0; offset <= count; offset++) {
+            int index = Math.floorMod(start + offset, count);
+            if (offset < count && present[index]) {
+                if (runStart < 0) {
+                    runStart = index;
+                }
+                previous = index;
+                continue;
+            }
+            if (runStart >= 0) {
+                appendSandRun(builder, sand, track, side, runStart, previous, sign, tileSize,
+                        innerVisualLateral, packedColor);
+                runStart = -1;
+            }
+        }
+    }
+
+    private static void appendSandRun(SandMeshBuilder builder, SandRunoff sand,
+            PracticeTrack track, TrackSide side, int first, int last, float sign,
+            float tileSize, float innerVisualLateral, float packedColor) {
+        int count = sand.sampleCount();
+        // Tip triangles from the zero-width samples adjoining the run.
+        int before = Math.floorMod(first - 1, count);
+        int after = Math.floorMod(last + 1, count);
+        float[] tipStart = edgePoint(sand, track, before, sign, sand.innerLateral());
+        float[] tipEnd = edgePoint(sand, track, after, sign, sand.innerLateral());
+        float[] firstInner = edgePoint(sand, track, first, sign, innerVisualLateral);
+        float[] firstOuter = edgePoint(sand, track, first, sign,
+                sand.outerLateralAtSample(first, side));
+        builder.ensureRoom(3);
+        int tipIndex = builder.addVertex(tipStart[0], tipStart[1], packedColor,
+                tipStart[0] / tileSize, -tipStart[1] / tileSize);
+        int a0 = builder.addVertex(firstInner[0], firstInner[1], packedColor,
+                firstInner[0] / tileSize, -firstInner[1] / tileSize);
+        int a1 = builder.addVertex(firstOuter[0], firstOuter[1], packedColor,
+                firstOuter[0] / tileSize, -firstOuter[1] / tileSize);
+        if (side == TrackSide.LEFT_OF_TRAVEL) {
+            builder.addTriangle(tipIndex, a0, a1);
+        } else {
+            builder.addTriangle(tipIndex, a1, a0);
+        }
+        // Quads between consecutive run samples (walked in rotated index space).
+        int index = first;
+        while (index != last) {
+            int next = Math.floorMod(index + 1, count);
+            appendSandQuad(builder, sand, track, side, index, next, tileSize,
+                    innerVisualLateral, packedColor);
+            index = next;
+        }
+        float[] lastInner = edgePoint(sand, track, last, sign, innerVisualLateral);
+        float[] lastOuter = edgePoint(sand, track, last, sign, sand.outerLateralAtSample(last, side));
+        builder.ensureRoom(3);
+        int b0 = builder.addVertex(lastInner[0], lastInner[1], packedColor,
+                lastInner[0] / tileSize, -lastInner[1] / tileSize);
+        int b1 = builder.addVertex(lastOuter[0], lastOuter[1], packedColor,
+                lastOuter[0] / tileSize, -lastOuter[1] / tileSize);
+        int endIndex = builder.addVertex(tipEnd[0], tipEnd[1], packedColor,
+                tipEnd[0] / tileSize, -tipEnd[1] / tileSize);
+        if (side == TrackSide.LEFT_OF_TRAVEL) {
+            builder.addTriangle(b0, endIndex, b1);
+        } else {
+            builder.addTriangle(b1, endIndex, b0);
+        }
+    }
+
+    private static void appendSandQuad(SandMeshBuilder builder, SandRunoff sand,
+            PracticeTrack track, TrackSide side, int index, int next, float tileSize,
+            float innerVisualLateral, float packedColor) {
+        float sign = side.sign();
+        float[] inner0 = edgePoint(sand, track, index, sign, innerVisualLateral);
+        float[] outer0 = edgePoint(sand, track, index, sign, sand.outerLateralAtSample(index, side));
+        float[] inner1 = edgePoint(sand, track, next, sign, innerVisualLateral);
+        float[] outer1 = edgePoint(sand, track, next, sign, sand.outerLateralAtSample(next, side));
+        builder.ensureRoom(4);
+        int base = builder.vertexCount();
+        // Vertex order follows the kerb strips: left side stores (inner, outer), right (outer, inner).
+        float[][] corners = side == TrackSide.LEFT_OF_TRAVEL
+                ? new float[][] {inner0, outer0, inner1, outer1}
+                : new float[][] {outer0, inner0, outer1, inner1};
+        for (float[] corner : corners) {
+            builder.addVertex(corner[0], corner[1], packedColor,
+                    corner[0] / tileSize, -corner[1] / tileSize);
+        }
+        builder.addTriangle(base, base + 2, base + 1);
+        builder.addTriangle(base + 1, base + 2, base + 3);
+    }
+
+    /** World point at sample {@code index} displaced {@code sign * absoluteLateral} to the left. */
+    private static float[] edgePoint(SandRunoff sand, PracticeTrack track, int index, float sign,
+            float absoluteLateral) {
+        float progress = index * sand.sampleStep();
+        TrackPoint point = track.pointAt(progress);
+        TrackPoint tangent = track.tangentAt(progress);
+        float lateral = sign * absoluteLateral;
+        return new float[] {point.x() - tangent.y() * lateral,
+                point.y() + tangent.x() * lateral};
+    }
+
+    /** Growable chunk builder for sand meshes; flushes before indices could overflow a draw. */
+    private static final class SandMeshBuilder {
+        private final List<TrackMesh> chunks = new ArrayList<>();
+        private float[] vertices = new float[256];
+        private short[] triangles = new short[128];
+        private int vertexCount;
+        private int triangleCount;
+
+        List<TrackMesh> chunks() {
+            return chunks;
+        }
+
+        int vertexCount() {
+            return vertexCount;
+        }
+
+        void ensureRoom(int additionalVertices) {
+            if (vertexCount + additionalVertices > MAX_SAND_CHUNK_VERTICES) {
+                flush();
+            }
+        }
+
+        int addVertex(float x, float y, float packedColor, float u, float v) {
+            if ((vertexCount + 1) * TrackMesh.FLOATS_PER_VERTEX > vertices.length) {
+                vertices = java.util.Arrays.copyOf(vertices, vertices.length * 2);
+            }
+            int offset = vertexCount * TrackMesh.FLOATS_PER_VERTEX;
+            vertices[offset] = x;
+            vertices[offset + 1] = y;
+            vertices[offset + 2] = packedColor;
+            vertices[offset + 3] = u;
+            vertices[offset + 4] = v;
+            return vertexCount++;
+        }
+
+        void addTriangle(int a, int b, int c) {
+            if (triangleCount + 3 > triangles.length) {
+                triangles = java.util.Arrays.copyOf(triangles, triangles.length * 2);
+            }
+            triangles[triangleCount++] = (short) a;
+            triangles[triangleCount++] = (short) b;
+            triangles[triangleCount++] = (short) c;
+        }
+
+        void flush() {
+            if (vertexCount == 0) {
+                return;
+            }
+            chunks.add(new TrackMesh(
+                    java.util.Arrays.copyOf(vertices, vertexCount * TrackMesh.FLOATS_PER_VERTEX),
+                    java.util.Arrays.copyOf(triangles, triangleCount)));
+            vertices = new float[256];
+            triangles = new short[128];
+            vertexCount = 0;
+            triangleCount = 0;
+        }
     }
 
     // ------------------------------------------------------------------ kerbs

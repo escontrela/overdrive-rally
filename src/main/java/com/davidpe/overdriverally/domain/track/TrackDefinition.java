@@ -18,30 +18,32 @@ import java.util.Set;
  * <p>{@link #FIRST_CIRCUIT} is Stage 1: {@link PracticeTrack#FIRST_CIRCUIT} (asphalt width 194,
  * widened by one car in OVE-87), Astra spawning behind the finish line on the bottom straight,
  * nose toward the west, the finish line across the full new width at the arc-length origin, the
- * OVE-93 empty grandstands on the grass, the OVE-104 dynamic cones on minor-curve shoulders and
- * the OVE-138 decorative trees in deep grass clearings. Spawn sits on asphalt behind the line in
- * the driving direction. See {@link Spawn} for the
- * angular convention.
+ * OVE-93 empty grandstands on the grass, the OVE-104 dynamic cones on minor-curve shoulders and,
+ * since OVE-132, the sand runoff bands with the guard barrier derived by
+ * {@link PracticeTrackRunoffs} (both sides of the reserved pit straight excluded); OVE-138 adds
+ * decorative trees in deep green-grass clearings, outside sand, barrier and the finish-straight
+ * boxes corridor. Spawn sits on asphalt behind the line in the driving direction. See
+ * {@link Spawn} for the angular convention.
  */
 public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
         List<BrakingZone> brakingZones, List<TrackObstacle> obstacles,
-        List<ConePlacement> cones) {
+        List<ConePlacement> cones, RunoffLayout runoff) {
     /**
      * Stable identity of the active Practice Track layout revision (the Monza-like route). This is
      * a layout revision, not the persistence format version: the Hall of Fame file format keeps
      * its own {@code FORMAT_VERSION}.
      *
      * <p>OVE-87 changed the width from 160 to 194. OVE-93 added solid grass grandstands and then
-     * enlarged their footprints. OVE-104 adds dynamic cones to minor-curve shoulders, which can
-     * change a lap, so the active revision id is {@code practice-track-monza-v6}. OVE-138 adds
-     * solid tree trunks only in deep grass clearings (complete footprint at least 340 units beyond
-     * the kerb, outside the reserved finish-straight corridor): a valid lap never leaves asphalt/
-     * kerb coverage, so a trunk cannot be reached by, advantage or penalise a timed lap and the
-     * revision id is deliberately unchanged. Earlier files
-     * {@code practice-track-monza-v5.hof.tsv}, {@code -v4}, {@code -v3} and {@code -v2} are kept
-     * untouched and are never read, migrated or compared with new times.
+     * enlarged their footprints. OVE-104 adds dynamic cones to minor-curve shoulders. OVE-132
+     * adds sand runoff surfaces (grip and resistance between asphalt and grass) and a solid guard
+     * barrier, which together change what an off-track excursion costs, so the active revision id
+     * is {@code practice-track-monza-v7}. OVE-138 adds solid tree trunks only in deep green-grass
+     * clearings, beyond the authoritative sand runoff and guard barrier and outside the reserved
+     * finish-straight corridor; valid laps remain on asphalt/kerbs, so tree placement does not
+     * warrant another revision. Earlier files {@code practice-track-monza-v6.hof.tsv} through
+     * {@code -v2} are kept untouched and are never read, migrated or compared with new times.
      */
-    public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v6";
+    public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v7";
 
     /**
      * Legacy identity of the replaced oval layout. Its Hall of Fame file is kept untouched; this
@@ -59,21 +61,27 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
     /** Stage 1 authoritative configuration. */
     public static final TrackDefinition FIRST_CIRCUIT = firstCircuit();
 
-    /** Convenience for circuits/tests without braking signage, obstacles or cones. */
+    /** Convenience for circuits/tests without braking signage, obstacles, cones or runoff. */
     public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine) {
-        this(id, track, spawn, finishLine, List.of(), List.of(), List.of());
+        this(id, track, spawn, finishLine, List.of(), List.of(), List.of(), runoffOrEmpty(track));
     }
 
-    /** Convenience for circuits/tests without obstacles or cones. */
+    /** Convenience for circuits/tests without obstacles, cones or runoff. */
     public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
             List<BrakingZone> brakingZones) {
-        this(id, track, spawn, finishLine, brakingZones, List.of(), List.of());
+        this(id, track, spawn, finishLine, brakingZones, List.of(), List.of(), runoffOrEmpty(track));
     }
 
-    /** Convenience for circuits with obstacles but no dynamic cones. */
+    /** Convenience for circuits with obstacles but no dynamic cones or runoff. */
     public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
             List<BrakingZone> brakingZones, List<TrackObstacle> obstacles) {
-        this(id, track, spawn, finishLine, brakingZones, obstacles, List.of());
+        this(id, track, spawn, finishLine, brakingZones, obstacles, List.of(), runoffOrEmpty(track));
+    }
+
+    private static RunoffLayout runoffOrEmpty(PracticeTrack track) {
+        // Convenience constructors may receive a null track (rejected by the canonical
+        // constructor); only build the empty runoff for a real track.
+        return track == null ? null : RunoffLayout.empty(track);
     }
 
     public TrackDefinition {
@@ -87,6 +95,10 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         Objects.requireNonNull(brakingZones, "brakingZones");
         Objects.requireNonNull(obstacles, "obstacles");
         Objects.requireNonNull(cones, "cones");
+        Objects.requireNonNull(runoff, "runoff");
+        if (runoff.sand().track() != track) {
+            throw new IllegalArgumentException("runoff sand belongs to a different track");
+        }
         brakingZones = List.copyOf(brakingZones);
         obstacles = List.copyOf(obstacles);
         cones = List.copyOf(cones);
@@ -117,7 +129,7 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
     public static TrackDefinition withoutObstacles(String id, PracticeTrack track, Spawn spawn,
             FinishLine finishLine, List<BrakingZone> brakingZones) {
         return new TrackDefinition(id, track, spawn, finishLine, brakingZones, List.of(),
-                List.of());
+                List.of(), runoffOrEmpty(track));
     }
 
     private static TrackDefinition firstCircuit() {
@@ -134,13 +146,16 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
                 PracticeTrackBrakingZones.ZONES).panels();
         List<ConePlacement> cones = PracticeTrackCones.create(track, panels, grandstands,
                 spawn, finishLine);
-        // OVE-138: trees derive after every other piece of furniture exists, so the planner can
-        // keep every canopy footprint clear of grandstands, panels and cones on green grass.
+        // OVE-132: sand bands and the solid guard barrier derive from the same track definition
+        // after every other piece of furniture exists, so clamps can resolve against all of it.
+        RunoffLayout runoff = PracticeTrackRunoffs.create(track, grandstands, cones, panels);
+        obstacles.addAll(runoff.barrier().obstacles());
+        // OVE-138: trees are planned against the same authoritative runoff and barrier geometry.
         List<TreePlacement> trees = PracticeTrackTrees.create(track, panels, grandstands, cones,
-                spawn, finishLine);
+                spawn, finishLine, runoff);
         obstacles.addAll(trees);
         return new TrackDefinition(FIRST_CIRCUIT_ID, track, spawn, finishLine,
-                PracticeTrackBrakingZones.ZONES, obstacles, cones);
+                PracticeTrackBrakingZones.ZONES, obstacles, cones, runoff);
     }
 
     /** Pre-planned braking panels for this circuit; deterministic and safe to cache per screen. */

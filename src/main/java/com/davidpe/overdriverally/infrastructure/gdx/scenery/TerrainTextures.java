@@ -9,6 +9,7 @@ public final class TerrainTextures implements Disposable {
     private final TerrainMaterial material;
     private final Texture grass;
     private final Texture asphalt;
+    private final Texture sand;
 
     /** Uses the current Practice Track fine material for convenience. */
     public TerrainTextures() {
@@ -17,18 +18,23 @@ public final class TerrainTextures implements Disposable {
 
     public TerrainTextures(TerrainMaterial material) {
         this.material = Objects.requireNonNull(material, "material");
-        grass = load(material.grassPath());
+        Texture createdGrass = null;
+        Texture createdAsphalt = null;
+        Texture createdSand = null;
         try {
-            asphalt = load(material.asphaltPath());
+            createdGrass = load(material.grassPath());
+            createdAsphalt = load(material.asphaltPath());
+            createdSand = load(material.sandPath());
         } catch (RuntimeException | Error failure) {
-            // release already-created grass without masking the asphalt load failure
-            try {
-                grass.dispose();
-            } catch (RuntimeException | Error ignored) {
-                /* preserve original failure */
-            }
+            // release every already-created texture without masking the original failure
+            disposeQuietly(createdSand);
+            disposeQuietly(createdAsphalt);
+            disposeQuietly(createdGrass);
             throw failure;
         }
+        this.grass = createdGrass;
+        this.asphalt = createdAsphalt;
+        this.sand = createdSand;
     }
 
     private static Texture load(String path) {
@@ -50,23 +56,37 @@ public final class TerrainTextures implements Disposable {
 
     public TerrainMaterial material() { return material; }
     public float tileSize() { return material.tileSize(); }
+    public float sandTileSize() { return material.sandTileSize(); }
     public Texture grass() { return grass; }
     public Texture asphalt() { return asphalt; }
+    public Texture sand() { return sand; }
 
     @Override
     public void dispose() {
-        // release both owned textures even if one disposal fails
+        // release every owned texture even if one disposal fails
         RuntimeException first = null;
-        try {
-            asphalt.dispose();
-        } catch (RuntimeException e) {
-            first = e;
-        }
-        try {
-            grass.dispose();
-        } catch (RuntimeException e) {
-            if (first == null) first = e;
-        }
+        first = disposeCollecting(first, sand);
+        first = disposeCollecting(first, asphalt);
+        first = disposeCollecting(first, grass);
         if (first != null) throw first;
+    }
+
+    private static RuntimeException disposeCollecting(RuntimeException first, Texture texture) {
+        if (texture == null) return first;
+        try {
+            texture.dispose();
+        } catch (RuntimeException e) {
+            return first == null ? e : first;
+        }
+        return first;
+    }
+
+    private static void disposeQuietly(Texture texture) {
+        if (texture == null) return;
+        try {
+            texture.dispose();
+        } catch (RuntimeException | Error ignored) {
+            /* preserve original failure */
+        }
     }
 }

@@ -13,10 +13,11 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Practice Track terrain renderer: repeating grass, cached asphalt band with world-space texture
- * coordinates, red/white curve kerbs plus thin white straight edge lines on both sides, and a
- * checkered finish line centered on the domain finish line. Draw order is grass &rarr; asphalt
- * &rarr; kerbs/edge lines &rarr; finish; a car is drawn afterwards by integration.
+ * Practice Track terrain renderer: repeating grass, cached sand runoff bands (OVE-132, drawn
+ * immediately after the piano so they can never cover it), cached asphalt band with world-space
+ * texture coordinates, red/white curve kerbs plus thin white straight edge lines on both sides,
+ * and a checkered finish line centered on the domain finish line. Draw order is grass &rarr;
+ * sand &rarr; asphalt &rarr; kerbs/edge lines &rarr; finish; a car is drawn afterwards.
  *
  * <p><b>Authoritative geometry.</b> Construct with the single {@link TrackDefinition}; every
  * coordinate and the finish-line placement derive from {@code definition.track()} /
@@ -74,6 +75,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
     public static final int FINISH_ROWS = 2;
 
     private final TrackMesh asphalt;
+    private final List<TrackMesh> sand;
     private final List<KerbStrip> kerbs;
     private final TrackMesh finish;
     private final TerrainMaterial material;
@@ -105,6 +107,11 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
         var finishLine = definition.finishLine();
 
         // Pure, GL-free cached geometry first. UV scale comes from the generic material config.
+        // The visible sand inner edge tucks under the thinnest piano/edge line so the seam at
+        // the kerb outer edge is covered at every sample (sand is drawn before asphalt/kerbs).
+        float sandInnerVisual = track.halfWidth() + STRAIGHT_EDGE_WIDTH - 2f;
+        sand = List.copyOf(PracticeTrackGeometry.sandMeshes(definition.runoff().sand(),
+                material.sandTileSize(), sandInnerVisual, Color.WHITE_FLOAT_BITS));
         asphalt = PracticeTrackGeometry.asphaltMesh(track, ASPHALT_SEGMENTS,
                 material.tileSize(), Color.WHITE_FLOAT_BITS);
         kerbs = List.copyOf(PracticeTrackGeometry.kerbStrips(track, KERB_WIDTH,
@@ -188,10 +195,16 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
             ground.end();
         }
 
-        // 2) asphalt
+        // 2) sand runoff bands, then asphalt (same batch; the texture switch flushes internally)
         road.setProjectionMatrix(camera.combined);
         road.begin();
         try {
+            for (TrackMesh chunk : sand) {
+                float[] sandVertices = chunk.rawVertices();   // cached; no per-frame allocation
+                short[] sandTriangles = chunk.rawTriangles();
+                road.draw(textures.sand(), sandVertices, 0, sandVertices.length,
+                        sandTriangles, 0, sandTriangles.length);
+            }
             float[] asphaltVertices = asphalt.rawVertices();   // cached; no per-frame allocation
             short[] asphaltTriangles = asphalt.rawTriangles();
             road.draw(textures.asphalt(), asphaltVertices, 0, asphaltVertices.length,
@@ -230,6 +243,9 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
 
     /** Cached asphalt mesh (package-private for inspection/tests). */
     TrackMesh asphaltMesh() { return asphalt; }
+
+    /** Cached sand runoff chunks (package-private for inspection/tests). */
+    List<TrackMesh> sandMeshes() { return sand; }
 
     /** Cached kerb strips (package-private for inspection/tests). */
     List<KerbStrip> kerbStrips() { return kerbs; }
