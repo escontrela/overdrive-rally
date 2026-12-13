@@ -83,7 +83,6 @@ public final class Stage1Screen extends ScreenBase {
   private static final Color HUD_RPM_RED = new Color(1f, 0.19f, 0.12f, 1f);
   private static final Color HUD_BRAKE = new Color(1f, 0.12f, 0.10f, 1f);
   private static final Color HUD_STABILITY_OFF = new Color(0.52f, 0.56f, 0.60f, 1f);
-  private static final Color HUD_STABILITY_ON = new Color(0.38f, 1f, 0.58f, 1f);
 
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
@@ -487,7 +486,7 @@ public final class Stage1Screen extends ScreenBase {
     drawCenteredHud(hintFont,
         "(T)",
         Stage1HudLayout.STABILITY_STATUS_CENTER_X, Stage1HudLayout.STABILITY_STATUS_CENTER_Y,
-        input.stabilityControlEnabled() ? HUD_STABILITY_ON
+        input.stabilityControlEnabled() ? HUD_TEXT
             : (slipWarningLit ? HUD_RPM_AMBER : HUD_STABILITY_OFF));
     titleFont.getData().setScale(0.98f);
     boolean handbrakeHeld = input.drivingActions().handbrake();

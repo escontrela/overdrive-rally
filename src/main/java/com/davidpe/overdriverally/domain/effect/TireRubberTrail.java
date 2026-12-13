@@ -7,7 +7,7 @@ import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 public final class TireRubberTrail {
 
   /** Hard upper bound for live and allocated rubber motes per Stage 1 session. */
-  public static final int MAX_PARTICLES = 128;
+  public static final int MAX_PARTICLES = 256;
   /** Initial lifetime from issue acceptance; particles fade completely before recycling. */
   public static final float PARTICLE_LIFETIME_SECONDS = 5f;
   /** Spawn one left/right rear-wheel pair at this interval while a braking episode is active. */
