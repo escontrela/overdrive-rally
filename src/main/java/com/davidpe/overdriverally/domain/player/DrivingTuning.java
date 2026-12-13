@@ -48,7 +48,7 @@ public final class DrivingTuning {
   public static final float STEERING_RESPONSE_DEGREES_PER_SECOND = 180f;
 
   /** Reference speed of the high-speed steering reduction {@code 1/(1+(|vLong|/this)²)}. */
-  public static final float STEERING_REDUCTION_REFERENCE_SPEED = 300f;
+  public static final float STEERING_REDUCTION_REFERENCE_SPEED = 550f;
 
   /** Central dead zone for selecting the STRAIGHT/LEFT/RIGHT pose, degrees. */
   public static final float POSE_DEADZONE_DEGREES = 2f;
@@ -151,15 +151,19 @@ public final class DrivingTuning {
   public static final float FRONT_CORNERING_STIFFNESS = 1500f;
 
   /** Rear stiffness below the front axle: the rear saturates at larger slip (power oversteer). */
-  public static final float REAR_CORNERING_STIFFNESS = 1250f;
+  public static final float REAR_CORNERING_STIFFNESS = 950f;
 
   /**
    * Combined lateral capacity of both axles on asphalt at neutral load, u/s^2. The rear-axle
-   * share (200 u/s^2 at neutral load) sits just below full first-gear demand (220), so a flat-out
-   * launch spins the driven wheels while part throttle and second gear on asphalt grip; load,
-   * surface and lateral demand move that boundary (OVE-153).
+   * share sets the cornering limit. Longitudinal drive uses the smaller
+   * {@link #DRIVE_TRACTION_BUDGET_RATIO} ellipse: 200 u/s^2 on the neutral rear axle, just below
+   * full first-gear demand (220), so a flat-out launch still spins while part throttle grips;
+   * load, surface and lateral demand move that boundary (OVE-153).
    */
-  public static final float MAX_LATERAL_ACCEL = 400f;
+  public static final float MAX_LATERAL_ACCEL = 600f;
+
+  /** Longitudinal drive ellipse as a fraction of each driven axle's lateral capacity. */
+  public static final float DRIVE_TRACTION_BUDGET_RATIO = 0.667f;
 
   /** Yaw inertia divisor: yawAccel = (a·FyF − b·FyR) / this, rad/s^2. */
   public static final float YAW_INERTIA_SCALE = 900f;

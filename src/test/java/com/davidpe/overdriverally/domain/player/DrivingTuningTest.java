@@ -25,7 +25,7 @@ class DrivingTuningTest {
     assertEquals(40f, DrivingTuning.WHEELBASE, EPS);
     assertEquals(26f, DrivingTuning.TRACK_WIDTH, EPS);
     assertEquals(180f, DrivingTuning.STEERING_RESPONSE_DEGREES_PER_SECOND, EPS);
-    assertEquals(300f, DrivingTuning.STEERING_REDUCTION_REFERENCE_SPEED, EPS);
+    assertEquals(550f, DrivingTuning.STEERING_REDUCTION_REFERENCE_SPEED, EPS);
     assertEquals(2f, DrivingTuning.POSE_DEADZONE_DEGREES, EPS);
   }
 

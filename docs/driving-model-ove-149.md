@@ -65,8 +65,9 @@ Claves de comportamiento:
 
 | Parámetro | Valor | Efecto principal |
 |---|---|---|
-| `MAX_LATERAL_ACCEL` | 400 u/s² | Capacidad combinada en asfalto; el eje trasero neutro (200) queda bajo la demanda plena de 1ª (220) → patina solo a gas pleno |
-| `FRONT/REAR_CORNERING_STIFFNESS` | 1500 / 1250 | La trasera satura a más slip: personalidad sobreviradora bajo potencia |
+| `STEERING_REDUCTION_REFERENCE_SPEED` | 550 u/s | Mantiene más ángulo de rueda efectivo a velocidad alta; elevado desde 300 tras la revisión de conducción para que el coche cierre curvas con menos subviraje |
+| `MAX_LATERAL_ACCEL` | 600 u/s² | Eleva la capacidad lateral en curva; el eje trasero conserva un presupuesto longitudinal independiente (ratio 0.667) para mantener wheelspin a gas pleno en 1ª |
+| `FRONT/REAR_CORNERING_STIFFNESS` | 1500 / 950 | La trasera cede antes que la delantera para que el coche rote hacia el interior de la curva; aumenta el sobreviraje disponible bajo potencia |
 | `YAW_INERTIA_SCALE` / `YAW_DAMPING` | 900 / 1.8 | Inercia y memoria de giro; el yaw persiste tras soltar el volante |
 | `DRIFT_ASSIST_GAIN` / `MAX_ACCEL` | 0.6 / 1.4 rad/s² | Asistencia arcade suave acotada; nunca autodirige |
 | `BRAKE_BUDGET_CONSUMPTION` | 0.45 | Cuánto consume frenar del presupuesto lateral |

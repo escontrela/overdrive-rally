@@ -546,7 +546,14 @@ public final class Astra {
     if (driveActive && driveDemand != 0f) {
       float remF = (float) Math.sqrt(Math.max(capF * capF - fyF * fyF, 0f));
       float remR = (float) Math.sqrt(Math.max(capR * capR - fyR * fyR, 0f));
-      float remaining = DrivingTuning.REAR_DRIVE ? remR : remF;
+      float driveAxisCap = DrivingTuning.REAR_DRIVE ? capR : capF;
+      float driveAxisLateralForce = DrivingTuning.REAR_DRIVE ? fyR : fyF;
+      float lateralUtilization = driveAxisCap > 0.001f
+          ? clamp(driveAxisLateralForce / driveAxisCap, -1f, 1f) : 0f;
+      float driveBudget = driveAxisCap * DrivingTuning.DRIVE_TRACTION_BUDGET_RATIO
+          * (float) Math.sqrt(Math.max(1f - lateralUtilization * lateralUtilization, 0f));
+      float remaining = DrivingTuning.REAR_DRIVE ? Math.min(remR, driveBudget)
+          : Math.min(remF, driveBudget);
       fxDrive = clamp(driveDemand, -remaining, remaining);
     }
     float ay = fyF + fyR;
