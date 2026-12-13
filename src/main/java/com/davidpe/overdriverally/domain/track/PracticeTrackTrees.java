@@ -22,11 +22,14 @@ import java.util.Objects;
  *       the finish line, and separated from the other trees.</li>
  * </ul>
  *
- * <p><b>Sand and fence reserve.</b> The planner uses the circuit's authoritative
- * {@link RunoffLayout}: every canopy-footprint sample must be outside {@link SandRunoff#isSand}
- * and clear of every guard-barrier collision chunk. It also retains a 340-unit beyond-kerb
- * reserve as a conservative margin, greater than the maximum configured sand width plus organic
- * ripple, so future tuning cannot silently put foliage on yellow sand.
+ * <p><b>Sand and fence margins (OVE-145).</b> The planner uses the circuit's authoritative
+ * {@link RunoffLayout} per sample instead of one uniform reserve: every footprint sample must
+ * sit at least {@link #MIN_GRASS_BEYOND_KERB} (≈6,7 m) beyond the outer kerb edge, at least
+ * {@link #SAND_EDGE_MARGIN} outside the sand outer edge interpolated at its own progress and
+ * side (so foliage can never silently reach yellow sand after a tuning change), and clear of
+ * every guard-barrier collision chunk by {@link #BARRIER_CLEARANCE}. Near anchors let a subset
+ * of clusters stand close enough to enter the normal follow-camera viewport while the complete
+ * disc stays on green grass.
  *
  * <p><b>Reserved finish straight.</b> The whole straight containing the finish line (progress 0),
  * derived by walking the centreline while the heading stays within
@@ -53,6 +56,12 @@ public final class PracticeTrackTrees {
     /** Trees per cluster; clusters keep the distribution scarce instead of a uniform row. */
     public static final int TREES_PER_CLUSTER = 3;
 
+    /** Anchors at or below this absolute lateral count as "near" for the visible subset (OVE-145). */
+    public static final float NEAR_ANCHOR_MAX_LATERAL = 560f;
+
+    /** Near clusters guaranteed ahead of far ones whenever safe near clearings exist (OVE-145). */
+    public static final int NEAR_CLUSTER_TARGET = 4;
+
     /** Minimum world distance between accepted cluster anchors. */
     public static final float MIN_CLUSTER_SEPARATION = 4000f;
 
@@ -63,11 +72,16 @@ public final class PracticeTrackTrees {
     public static final float BASE_DRAWN_SIZE = 260f;
 
     /**
-     * Grass reserve beyond the outer kerb edge demanded of every footprint sample: the widest
-     * sand band documented for OVE-132 (225 &times; 1.30 organic) plus a safety margin. See the
-     * class documentation for the derivation.
+     * Minimum grass beyond the outer kerb edge demanded of every footprint sample (≈6,7 m at
+     * 16,36 units/m). The sand edge itself is enforced per sample ({@link #SAND_EDGE_MARGIN}).
      */
-    public static final float SAND_RESERVE_BEYOND_KERB = 340f;
+    public static final float MIN_GRASS_BEYOND_KERB = 110f;
+
+    /** Extra clearance demanded beyond the interpolated sand outer edge at the sample. */
+    public static final float SAND_EDGE_MARGIN = 25f;
+
+    /** Clearance demanded between footprint samples and guard-barrier collision chunks (≈2,1 m). */
+    public static final float BARRIER_CLEARANCE = 35f;
 
     /** Clearance demanded between footprint samples and grandstand/panel footprints. */
     public static final float OBSTACLE_CLEARANCE = 90f;
@@ -99,8 +113,8 @@ public final class PracticeTrackTrees {
     /** Companion offsets (along tangent, left lateral) of trees 2 and 3 inside a cluster. */
     private static final float[][] COMPANION_OFFSETS = {{165f, 60f}, {-70f, 180f}};
 
-    /** Lateral offsets of the candidate anchors, world units from the centreline. */
-    private static final float[] ANCHOR_LATERALS = {850f, -850f, 1150f, -1150f};
+    /** Lateral offsets of the candidate anchors, world units from the centreline (near ones first-class since OVE-145). */
+    private static final float[] ANCHOR_LATERALS = {480f, -480f, 560f, -560f, 850f, -850f, 1150f, -1150f};
 
     /** Arc step between candidate anchor progress values. */
     private static final float ANCHOR_STEP = 450f;
@@ -111,7 +125,7 @@ public final class PracticeTrackTrees {
     /** Minimum absolute lateral distance demanded of every footprint sample on this track. */
     public static float minLateralFromCentreline(PracticeTrack track) {
         Objects.requireNonNull(track, "track");
-        return track.halfWidth() + TrackSurface.KERB_WIDTH + SAND_RESERVE_BEYOND_KERB;
+        return track.halfWidth() + TrackSurface.KERB_WIDTH + MIN_GRASS_BEYOND_KERB;
     }
 
     /**
@@ -121,7 +135,7 @@ public final class PracticeTrackTrees {
      */
     public static List<TreePlacement> create(PracticeTrack track, List<BrakingPanel> panels,
             List<? extends Grandstand> grandstands, List<ConePlacement> cones, Spawn spawn,
-            FinishLine finishLine, RunoffLayout runoff) {
+            FinishLine finishLine, RunoffLayout runoff, PitLaneLayout pitLane) {
         Objects.requireNonNull(track, "track");
         List<BrakingPanel> safePanels = List.copyOf(Objects.requireNonNull(panels, "panels"));
         List<Grandstand> safeStands = List.copyOf(Objects.requireNonNull(grandstands, "grandstands"));
@@ -129,8 +143,12 @@ public final class PracticeTrackTrees {
         Objects.requireNonNull(spawn, "spawn");
         Objects.requireNonNull(finishLine, "finishLine");
         Objects.requireNonNull(runoff, "runoff");
+        Objects.requireNonNull(pitLane, "pitLane");
         if (runoff.sand().track() != track) {
             throw new IllegalArgumentException("runoff belongs to a different track");
+        }
+        if (pitLane.track() != track) {
+            throw new IllegalArgumentException("pit lane belongs to a different track");
         }
 
         TrackSurface surface = new TrackSurface(track, runoff.sand());
@@ -156,13 +174,35 @@ public final class PracticeTrackTrees {
             anchors.set(i, anchors.get(j));
             anchors.set(j, swap);
         }
+        // OVE-145: try the near anchors first, closest first (shuffle order kept within each
+        // lateral), so a visible subset on the closest safe clearings is guaranteed whenever
+        // they exist; far anchors then fill the plan.
+        List<Anchor> ordered = new ArrayList<>(anchors.size());
+        for (Anchor anchor : anchors) {
+            if (Math.abs(anchor.lateral()) <= NEAR_ANCHOR_MAX_LATERAL) {
+                ordered.add(anchor);
+            }
+        }
+        ordered.sort(java.util.Comparator.comparingDouble(
+                (Anchor anchor) -> Math.abs(anchor.lateral())));
+        for (Anchor anchor : anchors) {
+            if (Math.abs(anchor.lateral()) > NEAR_ANCHOR_MAX_LATERAL) {
+                ordered.add(anchor);
+            }
+        }
+        anchors = ordered;
 
         List<TreePlacement> accepted = new ArrayList<>();
         List<float[]> clusterCentres = new ArrayList<>();
         int clusters = 0;
+        int nearClusters = 0;
         for (Anchor anchor : anchors) {
             if (clusters >= TARGET_CLUSTERS) {
                 break;
+            }
+            boolean near = Math.abs(anchor.lateral()) <= NEAR_ANCHOR_MAX_LATERAL;
+            if (near && nearClusters >= NEAR_CLUSTER_TARGET) {
+                continue; // the visible subset is complete; remaining slots go to far anchors
             }
             TrackPoint centre = track.pointAt(anchor.progress());
             TrackPoint tangent = track.tangentAt(anchor.progress());
@@ -184,9 +224,12 @@ public final class PracticeTrackTrees {
             List<TreePlacement> tentative = new ArrayList<>(TREES_PER_CLUSTER);
             List<TreePlacement> occupied = new ArrayList<>(accepted);
             boolean valid = true;
+            // Companions spread away from the centreline on both sides (OVE-145): on infield
+            // anchors the historic always-left offsets would walk companions onto the track side.
+            float outwardSign = anchor.lateral() >= 0f ? 1f : -1f;
             for (int k = 0; k < TREES_PER_CLUSTER; k++) {
                 float along = k == 0 ? 0f : COMPANION_OFFSETS[k - 1][0];
-                float side = k == 0 ? 0f : COMPANION_OFFSETS[k - 1][1];
+                float side = k == 0 ? 0f : COMPANION_OFFSETS[k - 1][1] * outwardSign;
                 float x = anchorX + tangent.x() * along + leftX * side;
                 float y = anchorY + tangent.y() * along + leftY * side;
                 TreeVariant variant = VARIANT_PATTERN[(accepted.size() + k) % VARIANT_PATTERN.length];
@@ -196,7 +239,7 @@ public final class PracticeTrackTrees {
                         "TREE-G" + (clusters + 1) + "-" + (k + 1), variant,
                         "TREE-G" + (clusters + 1), x, y, rotation, BASE_DRAWN_SIZE * scale);
                 if (!footprintClear(candidate, track, surface, minLateral, pit, panelBounds,
-                        safeStands, safeCones, spawn, finishLine, runoff, occupied)) {
+                        safeStands, safeCones, spawn, finishLine, runoff, pitLane, occupied)) {
                     valid = false;
                     break;
                 }
@@ -207,6 +250,9 @@ public final class PracticeTrackTrees {
                 accepted.addAll(tentative);
                 clusterCentres.add(new float[] {anchorX, anchorY});
                 clusters++;
+                if (near) {
+                    nearClusters++;
+                }
             }
         }
         if (clusters < 4) {
@@ -309,7 +355,8 @@ public final class PracticeTrackTrees {
     private static boolean footprintClear(TreePlacement candidate, PracticeTrack track,
             TrackSurface surface, float minLateral, float[] pit, List<Aabb> panelBounds,
             List<Grandstand> grandstands, List<ConePlacement> cones, Spawn spawn,
-            FinishLine finishLine, RunoffLayout runoff, List<TreePlacement> occupied) {
+            FinishLine finishLine, RunoffLayout runoff, PitLaneLayout pitLane,
+            List<TreePlacement> occupied) {
         for (TreePlacement other : occupied) {
             if (Math.hypot(candidate.centerX() - other.centerX(),
                     candidate.centerY() - other.centerY()) < MIN_TREE_SPACING) {
@@ -322,7 +369,7 @@ public final class PracticeTrackTrees {
         float[] ringFractions = {0.45f, 0.75f, 1f};
         int[] ringSteps = {12, 24, 24};
         if (!sampleClear(candidate.centerX(), candidate.centerY(), track, surface, minLateral,
-                pit, length, panelBounds, grandstands, cones, spawn, finishLine, runoff)) {
+                pit, length, panelBounds, grandstands, cones, spawn, finishLine, runoff, pitLane)) {
             return false;
         }
         for (int ring = 0; ring < ringFractions.length; ring++) {
@@ -332,7 +379,7 @@ public final class PracticeTrackTrees {
                 float x = candidate.centerX() + (float) (ringRadius * Math.cos(angle));
                 float y = candidate.centerY() + (float) (ringRadius * Math.sin(angle));
                 if (!sampleClear(x, y, track, surface, minLateral, pit, length, panelBounds,
-                        grandstands, cones, spawn, finishLine, runoff)) {
+                        grandstands, cones, spawn, finishLine, runoff, pitLane)) {
                     return false;
                 }
             }
@@ -343,12 +390,12 @@ public final class PracticeTrackTrees {
     private static boolean sampleClear(float x, float y, PracticeTrack track, TrackSurface surface,
             float minLateral, float[] pit, float length, List<Aabb> panelBounds,
             List<Grandstand> grandstands, List<ConePlacement> cones, Spawn spawn,
-            FinishLine finishLine, RunoffLayout runoff) {
+            FinishLine finishLine, RunoffLayout runoff, PitLaneLayout pitLane) {
         if (surface.isAsphaltLike(x, y) || surface.isSand(x, y)) {
             return false;
         }
         for (TrackObstacle barrier : runoff.barrier().obstacles()) {
-            if (barrier.bounds().expanded(OBSTACLE_CLEARANCE).contains(x, y)) {
+            if (barrier.bounds().expanded(BARRIER_CLEARANCE).contains(x, y)) {
                 return false;
             }
         }
@@ -356,8 +403,31 @@ public final class PracticeTrackTrees {
         if (Math.abs(lateral) < minLateral) {
             return false;
         }
+        // OVE-145: keep the whole disc outside the interpolated sand edge at this progress/side,
+        // not just off today's sand pixels, so tuning changes cannot grow sand under a canopy.
+        float progress = track.progressAt(x, y);
+        TrackSide side = lateral >= 0f ? TrackSide.LEFT_OF_TRAVEL : TrackSide.RIGHT_OF_TRAVEL;
+        if (Math.abs(lateral) < surface.sand().outerLateralAt(progress, side) + SAND_EDGE_MARGIN) {
+            return false;
+        }
+        // OVE-145: the boxes corridor (band, apron, buildings, blocks) stays tree-free for real,
+        // on top of the broader reserved-straight exclusion below.
+        if (!pitLane.isEmpty()) {
+            if (pitLane.isDrivable(x, y)) {
+                return false;
+            }
+            for (PitBuilding building : pitLane.buildings()) {
+                if (building.bounds().expanded(OBSTACLE_CLEARANCE).contains(x, y)) {
+                    return false;
+                }
+            }
+            for (PitSeparationBlock block : pitLane.separationBlocks()) {
+                if (block.bounds().expanded(BARRIER_CLEARANCE).contains(x, y)) {
+                    return false;
+                }
+            }
+        }
         if (Math.abs(lateral) < PIT_CORRIDOR_LATERAL) {
-            float progress = track.progressAt(x, y);
             if (pitDistanceOutside(progress, pit, length) < PIT_TRANSITION) {
                 return false;
             }

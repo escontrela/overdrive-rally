@@ -18,7 +18,7 @@ import java.lang.reflect.Proxy;
 import org.junit.jupiter.api.Test;
 
 /**
- * OVE-12 pure framing for spawn (450,-80), FitViewport 800x600, three levels: car at 50%
+ * OVE-12 pure framing for spawn (450,-80), FitViewport 800x600, all five levels: car at 50%
  * horizontal / 35% vertical; north up; no mutation. No LibGDX GL context required.
  */
 class CameraFramingTest {
@@ -95,6 +95,18 @@ class CameraFramingTest {
     assertEquals(450f, lejana.cameraX(), 0.0f);
     assertEquals(32.5f, lejana.cameraY(), EPS, "Lejana cameraY=32.5");
     assertEquals(1.25f, lejana.zoom(), 0.0f);
+
+    // Ultra lejana z=1.375 -> visibleHeight=825 -> cameraY=-80+0.15*825=43.75
+    Framing ultra = CameraFraming.frame(SPAWN_X, SPAWN_Y, VIEWPORT_W, VIEWPORT_H, CameraDistance.ULTRA_LEJANA);
+    assertEquals(450f, ultra.cameraX(), 0.0f);
+    assertEquals(43.75f, ultra.cameraY(), EPS, "Ultra lejana cameraY=43.75");
+    assertEquals(1.375f, ultra.zoom(), 0.0f);
+
+    // Extrema lejana z=1.5 (OVE-148) -> visibleHeight=900 -> cameraY=-80+0.15*900=55
+    Framing extrema = CameraFraming.frame(SPAWN_X, SPAWN_Y, VIEWPORT_W, VIEWPORT_H, CameraDistance.EXTREMA_LEJANA);
+    assertEquals(450f, extrema.cameraX(), 0.0f);
+    assertEquals(55f, extrema.cameraY(), EPS, "Extrema lejana cameraY=55");
+    assertEquals(1.5f, extrema.zoom(), 0.0f);
   }
 
   @Test

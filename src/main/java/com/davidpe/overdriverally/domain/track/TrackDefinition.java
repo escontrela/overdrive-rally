@@ -27,7 +27,7 @@ import java.util.Set;
  */
 public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
         List<BrakingZone> brakingZones, List<TrackObstacle> obstacles,
-        List<ConePlacement> cones, RunoffLayout runoff) {
+        List<ConePlacement> cones, RunoffLayout runoff, PitLaneLayout pitLane) {
     /**
      * Stable identity of the active Practice Track layout revision (the Monza-like route). This is
      * a layout revision, not the persistence format version: the Hall of Fame file format keeps
@@ -37,13 +37,19 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
      * enlarged their footprints. OVE-104 adds dynamic cones to minor-curve shoulders. OVE-132
      * adds sand runoff surfaces (grip and resistance between asphalt and grass) and a solid guard
      * barrier, which together change what an off-track excursion costs, so the active revision id
-     * is {@code practice-track-monza-v7}. OVE-138 adds solid tree trunks only in deep green-grass
+     * is {@code practice-track-monza-v8}. OVE-138 adds solid tree trunks only in deep green-grass
      * clearings, beyond the authoritative sand runoff and guard barrier and outside the reserved
      * finish-straight corridor; valid laps remain on asphalt/kerbs, so tree placement does not
-     * warrant another revision. Earlier files {@code practice-track-monza-v6.hof.tsv} through
-     * {@code -v2} are kept untouched and are never read, migrated or compared with new times.
+     * warrant another revision. Earlier files {@code practice-track-monza-v7.hof.tsv} through
+     * {@code -v6.hof.tsv} and the rest are kept untouched and are never read, migrated or compared
+     * with new times.
+     *
+     * <p>OVE-139 opens a second valid route — the parallel pit lane on the finish straight
+     * ({@link PracticeTrackPitLane}) — whose covered length and achievable lap time differ from
+     * the main straight, so the active revision becomes {@code practice-track-monza-v8}. The v7
+     * file (sand runoff and barrier, no pit lane) is preserved intact and never mixed or migrated.
      */
-    public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v7";
+    public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v8";
 
     /**
      * Legacy identity of the replaced oval layout. Its Hall of Fame file is kept untouched; this
@@ -63,25 +69,33 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
 
     /** Convenience for circuits/tests without braking signage, obstacles, cones or runoff. */
     public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine) {
-        this(id, track, spawn, finishLine, List.of(), List.of(), List.of(), runoffOrEmpty(track));
+        this(id, track, spawn, finishLine, List.of(), List.of(), List.of(), runoffOrEmpty(track),
+                pitLaneOrEmpty(track));
     }
 
     /** Convenience for circuits/tests without obstacles, cones or runoff. */
     public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
             List<BrakingZone> brakingZones) {
-        this(id, track, spawn, finishLine, brakingZones, List.of(), List.of(), runoffOrEmpty(track));
+        this(id, track, spawn, finishLine, brakingZones, List.of(), List.of(), runoffOrEmpty(track),
+                pitLaneOrEmpty(track));
     }
 
     /** Convenience for circuits with obstacles but no dynamic cones or runoff. */
     public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
             List<BrakingZone> brakingZones, List<TrackObstacle> obstacles) {
-        this(id, track, spawn, finishLine, brakingZones, obstacles, List.of(), runoffOrEmpty(track));
+        this(id, track, spawn, finishLine, brakingZones, obstacles, List.of(), runoffOrEmpty(track),
+                pitLaneOrEmpty(track));
     }
 
     private static RunoffLayout runoffOrEmpty(PracticeTrack track) {
         // Convenience constructors may receive a null track (rejected by the canonical
         // constructor); only build the empty runoff for a real track.
         return track == null ? null : RunoffLayout.empty(track);
+    }
+
+    private static PitLaneLayout pitLaneOrEmpty(PracticeTrack track) {
+        // Same null-track guard as the runoff: the canonical constructor rejects null tracks.
+        return track == null ? null : PitLaneLayout.empty(track);
     }
 
     public TrackDefinition {
@@ -96,8 +110,12 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         Objects.requireNonNull(obstacles, "obstacles");
         Objects.requireNonNull(cones, "cones");
         Objects.requireNonNull(runoff, "runoff");
+        Objects.requireNonNull(pitLane, "pitLane");
         if (runoff.sand().track() != track) {
             throw new IllegalArgumentException("runoff sand belongs to a different track");
+        }
+        if (pitLane.track() != track) {
+            throw new IllegalArgumentException("pit lane belongs to a different track");
         }
         brakingZones = List.copyOf(brakingZones);
         obstacles = List.copyOf(obstacles);
@@ -129,7 +147,7 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
     public static TrackDefinition withoutObstacles(String id, PracticeTrack track, Spawn spawn,
             FinishLine finishLine, List<BrakingZone> brakingZones) {
         return new TrackDefinition(id, track, spawn, finishLine, brakingZones, List.of(),
-                List.of(), runoffOrEmpty(track));
+                List.of(), runoffOrEmpty(track), pitLaneOrEmpty(track));
     }
 
     private static TrackDefinition firstCircuit() {
@@ -150,12 +168,17 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         // after every other piece of furniture exists, so clamps can resolve against all of it.
         RunoffLayout runoff = PracticeTrackRunoffs.create(track, grandstands, cones, panels);
         obstacles.addAll(runoff.barrier().obstacles());
+        // OVE-142: the infield pit lane occupies the corridor the runoff already reserved on the
+        // finish straight; its buildings and separation blocks join the same obstacle list.
+        PitLaneLayout pitLane = PracticeTrackPitLane.create(track);
+        obstacles.addAll(pitLane.buildings());
+        obstacles.addAll(pitLane.separationBlocks());
         // OVE-138: trees are planned against the same authoritative runoff and barrier geometry.
         List<TreePlacement> trees = PracticeTrackTrees.create(track, panels, grandstands, cones,
-                spawn, finishLine, runoff);
+                spawn, finishLine, runoff, pitLane);
         obstacles.addAll(trees);
         return new TrackDefinition(FIRST_CIRCUIT_ID, track, spawn, finishLine,
-                PracticeTrackBrakingZones.ZONES, obstacles, cones, runoff);
+                PracticeTrackBrakingZones.ZONES, obstacles, cones, runoff, pitLane);
     }
 
     /** Pre-planned braking panels for this circuit; deterministic and safe to cache per screen. */
@@ -169,6 +192,28 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         for (TrackObstacle obstacle : obstacles) {
             if (obstacle instanceof Grandstand grandstand) {
                 result.add(grandstand);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /** Pit building modules among the static obstacles, in configuration order. */
+    public List<PitBuilding> pitBuildings() {
+        List<PitBuilding> result = new ArrayList<>();
+        for (TrackObstacle obstacle : obstacles) {
+            if (obstacle instanceof PitBuilding building) {
+                result.add(building);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /** Pit separation blocks among the static obstacles, in configuration order. */
+    public List<PitSeparationBlock> pitSeparationBlocks() {
+        List<PitSeparationBlock> result = new ArrayList<>();
+        for (TrackObstacle obstacle : obstacles) {
+            if (obstacle instanceof PitSeparationBlock block) {
+                result.add(block);
             }
         }
         return List.copyOf(result);

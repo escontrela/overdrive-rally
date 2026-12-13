@@ -31,12 +31,14 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.BrakingPanelRendere
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.ConeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GrandstandRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GuardBarrierRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.PitLaneRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimap;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 
 /**
@@ -53,15 +55,16 @@ import java.util.function.DoubleConsumer;
  * physics; a single interpolated {@link Astra.Snapshot} is read and shared by the car, the
  * north-fixed {@link FollowCamera} and the minimap marker; the screen clears once, applies the world
  * viewport, renders the terrain, braking panels, grandstands, dynamic cones and the ambient bird's
- * ground shadow, draws the OVE-28 grass disturbance and OVE-27 smoke trail between the world and
- * the car, draws the car, then the OVE-138 tree canopies (so foliage occludes the car passing
+ * ground shadow, draws the OVE-28 grass disturbance, the OVE-141 sand dust and the OVE-27 smoke
+ * trail between the world and the car, draws the car, then the OVE-138 tree canopies (so foliage occludes the car passing
  * under a tree) and the elevated bird sprite, and finally the zoom-1 compact
  * translucent dashboard, lap times and the fixed upper-right minimap. No geometry/texture is built
  * per frame.
  *
  * <p><b>Camera.</b> North-fixed follow camera (OVE-22) reusing the shared {@link CameraDistanceState}
- * levels; Page Up/Page Down edges change the world zoom and preserve it between Stage 1 visits. The
- * HUD stays at zoom 1. Resize updates both viewports.
+ * levels; Page Up/Page Down edges change the world zoom, and every effective change is saved
+ * through the injected sink so gameplay, Settings and the next Stage 1 entry stay synchronized
+ * (OVE-148). The HUD stays at zoom 1. Resize updates both viewports.
  */
 public final class Stage1Screen extends ScreenBase {
 
@@ -81,6 +84,7 @@ public final class Stage1Screen extends ScreenBase {
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
   private final CameraDistanceState cameraDistance;
+  private final Consumer<CameraDistance> cameraDistanceSaver;
   private final Stage1Session session;
   private final DoubleConsumer driving;
   private final BooleanSupplier sessionSuspended;
@@ -97,6 +101,7 @@ public final class Stage1Screen extends ScreenBase {
   private final BrakingPanelRenderer brakingPanels;
   private final GrandstandRenderer grandstands;
   private final GuardBarrierRenderer guardBarrier;
+  private final PitLaneRenderer pitLane;
   private final ConeRenderer cones;
   private final BirdRenderer birds;
   private final TreeRenderer trees;
@@ -106,6 +111,7 @@ public final class Stage1Screen extends ScreenBase {
   private final ShapeRenderer smokeShapes;
   private final AstraSmokeEffect smokeEffect;
   private final AstraGrassEffect grassEffect;
+  private final AstraSandDustEffect sandDustEffect = new AstraSandDustEffect();
   private final AstraTireRubberEffect tireRubberEffect = new AstraTireRubberEffect();
   private final BrakingFeedback brakingFeedback = new BrakingFeedback();
   private final AstraBrakingAudio brakingAudio;
@@ -141,9 +147,22 @@ public final class Stage1Screen extends ScreenBase {
   /** OVE-45 production wiring; the suspension supplier is the game's real pause/focus coordinator. */
   public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
       Stage1Session session, DoubleConsumer driving, BooleanSupplier sessionSuspended) {
+    this(input, transitions, cameraDistance, session, driving, sessionSuspended, distance -> {});
+  }
+
+  /**
+   * OVE-148 production wiring: {@code cameraDistanceSaver} persists every effective in-game
+   * Page Up/Page Down change through the same Settings boundary the Settings screen uses, so
+   * the level selected while driving is the level Settings shows and the next entry starts at.
+   * Test/harness constructors pass a no-op saver and keep the pure session behaviour.
+   */
+  public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
+      Stage1Session session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
+      Consumer<CameraDistance> cameraDistanceSaver) {
     this.input = input;
     this.transitions = transitions;
     this.cameraDistance = cameraDistance != null ? cameraDistance : new CameraDistanceState();
+    this.cameraDistanceSaver = cameraDistanceSaver != null ? cameraDistanceSaver : distance -> {};
     this.session = session;
     this.driving = driving != null ? driving : delta -> {};
     this.sessionSuspended = sessionSuspended != null ? sessionSuspended : () -> false;
@@ -164,6 +183,7 @@ public final class Stage1Screen extends ScreenBase {
     BrakingPanelRenderer createdBrakingPanels = null;
     GrandstandRenderer createdGrandstands = null;
     GuardBarrierRenderer createdGuardBarrier = null;
+    PitLaneRenderer createdPitLane = null;
     ConeRenderer createdCones = null;
     BirdRenderer createdBirds = null;
     TreeRenderer createdTrees = null;
@@ -178,11 +198,17 @@ public final class Stage1Screen extends ScreenBase {
       createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
       createdGuardBarrier = new GuardBarrierRenderer(circuit.runoff().barrier());
+      createdPitLane = new PitLaneRenderer(circuit.pitLane(), TerrainMaterial.RALLY_FINE);
       createdCones = new ConeRenderer();
       createdBirds = new BirdRenderer();
       createdTrees = new TreeRenderer();
       createdMinimap = new TrackMinimap(new PracticeTrackMinimapPath(circuit.track()),
           WORLD_WIDTH, WORLD_HEIGHT);
+      // OVE-146: parallel pit route as a dimmer spur under the single vehicle marker; the main
+      // loop keeps its uniform scale (the spur lies inside its bounds).
+      if (!circuit.pitLane().isEmpty()) {
+        createdMinimap.setSpurPath(new PitLaneMinimapPath(circuit.pitLane()));
+      }
       createdSmokeShapes = new ShapeRenderer();
       createdSmokeEffect = new AstraSmokeEffect(createdSprites.layout());
       createdGrassEffect = new AstraGrassEffect();
@@ -208,6 +234,9 @@ public final class Stage1Screen extends ScreenBase {
       if (createdGuardBarrier != null) {
         try { createdGuardBarrier.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
+      if (createdPitLane != null) {
+        try { createdPitLane.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
       if (createdGrandstands != null) {
         try { createdGrandstands.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
@@ -227,6 +256,7 @@ public final class Stage1Screen extends ScreenBase {
     this.brakingPanels = createdBrakingPanels;
     this.grandstands = createdGrandstands;
     this.guardBarrier = createdGuardBarrier;
+    this.pitLane = createdPitLane;
     this.cones = createdCones;
     this.birds = createdBirds;
     this.trees = createdTrees;
@@ -274,6 +304,16 @@ public final class Stage1Screen extends ScreenBase {
     return grassEffect.particleCount();
   }
 
+  /** OVE-141 evidence seam: live sand dust puffs, without exposing the renderer/resource. */
+  public int sandDustPuffCount() {
+    return sandDustEffect.puffCount();
+  }
+
+  /** OVE-141 harness seam: a live dust puff in logical oldest-to-newest order. */
+  com.davidpe.overdriverally.domain.effect.SandDustTrail.Puff sandDustPuff(int index) {
+    return sandDustEffect.puff(index);
+  }
+
   /** Framed world camera; north up, top-down, no yaw. */
   public OrthographicCamera worldCamera() {
     return worldCamera;
@@ -298,6 +338,7 @@ public final class Stage1Screen extends ScreenBase {
   @Override
   public void hide() {
     smokeEffect.reset();
+    sandDustEffect.reset();
     engineAudio.stop();
     resetBrakingFeedback();
   }
@@ -336,6 +377,10 @@ public final class Stage1Screen extends ScreenBase {
     // OVE-28: actual wheel grass contacts create persistent motes and volatile particles.
     grassEffect.update(delta, session.grassMask() & ~session.sandMask(), snapshot);
 
+    // OVE-141: moving sand-wheel contacts raise the persistent yellow dust cloud; a stopped
+    // car or a wheel off the sand lays nothing, and live puffs keep dissipating in the world.
+    sandDustEffect.update(delta, session.sandMask(), snapshot);
+
     // OVE-27: emit only on effective acceleration with real motion; existing puffs keep fading.
     boolean smokeEmitting = !exitRequested
         && AstraSmokeEffect.isEmitting(input.drivingActions(), snapshot.speed());
@@ -363,6 +408,9 @@ public final class Stage1Screen extends ScreenBase {
     // World viewport + terrain + smoke (under the car) + rotated sprite.
     worldViewport.apply();
     renderer.render(worldCamera);
+    // OVE-139: pit lane band, apron, markings, separation blocks and buildings share the
+    // authoritative sampled layout with sampling and lap validation; drawn over the terrain.
+    pitLane.render(worldCamera);
     // OVE-91: cached world-space braking signs, under the car and effects, on the grass only.
     brakingPanels.render(worldCamera);
     // OVE-93: empty grandstands derive meshes from the same geometry as their collision pieces.
@@ -376,6 +424,7 @@ public final class Stage1Screen extends ScreenBase {
     BirdSnapshot bird = session.birdRenderState();
     birds.renderShadow(worldCamera, bird);
     grassEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
+    sandDustEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     smokeEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     tireRubberEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     batch.setProjectionMatrix(worldCamera.combined);
@@ -435,6 +484,7 @@ public final class Stage1Screen extends ScreenBase {
     if (smokeEffect != null) {
       smokeEffect.reset(); // no puff survives into another session
     }
+    sandDustEffect.reset(); // no sand puff survives into another session
     if (engineAudio != null) {
       engineAudio.dispose();
     }
@@ -502,6 +552,15 @@ public final class Stage1Screen extends ScreenBase {
         }
       }
     }
+    if (pitLane != null) {
+      try {
+        pitLane.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
+      }
+    }
     if (grandstands != null) {
       try {
         grandstands.dispose();
@@ -543,7 +602,13 @@ public final class Stage1Screen extends ScreenBase {
     }
   }
 
-  /** Page Up/Page Down edges; no wrap; held changes once; deterministic tie-break. */
+  /**
+   * Page Up/Page Down edges; no wrap; held changes once; deterministic tie-break. An effective
+   * change updates the world zoom and is saved through the Settings boundary (OVE-148) so the
+   * in-game level, the persisted Settings selection and the next entry never disagree. A saver
+   * failure (preferences unavailable) never breaks driving: the session zoom stands and the
+   * previous persisted default simply stays in force for the next entry.
+   */
   private void handleCameraInput() {
     CameraDistance before = cameraDistance.current();
     boolean zoomOut = input.justPressed(GameInput.KEY_CAMERA_ZOOM_OUT);
@@ -551,6 +616,12 @@ public final class Stage1Screen extends ScreenBase {
     cameraDistance.applyInput(zoomOut, zoomIn);
     if (cameraDistance.current() != before) {
       worldCamera.zoom = cameraDistance.current().zoomFactor();
+      try {
+        cameraDistanceSaver.accept(cameraDistance.current());
+      } catch (RuntimeException saveFailure) {
+        // Session zoom stands; Settings keeps its previous default (OVE-148 sync is best-effort
+        // against an unavailable store, never at the cost of the driving frame).
+      }
     }
   }
 

@@ -12,20 +12,22 @@ import org.junit.jupiter.api.Test;
  */
 class CameraDistanceStateTest {
 
-  // ---- sequence: cercana -> media -> lejana -> ultra lejana ; back -> cercana ----
+  // ---- sequence: cercana -> media -> lejana -> ultra lejana -> extrema lejana ; back ----
 
   @Test
-  void sequenceCercanaMediaLejanaUltraLejanaAndBackCercana() {
+  void sequenceCercanaMediaLejanaUltraExtremaAndBackCercana() {
     CameraDistanceState state = new CameraDistanceState();
 
-    // forward (Page Up / zoomOut), no wrap at Ultra lejana
+    // forward (Page Up / zoomOut), no wrap at Extrema lejana (OVE-148)
     assertSame(CameraDistance.CERCANA, state.current(), "default Cercana");
     assertSame(CameraDistance.MEDIA, state.zoomOut(), "cercana -> media");
     assertSame(CameraDistance.LEJANA, state.zoomOut(), "media -> lejana");
     assertSame(CameraDistance.ULTRA_LEJANA, state.zoomOut(), "lejana -> ultra lejana");
-    assertSame(CameraDistance.ULTRA_LEJANA, state.zoomOut(), "ultra lejana -> ultra lejana (no wrap)");
+    assertSame(CameraDistance.EXTREMA_LEJANA, state.zoomOut(), "ultra lejana -> extrema lejana");
+    assertSame(CameraDistance.EXTREMA_LEJANA, state.zoomOut(), "extrema lejana -> extrema lejana (no wrap)");
 
     // back (Page Down / zoomIn), no wrap at Cercana
+    assertSame(CameraDistance.ULTRA_LEJANA, state.zoomIn(), "extrema lejana -> ultra lejana");
     assertSame(CameraDistance.LEJANA, state.zoomIn(), "ultra lejana -> lejana");
     assertSame(CameraDistance.MEDIA, state.zoomIn(), "lejana -> media");
     assertSame(CameraDistance.CERCANA, state.zoomIn(), "media -> cercana");
@@ -42,6 +44,8 @@ class CameraDistanceStateTest {
     assertEquals(1.25f, state.current().zoomFactor(), 0.0f);
     state.zoomOut();
     assertEquals(1.375f, state.current().zoomFactor(), 0.0f);
+    state.zoomOut();
+    assertEquals(1.5f, state.current().zoomFactor(), 0.0f);
   }
 
   @Test
@@ -104,8 +108,8 @@ class CameraDistanceStateTest {
 
   @Test
   void bothPressedAtBoundStillNoChange() {
-    CameraDistanceState state = new CameraDistanceState(CameraDistance.LEJANA);
-    assertSame(CameraDistance.LEJANA, state.applyInput(true, true));
-    assertSame(CameraDistance.LEJANA, state.current());
+    CameraDistanceState state = new CameraDistanceState(CameraDistance.EXTREMA_LEJANA);
+    assertSame(CameraDistance.EXTREMA_LEJANA, state.applyInput(true, true));
+    assertSame(CameraDistance.EXTREMA_LEJANA, state.current());
   }
 }

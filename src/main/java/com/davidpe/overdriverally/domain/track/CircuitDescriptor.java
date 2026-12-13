@@ -9,7 +9,7 @@ import java.util.Objects;
  * menus and in-memory preferences, the human-readable {@code displayName} shown in the Hall of Fame,
  * and the authoritative {@code trackId} that owns geometry and the Hall of Fame records file. The
  * display name never replaces the track id: Monza is shown as {@code MONZA} while its records remain
- * stored under {@code practice-track-monza-v7}.
+ * stored under {@code practice-track-monza-v8}.
  */
 public record CircuitDescriptor(String id, String displayName, String trackId) {
 

@@ -5,8 +5,9 @@ package com.davidpe.overdriverally.infrastructure.gdx;
  *
  * <p>Exactly one instance is owned by the composition root ({@code ScreenFactory}) and injected
  * into every {@code Stage1Screen} created during the session. Settings supplies its initial value
- * when a new Stage 1 entry is created; Page Up/Page Down then mutate only this session state.
- * Persistence belongs to the Settings boundary, never to this mutable state object.
+ * when a new Stage 1 entry is created; Page Up/Page Down then mutate this session state and the
+ * screen saves the new level through the Settings boundary so both stay synchronized (OVE-148).
+ * Persistence itself belongs to that boundary, never to this mutable state object.
  *
  * <p>Not thread-safe; LibGDX drives it from the render thread.
  */

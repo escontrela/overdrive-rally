@@ -1,6 +1,7 @@
 package com.davidpe.overdriverally.infrastructure.gdx.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -148,6 +149,47 @@ class TrackMinimapTest {
     } finally {
       minimap.dispose();
     }
+  }
+
+  @Test
+  void spurDrawsUnderTheMainProjectionWithoutChangingScale() {
+    StaticClosedTrackPath main = rectangle(-100f, -50f, 100f, 50f);
+    TrackMinimap minimap = new TrackMinimap(main, 800f, 600f);
+    OrthographicCamera camera = new OrthographicCamera();
+    camera.setToOrtho(false, 800f, 600f);
+    camera.update();
+    try {
+      assertFalse(minimap.hasSpurPath());
+      float spanBefore = minimap.projectedX(100f) - minimap.projectedX(-100f);
+      // Open spur inside the main bounds (a parallel-route centreline stand-in).
+      minimap.setSpurPath(rectangle(-60f, -20f, 60f, -5f));
+      assertTrue(minimap.hasSpurPath());
+      float spanAfter = minimap.projectedX(100f) - minimap.projectedX(-100f);
+      assertEquals(spanBefore, spanAfter, EPS,
+          "attaching the spur must not rescale the main loop");
+      minimap.updateVehicle(0f, -12f, 270f);
+      assertEquals(minimap.projectedX(0f), minimap.projectedVehicleX(), EPS,
+          "the single marker keeps following the car pose inside the spur area");
+      minimap.render(camera);
+      minimap.render(camera);
+      // Detaching restores spur-free rendering; swapping the main path keeps the spur.
+      minimap.setSpurPath(null);
+      assertFalse(minimap.hasSpurPath());
+      minimap.setSpurPath(ellipse(16, 40f, 10f));
+      minimap.setPath(rectangle(-80f, -40f, 80f, 40f));
+      assertTrue(minimap.hasSpurPath(), "setPath preserves the attached spur");
+      minimap.render(camera);
+    } finally {
+      minimap.dispose();
+    }
+  }
+
+  @Test
+  void spurAfterDisposeIsRejected() {
+    TrackMinimap minimap = new TrackMinimap(rectangle(-100f, -50f, 100f, 50f), 800f, 600f);
+    minimap.dispose();
+    assertThrows(IllegalStateException.class,
+        () -> minimap.setSpurPath(rectangle(-10f, -10f, 10f, 10f)));
   }
 
   private static void assertPathInside(TrackMinimap minimap, StaticClosedTrackPath path) {

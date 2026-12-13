@@ -14,7 +14,8 @@ import java.util.Set;
  * zoom in, acerca). OVE-32 adds the Settings navigation keys and OVE-117 adds H as a Welcome-only
  * Hall of Fame shortcut. {@link #poll()} runs once per frame from the composition root; screens only
  * read the snapshot and never touch a physical device. Only Stage 1 consumes the camera keys;
- * Welcome and Hall of Fame never change camera selection.
+ * Welcome and Hall of Fame never change camera selection. Stage 1 additionally persists every
+ * effective change through the Settings boundary (OVE-148), keeping Settings and gameplay in sync.
  *
  * <p>A key produces <b>exactly one action per press</b>: it must be released before it can fire
  * again, and LibGDX key repeat is not a new press. {@link #reset()} on screen replacement clears

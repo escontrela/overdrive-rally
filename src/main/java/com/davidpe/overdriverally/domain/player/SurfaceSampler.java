@@ -12,7 +12,7 @@ import java.util.Objects;
  * translated to the car center. Each sample is classified asphalt-like (kerbs count as asphalt),
  * sand runoff (OVE-132, geometric via {@link TrackSurface#isSand}) or grass, and the resulting
  * wheel fractions blend the lateral grip, coast resistance and motor ceiling between the three
- * surfaces. The coefficients are smoothed over time with {@link
+ * surfaces. Wheels on the pit band (OVE-142) count as asphalt. The coefficients are smoothed over time with {@link
  * DrivingTuning#GRIP_TRANSITION_TAU} so crossing an edge never produces a step. A surface built
  * without sand keeps the historic asphalt/grass behaviour exactly.
  */
@@ -84,7 +84,9 @@ public final class SurfaceSampler {
     for (int wheel = 0; wheel < 4; wheel++) {
       float wx = wheelX(centerX, centerY, headingDegrees, wheel);
       float wy = wheelY(centerX, centerY, headingDegrees, wheel);
-      if (!surface.isAsphaltLike(wx, wy)) {
+      // OVE-142: wheels on the pit band drive as asphalt (full grip), never as sand or grass.
+      boolean onPitLane = !surface.isAsphaltLike(wx, wy) && surface.isPitLane(wx, wy);
+      if (!surface.isAsphaltLike(wx, wy) && !onPitLane) {
         offAsphaltMask |= 1 << wheel;
         if (surface.isSand(wx, wy)) {
           onSandMask |= 1 << wheel;
@@ -134,7 +136,7 @@ public final class SurfaceSampler {
     for (int wheel = 0; wheel < 4; wheel++) {
       float wx = wheelX(centerX, centerY, headingDegrees, wheel);
       float wy = wheelY(centerX, centerY, headingDegrees, wheel);
-      if (!surface.isAsphaltLike(wx, wy) && surface.isSand(wx, wy)) {
+      if (!surface.isDrivableAsphalt(wx, wy) && surface.isSand(wx, wy)) {
         mask |= 1 << wheel;
       }
     }
@@ -142,8 +144,9 @@ public final class SurfaceSampler {
   }
 
   /**
-   * Returns the four-wheel off-asphalt mask (sand or grass) without creating a contact array.
-   * The historic name is kept for effects and tests; use {@link #sandMaskAt} for sand itself.
+   * Returns the four-wheel off-road mask (sand or grass, neither main asphalt nor pit band)
+   * without creating a contact array. The historic name is kept for effects and tests; use
+   * {@link #sandMaskAt} for sand itself.
    */
   public int grassMaskAt(float centerX, float centerY, float headingDegrees) {
     if (!Float.isFinite(centerX) || !Float.isFinite(centerY) || !Float.isFinite(headingDegrees)) {
@@ -151,7 +154,7 @@ public final class SurfaceSampler {
     }
     int mask = 0;
     for (int wheel = 0; wheel < 4; wheel++) {
-      if (!surface.isAsphaltLike(wheelX(centerX, centerY, headingDegrees, wheel),
+      if (!surface.isDrivableAsphalt(wheelX(centerX, centerY, headingDegrees, wheel),
           wheelY(centerX, centerY, headingDegrees, wheel))) {
         mask |= 1 << wheel;
       }

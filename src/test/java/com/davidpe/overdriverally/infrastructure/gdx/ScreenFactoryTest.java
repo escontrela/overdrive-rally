@@ -1,5 +1,6 @@
 package com.davidpe.overdriverally.infrastructure.gdx;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -95,15 +96,49 @@ class ScreenFactoryTest {
     factory.prepareStage1CameraDistance();
     assertSame(CameraDistance.MEDIA, session.current());
 
-    session.zoomOut(); // Page Up changes only the live session.
+    session.zoomOut(); // raw state mutation (not the Stage 1 screen path) persists nothing by itself.
     assertSame(CameraDistance.LEJANA, session.current());
-    assertSame(CameraDistance.MEDIA, store.load().orElseThrow(), "race zoom is not persisted");
+    assertSame(CameraDistance.MEDIA, store.load().orElseThrow(),
+        "only saveCameraDistanceDefault persists; Stage 1 calls it on every effective change (OVE-148)");
 
     factory.saveCameraDistanceDefault(CameraDistance.LEJANA);
     assertSame(CameraDistance.LEJANA, store.load().orElseThrow());
     session.zoomIn();
     factory.prepareStage1CameraDistance();
     assertSame(CameraDistance.LEJANA, session.current(), "new entry uses saved default");
+  }
+
+  @Test
+  void extremaLejanaPersistsThroughStoreAndSurvivesRestartIntoNewSessions() {
+    // OVE-148: the farthest level round-trips by enum name through the same store boundary
+    // Settings and in-game Page Up/Page Down share, and a fresh factory (restart) restores it.
+    MemoryCameraStore store = new MemoryCameraStore(null);
+    GameInput input = new GameInput(new GameInput.KeyState() {
+      @Override public boolean pressed(int key) { return false; }
+      @Override public boolean justPressed(int key) { return false; }
+    });
+    CameraDistanceState session = new CameraDistanceState();
+    ScreenFactory factory = new ScreenFactory(input, request -> {}, session, store);
+
+    assertSame(CameraDistance.CERCANA, factory.restoreCameraDistance(), "empty store defaults to Cercana");
+    assertEquals("EXTREMA_LEJANA", CameraDistance.EXTREMA_LEJANA.name(),
+        "persisted key is the enum name the LibGDX store writes");
+
+    // This is the exact call Stage1Screen makes on an effective in-game change.
+    session.resetTo(CameraDistance.ULTRA_LEJANA);
+    session.zoomOut();
+    assertSame(CameraDistance.EXTREMA_LEJANA, session.current());
+    factory.saveCameraDistanceDefault(session.current());
+    assertSame(CameraDistance.EXTREMA_LEJANA, store.load().orElseThrow(), "in-game change persisted");
+    assertSame(CameraDistance.EXTREMA_LEJANA, factory.defaultCameraDistance(),
+        "Settings default stays synchronized with gameplay");
+
+    // Restart: a new factory over the same store restores Extrema and applies it to the entry.
+    CameraDistanceState restarted = new CameraDistanceState();
+    ScreenFactory afterRestart = new ScreenFactory(input, request -> {}, restarted, store);
+    assertSame(CameraDistance.EXTREMA_LEJANA, afterRestart.restoreCameraDistance());
+    afterRestart.prepareStage1CameraDistance();
+    assertSame(CameraDistance.EXTREMA_LEJANA, restarted.current(), "new session starts at the farthest level");
   }
 
   @Test

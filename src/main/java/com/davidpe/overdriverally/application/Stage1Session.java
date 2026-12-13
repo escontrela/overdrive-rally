@@ -97,7 +97,7 @@ public final class Stage1Session {
     this.astra = new Astra(definition.spawn().position().x(), definition.spawn().position().y());
     this.astra.setHeadingDegrees(definition.spawn().orientationDegrees());
     this.sampler = new SurfaceSampler(new TrackSurface(definition.track(),
-        definition.runoff().sand()));
+        definition.runoff().sand(), definition.pitLane()));
     this.sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
     this.cones = createCones(definition);
     this.previousConeSnapshots = new ConeSnapshot[cones.size()];

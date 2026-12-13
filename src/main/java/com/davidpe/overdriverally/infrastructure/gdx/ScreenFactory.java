@@ -22,6 +22,9 @@ import java.util.function.BooleanSupplier;
  * <p>OVE-12/35: owns <b>one</b> mutable in-memory {@link CameraDistanceState} for the active session
  * and injects it into each {@link Stage1Screen}. A separately persisted Settings default is applied
  * when a new Stage 1 session starts; Welcome and Hall of Fame do not receive or change camera state.
+ * OVE-148: an effective Page Up/Page Down change during gameplay saves through the same persisted
+ * default ({@link #saveCameraDistanceDefault}), so in-game level, Settings selection and the next
+ * entry always agree and the choice survives a restart.
  */
 public class ScreenFactory {
 
@@ -137,7 +140,8 @@ public class ScreenFactory {
   /** Stage 1; injects the per-entry session plus the shared camera state and driving step. */
   public Screen createStage1Screen(Stage1Session session) {
     prepareStage1CameraDistance();
-    return new Stage1Screen(input, transitions, cameraDistance, session, driving, sessionSuspended);
+    return new Stage1Screen(input, transitions, cameraDistance, session, driving, sessionSuspended,
+        this::saveCameraDistanceDefault);
   }
 
   /** Resets the shared session camera to the Settings default before a new Stage 1 entry. */
@@ -167,7 +171,13 @@ public class ScreenFactory {
     return defaultCameraDistance;
   }
 
-  /** Persists only a valid Settings selection; race controls never call this method. */
+  /**
+   * Persists a valid camera selection and makes it the in-memory default. Called both from the
+   * Settings screen and from Stage 1 itself on an effective Page Up/Page Down change (OVE-148),
+   * which is what keeps Settings and gameplay synchronized. {@code null} is ignored; a store
+   * failure propagates before the in-memory default changes (Settings shows its failure feedback;
+   * Stage 1 catches it and keeps the session zoom for that visit only).
+   */
   public void saveCameraDistanceDefault(CameraDistance distance) {
     if (distance == null) return;
     cameraDistanceSettings.save(distance);

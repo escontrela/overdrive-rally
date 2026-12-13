@@ -5,6 +5,7 @@ import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackGate;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
+import com.davidpe.overdriverally.domain.track.PitLaneLayout;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,6 +29,17 @@ import java.util.Objects;
  * no coverage, so cutting through the infield or reversing over missed sections cannot manufacture
  * a valid lap. Leaving the track does not freeze the timer; the driver may re-enter and continue
  * collecting the missing forward coverage.
+ *
+ * <p><b>Pit lane (OVE-143).</b> The parallel pit lane of {@link
+ * com.davidpe.overdriverally.domain.track.PitLaneLayout} is a second valid route over the same
+ * canonical interval: while the centre is inside the pit band, coverage and progress come from the
+ * lane's own monotonic mapping ({@code canonicalProgressAt}), which coincides with the main
+ * progress at the fork/merge anchors, so entering, stopping, reversing or leaving adds no jump and
+ * never double-counts (cells are a boolean union). The finish segment used for crossings extends
+ * across the pit band on the lane side only, so a forward crossing inside the lane completes the
+ * lap exactly once, in the same direction rule as the main track; every checkpoint gate keeps its
+ * place (on this circuit the last gate precedes the fork, so it needs no equivalent). Grass of the
+ * separation strip stays off-route: no global surface exception lets a lateral shortcut score.
  *
  * <p><b>Invalid attempts.</b> Every forward finish crossing after arming closes the attempt. If the
  * gate sequence or the coverage threshold is not met, the timer keeps LAST/BEST unchanged, marks the
@@ -55,6 +67,10 @@ public final class CheckpointLapTracker {
     private static final int FINISH = -1;
 
     private final FinishLine finishLine;
+    /** Effective finish segment for crossings: extended across the pit band when a lane exists. */
+    private final TrackPoint finishStart;
+    private final TrackPoint finishEnd;
+    private final PitLaneLayout pitLane;
     private final List<TrackGate> gates;
     private final PracticeTrack track;
     private final TrackSurface surface;
@@ -69,9 +85,13 @@ public final class CheckpointLapTracker {
     public CheckpointLapTracker(TrackDefinition definition) {
         Objects.requireNonNull(definition, "definition");
         this.finishLine = definition.finishLine();
+        this.pitLane = definition.pitLane();
+        TrackPoint[] effectiveFinish = effectiveFinishSegment(definition);
+        this.finishStart = effectiveFinish[0];
+        this.finishEnd = effectiveFinish[1];
         this.gates = definition.track().checkpoints();
         this.track = definition.track();
-        this.surface = new TrackSurface(track);
+        this.surface = new TrackSurface(track, definition.runoff().sand(), definition.pitLane());
         this.sector1EndGate = gateIndex(gates, SECTOR_1_END_GATE_ID);
         this.sector2EndGate = gateIndex(gates, SECTOR_2_END_GATE_ID);
         if (sector1EndGate >= sector2EndGate) {
@@ -108,7 +128,7 @@ public final class CheckpointLapTracker {
             throw new IllegalArgumentException("seconds must be finite and non-negative");
         }
         List<Crossing> crossings = new ArrayList<>(2);
-        collect(crossings, x0, y0, x1, y1, FINISH, finishLine.start(), finishLine.end(),
+        collect(crossings, x0, y0, x1, y1, FINISH, finishStart, finishEnd,
                 finishLine.crossingDirection());
         for (int i = 0; i < gates.size(); i++) {
             TrackGate gate = gates.get(i);
@@ -191,13 +211,13 @@ public final class CheckpointLapTracker {
         }
         float middleX = (x0 + x1) * 0.5f;
         float middleY = (y0 + y1) * 0.5f;
-        if (!surface.isAsphaltLike(x0, y0) || !surface.isAsphaltLike(middleX, middleY)
-                || !surface.isAsphaltLike(x1, y1)) {
-            return; // grass distance never counts as circuit coverage
+        if (!surface.isDrivableAsphalt(x0, y0) || !surface.isDrivableAsphalt(middleX, middleY)
+                || !surface.isDrivableAsphalt(x1, y1)) {
+            return; // grass distance never counts as circuit coverage (pit band does, OVE-143)
         }
         float length = track.centerlineLength();
-        float from = track.progressAt(x0, y0);
-        float to = track.progressAt(x1, y1);
+        float from = routeProgress(x0, y0);
+        float to = routeProgress(x1, y1);
         float delta = to - from;
         if (delta <= -length * 0.5f) {
             delta += length;
@@ -259,6 +279,51 @@ public final class CheckpointLapTracker {
         }
         Arrays.fill(coverage, false);
         coveredCells = 0;
+    }
+
+    /**
+     * Canonical circuit progress of a drivable point: inside the pit band the lane's own
+     * monotonic mapping (continuous with the main progress at fork/merge), on the main track the
+     * centreline projection. Callers gate with {@link TrackSurface#isDrivableAsphalt} first.
+     */
+    private float routeProgress(float x, float y) {
+        if (!pitLane.isEmpty() && pitLane.isDrivable(x, y)) {
+            return pitLane.canonicalProgressAt(x, y);
+        }
+        return track.progressAt(x, y);
+    }
+
+    /**
+     * Finish segment used for crossings: when the circuit has a pit lane, the endpoint on the
+     * lane side extends across the whole pit band (lane plus apron, with a small margin), so a
+     * forward crossing inside the boxes counts exactly like one on the main track. Without a
+     * lane the authoritative segment is returned unchanged.
+     */
+    private static TrackPoint[] effectiveFinishSegment(TrackDefinition definition) {
+        FinishLine finish = definition.finishLine();
+        PitLaneLayout lane = definition.pitLane();
+        if (lane.isEmpty()) {
+            return new TrackPoint[] {finish.start(), finish.end()};
+        }
+        PracticeTrack track = definition.track();
+        float side = lane.config().sideSign();
+        float targetLateral = lane.config().laneCentreLateral()
+                + side * (lane.config().laneOuterHalfWidth() + 25f);
+        float startLateral = track.lateralDistanceAt(finish.start().x(), finish.start().y());
+        float endLateral = track.lateralDistanceAt(finish.end().x(), finish.end().y());
+        boolean startIsPitSide = Math.abs(startLateral - targetLateral)
+                < Math.abs(endLateral - targetLateral);
+        TrackPoint pitEndpoint = startIsPitSide ? finish.start() : finish.end();
+        float endpointLateral = startIsPitSide ? startLateral : endLateral;
+        TrackPoint direction = finish.crossingDirection();
+        float normalX = -direction.y();
+        float normalY = direction.x();
+        float shift = targetLateral - endpointLateral;
+        TrackPoint extended = new TrackPoint(pitEndpoint.x() + normalX * shift,
+                pitEndpoint.y() + normalY * shift);
+        return startIsPitSide
+                ? new TrackPoint[] {extended, finish.end()}
+                : new TrackPoint[] {finish.start(), extended};
     }
 
     private void collect(List<Crossing> crossings, float x0, float y0, float x1, float y1,
