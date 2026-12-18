@@ -218,6 +218,21 @@ en la proyección al suelo y eleva/rota el sprite; posee el `ConeSpriteSheet` (a
 libera en `dispose()`. `Stage1Screen` lo crea una vez, lo dibuja tras las gradas y antes de los
 efectos/coche y lo libera en `disposeExtra()`.
 
+**Fila central de conos (OVE-165).** `PracticeTrackCenterlineCones` añade tras los grupos de
+hombro de OVE-104 una fila de 13 conos derribables sobre el eje (lateral 0, separación 80) en la
+recta S08, anclada a la geometría autoritativa: la puerta `CP-S07-EXIT` que abre la recta, el
+primer panel S09 (150 m) y la entrada de la curva de 180°. El último cono queda 650 unidades
+antes del panel de 150 m, con lo que la secuencia completa de frenada y la entrada a la curva
+quedan libres, y el primero deja al menos 1 400 unidades de reacción desde el inicio de la recta.
+Cada pose deriva de `pointAt`/`tangentAt`; la validación comprueba footprint sobre asfalto,
+corredores de al menos una anchura visible de coche a ambos lados, paneles, gradas, spawn, meta,
+checkpoints y el resto de conos. Los placements se anexan a la misma lista `TrackDefinition.cones()`,
+así que `ConeBody`, sesión, reset y `ConeRenderer` los reutilizan sin cambios; no se alteran
+checkpoints, cronometraje, ancho ni la identidad de récords `practice-track-monza-v9`. Las
+pruebas puras (`PracticeTrackCenterlineConesTest`) verifican gálibo con el footprint real de
+Astra en ambos carriles y `Stage1CenterlineConeIntegrationTest` el paso limpio, el golpe y el
+reset en el paso fijo real.
+
 **Escapatorias de arena y guardarraíl (OVE-132).** `domain.track.RunoffConfig` concentra el
 tuning (anchuras tras el piano, ondulación, transición de la recta reservada, distancia de la
 valla en metros vía `TrackDistanceScale`, gruesos y márgenes) y `RunoffPlanner` deriva en una

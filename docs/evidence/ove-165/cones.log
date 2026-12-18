@@ -1,0 +1,29 @@
+OVE-165 centerline cone row evidence
+Track revision (unchanged): practice-track-monza-v9
+Straight start CP-S07-EXIT progress=27938.531
+First S09 panel (150 m) progress=31171.057 position=TrackPoint[x=4409.0195, y=-2043.0]
+U-turn entry progress=33625.6
+Reaction straight-start -> first cone=1622.5254
+Last cone -> first panel=650.0
+Last cone -> U-turn entry=3104.545
+
+  CONE-CENTER-1 progress=29561.057 lateral=0.0 centre=2799.0195,-2183.782 heading=90.0906
+  CONE-CENTER-2 progress=29641.057 lateral=0.0 centre=2879.0195,-2183.9084 heading=90.0906
+  CONE-CENTER-3 progress=29721.057 lateral=0.0 centre=2959.0195,-2183.9612 heading=90.01275
+  CONE-CENTER-4 progress=29801.057 lateral=0.0 centre=3039.0195,-2183.979 heading=90.01275
+  CONE-CENTER-5 progress=29881.057 lateral=0.0 centre=3119.0195,-2183.9968 heading=90.01275
+  CONE-CENTER-6 progress=29961.057 lateral=0.0 centre=3199.0195,-2184.0 heading=90.0
+  CONE-CENTER-7 progress=30041.057 lateral=0.0 centre=3279.0195,-2184.0 heading=90.0
+  CONE-CENTER-8 progress=30121.057 lateral=0.0 centre=3359.0195,-2184.0 heading=90.0
+  CONE-CENTER-9 progress=30201.057 lateral=0.0 centre=3439.0195,-2184.0 heading=90.0
+  CONE-CENTER-10 progress=30281.057 lateral=0.0 centre=3519.0195,-2184.0 heading=90.0
+  CONE-CENTER-11 progress=30361.057 lateral=0.0 centre=3599.0195,-2184.0 heading=90.0
+  CONE-CENTER-12 progress=30441.057 lateral=0.0 centre=3679.0195,-2184.0 heading=90.0
+  CONE-CENTER-13 progress=30521.057 lateral=0.0 centre=3759.0195,-2184.0 heading=90.0
+
+Lane passes through the real fixed step (throttle 0.45, no steering):
+  lane left untouched=13/13 steps=319
+  lane right untouched=13/13 steps=319
+
+Centre hit: cone=CONE-CENTER-7 state=AIRBORNE height=37.058327 horizontalSpeed=302.35226 carSpeed=574.73267
+After session reset: 13/13 row cones upright at their placements

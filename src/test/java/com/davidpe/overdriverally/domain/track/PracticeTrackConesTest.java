@@ -14,8 +14,10 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * OVE-107: cones are deterministic circuit data on the outer shoulder of real minor curves,
- * validated against every existing world object and never on the driving surface.
+ * OVE-107: shoulder cones are deterministic circuit data on the outer shoulder of real minor
+ * curves, validated against every existing world object and never on the driving surface.
+ * The OVE-165 centerline row intentionally stands on the asphalt and is covered by
+ * {@link PracticeTrackCenterlineConesTest}; shoulder assertions here use the filtered subset.
  */
 class PracticeTrackConesTest {
 
@@ -25,7 +27,7 @@ class PracticeTrackConesTest {
 
     @Test
     void threeGroupsOfThreeConesUseSeparatedMinorCurves() {
-        List<ConePlacement> placements = DEFINITION.cones();
+        List<ConePlacement> placements = shoulderCones();
         assertEquals(9, placements.size());
         Map<String, List<ConePlacement>> groups = groups(placements);
         assertEquals(3, groups.size());
@@ -63,7 +65,7 @@ class PracticeTrackConesTest {
                 + ConeTrackPlanner.MIN_GRASS_CLEARANCE;
         List<Aabb> accepted = new ArrayList<>();
         Set<String> ids = new HashSet<>();
-        for (ConePlacement cone : DEFINITION.cones()) {
+        for (ConePlacement cone : shoulderCones()) {
             assertTrue(ids.add(cone.id()), "unique cone id");
             Aabb bounds = cone.bounds();
             for (float x : new float[] {bounds.minX(), bounds.maxX(), cone.centerX()}) {
@@ -112,7 +114,7 @@ class PracticeTrackConesTest {
                         "cone " + cone.id() + " clears " + gate.id());
             }
         }
-        for (List<ConePlacement> group : groups(DEFINITION.cones()).values()) {
+        for (List<ConePlacement> group : groups(shoulderCones()).values()) {
             for (int index = 1; index < group.size(); index++) {
                 float spacing = Math.abs(group.get(index).progress()
                         - group.get(index - 1).progress());
@@ -131,6 +133,12 @@ class PracticeTrackConesTest {
                 DEFINITION.spawn(), DEFINITION.finishLine());
         assertEquals(first, second);
         assertEquals(DEFINITION.cones(), first);
+    }
+
+    private static List<ConePlacement> shoulderCones() {
+        return DEFINITION.cones().stream()
+                .filter(cone -> !cone.groupId().equals(PracticeTrackCenterlineCones.GROUP_ID))
+                .toList();
     }
 
     private static Map<String, List<ConePlacement>> groups(List<ConePlacement> placements) {

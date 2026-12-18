@@ -437,6 +437,24 @@ la sombra y el `SpriteBatch` se crean una vez y se liberan en `dispose()`; no se
 La evidencia real está en `docs/evidence/ove-104/`: grupos iniciales, vuelo del primer impacto,
 rodadura del segundo, capturas de Stage 1 a 800×600 y 1280×720, y `cones.log`.
 
+### Fila central antes de la curva de 180° (OVE-165)
+
+`PracticeTrackCenterlineCones` añade 13 conos derribables (`CONE-CENTER-1..13`, grupo
+`CONE-CENTER`) sobre el eje de la recta S08, separados 80 unidades de arco (progresos
+29 561,1–30 521,1), reutilizando `ConePlacement`/`ConeBody`, el solver, el reset de sesión y
+`ConeRenderer` sin cambios. Los anclajes derivan de la geometría autoritativa: la recta abre en
+`CP-S07-EXIT` (progreso 27 938,5) y la fila deja 1 622,5 unidades de reacción hasta el primer
+cono, ya con el rumbo estabilizado (desviación ≤0,1° sobre la fila); el último cono termina 650
+unidades antes del panel S09 de
+150 m (progreso 31 171,1), así que quedan libres la secuencia 150/100/50 y las 3 104,5 unidades
+hasta la entrada de la curva de 180° (33 625,6) para frenar y girar. A cada lado quedan unas
+90,5 unidades entre el borde del cono y el borde del asfalto (semiancho 97 menos el semiextent
+6,5): el coche completo (huella de colisión de semiancho ≈17,2) pasa por el centro de cualquiera
+de los dos carriles sin tocar conos, bordes ni paneles, y un impacto central lanza el cono con
+la física existente sin detenerlo. No cambian checkpoints, cronometraje, ancho 194 ni la
+identidad `practice-track-monza-v9`. La evidencia real está en `docs/evidence/ove-165/`
+(aplicación `Ove165EvidenceCapture`, script `scripts/capture_ove165_evidence.sh`).
+
 ## Escapatorias de arena y guardarraíl (OVE-132)
 
 `RunoffPlanner` deriva del eje dos bandas de arena por lado (muestras cada ~40 unidades): el

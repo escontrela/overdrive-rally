@@ -177,7 +177,8 @@ final class PracticeTrackPitLaneTest {
   void treesAndConesKeepTheirCountsAndClearances() {
     // OVE-142 must not disturb the existing furniture contracts.
     assertEquals(18, DEFINITION.trees().size());
-    assertEquals(9, DEFINITION.cones().size());
+    // 9 shoulder cones (OVE-104) plus the 13 centerline cones of OVE-165 on S08.
+    assertEquals(22, DEFINITION.cones().size());
     assertEquals(6, DEFINITION.grandstands().size());
     for (TreePlacement tree : DEFINITION.trees()) {
       assertFalse(PIT.isDrivable(tree.centerX(), tree.centerY()),
