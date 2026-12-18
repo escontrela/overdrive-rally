@@ -133,3 +133,10 @@ sectores no cambian de reglas.
 ## Sombra dinámica de suspensión
 
 La sesión sigue calculando `rollNorm` y `pitchNorm`. Stage 1 proyecta una sombra suave bajo el coche: el alabeo desplaza ligeramente la sombra hacia el lado que baja, y la altura longitudinal inferida del pitch varía su extensión y opacidad. Las curvas dibujan la carrocería con el sprite base original; la frenada conserva la pose auxiliar `NOSE_DIVE`. El rumbo y los puntos de contacto de las ruedas siguen gobernados por la física. Los dos atlas de alabeo permanecen como recursos históricos, pero ya no se seleccionan durante la partida.
+
+
+## OVE-170 — recuperación direccional rápida sin T
+
+En modo deportivo, entre 450 y 800 u/s (99–176 km/h) entra progresivamente una amortiguación del exceso de yaw respecto al giro de la velocidad, con recuperación de pequeños ángulos de deriva. Ambas transiciones usan smoothstep; no dependen de la marcha, evitando saltos al cambiar. La ganancia de yaw es 4/s y la de recuperación de slip 2/s. Se conserva el modelo por ejes y su presupuesto de agarre.
+
+La ayuda se retira entre 8° y 24° de deriva, se escala por superficie y recuperación del freno de mano, y se desactiva inmediatamente al mantener este último. El modo T sigue su ruta independiente. Una corrección de 0,3 durante 0,2 s a 850 u/s seguida de 1,5 s de recuperación pasa de 6,82° de deriva final y 0,346 rad/s de yaw residual a 1,14° y 0,042 rad/s, simétricamente a ambos lados. La revisión de tacto final corresponde al jugador.

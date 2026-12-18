@@ -577,6 +577,23 @@ public final class Astra {
       yawAccel += clamp(-DrivingTuning.DRIFT_ASSIST_GAIN * excessR * yawRateRadPerSecond,
           -DrivingTuning.DRIFT_ASSIST_MAX_ACCEL, DrivingTuning.DRIFT_ASSIST_MAX_ACCEL);
     }
+    // OVE-170: damp excess chassis rotation relative to the velocity's turning rate.
+    // Smooth speed/slip gates preserve low-speed power slides and established drift;
+    // surface scaling avoids inventing asphalt grip on sand/grass. No gear threshold jumps.
+    float fastBlend = clamp((vLong - DrivingTuning.FAST_YAW_START_SPEED)
+        / (DrivingTuning.FAST_YAW_FULL_SPEED - DrivingTuning.FAST_YAW_START_SPEED), 0f, 1f);
+    fastBlend = fastBlend * fastBlend * (3f - 2f * fastBlend);
+    float slipDegrees = (float) Math.toDegrees(Math.atan2(Math.abs(vLat), Math.max(vLong, 1f)));
+    float driftRelease = clamp((slipDegrees - DrivingTuning.FAST_YAW_SLIP_START_DEGREES)
+        / (DrivingTuning.FAST_YAW_SLIP_END_DEGREES
+            - DrivingTuning.FAST_YAW_SLIP_START_DEGREES), 0f, 1f);
+    driftRelease = driftRelease * driftRelease * (3f - 2f * driftRelease);
+    float fastDamping = actions.handbrake() ? 0f : fastBlend * (1f - driftRelease)
+        * nextHandbrakeFactor * clamp(surfaceScale, 0f, 1f);
+    float velocityTurnRate = ay / Math.max(vLong, DrivingTuning.LOW_SPEED_EPSILON)
+        + DrivingTuning.FAST_SLIP_RECOVERY * (float) Math.atan2(vLat, Math.max(vLong, 1f));
+    yawAccel -= DrivingTuning.FAST_YAW_DAMPING * fastDamping
+        * (yawRateRadPerSecond - velocityTurnRate);
     float nextYawRate = clamp(yawRateRadPerSecond + yawAccel * dtSeconds, -3.5f, 3.5f);
     float nextHeading = headingDegrees() + (float) Math.toDegrees(nextYawRate) * dtSeconds;
 
