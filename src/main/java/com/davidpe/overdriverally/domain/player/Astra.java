@@ -515,7 +515,15 @@ public final class Astra {
     float vDen = Math.abs(vLong) < DrivingTuning.LOW_SPEED_EPSILON
         ? (vLong < 0f ? -DrivingTuning.LOW_SPEED_EPSILON : DrivingTuning.LOW_SPEED_EPSILON) : vLong;
     float steerRatio = Math.abs(vLong) / DrivingTuning.STEERING_REDUCTION_REFERENCE_SPEED;
-    float deltaEffRad = (float) Math.toRadians(nextWheel / (1f + steerRatio * steerRatio));
+    float cornerSpeedBlend = clamp((vLong - 80f) / 120f, 0f, 1f)
+        * (1f - clamp((vLong - 450f) / 250f, 0f, 1f));
+    float driftAngle = (float) Math.toDegrees(Math.atan2(Math.abs(vLat), Math.max(vLong, 1f)));
+    float driftBlend = clamp((driftAngle - 4f) / 12f, 0f, 1f);
+    // Countersteer points into the lateral velocity, opposing the chassis's excess rotation.
+    float countersteerGain = nextWheel * vLat > 0f
+        ? 1f + DrivingTuning.DRIFT_COUNTERSTEER_BOOST * driftBlend * cornerSpeedBlend : 1f;
+    float deltaEffRad = (float) Math.toRadians(nextWheel * countersteerGain
+        / (1f + steerRatio * steerRatio));
     float vLatF = vLat + DrivingTuning.FRONT_AXLE_DISTANCE * yawRateRadPerSecond;
     float vLatR = vLat - DrivingTuning.REAR_AXLE_DISTANCE * yawRateRadPerSecond;
     // Slip measured against the direction of travel: atan(vLat/|vLong|) is continuous through
@@ -531,7 +539,13 @@ public final class Astra {
         ? clamp(brakeDemandMag / totalCap, 0f, 1f) : 0f;
     float brakeFactor = 1f - DrivingTuning.BRAKE_BUDGET_CONSUMPTION * brakeUtil * brakeUtil;
     float capF = totalCap * loadF * brakeFactor;
-    float capR = totalCap * loadR * brakeFactor * nextHandbrakeFactor;
+    // A modest rear-grip release under committed cornering gives the sport model more play.
+    // Fade out at fast-straight speeds; never affect launch or reverse.
+    float cornerCommitment = clamp((Math.abs(nextWheel) / DrivingTuning.MAX_STEERING_DEGREES
+        - 0.3f) / 0.7f, 0f, 1f);
+    float rearCornerGrip = 1f - DrivingTuning.DRIFT_REAR_GRIP_RELEASE
+        * cornerCommitment * cornerSpeedBlend;
+    float capR = totalCap * loadR * brakeFactor * nextHandbrakeFactor * rearCornerGrip;
     // Explicit-step stability guard: at very low longitudinal speed the slip stiffness would
     // overshoot vLat across zero within one fixed step; soften it smoothly (caps unchanged).
     float stabFactor = Math.abs(vDen)

@@ -37,4 +37,32 @@ class AstraHighSpeedRecoveryTest {
     }
     assertTrue(peakSlip > 15f, "handbrake must still break rear grip: " + peakSlip);
   }
+  @Test
+  void countersteerChangesYawAgainstAnEstablishedSlide() {
+    for (float direction : new float[] {-1f, 1f}) {
+      Astra counter = drifting(direction);
+      Astra held = drifting(direction);
+      float initialSlip = Math.abs(counter.slipAngle());
+      for (int i = 0; i < 36; i++) {
+        counter.advance(new DrivingActions(0.7f, 0f, -direction * 0.6f, false), DT);
+        held.advance(new DrivingActions(0.7f, 0f, direction * 0.6f, false), DT);
+      }
+      assertTrue(initialSlip > 10f, "visible drift on curve entry");
+      assertTrue(direction * counter.yawRateRadPerSecond()
+          < direction * held.yawRateRadPerSecond(), "countersteer must oppose corner yaw");
+      assertTrue(Float.isFinite(counter.slipAngle()), "finite slide state");
+    }
+  }
+
+  private static Astra drifting(float direction) {
+    Astra car = new Astra(0f, 0f);
+    car.setVelocity(0f, 300f);
+    for (int i = 0; i < 60; i++) {
+      car.advance(new DrivingActions(1f, 0f, direction, false), DT);
+    }
+    for (int i = 0; i < 72; i++) {
+      car.advance(new DrivingActions(1f, 0f, direction, true), DT);
+    }
+    return car;
+  }
 }
