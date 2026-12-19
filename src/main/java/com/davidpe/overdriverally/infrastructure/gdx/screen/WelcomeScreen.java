@@ -19,16 +19,14 @@ public final class WelcomeScreen extends ScreenBase {
   public static final String LOGO_PATH = "assets/images/ui/overdrive-rally-logo-v1.png";
   public static final String TITLE = "Overdrive Rally";
   public static final String PRACTICE = "PRACTICE TRACK";
-  public static final String WORKSHOP = "TALLER";
+  public static final String WORKSHOP = "GARAGE";
   public static final String HALL_OF_FAME = "HALL OF FAME";
   public static final String SETTINGS = "SETTINGS";
-  public static final String HELP = "UP / DOWN SELECT     ENTER CONFIRM";
-  public static final String SHORTCUTS = "H HALL OF FAME     Y PRACTICE     T TALLER     F1 SETTINGS";
 
   private static final float PANEL_X = 238f;
   private static final float PANEL_Y = 66f;
   private static final float PANEL_WIDTH = 324f;
-  // Four rows at 34 + 6 gap plus 14 padding top/bottom (OVE-172 adds TALLER).
+  // Four rows at 34 + 6 gap plus 14 padding top/bottom (OVE-172 adds GARAGE).
   private static final float PANEL_HEIGHT = 182f;
   private static final float ROW_X = PANEL_X + 14f;
   private static final float ROW_WIDTH = PANEL_WIDTH - 28f;
@@ -113,15 +111,7 @@ public final class WelcomeScreen extends ScreenBase {
     for (int row = 0; row < menu.options().size(); row++) {
       drawMenuText(menu.options().get(row).label(), row);
     }
-    drawCenteredLine(HELP, 46f);
-    drawCenteredLine(SHORTCUTS, 24f);
     batch.end();
-  }
-
-  private void drawCenteredLine(String text, float baselineY) {
-    layout.setText(hintFont, text);
-    hintFont.setColor(Color.WHITE);
-    hintFont.draw(batch, text, Math.round((WORLD_WIDTH - layout.width) / 2f), baselineY);
   }
 
   private void drawMenuText(String text, int row) {

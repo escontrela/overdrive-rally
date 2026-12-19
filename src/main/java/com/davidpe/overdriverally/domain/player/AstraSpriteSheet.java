@@ -99,6 +99,46 @@ public final class AstraSpriteSheet implements Disposable {
       },
       AstraSpriteLayout.measuredPorsche());
 
+  /**
+   * Audi Q3 Sportback sets (OVE-172), generated deterministically from the single PO top
+   * view by {@code scripts/PrepareAudiQ3Assets.java}: lamp boxes are the published inclusive
+   * rear-lamp rectangles (measured red clusters plus halo margin); the braking/reverse
+   * atlases differ from the normal atlas only inside them, and every set's LEFT/RIGHT cells
+   * are pixel-identical to its STRAIGHT cell outside the front-wheel zones.
+   */
+  public static final ArtSet AUDI = new ArtSet(
+      "assets/images/vehicles/audi-q3-sportback-sprite-sheet-v1.png",
+      "assets/images/vehicles/audi-q3-sportback-sprite-sheet-braking-v1.png",
+      "assets/images/vehicles/audi-q3-sportback-sprite-sheet-reverse-v1.png",
+      "assets/images/vehicles/audi-q3-sportback-sprite-sheet-roll-left-v1.png",
+      "assets/images/vehicles/audi-q3-sportback-sprite-sheet-roll-right-v1.png",
+      "assets/images/vehicles/audi-q3-sportback-sprite-sheet-nose-dive-v1.png",
+      new int[][] {
+          {235, 570, 316, 647},
+          {407, 569, 488, 647},
+      },
+      AstraSpriteLayout.measuredAudi());
+
+  /**
+   * MINI John Cooper Works sets (OVE-178), generated deterministically from the PO combined
+   * sheet's top view by {@code scripts/PrepareMiniAssets.java}: lamp boxes are the published
+   * inclusive rear-lamp rectangles (measured red clusters plus halo margin); the
+   * braking/reverse atlases differ from the normal atlas only inside them, and every set's
+   * LEFT/RIGHT cells are pixel-identical to its STRAIGHT cell outside the front-wheel zones.
+   */
+  public static final ArtSet MINI = new ArtSet(
+      "assets/images/vehicles/mini-john-cooper-works-sprite-sheet-v1.png",
+      "assets/images/vehicles/mini-john-cooper-works-sprite-sheet-braking-v1.png",
+      "assets/images/vehicles/mini-john-cooper-works-sprite-sheet-reverse-v1.png",
+      "assets/images/vehicles/mini-john-cooper-works-sprite-sheet-roll-left-v1.png",
+      "assets/images/vehicles/mini-john-cooper-works-sprite-sheet-roll-right-v1.png",
+      "assets/images/vehicles/mini-john-cooper-works-sprite-sheet-nose-dive-v1.png",
+      new int[][] {
+          {235, 591, 286, 645},
+          {438, 591, 486, 645},
+      },
+      AstraSpriteLayout.measuredMini());
+
   private final ArtSet art;
   private final Texture normalTexture;
   private final Texture brakingTexture;

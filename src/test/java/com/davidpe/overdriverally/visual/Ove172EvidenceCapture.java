@@ -34,12 +34,14 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * OVE-172 real-GL evidence. Renders the production Welcome menu with the TALLER entry, the
- * production Workshop (both tabs, mouse exploration/selection, and a synthetic missing
+ * OVE-172 real-GL evidence. Renders the production Welcome menu with the GARAGE entry, the
+ * production Workshop (all four sidebar vehicles, keyboard Down/Up browsing with Enter
+ * confirming the previewed car, mouse exploration/selection, and a synthetic missing
  * dimension) and Stage 1 with each car (moving straight, left pose under braking, reverse
- * lamps) at 800x600 and 1280x720, through scripted keyboard/pointer input into the real
- * {@link GameInput}. Only the synthetic "Por confirmar" catalog is test-only evidence; the
- * production catalog always registers exactly Astra and Porsche 911 Carrera.
+ * lamps; the MINI also right pose under braking) at 800x600 and 1280x720, through scripted
+ * keyboard/pointer input into the real {@link GameInput}. Only the synthetic "To be
+ * confirmed" catalog is test-only evidence; the production catalog registers Astra, Porsche
+ * 911 Carrera, Audi Q3 Sportback and the MINI John Cooper Works (OVE-178).
  */
 public final class Ove172EvidenceCapture extends ApplicationAdapter {
 
@@ -70,7 +72,7 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
       for (int[] resolution : RESOLUTIONS) {
         captureWelcome(resolution[0], resolution[1]);
         captureWorkshop(resolution[0], resolution[1]);
-        captureWorkshopPorConfirmar(resolution[0], resolution[1]);
+        captureWorkshopToBeConfirmed(resolution[0], resolution[1]);
       }
       for (CarDescriptor car : CarCatalog.production().cars()) {
         captureStage1(car, 800, 600);
@@ -112,7 +114,7 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
       render(input, screen, width, height, 2);
       capture(width, height, "welcome-workshop-option");
       log.append(String.format(Locale.ROOT,
-          "OVE-172 %dx%d phase=welcome-workshop-option focused=%s options=PRACTICE,TALLER,"
+          "OVE-172 %dx%d phase=welcome-workshop-option focused=%s options=PRACTICE,GARAGE,"
               + "HALL_OF_FAME,SETTINGS shortcut=T%n", width, height, screen.selectedMenuId()));
     } finally {
       screen.dispose();
@@ -135,14 +137,39 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
       capture(width, height, "workshop-astra-active");
       logPhase(width, height, "astra-active", screen, saved);
 
-      // Mouse: click the Porsche tab (virtual centre 584,519), active stays Astra.
-      clickVirtual(input, mouse, screen, width, height, 584f, 519f);
+      // Keyboard: Down browses the preview (Porsche, then Audi, then MINI) without confirming.
+      tapWorkshop(input, keys, screen, width, height, GameInput.KEY_DOWN);
       render(input, mouse, screen, width, height, 2);
       capture(width, height, "workshop-porsche-explored");
+      logPhase(width, height, "porsche-explored-keyboard", screen, saved);
+
+      tapWorkshop(input, keys, screen, width, height, GameInput.KEY_DOWN);
+      render(input, mouse, screen, width, height, 2);
+      capture(width, height, "workshop-audi-explored");
+      logPhase(width, height, "audi-explored-keyboard", screen, saved);
+
+      tapWorkshop(input, keys, screen, width, height, GameInput.KEY_DOWN);
+      render(input, mouse, screen, width, height, 2);
+      capture(width, height, "workshop-mini-explored");
+      logPhase(width, height, "mini-explored-keyboard", screen, saved);
+
+      // Keyboard: Enter on the focused MINI sidebar row confirms the previewed MINI directly.
+      tapWorkshop(input, keys, screen, width, height, GameInput.KEY_CONFIRM);
+      render(input, mouse, screen, width, height, 2);
+      capture(width, height, "workshop-mini-selected");
+      logPhase(width, height, "mini-selected-keyboard-enter", screen, saved);
+
+      // Mouse: click the Porsche sidebar card (active stays MINI), then SELECT CAR.
+      float[] porscheCard = WorkshopScreen.vehicleRect(1);
+      clickVirtual(input, mouse, screen, width, height,
+          porscheCard[0] + porscheCard[2] / 2f, porscheCard[1] + porscheCard[3] / 2f);
+      render(input, mouse, screen, width, height, 2);
+      capture(width, height, "workshop-porsche-explored-mouse");
       logPhase(width, height, "porsche-explored-mouse", screen, saved);
 
-      // Mouse: click SELECCIONAR (virtual centre 214,199).
-      clickVirtual(input, mouse, screen, width, height, 214f, 199f);
+      float[] select = WorkshopScreen.selectRect();
+      clickVirtual(input, mouse, screen, width, height,
+          select[0] + select[2] / 2f, select[1] + select[3] / 2f);
       render(input, mouse, screen, width, height, 2);
       capture(width, height, "workshop-porsche-selected");
       logPhase(width, height, "porsche-selected-mouse", screen, saved);
@@ -151,8 +178,8 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
     }
   }
 
-  private void captureWorkshopPorConfirmar(int width, int height) {
-    CarDescriptor missing = new CarDescriptor("test-car", "Test", "Variante de prueba",
+  private void captureWorkshopToBeConfirmed(int width, int height) {
+    CarDescriptor missing = new CarDescriptor("test-car", "Test", "Test variant",
         "assets/images/ui/garage/astra-front-v1.png",
         "assets/images/ui/garage/astra-side-v1.png",
         AstraSpriteSheet.ASTRA, 4000, 1800, null, null, null);
@@ -165,9 +192,9 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
       screen.show();
       resizeInPixels(screen, width, height);
       render(input, mouse, screen, width, height, 3);
-      capture(width, height, "workshop-por-confirmar");
+      capture(width, height, "workshop-to-be-confirmed");
       log.append(String.format(Locale.ROOT,
-          "OVE-172 %dx%d phase=por-confirmar dimensions=%s%n",
+          "OVE-172 %dx%d phase=to-be-confirmed dimensions=%s%n",
           width, height, missing.dimensionsText()));
     } finally {
       screen.dispose();
@@ -176,10 +203,13 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
 
   private void logPhase(int width, int height, String phase, WorkshopScreen screen,
       List<String> saved) {
+    float[] front = WorkshopScreen.frontViewRect();
+    float[] side = WorkshopScreen.sideViewRect();
     log.append(String.format(Locale.ROOT,
-        "OVE-172 %dx%d phase=%s open=%s active=%s saved=%s status=%s%n",
+        "OVE-172 %dx%d phase=%s open=%s active=%s saved=%s status=%s views=front+side"
+            + " frontBox=%.0fx%.0f sideBox=%.0fx%.0f sharedFloorY=%.0f%n",
         width, height, phase, screen.openCarId(), screen.activeCarId(), saved,
-        screen.statusMessage()));
+        screen.statusMessage(), front[2], front[3], side[2], side[3], front[1]));
   }
 
   // ---------------------------------------------------------------- Stage 1
@@ -195,7 +225,7 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
     try {
       screen.show();
       resizeInPixels(screen, width, height);
-      String carId = car.id().equals(CarCatalog.ASTRA_ID) ? "astra" : "porsche";
+      String carId = slug(car);
 
       // Moving straight along the spawn straight at the nearest zoom.
       resetStage1(session, screen, keys, 270f, 0f);
@@ -211,6 +241,16 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
       render(input, screen, width, height, 18);
       capture(width, height, "stage1-" + carId + "-left-braking");
       logStage(width, height, carId + "-left-braking", session, screen);
+
+      // Right pose under braking as well (MINI only: proves the mirrored turned-wheel art).
+      if (CarCatalog.MINI_ID.equals(car.id())) {
+        resetStage1(session, screen, keys, 270f, 320f);
+        keys.hold(GameInput.KEY_STEER_RIGHT_D);
+        keys.hold(GameInput.KEY_BRAKE_S);
+        render(input, screen, width, height, 18);
+        capture(width, height, "stage1-" + carId + "-right-braking");
+        logStage(width, height, carId + "-right-braking", session, screen);
+      }
 
       // Reverse engaged from rest: the S/Down accelerator held past the engage timer.
       resetStage1(session, screen, keys, 270f, 0f);
@@ -234,7 +274,7 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
     try {
       screen.show();
       resizeInPixels(screen, 1600, 1200);
-      String carId = car.id().equals(CarCatalog.ASTRA_ID) ? "astra" : "porsche";
+      String carId = slug(car);
       resetStage1(session, screen, keys, 270f, 340f);
       keys.hold(GameInput.KEY_STEER_LEFT_A);
       keys.hold(GameInput.KEY_BRAKE_S);
@@ -263,6 +303,20 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
     screen.cameraDistanceState().resetTo(CameraDistance.CERCANA);
     screen.worldCamera().zoom = CameraDistance.CERCANA.zoomFactor();
     screen.worldCamera().update();
+  }
+
+  private static String slug(CarDescriptor car) {
+    return car.id().replace("porsche-911-carrera", "porsche")
+        .replace("audi-q3-sportback", "audi")
+        .replace("mini-john-cooper-works", "mini");
+  }
+
+  private void tapWorkshop(GameInput input, ScriptedKeys keys, WorkshopScreen screen,
+      int width, int height, int key) {
+    keys.tap(key);
+    render(input, screen, width, height, 1);
+    keys.clear();
+    render(input, screen, width, height, 1);
   }
 
   private void logStage(int width, int height, String phase, Stage1Session session,

@@ -117,6 +117,50 @@ class PorscheAtlasTest {
     }
   }
 
+  /**
+   * Lighting-flicker repair contract (scripts/RepairPorscheAtlasLighting.java): in every one
+   * of the six sets the LEFT/RIGHT cells equal the set's canonical STRAIGHT cell pixel for
+   * pixel outside the front-wheel zones, the turned tires still differ inside them, and the
+   * lamp boxes are identical across poses (alignment unchanged). Before the repair each
+   * turned pose differed from straight by ~53k pixels across the whole front clip.
+   */
+  @Test
+  void turnedPosesArePixelIdenticalToStraightOutsideFrontWheelZones() {
+    int[][] zones = {{204, 100, 251, 246}, {471, 100, 518, 246}};
+    for (BufferedImage image : ALL) {
+      for (int pose = 1; pose < CELLS; pose++) {
+        long outside = 0;
+        long inside = 0;
+        for (int y = 0; y < CELL; y++) {
+          for (int x = 0; x < CELL; x++) {
+            if (image.getRGB(x, y) == image.getRGB(pose * CELL + x, y)) continue;
+            if (inZones(x, y, zones)) {
+              inside++;
+            } else {
+              outside++;
+            }
+          }
+        }
+        assertEquals(0, outside,
+            "pose " + pose + " must match straight outside the front-wheel zones");
+        assertTrue(inside > 1000, "turned front wheels must still differ inside the zones");
+      }
+      for (int[] box : AstraSpriteSheet.PORSCHE.lampBoxes()) {
+        for (int pose = 1; pose < CELLS; pose++) {
+          assertEquals(0, differingAcrossCells(image, 0, pose, box),
+              "lamp box pixels must be identical across poses");
+        }
+      }
+    }
+  }
+
+  private static boolean inZones(int x, int y, int[][] zones) {
+    for (int[] zone : zones) {
+      if (x >= zone[0] && x <= zone[2] && y >= zone[1] && y <= zone[3]) return true;
+    }
+    return false;
+  }
+
   @Test
   void suspensionLampHousingsMatchNormalSoPatchesComposeCleanly() {
     int[][] boxes = AstraSpriteSheet.PORSCHE.lampBoxes();
@@ -156,6 +200,16 @@ class PorscheAtlasTest {
     for (int y = box[1]; y <= box[3]; y++) {
       for (int x = box[0]; x <= box[2]; x++) {
         if (a.getRGB(offsetX + x, y) != b.getRGB(offsetX + x, y)) diff++;
+      }
+    }
+    return diff;
+  }
+
+  private static long differingAcrossCells(BufferedImage image, int cellA, int cellB, int[] box) {
+    long diff = 0;
+    for (int y = box[1]; y <= box[3]; y++) {
+      for (int x = box[0]; x <= box[2]; x++) {
+        if (image.getRGB(cellA * CELL + x, y) != image.getRGB(cellB * CELL + x, y)) diff++;
       }
     }
     return diff;

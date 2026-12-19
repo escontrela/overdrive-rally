@@ -3,6 +3,7 @@ package com.davidpe.overdriverally.application.race;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.davidpe.overdriverally.application.track.CircuitCatalog;
@@ -162,6 +163,40 @@ class HallOfFameQueryTest {
     assertEquals(nameBefore, repository.fileFor(trackId).getFileName().toString());
     assertTrue(java.util.Arrays.equals(before, Files.readAllBytes(file)),
         "read-only queries preserve the current Monza records file byte for byte");
+  }
+
+  @Test
+  void capturedCarSurvivesCircuitSwitchingConfirmationAndRefresh() throws Exception {
+    // OVE-177: capture with the Audi, browse the other circuit, confirm in the origin circuit,
+    // then reload after save — the persisted car must still be the Audi.
+    LocalTrainingHallOfFameRepository repository = new LocalTrainingHallOfFameRepository(directory);
+    repository.load(A.trackId());
+    repository.save(TrainingHallOfFame.empty(A.trackId()).register(
+        new TrainingLapRecord("legacy", A.trackId(), "OLD", 10_000)));
+    HallOfFameQuery query = new HallOfFameQuery(new CircuitCatalog(List.of(A, B)), repository);
+    query.enter();
+    assertTrue(query.captureBestCompletedLap(A.trackId(), 1, 9.5, "audi-q3-sportback"));
+    assertEquals("audi-q3-sportback", query.pending().orElseThrow().record().carId());
+    query.select(B.id());
+    assertEquals(A, query.pending().orElseThrow().circuit(),
+        "candidate stays bound to its origin circuit while browsing");
+    assertEquals("audi-q3-sportback", query.pending().orElseThrow().record().carId(),
+        "circuit switching does not rewrite the captured car");
+    assertTrue(query.confirmPending("AUD"));
+    query.reloadAfterSave();
+    query.enter();
+    assertEquals(A, query.selected());
+    TrainingLapRecord saved = query.ranking().entries().stream()
+        .filter(row -> "AUD".equals(row.initials())).findFirst().orElseThrow();
+    assertEquals("audi-q3-sportback", saved.carId());
+    TrainingLapRecord legacy = query.ranking().entries().stream()
+        .filter(row -> "OLD".equals(row.initials())).findFirst().orElseThrow();
+    assertNull(legacy.carId(), "the legacy row upgraded on save is still unknown-car");
+    // Records refresh (a fresh query over the same repository) keeps both cars as persisted.
+    HallOfFameQuery refreshed = new HallOfFameQuery(new CircuitCatalog(List.of(A, B)), repository);
+    refreshed.enter();
+    assertEquals("audi-q3-sportback", refreshed.ranking().entries().get(0).carId());
+    assertNull(refreshed.ranking().entries().get(1).carId());
   }
 
   private static final class MemoryRepository implements TrainingHallOfFameRepository {

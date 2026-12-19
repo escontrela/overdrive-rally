@@ -8,8 +8,9 @@ import java.util.Objects;
  *
  * <p>The stable {@code id} is what the Workshop persists; {@code label} is the tab name. Art is
  * referenced by internal path (front/side Workshop views) plus the driving {@link
- * AstraSpriteSheet.ArtSet} (its normal first cell is the Workshop top view and the full set drives
- * Stage 1), so the catalog owns no texture or other graphic state.
+ * AstraSpriteSheet.ArtSet} (the full top-down set drives Stage 1 gameplay; the Workshop shows
+ * only the front and side views and never loads the driving atlas), so the catalog owns no
+ * texture or other graphic state.
  *
  * <p>Dimensions are the documented baseline variant in {@code variantNote}, in millimetres. A
  * {@code null} dimension is unconfirmed and is presented as {@value #UNCONFIRMED}; wheelbase and
@@ -22,7 +23,7 @@ public record CarDescriptor(String id, String label, String variantNote,
     Integer wheelbaseMm, Integer weightKg) {
 
   /** Display text for a mandatory model datum that has no verified value for the variant. */
-  public static final String UNCONFIRMED = "Por confirmar";
+  public static final String UNCONFIRMED = "To be confirmed";
 
   public CarDescriptor {
     requireText(id, "Car id");

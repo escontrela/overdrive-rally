@@ -42,13 +42,23 @@ public final class TrainingHallOfFameSession {
     loaded = true;
   }
 
-  /** Captures only completed valid laps; returns true when the player should enter initials. */
+  /** Compatibility overload: captures without a known car (unknown-car record). */
   public boolean captureBestCompletedLap(int completedLaps, double bestSeconds) {
+    return captureBestCompletedLap(completedLaps, bestSeconds, null);
+  }
+
+  /**
+   * Captures only completed valid laps; returns true when the player should enter initials. The
+   * stable {@code carId} is the car of the actual race session entry (OVE-177), frozen onto the
+   * pending candidate here so later garage changes, pauses, restarts and circuit switching
+   * cannot rewrite it.
+   */
+  public boolean captureBestCompletedLap(int completedLaps, double bestSeconds, String carId) {
     requireLoaded();
     if (!writable || completedLaps < 1 || !Double.isFinite(bestSeconds) || bestSeconds <= 0) return false;
     long millis = Math.round(bestSeconds * 1000d);
     if (millis <= 0 || !ranking.qualifies(millis)) return false;
-    pending = new TrainingLapRecord(UUID.randomUUID().toString(), trackId, "AAA", millis);
+    pending = new TrainingLapRecord(UUID.randomUUID().toString(), trackId, "AAA", millis, carId);
     return true;
   }
 
@@ -63,8 +73,8 @@ public final class TrainingHallOfFameSession {
     requireLoaded();
     if (pending == null || !writable || !TrainingLapRecord.isValidInitials(initials)) return false;
     if (pending.id().equals(registeredId)) return true;
-    TrainingLapRecord completed = new TrainingLapRecord(pending.id(), trackId, initials,
-        pending.durationMillis());
+    // withInitials preserves the pending candidate's captured car id unchanged (OVE-177).
+    TrainingLapRecord completed = pending.withInitials(initials);
     TrainingHallOfFame updated = ranking.register(completed);
     if (updated == ranking) {
       pending = null;

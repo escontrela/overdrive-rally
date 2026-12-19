@@ -10,8 +10,10 @@ import java.util.Set;
 
 /**
  * Ordered catalog of selectable cars for the Workshop (OVE-172/173). Production registers Astra
- * first (the historical default) and then the Porsche 911 Carrera; both are available from the
- * start. The catalog holds product metadata and art paths only: no textures, screens or stores.
+ * first (the historical default), then the Porsche 911 Carrera, then the Audi Q3 Sportback as
+ * the third selectable car, then the MINI John Cooper Works as the fourth (OVE-178); all are
+ * available from the start and share the same simulation. The catalog holds product metadata
+ * and art paths only: no textures, screens or stores.
  *
  * <p>Documented variants behind the technical sheet:
  * <ul>
@@ -22,12 +24,30 @@ import java.util.Set;
  *       wheelbase 2450 mm, DIN weight 1520 kg. The delivered PO artwork keeps the graphite body
  *       and large rear wing of the reference photos; the wing is visual only and the sheet values
  *       are the documented Carrera coupe baseline.</li>
+ *   <li><b>Audi</b> — Audi Q3 Sportback (PO artwork: white, e-hybrid badge side view). No
+ *       dimension from a verified source is recorded in this repository, so length, width,
+ *       height, wheelbase and weight stay unconfirmed and are presented as
+ *       {@value CarDescriptor#UNCONFIRMED} rather than guessed.</li>
+ *   <li><b>MINI</b> — MINI John Cooper Works three-door hatchback (PO artwork: black, black
+ *       wheels with red calipers and accents; the three-door body in the photos, not the
+ *       five-door of the search title behind them). As with the Audi, no dimension from a
+ *       verified source for this exact variant is recorded in this repository, so length,
+ *       width, height, wheelbase and weight stay unconfirmed rather than guessed.</li>
  * </ul>
  */
 public final class CarCatalog {
 
   public static final String ASTRA_ID = "astra";
   public static final String PORSCHE_ID = "porsche-911-carrera";
+  public static final String AUDI_ID = "audi-q3-sportback";
+  public static final String MINI_ID = "mini-john-cooper-works";
+
+  /**
+   * Exact Hall of Fame label for a record with no known car (OVE-177): historical records that
+   * predate car persistence and ids that are not in this catalog. It is never the current
+   * selection and never the catalog default.
+   */
+  public static final String UNKNOWN_CAR_LABEL = "Desconocido";
 
   private final List<CarDescriptor> cars;
 
@@ -44,13 +64,14 @@ public final class CarCatalog {
     this.cars = List.copyOf(cars);
   }
 
-  /** Production catalog: Astra (default) first, then Porsche 911 Carrera. */
+  /** Production catalog: Astra (default) first, then Porsche 911 Carrera, then Audi Q3
+   *  Sportback, then MINI John Cooper Works. */
   public static CarCatalog production() {
-    return new CarCatalog(List.of(astra(), porsche()));
+    return new CarCatalog(List.of(astra(), porsche(), audi(), mini()));
   }
 
   public static CarDescriptor astra() {
-    return new CarDescriptor(ASTRA_ID, "Astra", "Opel Astra K 5 puertas (2015-2021)",
+    return new CarDescriptor(ASTRA_ID, "Astra", "Opel Astra K 5-door (2015-2021)",
         "assets/images/ui/garage/astra-front-v1.png",
         "assets/images/ui/garage/astra-side-v1.png",
         AstraSpriteSheet.ASTRA,
@@ -64,6 +85,24 @@ public final class CarCatalog {
         "assets/images/ui/garage/porsche-911-carrera-side-v1.png",
         AstraSpriteSheet.PORSCHE,
         4542, 1852, 1302, 2450, 1520);
+  }
+
+  public static CarDescriptor audi() {
+    return new CarDescriptor(AUDI_ID, "Audi Q3 Sportback",
+        "Audi Q3 Sportback (PO artwork)",
+        "assets/images/ui/garage/audi-q3-sportback-front-v1.png",
+        "assets/images/ui/garage/audi-q3-sportback-side-v1.png",
+        AstraSpriteSheet.AUDI,
+        null, null, null, null, null);
+  }
+
+  public static CarDescriptor mini() {
+    return new CarDescriptor(MINI_ID, "MINI John Cooper Works",
+        "MINI John Cooper Works three-door hatchback (PO artwork)",
+        "assets/images/ui/garage/mini-john-cooper-works-front-v1.png",
+        "assets/images/ui/garage/mini-john-cooper-works-side-v1.png",
+        AstraSpriteSheet.MINI,
+        null, null, null, null, null);
   }
 
   public List<CarDescriptor> cars() { return cars; }
@@ -82,5 +121,15 @@ public final class CarCatalog {
       if (car.id().equals(carId)) return Optional.of(car);
     }
     return Optional.empty();
+  }
+
+  /**
+   * Hall of Fame label for a persisted record car id (OVE-177). Known ids show their catalog
+   * label; {@code null}, blank and unknown ids show {@value #UNKNOWN_CAR_LABEL}. Unlike {@link
+   * #resolve}, this never falls back to the default (active) car, so historical records are not
+   * attributed to whatever car is currently selected.
+   */
+  public String labelForRecordCarId(String carId) {
+    return find(carId).map(CarDescriptor::label).orElse(UNKNOWN_CAR_LABEL);
   }
 }

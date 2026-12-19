@@ -5,7 +5,6 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.Texture.TextureFilter;
-import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
@@ -15,75 +14,82 @@ import com.davidpe.overdriverally.application.garage.CarDescriptor;
 import com.davidpe.overdriverally.application.garage.CarSelectionSaver;
 import com.davidpe.overdriverally.application.garage.GamePerformance;
 import com.davidpe.overdriverally.application.garage.WorkshopState;
-import com.davidpe.overdriverally.domain.player.Astra;
-import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Workshop (OVE-172/174): one tab per car showing the front, side and top views of the same body
- * together with its technical sheet, on the delivered workshop background. The top view is the
- * straight normal frame of the driving atlas, cropped to its visible silhouette so the cell
- * padding does not shrink it.
+ * Garage (OVE-172): layout faithful to the approved concept while keeping the app cyan/amber
+ * style. A compact left sidebar holds one thumbnail vehicle card per car (amber accent on the
+ * confirmed active car, cyan focus outline); the browsed car is shown large — front and side
+ * views directly on the workshop background with no view panel, labels or framing — above a
+ * full-width (main-area) TECHNICAL DATA section with clean aligned label/value rows. There is
+ * no title, footer, help text or Back button; Escape returns.
  *
- * <p>Three states stay visually distinct: the open tab (filled), the focused element (cyan
- * outline, moved with Up/Down or the mouse, opened with Left/Right or a click) and the confirmed
- * active car (ACTIVO badge). Only SELECCIONAR (or Enter on it) persists a new active car through
- * the injected saver; exploring tabs or leaving with Esc/VOLVER changes nothing. The screen owns
- * the background and every view texture it loads and releases them in {@code disposeExtra()}.
+ * <p>Keyboard (production flow): Up/Down (and Left/Right) browse vehicles, previewing the car
+ * and moving focus to its sidebar card. Enter <b>always confirms the currently previewed
+ * vehicle</b>, even when its sidebar row has focus or the SELECT CAR button has focus — the
+ * previewed car is the single source of truth, never the focused element. The prominent orange
+ * SELECT CAR button shows its ENTER hint alongside. Only a successful confirmation through the
+ * injected saver changes the persisted active car; browsing or leaving with Esc changes nothing.
+ * The top-down driving atlas is gameplay-only (Stage1Screen) and is never loaded here.
  */
 public final class WorkshopScreen extends ScreenBase {
 
   public static final String BACKGROUND_PATH = "assets/images/ui/garage/workshop-background-v1.jpg";
-  public static final String TITLE = "TALLER";
-  public static final String SELECT_LABEL = "SELECCIONAR";
-  public static final String SELECTED_LABEL = "SELECCIONADO";
-  public static final String BACK_LABEL = "VOLVER";
+  public static final String SELECT_LABEL = "SELECT CAR";
+  public static final String ENTER_LABEL = "ENTER";
+  public static final String SELECTED_LABEL = "SELECTED";
+  public static final String TECHNICAL_DATA_LABEL = "TECHNICAL DATA";
 
-  private static final Color PANEL = new Color(0.008f, 0.018f, 0.035f, 0.86f);
-  private static final Color VIEWS_PANEL = new Color(0.10f, 0.12f, 0.15f, 0.62f);
-  private static final Color PANEL_BORDER = new Color(0.78f, 0.93f, 0.98f, 0.8f);
-  private static final Color CYAN = new Color(0.02f, 0.88f, 0.96f, 1f);
+  private static final Color SIDEBAR = new Color(0.008f, 0.018f, 0.035f, 0.84f);
+  private static final Color TECH_PANEL = new Color(0.008f, 0.018f, 0.035f, 0.92f);
+  private static final Color ENTRY = new Color(0.04f, 0.07f, 0.10f, 0.88f);
   private static final Color OPEN_FILL = new Color(0.02f, 0.48f, 0.58f, 0.45f);
-  private static final Color AMBER = new Color(1f, 0.55f, 0.08f, 0.95f);
-  private static final Color SELECT_READY = new Color(0.55f, 0.30f, 0.05f, 0.92f);
-  private static final Color SELECT_DONE = new Color(0.05f, 0.35f, 0.22f, 0.92f);
+  private static final Color ACTIVE_FILL = new Color(0.45f, 0.25f, 0.04f, 0.55f);
+  private static final Color PANEL_BORDER = new Color(0.78f, 0.93f, 0.98f, 0.55f);
+  private static final Color DIVIDER = new Color(0.02f, 0.88f, 0.96f, 0.35f);
+  private static final Color ROW_LINE = new Color(0.78f, 0.93f, 0.98f, 0.22f);
+  private static final Color CYAN = new Color(0.02f, 0.88f, 0.96f, 1f);
+  private static final Color AMBER = new Color(1f, 0.55f, 0.08f, 1f);
+  private static final Color BUTTON_TEXT = new Color(0.10f, 0.05f, 0.01f, 1f);
+  private static final Color SELECT_DONE_FILL = new Color(0.05f, 0.35f, 0.22f, 0.92f);
   private static final Color WHITE = new Color(1f, 1f, 1f, 0.98f);
   private static final Color MUTED = new Color(0.78f, 0.86f, 0.9f, 0.82f);
 
-  private static final float TAB_Y = 498f;
-  private static final float TAB_HEIGHT = 42f;
-  private static final float TAB_WIDTH = 336f;
-  private static final float TAB_ASTRA_X = 48f;
-  private static final float TAB_PORSCHE_X = 416f;
+  /** Left sidebar width; the main area (cars + technical data) starts at this x. */
+  private static final float SIDEBAR_WIDTH = 176f;
 
-  private static final float PANEL_X = 48f;
-  private static final float PANEL_Y = 118f;
-  private static final float PANEL_WIDTH = 704f;
-  private static final float PANEL_HEIGHT = 362f;
+  private static final float CARD_X = 14f;
+  private static final float CARD_WIDTH = 148f;
+  // Compact cards (OVE-178): four vehicles fit the 800x600 sidebar with the SELECT CAR
+  // button and status text clear below the fourth card (cards at y492/386/280/174).
+  private static final float CARD_HEIGHT = 96f;
+  private static final float CARD_FIRST_TOP = 588f;
+  private static final float CARD_STEP = 106f;
 
-  private static final float VIEWS_X = 64f;
-  private static final float VIEWS_Y = 252f;
-  private static final float VIEWS_WIDTH = 436f;
-  private static final float VIEWS_HEIGHT = 220f;
+  private static final float SELECT_X = 14f;
+  private static final float SELECT_Y = 36f;
+  private static final float SELECT_WIDTH = 148f;
+  private static final float SELECT_HEIGHT = 56f;
 
-  private static final float SPEC_X = 516f;
-  private static final float SPEC_Y = 252f;
-  private static final float SPEC_WIDTH = 220f;
-  private static final float SPEC_HEIGHT = 220f;
+  private static final float TECH_X = SIDEBAR_WIDTH;
+  private static final float TECH_Y = 0f;
+  private static final float TECH_WIDTH = 800f - SIDEBAR_WIDTH;
+  private static final float TECH_HEIGHT = 168f;
 
-  private static final float SELECT_X = 64f;
-  private static final float BACK_X = 436f;
-  private static final float BUTTON_Y = 176f;
-  private static final float BUTTON_WIDTH = 300f;
-  private static final float BUTTON_HEIGHT = 46f;
+  // Large front+side previews on the workshop background, bottom-aligned on one shared floor
+  // line just above the technical panel; no panel or labels around them.
+  private static final float FRONT_VIEW_X = 200f;
+  private static final float FRONT_VIEW_Y = 190f;
+  private static final float FRONT_VIEW_WIDTH = 212f;
+  private static final float FRONT_VIEW_HEIGHT = 252f;
 
-  private static final String FOOTER_KEYS =
-      "IZQ/DER: PESTANA   ARRIBA/ABAJO: FOCO   ENTER: CONFIRMAR   ESC: VOLVER";
-  private static final String FOOTER_MOUSE =
-      "RATON: ELEGIR PESTANA, SELECCIONAR O VOLVER";
+  private static final float SIDE_VIEW_X = 428f;
+  private static final float SIDE_VIEW_Y = 190f;
+  private static final float SIDE_VIEW_WIDTH = 356f;
+  private static final float SIDE_VIEW_HEIGHT = 252f;
 
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
@@ -100,32 +106,21 @@ public final class WorkshopScreen extends ScreenBase {
   private static final class CarViews {
     private final Texture front;
     private final Texture side;
-    private final Texture topAtlas;
     private final TextureRegion frontRegion;
     private final TextureRegion sideRegion;
-    private final TextureRegion topRegion;
 
     private CarViews(CarDescriptor car) {
+      // Front and side Workshop views (side also serves as the sidebar card thumbnail).
+      // The driving top-down atlas is deliberately not loaded here.
       this.front = loadTexture(car.frontPath());
       this.side = loadTexture(car.sidePath());
-      this.topAtlas = loadTexture(car.drivingArt().normalPath());
       this.frontRegion = front == null ? null : new TextureRegion(front);
       this.sideRegion = side == null ? null : new TextureRegion(side);
-      if (topAtlas != null) {
-        // Crop to the straight pose visible silhouette so cell padding does not shrink it.
-        AstraSpriteLayout.VisibleBoundsPx bounds = car.drivingArt().layout()
-            .visibleBoundsPx(Astra.SteeringPose.STRAIGHT);
-        this.topRegion = new TextureRegion(topAtlas,
-            bounds.minX(), bounds.minY(), bounds.widthPx(), bounds.heightPx());
-      } else {
-        this.topRegion = null;
-      }
     }
 
     private void dispose() {
       if (front != null) front.dispose();
       if (side != null) side.dispose();
-      if (topAtlas != null) topAtlas.dispose();
     }
   }
 
@@ -140,15 +135,12 @@ public final class WorkshopScreen extends ScreenBase {
     for (CarDescriptor car : catalog.cars()) {
       views.add(new CarViews(car));
     }
-    titleFont.getData().setScale(1.6f);
     hintFont.getData().setScale(1f);
-    titleFont.setUseIntegerPositions(true);
     hintFont.setUseIntegerPositions(true);
-    titleFont.getRegion().getTexture().setFilter(TextureFilter.Nearest, TextureFilter.Nearest);
     hintFont.getRegion().getTexture().setFilter(TextureFilter.Nearest, TextureFilter.Nearest);
   }
 
-  /** Pure navigation state (open tab vs active car vs focus) for diagnostics/tests. */
+  /** Pure navigation state (previewed vehicle vs active car vs focus) for diagnostics/tests. */
   public WorkshopState state() { return state; }
 
   public String openCarId() { return state.openCarId(); }
@@ -157,18 +149,46 @@ public final class WorkshopScreen extends ScreenBase {
 
   public String statusMessage() { return statusMessage; }
 
-  /** Tab rectangle {@code [x, y, width, height]} for a catalog index (mouse hit tests). */
+  /** Sidebar vehicle-card rectangle {@code [x, y, width, height]} for a catalog index. */
+  public static float[] vehicleRect(int carIndex) {
+    return new float[] {CARD_X, CARD_FIRST_TOP - CARD_HEIGHT - carIndex * CARD_STEP,
+        CARD_WIDTH, CARD_HEIGHT};
+  }
+
+  /** Sidebar entry rectangle; retained name for the vehicle selector hit tests. */
   public static float[] tabRect(int carIndex) {
-    float x = carIndex == 0 ? TAB_ASTRA_X : TAB_PORSCHE_X;
-    return new float[] {x, TAB_Y, TAB_WIDTH, TAB_HEIGHT};
+    return vehicleRect(carIndex);
   }
 
+  /** Prominent SELECT CAR button rectangle in the sidebar footer area. */
   public static float[] selectRect() {
-    return new float[] {SELECT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT};
+    return new float[] {SELECT_X, SELECT_Y, SELECT_WIDTH, SELECT_HEIGHT};
   }
 
-  public static float[] backRect() {
-    return new float[] {BACK_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT};
+  /** Sidebar rectangle {@code [x, y, width, height]} (full height, flush left). */
+  public static float[] sidebarRect() {
+    return new float[] {0f, 0f, SIDEBAR_WIDTH, WORLD_HEIGHT};
+  }
+
+  /** Full-width (main-area) lower TECHNICAL DATA panel rectangle. */
+  public static float[] techRect() {
+    return new float[] {TECH_X, TECH_Y, TECH_WIDTH, TECH_HEIGHT};
+  }
+
+  /** Cars area above the technical panel: front+side previews live inside it. */
+  public static float[] viewsRect() {
+    return new float[] {SIDEBAR_WIDTH, TECH_HEIGHT, 800f - SIDEBAR_WIDTH,
+        WORLD_HEIGHT - TECH_HEIGHT};
+  }
+
+  /** Front-preview box {@code [x, y, width, height]}; its bottom is the shared floor line. */
+  public static float[] frontViewRect() {
+    return new float[] {FRONT_VIEW_X, FRONT_VIEW_Y, FRONT_VIEW_WIDTH, FRONT_VIEW_HEIGHT};
+  }
+
+  /** Side-preview box {@code [x, y, width, height]}; same bottom as {@link #frontViewRect()}. */
+  public static float[] sideViewRect() {
+    return new float[] {SIDE_VIEW_X, SIDE_VIEW_Y, SIDE_VIEW_WIDTH, SIDE_VIEW_HEIGHT};
   }
 
   static boolean contains(float[] rect, float x, float y) {
@@ -189,16 +209,18 @@ public final class WorkshopScreen extends ScreenBase {
       return;
     }
     handlePointer();
-    if (input.justPressed(GameInput.KEY_LEFT)) {
+    if (input.justPressed(GameInput.KEY_UP)) {
+      state.openAdjacentTab(-1);
+    } else if (input.justPressed(GameInput.KEY_DOWN)) {
+      state.openAdjacentTab(1);
+    } else if (input.justPressed(GameInput.KEY_LEFT)) {
       state.openAdjacentTab(-1);
     } else if (input.justPressed(GameInput.KEY_RIGHT)) {
       state.openAdjacentTab(1);
-    } else if (input.justPressed(GameInput.KEY_UP)) {
-      state.moveFocus(-1);
-    } else if (input.justPressed(GameInput.KEY_DOWN)) {
-      state.moveFocus(1);
     } else if (input.justPressed(GameInput.KEY_CONFIRM)) {
-      activateFocused();
+      // Enter confirms the currently previewed vehicle directly, regardless of which
+      // element (sidebar row or SELECT CAR button) currently holds keyboard focus.
+      attemptConfirm();
     }
   }
 
@@ -214,58 +236,42 @@ public final class WorkshopScreen extends ScreenBase {
     float y = pointerWorld.y;
     if (input.mouseJustClicked()) {
       for (int i = 0; i < state.cars().size(); i++) {
-        if (contains(tabRect(i), x, y)) {
+        if (contains(vehicleRect(i), x, y)) {
           state.openCar(state.cars().get(i).id());
           return;
         }
       }
       if (contains(selectRect(), x, y)) {
         attemptConfirm();
-        return;
-      }
-      if (contains(backRect(), x, y)) {
-        transitions.onTransitionRequested(ScreenTransitionRequest.EXIT_WORKSHOP);
       }
       return;
     }
-    // Hover only moves focus (distinct from the open tab), and only while the pointer moves.
+    // Hover previews the vehicle (same browsing as Up/Down) and focuses its card.
     for (int i = 0; i < state.cars().size(); i++) {
-      if (contains(tabRect(i), x, y)) {
-        state.setFocusIndex(i);
+      if (contains(vehicleRect(i), x, y)) {
+        state.openCar(state.cars().get(i).id());
         return;
       }
     }
     if (contains(selectRect(), x, y)) {
       state.setFocusIndex(state.cars().size());
-    } else if (contains(backRect(), x, y)) {
-      state.setFocusIndex(state.cars().size() + 1);
-    }
-  }
-
-  private void activateFocused() {
-    if (state.isSelectFocused()) {
-      attemptConfirm();
-    } else if (state.isBackFocused()) {
-      transitions.onTransitionRequested(ScreenTransitionRequest.EXIT_WORKSHOP);
-    } else {
-      state.focusedCarId().ifPresent(state::openCar);
     }
   }
 
   private void attemptConfirm() {
     CarDescriptor open = state.openCar();
     if (state.openIsActive()) {
-      statusMessage = open.label() + " ya es el coche activo";
+      statusMessage = open.label() + " is already the active car";
       return;
     }
     try {
       saver.save(open.id());
     } catch (RuntimeException failure) {
-      statusMessage = "No se pudo guardar la seleccion";
+      statusMessage = "Could not save selection";
       return;
     }
     state.confirmActive();
-    statusMessage = open.label() + " seleccionado";
+    statusMessage = open.label() + " selected";
   }
 
   private void drawBackground() {
@@ -282,40 +288,43 @@ public final class WorkshopScreen extends ScreenBase {
     enableBlend(blendWasEnabled);
     shapes.setProjectionMatrix(camera.combined);
     shapes.begin(ShapeRenderer.ShapeType.Filled);
-    shapes.setColor(PANEL);
-    roundedRect(PANEL_X, PANEL_Y, PANEL_WIDTH, PANEL_HEIGHT, 12f, true);
-    shapes.setColor(VIEWS_PANEL);
-    roundedRect(VIEWS_X, VIEWS_Y, VIEWS_WIDTH, VIEWS_HEIGHT, 10f, true);
-    shapes.setColor(PANEL);
-    roundedRect(SPEC_X, SPEC_Y, SPEC_WIDTH, SPEC_HEIGHT, 10f, true);
+    // Sidebar (flush left, full height) and the lower technical panel: flat dark surfaces,
+    // no oversized outer frame; the cars sit directly on the workshop background.
+    shapes.setColor(SIDEBAR);
+    shapes.rect(0f, 0f, SIDEBAR_WIDTH, WORLD_HEIGHT);
+    shapes.setColor(TECH_PANEL);
+    shapes.rect(TECH_X, TECH_Y, TECH_WIDTH, TECH_HEIGHT);
     for (int i = 0; i < state.cars().size(); i++) {
-      float[] rect = tabRect(i);
-      shapes.setColor(state.isOpen(state.cars().get(i).id()) ? OPEN_FILL : PANEL);
+      float[] rect = vehicleRect(i);
+      boolean open = state.isOpen(state.cars().get(i).id());
+      boolean active = state.isActive(state.cars().get(i).id());
+      shapes.setColor(active ? ACTIVE_FILL : open ? OPEN_FILL : ENTRY);
       roundedRect(rect[0], rect[1], rect[2], rect[3], 9f, true);
-      if (state.isActive(state.cars().get(i).id())) {
+      if (active) {
         shapes.setColor(AMBER);
-        shapes.rect(rect[0] + 10f, rect[1] + 3f, rect[2] - 20f, 4f);
+        shapes.rect(rect[0] + 5f, rect[1] + 10f, 4f, rect[3] - 20f);
       }
     }
-    shapes.setColor(state.openIsActive() ? SELECT_DONE : SELECT_READY);
-    roundedRect(SELECT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, 9f, true);
-    shapes.setColor(PANEL);
-    roundedRect(BACK_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, 9f, true);
+    shapes.setColor(state.openIsActive() ? SELECT_DONE_FILL : AMBER);
+    roundedRect(SELECT_X, SELECT_Y, SELECT_WIDTH, SELECT_HEIGHT, 10f, true);
     shapes.end();
 
     shapes.begin(ShapeRenderer.ShapeType.Line);
-    shapes.setColor(PANEL_BORDER);
-    roundedRect(PANEL_X, PANEL_Y, PANEL_WIDTH, PANEL_HEIGHT, 12f, false);
-    roundedRect(VIEWS_X, VIEWS_Y, VIEWS_WIDTH, VIEWS_HEIGHT, 10f, false);
-    roundedRect(SPEC_X, SPEC_Y, SPEC_WIDTH, SPEC_HEIGHT, 10f, false);
+    shapes.setColor(CYAN);
+    shapes.line(SIDEBAR_WIDTH, 0f, SIDEBAR_WIDTH, WORLD_HEIGHT);
+    shapes.line(TECH_X, TECH_Y + TECH_HEIGHT, 800f, TECH_Y + TECH_HEIGHT);
     for (int i = 0; i < state.cars().size(); i++) {
-      float[] rect = tabRect(i);
-      shapes.setColor(PANEL_BORDER);
+      float[] rect = vehicleRect(i);
+      boolean open = state.isOpen(state.cars().get(i).id());
+      boolean active = state.isActive(state.cars().get(i).id());
+      shapes.setColor(active ? AMBER : open ? CYAN : PANEL_BORDER);
       roundedRect(rect[0], rect[1], rect[2], rect[3], 9f, false);
     }
-    shapes.setColor(PANEL_BORDER);
-    roundedRect(SELECT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, 9f, false);
-    roundedRect(BACK_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, 9f, false);
+    shapes.setColor(state.openIsActive() ? CYAN : AMBER);
+    roundedRect(SELECT_X, SELECT_Y, SELECT_WIDTH, SELECT_HEIGHT, 10f, false);
+    shapes.setColor(DIVIDER);
+    shapes.line(TECH_X + 224f, TECH_Y + 20f, TECH_X + 224f, TECH_Y + 124f);
+    shapes.line(TECH_X + 400f, TECH_Y + 20f, TECH_X + 400f, TECH_Y + 124f);
     drawFocusOutlines();
     shapes.end();
     restoreBlend(blendWasEnabled);
@@ -325,14 +334,11 @@ public final class WorkshopScreen extends ScreenBase {
     shapes.setColor(CYAN);
     for (int i = 0; i < state.cars().size(); i++) {
       if (!state.isTabFocused(state.cars().get(i).id())) continue;
-      float[] rect = tabRect(i);
+      float[] rect = vehicleRect(i);
       roundedRect(rect[0] - 3f, rect[1] - 3f, rect[2] + 6f, rect[3] + 6f, 11f, false);
     }
     if (state.isSelectFocused()) {
-      roundedRect(SELECT_X - 3f, BUTTON_Y - 3f, BUTTON_WIDTH + 6f, BUTTON_HEIGHT + 6f, 11f, false);
-    }
-    if (state.isBackFocused()) {
-      roundedRect(BACK_X - 3f, BUTTON_Y - 3f, BUTTON_WIDTH + 6f, BUTTON_HEIGHT + 6f, 11f, false);
+      roundedRect(SELECT_X - 3f, SELECT_Y - 3f, SELECT_WIDTH + 6f, SELECT_HEIGHT + 6f, 11f, false);
     }
   }
 
@@ -345,42 +351,65 @@ public final class WorkshopScreen extends ScreenBase {
     CarViews carViews = openIndex >= 0 ? views.get(openIndex) : null;
 
     batch.begin();
+    // Sidebar card thumbnails (side profile) for every vehicle.
+    for (int i = 0; i < views.size(); i++) {
+      float[] rect = vehicleRect(i);
+      drawBottomFit(views.get(i).sideRegion, rect[0] + 8f, rect[1] + 44f, rect[2] - 16f, 50f);
+    }
     if (carViews != null) {
-      // Front / top / side columns inside the views panel (labels drawn below the images).
-      drawFit(carViews.frontRegion, 72f, 296f, 120f, 140f);
-      drawFit(carViews.topRegion, 204f, 284f, 100f, 164f);
-      drawFit(carViews.sideRegion, 316f, 336f, 176f, 100f);
+      float[] frontRect = frontViewRect();
+      float[] sideRect = sideViewRect();
+      drawBottomFit(carViews.frontRegion, frontRect[0], frontRect[1], frontRect[2], frontRect[3]);
+      drawBottomFit(carViews.sideRegion, sideRect[0], sideRect[1], sideRect[2], sideRect[3]);
     }
     batch.end();
 
     batch.begin();
-    drawCrispCentered(titleFont, TITLE, WORLD_WIDTH / 2f, 558f, WHITE);
-    for (int i = 0; i < state.cars().size(); i++) {
-      float[] rect = tabRect(i);
-      CarDescriptor car = state.cars().get(i);
-      boolean openTab = state.isOpen(car.id());
-      drawCrispCentered(hintFont, car.label().toUpperCase(Locale.ROOT),
-          rect[0] + rect[2] / 2f, rect[1] + 27f, openTab ? WHITE : MUTED);
-      if (state.isActive(car.id())) {
-        drawCrispRightScaled(0.62f, "ACTIVO", rect[0] + rect[2] - 12f, rect[1] + 25f, AMBER);
-      }
-    }
-    if (carViews != null) {
-      drawCrispCentered(hintFont, "FRONTAL", 132f, 272f, MUTED);
-      drawCrispCentered(hintFont, "CENITAL", 254f, 272f, MUTED);
-      drawCrispCentered(hintFont, "LATERAL", 404f, 272f, MUTED);
-    }
+    drawSidebarText();
     drawSpecText(open);
-    drawCrispCentered(hintFont, state.openIsActive() ? SELECTED_LABEL : SELECT_LABEL,
-        SELECT_X + BUTTON_WIDTH / 2f, BUTTON_Y + 30f, WHITE);
-    drawCrispCentered(hintFont, BACK_LABEL, BACK_X + BUTTON_WIDTH / 2f, BUTTON_Y + 30f, WHITE);
-    if (!statusMessage.isBlank()) {
-      drawCrispCentered(hintFont, statusMessage, WORLD_WIDTH / 2f, 150f, AMBER);
-    }
-    drawCrispCentered(hintFont, FOOTER_KEYS, WORLD_WIDTH / 2f, 48f, WHITE);
-    drawCrispCentered(hintFont, FOOTER_MOUSE, WORLD_WIDTH / 2f, 26f, MUTED);
+    drawSelectText();
     batch.end();
     hintFont.getData().setScale(1f);
+  }
+
+  private void drawSelectText() {
+    float centerX = SELECT_X + SELECT_WIDTH / 2f;
+    if (state.openIsActive()) {
+      drawCenteredScaled(1f, SELECTED_LABEL, centerX, SELECT_Y + 36f, WHITE);
+    } else {
+      drawCenteredScaled(1.05f, SELECT_LABEL, centerX, SELECT_Y + 38f, BUTTON_TEXT);
+      drawCenteredScaled(0.68f, "[" + ENTER_LABEL + "]", centerX, SELECT_Y + 17f, BUTTON_TEXT);
+    }
+  }
+
+  private void drawSidebarText() {
+    for (int i = 0; i < state.cars().size(); i++) {
+      float[] rect = vehicleRect(i);
+      CarDescriptor car = state.cars().get(i);
+      boolean openVehicle = state.isOpen(car.id());
+      // Long labels (e.g. MINI JOHN COOPER WORKS) shrink until they wrap into the two-line
+      // label band under the thumbnail instead of spilling past the card bottom.
+      float labelScale = 0.85f;
+      List<String> lines = wrapLines(car.label().toUpperCase(Locale.ROOT), labelScale,
+          rect[2] - 24f);
+      while (lines.size() > 2 && labelScale > 0.6f) {
+        labelScale -= 0.07f;
+        lines = wrapLines(car.label().toUpperCase(Locale.ROOT), labelScale, rect[2] - 24f);
+      }
+      float baseline = lines.size() > 1 ? rect[1] + 32f : rect[1] + 26f;
+      for (String line : lines) {
+        float width = measuredWidth(labelScale, line);
+        drawLeftScaled(labelScale, line, rect[0] + (rect[2] - width) / 2f, baseline,
+            openVehicle ? WHITE : MUTED);
+        baseline -= 17f;
+      }
+      // The active car is marked by its amber fill/border/bar only (no extra active text).
+    }
+    if (!statusMessage.isBlank()) {
+      // Between the fourth card (bottom y174) and the SELECT CAR button (top y92).
+      drawWrappedCentered(0.7f, statusMessage, SELECT_X + SELECT_WIDTH / 2f, 156f,
+          SELECT_WIDTH - 8f, 15f, AMBER, 3);
+    }
   }
 
   private int indexOfOpen() {
@@ -390,46 +419,94 @@ public final class WorkshopScreen extends ScreenBase {
     return -1;
   }
 
+  /** Lower full-width TECHNICAL DATA section: three clean label/value columns, no car name. */
   private void drawSpecText(CarDescriptor car) {
-    float x = SPEC_X + 14f;
-    float y = SPEC_Y + SPEC_HEIGHT - 22f;
-    drawLeftScaled(1.25f, car.label(), x, y, CYAN);
-    y -= 19f;
-    drawLeftScaled(0.72f, car.variantNote(), x, y, MUTED);
-    y -= 17f;
-    if (state.openIsActive()) {
-      drawLeftScaled(0.9f, "Coche activo", x, y, CYAN);
+    float headerX = TECH_X + 24f;
+    drawLeftScaled(1.12f, TECHNICAL_DATA_LABEL, headerX, TECH_Y + TECH_HEIGHT - 24f, WHITE);
+    float rowsTop = TECH_Y + TECH_HEIGHT - 76f;
+
+    // Column 1: dimensions.
+    float col1X = TECH_X + 24f;
+    float col1Right = TECH_X + 208f;
+    drawLeftScaled(0.95f, "DIMENSIONS", col1X, TECH_Y + TECH_HEIGHT - 52f, CYAN);
+    float rowY = rowsTop;
+    rowY = drawSpecRow("LENGTH", dimensionValue(car.lengthMm()), col1X, col1Right, rowY);
+    rowY = drawSpecRow("WIDTH", dimensionValue(car.widthMm()), col1X, col1Right, rowY);
+    drawSpecRow("HEIGHT", dimensionValue(car.heightMm()), col1X, col1Right, rowY);
+
+    // Column 2: wheelbase.
+    float col2X = TECH_X + 240f;
+    float col2Right = TECH_X + 384f;
+    drawLeftScaled(0.95f, "WHEELBASE", col2X, TECH_Y + TECH_HEIGHT - 52f, CYAN);
+    if (car.wheelbaseMm() == null) {
+      // Long unconfirmed text would collide with its label; stack it below instead.
+      drawLeftScaled(0.78f, "WHEELBASE", col2X, rowsTop, MUTED);
+      drawLeftScaled(0.7f, CarDescriptor.UNCONFIRMED, col2X, rowsTop - 22f, WHITE);
     } else {
-      drawLeftScaled(0.9f, "Activo: " + state.activeCar().label(), x, y, AMBER);
+      drawSpecRow("WHEELBASE", car.wheelbaseMm() + " mm", col2X, col2Right, rowsTop);
     }
-    y -= 22f;
-    drawLeftScaled(1f, "Dimensiones", x, y, CYAN);
-    y -= 18f;
-    drawLeftScaled(0.9f, car.dimensionsText(), x, y, WHITE);
-    if (car.wheelbaseMm() != null) {
-      y -= 17f;
-      drawLeftScaled(0.9f, "Distancia entre ejes: " + car.wheelbaseMm() + " mm", x, y, WHITE);
-    }
-    if (car.weightKg() != null) {
-      y -= 17f;
-      drawLeftScaled(0.9f, "Peso (DIN): " + car.weightKg() + " kg", x, y, WHITE);
-    }
-    y -= 22f;
-    drawLeftScaled(1f, "Prestaciones en juego", x, y, CYAN);
-    y -= 18f;
-    drawLeftScaled(0.9f, "Velocidad maxima: " + GamePerformance.topSpeedText(), x, y, WHITE);
-    y -= 17f;
-    drawLeftScaled(0.9f, "0-100 km/h: " + GamePerformance.zeroTo100Text(), x, y, WHITE);
-    y -= 17f;
-    drawLeftScaled(0.9f, "Marchas adelante: " + GamePerformance.FORWARD_GEARS, x, y, WHITE);
+
+    // Column 3: shared in-game performance (+ weight, the concept's fourth row).
+    float col3X = TECH_X + 416f;
+    float col3Right = TECH_X + TECH_WIDTH - 24f;
+    drawLeftScaled(0.85f, "IN-GAME PERFORMANCE", col3X, TECH_Y + TECH_HEIGHT - 52f, CYAN);
+    rowY = rowsTop;
+    rowY = drawSpecRow("TOP SPEED", GamePerformance.topSpeedText(), col3X, col3Right, rowY);
+    rowY = drawSpecRow("0-100 KM/H", GamePerformance.zeroTo100Text(), col3X, col3Right, rowY);
+    rowY = drawSpecRow("FORWARD GEARS", String.valueOf(GamePerformance.FORWARD_GEARS),
+        col3X, col3Right, rowY);
+    drawSpecRow("WEIGHT", car.weightKg() == null ? CarDescriptor.UNCONFIRMED
+        : car.weightKg() + " kg", col3X, col3Right, rowY);
   }
 
-  private void drawFit(TextureRegion region, float x, float y, float width, float height) {
+  private float drawSpecRow(String label, String value, float x, float rightX, float baselineY) {
+    drawLeftScaled(0.78f, label, x, baselineY, MUTED);
+    boolean unconfirmed = CarDescriptor.UNCONFIRMED.equals(value);
+    float scale = unconfirmed ? 0.7f : 0.9f;
+    drawLeftScaled(scale, value, rightX - measuredWidth(scale, value), baselineY, WHITE);
+    return baselineY - 24f;
+  }
+
+  private static String dimensionValue(Integer value) {
+    return value == null ? CarDescriptor.UNCONFIRMED : value + " mm";
+  }
+
+  private void drawWrappedCentered(float scale, String text, float centerX, float baselineY,
+      float maxWidth, float lineHeight, Color color, int maxLines) {
+    List<String> lines = wrapLines(text, scale, maxWidth);
+    int drawn = Math.min(lines.size(), maxLines);
+    for (int i = 0; i < drawn; i++) {
+      String line = lines.get(i);
+      float width = measuredWidth(scale, line);
+      drawLeftScaled(scale, line, centerX - width / 2f, baselineY - i * lineHeight, color);
+    }
+  }
+
+  private List<String> wrapLines(String text, float scale, float maxWidth) {
+    List<String> lines = new ArrayList<>();
+    String current = "";
+    for (String word : text.split(" ")) {
+      if (word.isEmpty()) continue;
+      if (current.isEmpty()) {
+        current = word;
+      } else if (measuredWidth(scale, current + " " + word) <= maxWidth) {
+        current = current + " " + word;
+      } else {
+        lines.add(current);
+        current = word;
+      }
+    }
+    if (!current.isEmpty()) lines.add(current);
+    hintFont.getData().setScale(1f);
+    return lines;
+  }
+
+  /**
+   * Draws {@code region} scaled to fit the box (aspect preserved), centred horizontally and
+   * resting on the box bottom ({@code y}) so the front and side previews share a floor line.
+   */
+  private void drawBottomFit(TextureRegion region, float x, float y, float width, float height) {
     if (region == null) return;
-    drawFitRegion(region, x, y, width, height);
-  }
-
-  private void drawFitRegion(TextureRegion region, float x, float y, float width, float height) {
     float imageWidth = region.getRegionWidth();
     float imageHeight = region.getRegionHeight();
     if (imageWidth <= 0f || imageHeight <= 0f) return;
@@ -437,21 +514,13 @@ public final class WorkshopScreen extends ScreenBase {
     float drawnWidth = imageWidth * scale;
     float drawnHeight = imageHeight * scale;
     batch.setColor(Color.WHITE);
-    batch.draw(region, x + (width - drawnWidth) / 2f, y + (height - drawnHeight) / 2f,
-        drawnWidth, drawnHeight);
+    batch.draw(region, x + (width - drawnWidth) / 2f, y, drawnWidth, drawnHeight);
   }
 
-  private void drawCrispCentered(BitmapFont font, CharSequence text, float centerX,
-      float baselineY, Color color) {
-    // Scales are set once in the constructor (title 1.6, hint 1); drawLeftScaled restores hint.
-    font.setColor(color);
-    layout.setText(font, text);
-    font.draw(batch, layout, Math.round(centerX - layout.width / 2f), Math.round(baselineY));
-  }
-
-  private void drawCrispRightScaled(float scale, String text, float rightX, float baselineY,
+  private void drawCenteredScaled(float scale, String text, float centerX, float baselineY,
       Color color) {
-    drawLeftScaled(scale, text, rightX - measuredWidth(scale, text), baselineY, color);
+    float width = measuredWidth(scale, text);
+    drawLeftScaled(scale, text, centerX - width / 2f, baselineY, color);
   }
 
   private float measuredWidth(float scale, String text) {

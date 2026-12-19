@@ -11,7 +11,8 @@ import java.util.Optional;
  * {@link #confirmActive()}) does. Leaving the Workshop without confirming therefore preserves
  * the previously active car and its persisted selection.
  *
- * <p>Focus order is every car tab in catalog order, then the Select action, then Back.
+ * <p>Focus order is every vehicle in catalog order, then the Select action. Leaving the
+ * Workshop is handled by Escape in the screen, so there is no focusable Back slot.
  */
 public final class WorkshopState {
 
@@ -46,8 +47,8 @@ public final class WorkshopState {
   /** True when the explored tab is already the confirmed active car. */
   public boolean openIsActive() { return openCarId.equals(activeCarId); }
 
-  /** Focus slots: one per car tab, then Select, then Back. */
-  public int focusCount() { return cars.size() + 2; }
+  /** Focus slots: one per vehicle, then Select. */
+  public int focusCount() { return cars.size() + 1; }
 
   public int focusIndex() { return focusIndex; }
 
@@ -57,9 +58,7 @@ public final class WorkshopState {
 
   public boolean isSelectFocused() { return focusIndex == cars.size(); }
 
-  public boolean isBackFocused() { return focusIndex == cars.size() + 1; }
-
-  /** Car id of the focused tab, or empty when Select/Back is focused. */
+  /** Car id of the focused vehicle, or empty when Select is focused. */
   public Optional<String> focusedCarId() {
     return focusIndex < cars.size() ? Optional.of(cars.get(focusIndex).id()) : Optional.empty();
   }
