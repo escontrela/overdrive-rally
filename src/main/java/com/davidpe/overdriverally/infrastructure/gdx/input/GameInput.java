@@ -46,6 +46,22 @@ public final class GameInput {
     boolean justPressed(int key);
   }
 
+  /** Minimal pointer state needed by mouse-aware screens (Workshop); simulated in tests. */
+  public interface MouseState {
+
+    /** Pointer X in raw screen pixels. */
+    int x();
+
+    /** Pointer Y in raw screen pixels. */
+    int y();
+
+    /** True while the button is physically held this frame. */
+    boolean pressed(int button);
+
+    /** True when a button-down event occurred since the last frame. */
+    boolean justPressed(int button);
+  }
+
   /** Keys screens react to. */
   public static final int KEY_START = Input.Keys.Y;
   public static final int KEY_EXIT = Input.Keys.ESCAPE;
@@ -58,6 +74,10 @@ public final class GameInput {
   public static final int KEY_SETTINGS = Input.Keys.F1;
   /** OVE-117: direct Hall of Fame shortcut, consumed only by Welcome. */
   public static final int KEY_HALL_OF_FAME = Input.Keys.H;
+  /** OVE-172: direct Workshop shortcut, consumed only by Welcome (same key as the Stage 1 T toggle). */
+  public static final int KEY_WORKSHOP = Input.Keys.T;
+  /** Primary pointer button used by mouse-aware screens. */
+  public static final int BUTTON_LEFT = Input.Buttons.LEFT;
   /** Stage 1 toggle for stability and traction assistance. */
   public static final int KEY_STABILITY_CONTROL_TOGGLE = Input.Keys.T;
   public static final int KEY_UP = Input.Keys.UP;
@@ -83,7 +103,7 @@ public final class GameInput {
 
   private static final int[] TRACKED_KEYS = {
       KEY_START, KEY_EXIT, KEY_CAMERA_ZOOM_OUT, KEY_CAMERA_ZOOM_IN,
-      KEY_SETTINGS, KEY_HALL_OF_FAME, KEY_STABILITY_CONTROL_TOGGLE,
+      KEY_SETTINGS, KEY_HALL_OF_FAME, KEY_WORKSHOP, KEY_STABILITY_CONTROL_TOGGLE,
       KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_CONFIRM
   };
 
@@ -95,7 +115,15 @@ public final class GameInput {
       KEY_HANDBRAKE,
   };
 
+  private static final MouseState NO_MOUSE = new MouseState() {
+    @Override public int x() { return 0; }
+    @Override public int y() { return 0; }
+    @Override public boolean pressed(int button) { return false; }
+    @Override public boolean justPressed(int button) { return false; }
+  };
+
   private final KeyState keys;
+  private final MouseState mouse;
   private final Set<Integer> down = new HashSet<>();
   private final Set<Integer> justPressed = new HashSet<>();
   private final Set<Integer> blockedUntilReleased = new HashSet<>();
@@ -103,15 +131,26 @@ public final class GameInput {
   private DrivingActions drivingActions = DrivingActions.neutral();
   private boolean drivingNeutralRequired;
   private boolean stabilityControlEnabled;
+  private int mouseX;
+  private int mouseY;
+  private boolean mouseDown;
+  private boolean mouseJustClicked;
+  private boolean mouseBlockedUntilReleased;
 
-  /** Real keyboard backed by LibGDX; {@link #poll()} must run only after the context exists. */
+  /** Real keyboard and pointer backed by LibGDX; {@link #poll()} needs the context to exist. */
   public GameInput() {
-    this(new GdxKeyState());
+    this(new GdxKeyState(), new GdxMouseState());
   }
 
-  /** Test seam with simulated keyboard state; no LibGDX context or native library is touched. */
+  /** Test seam with simulated keyboard state and no pointer. */
   public GameInput(KeyState keys) {
+    this(keys, NO_MOUSE);
+  }
+
+  /** Test seam with simulated keyboard and pointer state; no LibGDX context is touched. */
+  public GameInput(KeyState keys, MouseState mouse) {
     this.keys = keys;
+    this.mouse = mouse != null ? mouse : NO_MOUSE;
   }
 
   /** Reads keyboard state once and recomputes this frame's edges and driving actions. */
@@ -131,6 +170,17 @@ public final class GameInput {
     blockedUntilReleased.removeIf(key -> !nowDown.contains(key));
     down.clear();
     down.addAll(nowDown);
+
+    // OVE-172: one sampled pointer position and one click edge per frame, with the same
+    // held-across-a-transition blocking as the keys.
+    mouseX = mouse.x();
+    mouseY = mouse.y();
+    boolean nowMouseDown = mouse.pressed(BUTTON_LEFT) || mouse.justPressed(BUTTON_LEFT);
+    mouseJustClicked = nowMouseDown && !mouseDown && !mouseBlockedUntilReleased;
+    if (!nowMouseDown) {
+      mouseBlockedUntilReleased = false;
+    }
+    mouseDown = nowMouseDown;
 
     drivingDown.clear();
     if (drivingNeutralRequired) {
@@ -163,8 +213,20 @@ public final class GameInput {
    * this to restart its full interval while the player is interacting with a rest screen.
    */
   public boolean hasMenuInteraction() {
-    return !justPressed.isEmpty() || !down.isEmpty();
+    return !justPressed.isEmpty() || !down.isEmpty() || mouseJustClicked;
   }
+
+  /** Pointer X in raw screen pixels from this frame's single poll. */
+  public int mouseX() { return mouseX; }
+
+  /** Pointer Y in raw screen pixels from this frame's single poll. */
+  public int mouseY() { return mouseY; }
+
+  /** True exactly once per left-button press, on the first frame it is seen down. */
+  public boolean mouseJustClicked() { return mouseJustClicked; }
+
+  /** True while the left button is held this frame. */
+  public boolean mouseDown() { return mouseDown; }
 
   /**
    * OVE-16: the immutable driving snapshot for this frame, translated from the held keys. Neutral
@@ -189,6 +251,10 @@ public final class GameInput {
   public void reset() {
     justPressed.clear();
     blockedUntilReleased.addAll(down);
+    mouseJustClicked = false;
+    if (mouseDown) {
+      mouseBlockedUntilReleased = true;
+    }
     neutralizeDriving();
   }
 
@@ -244,6 +310,29 @@ public final class GameInput {
     @Override
     public boolean justPressed(int key) {
       return Gdx.input != null && Gdx.input.isKeyJustPressed(key);
+    }
+  }
+
+  /** Pointer side of the only {@link Gdx}-touching adapter. */
+  private static final class GdxMouseState implements MouseState {
+    @Override
+    public int x() {
+      return Gdx.input != null ? Gdx.input.getX() : 0;
+    }
+
+    @Override
+    public int y() {
+      return Gdx.input != null ? Gdx.input.getY() : 0;
+    }
+
+    @Override
+    public boolean pressed(int button) {
+      return Gdx.input != null && Gdx.input.isButtonPressed(button);
+    }
+
+    @Override
+    public boolean justPressed(int button) {
+      return Gdx.input != null && Gdx.input.isButtonJustPressed(button);
     }
   }
 }

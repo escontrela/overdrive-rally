@@ -65,6 +65,7 @@ public final class OverdriveRallyGame extends Game {
   public void create() {
     startupVideoRestoreResult = screenFactory.restoreVideoSettings();
     screenFactory.restoreCameraDistance();
+    screenFactory.restoreCarSelection();
     showWelcomeScreen();
   }
 
@@ -198,7 +199,9 @@ public final class OverdriveRallyGame extends Game {
       // Welcome / Hall of Fame start key -> Stage 1; timer stops counting.
       case START_STAGE_ONE -> showStage1Screen();
       case OPEN_SETTINGS -> showVideoSettingsScreen();
+      case OPEN_WORKSHOP -> showWorkshopScreen();
       case OPEN_HALL_OF_FAME -> showHallOfFameScreen();
+      case EXIT_WORKSHOP -> showWelcomeScreen();
       case EXIT_SETTINGS -> showWelcomeScreen();
       case EXIT_HALL_OF_FAME -> showWelcomeScreen();
       case HALL_OF_FAME_ENTRY_SAVED -> showHallOfFameScreen();
@@ -250,6 +253,12 @@ public final class OverdriveRallyGame extends Game {
     restPage = null;
     session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
     showScreen(screenFactory.createStage1Screen(session));
+  }
+
+  /** Shows the Workshop without entering a race and pauses the rest timer while it is open. */
+  private void showWorkshopScreen() {
+    restPage = null;
+    showScreen(screenFactory.createWorkshopScreen());
   }
 
   /** Shows Settings without entering a race and pauses the rest timer while it is open. */

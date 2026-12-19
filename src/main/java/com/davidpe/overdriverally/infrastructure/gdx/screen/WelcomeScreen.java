@@ -19,19 +19,21 @@ public final class WelcomeScreen extends ScreenBase {
   public static final String LOGO_PATH = "assets/images/ui/overdrive-rally-logo-v1.png";
   public static final String TITLE = "Overdrive Rally";
   public static final String PRACTICE = "PRACTICE TRACK";
+  public static final String WORKSHOP = "TALLER";
   public static final String HALL_OF_FAME = "HALL OF FAME";
   public static final String SETTINGS = "SETTINGS";
   public static final String HELP = "UP / DOWN SELECT     ENTER CONFIRM";
-  public static final String SHORTCUTS = "H HALL OF FAME     Y PRACTICE     F1 SETTINGS";
+  public static final String SHORTCUTS = "H HALL OF FAME     Y PRACTICE     T TALLER     F1 SETTINGS";
 
   private static final float PANEL_X = 238f;
-  private static final float PANEL_Y = 74f;
+  private static final float PANEL_Y = 66f;
   private static final float PANEL_WIDTH = 324f;
-  private static final float PANEL_HEIGHT = 158f;
+  // Four rows at 34 + 6 gap plus 14 padding top/bottom (OVE-172 adds TALLER).
+  private static final float PANEL_HEIGHT = 182f;
   private static final float ROW_X = PANEL_X + 14f;
   private static final float ROW_WIDTH = PANEL_WIDTH - 28f;
-  private static final float ROW_HEIGHT = 38f;
-  private static final float ROW_GAP = 8f;
+  private static final float ROW_HEIGHT = 34f;
+  private static final float ROW_GAP = 6f;
   private static final Color PANEL_FILL = new Color(0.015f, 0.025f, 0.04f, 0.76f);
   private static final Color PANEL_EDGE = new Color(0.92f, 0.97f, 1f, 0.74f);
   private static final Color SELECTED = new Color(0.03f, 0.88f, 0.96f, 0.96f);
@@ -44,8 +46,9 @@ public final class WelcomeScreen extends ScreenBase {
   private final ShapeRenderer shapes = new ShapeRenderer();
   private final MenuModel menu = new MenuModel(java.util.List.of(
       new MenuOption("practice", PRACTICE),
+      new MenuOption("workshop", WORKSHOP),
       new MenuOption("hall-of-fame", HALL_OF_FAME),
-      new MenuOption("settings", SETTINGS)), 3);
+      new MenuOption("settings", SETTINGS)), 4);
 
   public WelcomeScreen(GameInput input, ScreenTransitionHandler transitions) {
     this.input = input;
@@ -57,6 +60,11 @@ public final class WelcomeScreen extends ScreenBase {
     hintFont.getRegion().getTexture().setFilter(TextureFilter.Nearest, TextureFilter.Nearest);
   }
 
+  /** Currently focused menu option id (diagnostics/tests; interaction still goes through input). */
+  public String selectedMenuId() {
+    return menu.selectedId();
+  }
+
   @Override
   public void render(float delta) {
     if (input.justPressed(GameInput.KEY_HALL_OF_FAME)) {
@@ -65,6 +73,10 @@ public final class WelcomeScreen extends ScreenBase {
     }
     if (input.justPressed(GameInput.KEY_SETTINGS)) {
       transitions.onTransitionRequested(ScreenTransitionRequest.OPEN_SETTINGS);
+      return;
+    }
+    if (input.justPressed(GameInput.KEY_WORKSHOP)) {
+      transitions.onTransitionRequested(ScreenTransitionRequest.OPEN_WORKSHOP);
       return;
     }
     if (input.justPressed(GameInput.KEY_START)) {
@@ -79,6 +91,7 @@ public final class WelcomeScreen extends ScreenBase {
       String selectedId = menu.apply(MenuAction.CONFIRM).selectedId();
       ScreenTransitionRequest request = switch (selectedId) {
         case "practice" -> ScreenTransitionRequest.START_STAGE_ONE;
+        case "workshop" -> ScreenTransitionRequest.OPEN_WORKSHOP;
         case "hall-of-fame" -> ScreenTransitionRequest.OPEN_HALL_OF_FAME;
         default -> ScreenTransitionRequest.OPEN_SETTINGS;
       };

@@ -6,14 +6,15 @@ import com.badlogic.gdx.utils.Disposable;
 import java.util.Objects;
 
 /**
- * Loads and owns Astra's normal, brake-light and reverse-light three-frame transparent sprite
- * sheets.
+ * Loads and owns a car's normal, brake-light and reverse-light three-frame transparent sprite
+ * sheets (OVE-172/175: Astra by default, Porsche 911 Carrera when {@link #PORSCHE} is passed).
  *
  * <p>All three atlases are validated and uploaded once when the owning screen is created. Draw reads
  * only cached {@link TextureRegion}s; no texture is created or loaded in {@code render()}. The
- * normal sheet is untouched by OVE-99/111; the braking and reverse sheets are deterministic
- * composites of the approved light regions over the exact original pixels. Switching among them
- * reuses the same {@link AstraSpriteLayout} pivot and scale.
+ * normal sheet is untouched by brake/reverse composition; the braking and reverse sheets are
+ * deterministic composites of the approved light regions over the exact original pixels. Switching
+ * among them reuses the same {@link AstraSpriteLayout} pivot and scale, and every body (Astra or
+ * Porsche) shares the single simulation footprint.
  */
 public final class AstraSpriteSheet implements Disposable {
   public static final String INTERNAL_PATH = "assets/images/vehicles/astra-sprite-sheet-v1.png";
@@ -26,9 +27,11 @@ public final class AstraSpriteSheet implements Disposable {
   public static final int FRAME_COUNT = 3;
 
   /**
-   * OVE-156 local lamp/halo rectangles in cell PNG pixels ({@code x0,y0,x1,y1} inclusive), the
-   * same approved masks used to compose the braking/reverse sheets. The renderer pastes these
-   * patches over an auxiliary suspension pose so lit lamps survive single-pose selection.
+   * OVE-156 local lamp/halo rectangles for Astra, in cell PNG pixels ({@code x0,y0,x1,y1}
+   * inclusive), the same approved masks used to compose the braking/reverse sheets. The renderer
+   * pastes these patches over an auxiliary suspension pose so lit lamps survive single-pose
+   * selection. Kept as the default (Astra) boxes for existing callers/tests; other bodies carry
+   * their own boxes in their {@link ArtSet} (see {@link #PORSCHE}).
    */
   public static final int[][] LAMP_BOXES = {
       {215, 533, 318, 645},
@@ -36,6 +39,67 @@ public final class AstraSpriteSheet implements Disposable {
       {318, 531, 406, 583},
   };
 
+  /** Complete driving-art set for one selectable body: six atlases, lamp boxes and layout. */
+  public record ArtSet(String normalPath, String brakingPath, String reversePath,
+      String rollLeftPath, String rollRightPath, String noseDivePath,
+      int[][] lampBoxes, AstraSpriteLayout layout) {
+    public ArtSet {
+      Objects.requireNonNull(normalPath, "normalPath");
+      Objects.requireNonNull(brakingPath, "brakingPath");
+      Objects.requireNonNull(reversePath, "reversePath");
+      Objects.requireNonNull(rollLeftPath, "rollLeftPath");
+      Objects.requireNonNull(rollRightPath, "rollRightPath");
+      Objects.requireNonNull(noseDivePath, "noseDivePath");
+      Objects.requireNonNull(layout, "layout");
+      if (lampBoxes == null || lampBoxes.length == 0) {
+        throw new IllegalArgumentException("lamp boxes are required");
+      }
+      lampBoxes = copyBoxes(lampBoxes);
+      for (int[] box : lampBoxes) {
+        if (box == null || box.length != 4 || box[0] < 0 || box[1] < 0
+            || box[2] < box[0] || box[3] < box[1] || box[2] >= CELL_WIDTH
+            || box[3] >= CELL_HEIGHT) {
+          throw new IllegalArgumentException("lamp box must be an inclusive cell rectangle");
+        }
+      }
+    }
+
+    private static int[][] copyBoxes(int[][] boxes) {
+      int[][] copy = new int[boxes.length][];
+      for (int i = 0; i < boxes.length; i++) {
+        copy[i] = boxes[i] == null ? null : boxes[i].clone();
+      }
+      return copy;
+    }
+  }
+
+  /** Astra base sets plus its three auxiliary suspension sets (the historical default). */
+  public static final ArtSet ASTRA = new ArtSet(INTERNAL_PATH, BRAKING_INTERNAL_PATH,
+      REVERSE_INTERNAL_PATH,
+      "assets/images/vehicles/astra-suspension-roll-left-v1.png",
+      "assets/images/vehicles/astra-suspension-roll-right-v1.png",
+      "assets/images/vehicles/astra-suspension-nose-dive-v1.png",
+      LAMP_BOXES, AstraSpriteLayout.measured());
+
+  /**
+   * OVE-175 Porsche 911 Carrera sets (ed7a62e). Lamp boxes are the published inclusive Porsche
+   * rear-lamp rectangles; the braking/reverse atlases differ from the normal atlas only inside
+   * them (verified by pixel tests).
+   */
+  public static final ArtSet PORSCHE = new ArtSet(
+      "assets/images/vehicles/porsche-911-carrera-sprite-sheet-v1.png",
+      "assets/images/vehicles/porsche-911-carrera-sprite-sheet-braking-v1.png",
+      "assets/images/vehicles/porsche-911-carrera-sprite-sheet-reverse-v1.png",
+      "assets/images/vehicles/porsche-911-carrera-sprite-sheet-roll-left-v1.png",
+      "assets/images/vehicles/porsche-911-carrera-sprite-sheet-roll-right-v1.png",
+      "assets/images/vehicles/porsche-911-carrera-sprite-sheet-nose-dive-v1.png",
+      new int[][] {
+          {245, 567, 287, 606},
+          {436, 567, 478, 606},
+      },
+      AstraSpriteLayout.measuredPorsche());
+
+  private final ArtSet art;
   private final Texture normalTexture;
   private final Texture brakingTexture;
   private final Texture reverseTexture;
@@ -44,29 +108,38 @@ public final class AstraSpriteSheet implements Disposable {
   private final TextureRegion[] reversePoses;
   private final TextureRegion[][] brakingLampPatches;
   private final TextureRegion[][] reverseLampPatches;
+  private final int[][] lampBoxes;
   private final AstraSpriteLayout layout;
 
+  /** Astra sheet (historical default). */
   public AstraSpriteSheet() {
+    this(ASTRA);
+  }
+
+  /** Loads the three base atlases of {@code art} once and validates the 2172x724 contract. */
+  public AstraSpriteSheet(ArtSet art) {
+    this.art = Objects.requireNonNull(art, "art");
     Texture createdNormal = null;
     Texture createdBraking = null;
     Texture createdReverse = null;
     try {
-      createdNormal = new Texture(INTERNAL_PATH);
-      createdBraking = new Texture(BRAKING_INTERNAL_PATH);
-      createdReverse = new Texture(REVERSE_INTERNAL_PATH);
-      requireSheetSize(createdNormal, INTERNAL_PATH);
-      requireSheetSize(createdBraking, BRAKING_INTERNAL_PATH);
-      requireSheetSize(createdReverse, REVERSE_INTERNAL_PATH);
+      createdNormal = new Texture(art.normalPath());
+      createdBraking = new Texture(art.brakingPath());
+      createdReverse = new Texture(art.reversePath());
+      requireSheetSize(createdNormal, art.normalPath());
+      requireSheetSize(createdBraking, art.brakingPath());
+      requireSheetSize(createdReverse, art.reversePath());
       this.normalPoses = split(createdNormal);
       this.brakingPoses = split(createdBraking);
       this.reversePoses = split(createdReverse);
+      this.lampBoxes = art.lampBoxes();
       this.brakingLampPatches = lampPatches(this.brakingPoses);
       this.reverseLampPatches = lampPatches(this.reversePoses);
       this.normalTexture = createdNormal;
       this.brakingTexture = createdBraking;
       this.reverseTexture = createdReverse;
-      // Offline-measured visible bounds; no per-frame pixel scan, no PNG resolution change.
-      this.layout = AstraSpriteLayout.measured();
+      // Offline-measured visible bounds for this body; no per-frame pixel scan.
+      this.layout = art.layout();
     } catch (RuntimeException | Error failure) {
       // Dispose every texture if upload or validation fails after any of them was created.
       disposeQuietly(createdNormal);
@@ -74,6 +147,16 @@ public final class AstraSpriteSheet implements Disposable {
       disposeQuietly(createdReverse);
       throw failure;
     }
+  }
+
+  /** The art set this sheet was loaded from. */
+  public ArtSet art() {
+    return art;
+  }
+
+  /** Inclusive lamp rectangles (cell PNG pixels) of this body, used to compose lit lamps. */
+  public int[][] lampBoxes() {
+    return lampBoxes;
   }
 
   /** Normal (lights off) region for the pose. */
@@ -103,7 +186,7 @@ public final class AstraSpriteSheet implements Disposable {
   public TextureRegion lampPatch(Astra.SteeringPose pose, Astra.LightState lightState, int boxIndex) {
     Objects.requireNonNull(pose, "pose");
     Objects.requireNonNull(lightState, "lightState");
-    if (boxIndex < 0 || boxIndex >= LAMP_BOXES.length) {
+    if (boxIndex < 0 || boxIndex >= lampBoxes.length) {
       throw new IllegalArgumentException("lamp box index out of range");
     }
     TextureRegion[][] patches = switch (lightState) {
@@ -114,11 +197,11 @@ public final class AstraSpriteSheet implements Disposable {
     return patches[pose.ordinal()][boxIndex];
   }
 
-  private static TextureRegion[][] lampPatches(TextureRegion[] poses) {
-    TextureRegion[][] patches = new TextureRegion[FRAME_COUNT][LAMP_BOXES.length];
+  private TextureRegion[][] lampPatches(TextureRegion[] poses) {
+    TextureRegion[][] patches = new TextureRegion[FRAME_COUNT][lampBoxes.length];
     for (int pose = 0; pose < FRAME_COUNT; pose++) {
-      for (int box = 0; box < LAMP_BOXES.length; box++) {
-        int[] b = LAMP_BOXES[box];
+      for (int box = 0; box < lampBoxes.length; box++) {
+        int[] b = lampBoxes[box];
         patches[pose][box] = new TextureRegion(poses[pose], b[0], b[1], b[2] - b[0] + 1, b[3] - b[1] + 1);
       }
     }
@@ -141,7 +224,7 @@ public final class AstraSpriteSheet implements Disposable {
     TextureRegion[][] cells = TextureRegion.split(texture, CELL_WIDTH, CELL_HEIGHT);
     TextureRegion[] poses = cells[0];
     if (poses == null || poses.length != FRAME_COUNT) {
-      throw new IllegalStateException("Astra sprite sheet must contain three cells");
+      throw new IllegalStateException("Sprite sheet must contain three cells");
     }
     return poses;
   }
@@ -150,7 +233,7 @@ public final class AstraSpriteSheet implements Disposable {
     if (texture.getWidth() != CELL_WIDTH * FRAME_COUNT
         || texture.getHeight() != CELL_HEIGHT) {
       throw new IllegalStateException(
-          "Astra sprite sheet " + path + " must be 2172x724 pixels");
+          "Sprite sheet " + path + " must be 2172x724 pixels");
     }
   }
 

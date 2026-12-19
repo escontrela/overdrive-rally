@@ -21,11 +21,23 @@ Stage 1 usa el teclado compartido de `GameInput`; las pantallas nunca leen tecla
 | Acción | Teclas | Comportamiento |
 |---|---|---|
 | Abrir Hall of Fame | `H` | Atajo directo desde Welcome. No tiene efecto en conducción ni en el editor de iniciales. |
-| Elegir opción | `↑` / `↓` + `Enter` | Navega Practice Track, Hall of Fame y Settings. |
+| Abrir Taller | `T` | Atajo directo desde Welcome (OVE-172). En Stage 1, la misma tecla conserva su toggle de estabilidad. |
+| Elegir opción | `↑` / `↓` + `Enter` | Navega Practice Track, Taller, Hall of Fame y Settings. |
 | Practice Track / Settings | `Y` / `F1` | Conservan sus atajos actuales en Welcome. |
 | Enfocar circuito | `↑` / `↓` | Mueve el foco por el lateral; no cambia la tabla, no escribe y no crea candidatos. |
 | Consultar circuito | `Enter` | Confirma el circuito enfocado y carga su Top 10. |
 | Volver a Welcome | `Esc` | Sale de la consulta. |
+
+## Taller (OVE-172)
+
+| Acción | Teclas / ratón | Comportamiento |
+|---|---|---|
+| Abrir pestaña | `←` / `→`, flechas con foco en una pestaña + `Enter`, o clic en la pestaña | Muestra juntas las vistas frontal, cenital y lateral de ese coche y su ficha. Explorar no cambia el coche activo. |
+| Mover el foco | `↑` / `↓` o mover el ratón | El foco (contorno cian) es distinto de la pestaña abierta y del coche activo (`ACTIVO`). |
+| Seleccionar coche | `Enter` sobre SELECCIONAR o clic en SELECCIONAR | Confirma y guarda la selección; identificados con `SELECCIONADO`/`ACTIVO`. Solo la confirmación persiste. |
+| Volver | `Esc`, `Enter` sobre VOLVER o clic en VOLVER | Vuelve a Welcome. Salir sin confirmar conserva el coche activo anterior. |
+
+El coche confirmado es el que aparece en Stage 1, con los mismos controles, motor, física, HUD, cámara, circuito y reglas para ambos coches. Astra es la opción inicial; la selección confirmada sobrevive al reinicio. La ficha muestra las dimensiones de la variante documentada y, separadas, las `Prestaciones en juego` de la simulación compartida (200 km/h, 0-100 km/h en 2,9 s, 6 marchas).
 
 El circuito enfocado y el confirmado se muestran de forma distinta. Monza es el único circuito real visible; el nombre `MONZA` no cambia el `trackId` `practice-track-monza-v9` ni el fichero TSV. Una tabla sin marcas muestra `NO RECORDS YET`; un fallo de almacenamiento muestra `RECORDS UNAVAILABLE` y no habilita escritura. El panel de récords no muestra las opciones Practice Track ni Main Menu y no tiene navegación izquierda/derecha ni atajo `Y`: solo `Esc` vuelve a Welcome. Practice Track se inicia desde Welcome con `Y` o eligiendo su opción.
 

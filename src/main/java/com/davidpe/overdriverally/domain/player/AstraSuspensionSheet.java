@@ -49,18 +49,28 @@ public final class AstraSuspensionSheet implements Disposable {
     this.disposed = rollLeft == null;
   }
 
-  /** Loads the three auxiliary sets once; disabled (never throws) when assets are absent/invalid. */
+  /** Loads the Astra auxiliary sets once; disabled (never throws) when absent/invalid. */
   public static AstraSuspensionSheet tryLoad() {
+    return tryLoad(AstraSpriteSheet.ASTRA);
+  }
+
+  /**
+   * Loads the auxiliary sets of {@code art} once (OVE-172/175: the Porsche roll-left,
+   * roll-right and nose-dive atlases). Disabled (never throws) when assets are absent/invalid,
+   * exactly like the Astra fallback.
+   */
+  public static AstraSuspensionSheet tryLoad(AstraSpriteSheet.ArtSet art) {
+    Objects.requireNonNull(art, "art");
     Texture createdLeft = null;
     Texture createdRight = null;
     Texture createdDive = null;
     try {
-      createdLeft = new Texture(ROLL_LEFT_INTERNAL_PATH);
-      createdRight = new Texture(ROLL_RIGHT_INTERNAL_PATH);
-      createdDive = new Texture(NOSE_DIVE_INTERNAL_PATH);
-      requireSheetSize(createdLeft, ROLL_LEFT_INTERNAL_PATH);
-      requireSheetSize(createdRight, ROLL_RIGHT_INTERNAL_PATH);
-      requireSheetSize(createdDive, NOSE_DIVE_INTERNAL_PATH);
+      createdLeft = new Texture(art.rollLeftPath());
+      createdRight = new Texture(art.rollRightPath());
+      createdDive = new Texture(art.noseDivePath());
+      requireSheetSize(createdLeft, art.rollLeftPath());
+      requireSheetSize(createdRight, art.rollRightPath());
+      requireSheetSize(createdDive, art.noseDivePath());
       return new AstraSuspensionSheet(createdLeft, createdRight, createdDive);
     } catch (RuntimeException | Error failure) {
       disposeQuietly(createdLeft);

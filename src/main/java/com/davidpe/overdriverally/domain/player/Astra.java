@@ -1009,8 +1009,10 @@ public final class Astra {
       return;
     }
     float scale = layout.scaleWorldPerPixel();
-    for (int box = 0; box < AstraSpriteSheet.LAMP_BOXES.length; box++) {
-      int[] b = AstraSpriteSheet.LAMP_BOXES[box];
+    // Per-body lamp rectangles (Astra's three boxes or the Porsche's two, OVE-175).
+    int[][] lampBoxes = sprites.lampBoxes();
+    for (int box = 0; box < lampBoxes.length; box++) {
+      int[] b = lampBoxes[box];
       float fromLeft = b[0] * scale;
       float fromBottom = (AstraSpriteSheet.CELL_HEIGHT - (b[3] + 1)) * scale;
       batch.draw(sprites.lampPatch(pose, lightState, box),

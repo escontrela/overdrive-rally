@@ -9,6 +9,8 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.garage.CarCatalog;
+import com.davidpe.overdriverally.application.garage.CarDescriptor;
 import com.davidpe.overdriverally.application.race.TrainingNotificationCoordinator;
 import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
 import com.davidpe.overdriverally.domain.effect.BrakingFeedback;
@@ -16,7 +18,6 @@ import com.davidpe.overdriverally.domain.effect.TireSlipFeedback;
 import com.davidpe.overdriverally.domain.effect.GrassTrail;
 import com.davidpe.overdriverally.domain.effect.TireRubberTrail;
 import com.davidpe.overdriverally.domain.player.Astra;
-import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
 import com.davidpe.overdriverally.domain.player.AstraSuspensionSheet;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
@@ -105,6 +106,9 @@ public final class Stage1Screen extends ScreenBase {
   private final OrthographicCamera worldCamera = new OrthographicCamera();
   private final FitViewport worldViewport;
   private final FollowCamera followCamera;
+
+  /** OVE-172 confirmed Workshop car whose art this entry draws; physics/HUD are unchanged. */
+  private final CarDescriptor selectedCar;
 
   /** Resources created and owned by this screen (released in {@link #disposeExtra()}). */
   private final AstraSpriteSheet sprites;
@@ -202,6 +206,21 @@ public final class Stage1Screen extends ScreenBase {
       Stage1Session session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
       Consumer<CameraDistance> cameraDistanceSaver, NotificationCardState trainerState,
       TrainingNotificationCoordinator lapNotifications) {
+    this(input, transitions, cameraDistance, session, driving, sessionSuspended,
+        cameraDistanceSaver, trainerState, lapNotifications, CarCatalog.production().defaultCar());
+  }
+
+  /**
+   * OVE-172 full wiring: {@code selectedCar} is the confirmed Workshop selection. Only the drawn
+   * sprite set changes (base poses/lights plus suspension sets and lamp boxes); the session,
+   * engine, controls, HUD, camera, track, effects, audio and footprint are exactly the Astra
+   * ones, and session reset behaviour is untouched.
+   */
+  public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
+      Stage1Session session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
+      Consumer<CameraDistance> cameraDistanceSaver, NotificationCardState trainerState,
+      TrainingNotificationCoordinator lapNotifications, CarDescriptor selectedCar) {
+    this.selectedCar = selectedCar != null ? selectedCar : CarCatalog.production().defaultCar();
     this.input = input;
     this.transitions = transitions;
     this.cameraDistance = cameraDistance != null ? cameraDistance : new CameraDistanceState();
@@ -218,7 +237,7 @@ public final class Stage1Screen extends ScreenBase {
     TrackDefinition circuit = session.definition();
     Spawn spawn = circuit.spawn();
     this.followCamera = new FollowCamera(worldCamera, spawn.position().x(), spawn.position().y(),
-        FollowCamera.spriteHalfExtent(AstraSpriteLayout.measured()));
+        FollowCamera.spriteHalfExtent(this.selectedCar.drivingArt().layout()));
 
     // Astra is pure; the sprite sheet, renderer and smoke pass need a GL context. Build once, safely.
     AstraSpriteSheet createdSprites = null;
@@ -240,8 +259,8 @@ public final class Stage1Screen extends ScreenBase {
     AstraGrassEffect createdGrassEffect = null;
     EngineAudio createdEngineAudio = null;
     try {
-      createdSprites = new AstraSpriteSheet();
-      createdSuspension = AstraSuspensionSheet.tryLoad();
+      createdSprites = new AstraSpriteSheet(this.selectedCar.drivingArt());
+      createdSuspension = AstraSuspensionSheet.tryLoad(this.selectedCar.drivingArt());
       createdRenderer = new PracticeTrackTerrainRenderer(circuit, TerrainMaterial.RALLY_FINE);
       createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
@@ -342,6 +361,11 @@ public final class Stage1Screen extends ScreenBase {
   /** The single shared in-memory camera-distance state. */
   public CameraDistanceState cameraDistanceState() {
     return cameraDistance;
+  }
+
+  /** OVE-172 confirmed Workshop car drawn by this entry (Astra for direct/test construction). */
+  public CarDescriptor selectedCar() {
+    return selectedCar;
   }
 
   /** Current world-camera zoom level. */

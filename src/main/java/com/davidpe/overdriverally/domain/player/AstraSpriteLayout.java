@@ -128,6 +128,25 @@ public final class AstraSpriteLayout {
     return new AstraSpriteLayout(cell, AstraSpriteSheet.CELL_HEIGHT, measured);
   }
 
+  /**
+   * Layout measured offline from {@code porsche-911-carrera-sprite-sheet-v1.png} (OVE-175
+   * contract, alpha &gt;= 16, inclusive bounds). The visible height is the same 621 px as Astra,
+   * so the uniform scale (64 world units for STRAIGHT) and the shared pivot row are identical;
+   * only the pivot column moves to the Porsche's narrower silhouette. Physics footprint is
+   * unchanged (it derives from the Astra layout in the session).
+   */
+  public static AstraSpriteLayout measuredPorsche() {
+    int cell = AstraSpriteSheet.CELL_WIDTH;
+    Map<Astra.SteeringPose, VisibleBoundsPx> measured = new EnumMap<>(Astra.SteeringPose.class);
+    // STRAIGHT cell 0: x[220,502] y[48,668]
+    measured.put(Astra.SteeringPose.STRAIGHT, new VisibleBoundsPx(220, 48, 502, 668));
+    // LEFT cell 1: x[216,507] y[48,668]
+    measured.put(Astra.SteeringPose.LEFT, new VisibleBoundsPx(216, 48, 507, 668));
+    // RIGHT cell 2: x[217,505] y[48,668]
+    measured.put(Astra.SteeringPose.RIGHT, new VisibleBoundsPx(217, 48, 505, 668));
+    return new AstraSpriteLayout(cell, AstraSpriteSheet.CELL_HEIGHT, measured);
+  }
+
   public int cellWidthPx() { return cellWidthPx; }
   public int cellHeightPx() { return cellHeightPx; }
 

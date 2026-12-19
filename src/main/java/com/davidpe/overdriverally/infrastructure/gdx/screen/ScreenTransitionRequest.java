@@ -12,6 +12,12 @@ public enum ScreenTransitionRequest {
   /** Welcome F1 -> video Settings. */
   OPEN_SETTINGS,
 
+  /** Welcome menu/T -> Workshop (OVE-172), retaining the confirmed car selection. */
+  OPEN_WORKSHOP,
+
+  /** Workshop Esc/Back button -> Welcome; an unconfirmed explored tab changes nothing. */
+  EXIT_WORKSHOP,
+
   /** Welcome menu/H -> Hall of Fame, retaining the last consulted circuit in memory. */
   OPEN_HALL_OF_FAME,
 

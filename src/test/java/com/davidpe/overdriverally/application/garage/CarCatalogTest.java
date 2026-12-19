@@ -1,0 +1,132 @@
+package com.davidpe.overdriverally.application.garage;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
+import com.davidpe.overdriverally.domain.player.DrivingActions;
+import com.davidpe.overdriverally.domain.player.DrivingTuning;
+import com.davidpe.overdriverally.domain.player.EngineTransmission;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackDistanceScale;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * OVE-173 catalog contract: stable ids, Astra as the default, documented variant dimensions,
+ * art references that exist on the classpath, and the shared in-game performance derived from
+ * the simulation rather than duplicated per car.
+ */
+class CarCatalogTest {
+
+  @Test
+  void productionCatalogRegistersAstraFirstThenPorsche() {
+    CarCatalog catalog = CarCatalog.production();
+
+    assertEquals(2, catalog.cars().size());
+    assertEquals(CarCatalog.ASTRA_ID, catalog.cars().get(0).id());
+    assertEquals(CarCatalog.PORSCHE_ID, catalog.cars().get(1).id());
+    assertEquals("astra", CarCatalog.ASTRA_ID);
+    assertEquals("porsche-911-carrera", CarCatalog.PORSCHE_ID);
+    assertEquals("Astra", catalog.defaultCar().label());
+    assertEquals("Porsche 911 Carrera", catalog.cars().get(1).label());
+    assertEquals(catalog.defaultCar(), catalog.resolve(null));
+    assertEquals(catalog.defaultCar(), catalog.resolve("stale-car-from-an-old-version"));
+    assertEquals(catalog.cars().get(1), catalog.resolve(CarCatalog.PORSCHE_ID));
+    assertTrue(catalog.find("nope").isEmpty());
+    assertThrows(IllegalArgumentException.class,
+        () -> new CarCatalog(List.of(CarCatalog.astra(), CarCatalog.astra())),
+        "duplicate stable ids are rejected");
+  }
+
+  @Test
+  void documentedVariantDimensionsAreCompleteAndFormattedInMillimetres() {
+    CarDescriptor astra = CarCatalog.astra();
+    assertEquals("Opel Astra K 5 puertas (2015-2021)", astra.variantNote());
+    assertEquals("4370 x 1809 x 1485 mm", astra.dimensionsText());
+    assertEquals(Integer.valueOf(2662), astra.wheelbaseMm());
+    assertNull(astra.weightKg(),
+        "Astra K kerb weight varies by powertrain, so no single value is shown");
+    assertTrue(astra.dimensionsComplete());
+
+    CarDescriptor porsche = CarCatalog.porsche();
+    assertEquals("Porsche 911 Carrera coupe (992)", porsche.variantNote());
+    assertEquals("4542 x 1852 x 1302 mm", porsche.dimensionsText());
+    assertEquals(Integer.valueOf(2450), porsche.wheelbaseMm());
+    assertEquals(Integer.valueOf(1520), porsche.weightKg());
+    assertTrue(porsche.dimensionsComplete());
+  }
+
+  @Test
+  void missingMandatoryDimensionIsShownAsPorConfirmar() {
+    CarDescriptor missing = new CarDescriptor("test-car", "Test", "Test variant",
+        "assets/images/ui/garage/astra-front-v1.png",
+        "assets/images/ui/garage/astra-side-v1.png",
+        AstraSpriteSheet.ASTRA, 4000, 1800, null, null, null);
+
+    assertFalse(missing.dimensionsComplete());
+    assertEquals("4000 x 1800 x Por confirmar mm", missing.dimensionsText());
+    assertThrows(IllegalArgumentException.class,
+        () -> new CarDescriptor("bad", "Bad", "Variant", "f.png", "s.png",
+            AstraSpriteSheet.ASTRA, 0, 1800, 1400, null, null),
+        "present dimensions must be positive");
+  }
+
+  @Test
+  void catalogArtReferencesExistForBothCars() {
+    for (CarDescriptor car : CarCatalog.production().cars()) {
+      assertNotNull(resource(car.frontPath()), car.frontPath());
+      assertNotNull(resource(car.sidePath()), car.sidePath());
+      assertNotNull(resource(car.drivingArt().normalPath()), car.drivingArt().normalPath());
+      assertNotNull(resource(car.drivingArt().brakingPath()), car.drivingArt().brakingPath());
+      assertNotNull(resource(car.drivingArt().reversePath()), car.drivingArt().reversePath());
+      assertNotNull(resource(car.drivingArt().rollLeftPath()), car.drivingArt().rollLeftPath());
+      assertNotNull(resource(car.drivingArt().rollRightPath()), car.drivingArt().rollRightPath());
+      assertNotNull(resource(car.drivingArt().noseDivePath()), car.drivingArt().noseDivePath());
+    }
+    assertNotNull(resource("assets/images/ui/garage/workshop-background-v1.jpg"));
+  }
+
+  @Test
+  void sharedPerformanceComesFromTuningHudScaleAndGearbox() {
+    int expectedTopSpeed = Math.round(DrivingTuning.MAX_ENGINE_SPEED
+        * TrackDistanceScale.KMH_PER_WORLD_UNIT_PER_SECOND);
+    assertEquals(200, expectedTopSpeed, "909.1 u/s reads as 200 km/h on the HUD scale");
+    assertEquals(expectedTopSpeed, GamePerformance.TOP_SPEED_KMH);
+    assertEquals("200 km/h", GamePerformance.topSpeedText());
+    assertEquals(EngineTransmission.GEAR_COUNT, GamePerformance.FORWARD_GEARS);
+    assertEquals(6, GamePerformance.FORWARD_GEARS);
+  }
+
+  @Test
+  void zeroTo100MatchesDeterministicStage1Trial() {
+    // Documented trial: production session at spawn on asphalt, full throttle, straight,
+    // fixed 1/120 s steps, automatic transmission; reach 100 km/h on the HUD scale.
+    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    DrivingActions fullThrottle = new DrivingActions(1f, 0f, 0f, false);
+    double step = 1.0 / 120.0;
+    float targetSpeed = 100f / TrackDistanceScale.KMH_PER_WORLD_UNIT_PER_SECOND;
+    int steps = 0;
+    while (steps < 120 * 30 && session.astra().longitudinalSpeed() < targetSpeed) {
+      assertEquals(1f, session.asphaltFraction(), 0.001f, "trial stays on asphalt");
+      session.step(fullThrottle, step);
+      steps++;
+    }
+    double measured = steps * step;
+    assertEquals(344, steps, "deterministic step count of the documented trial");
+    assertEquals(GamePerformance.ZERO_TO_100_SECONDS, measured, step,
+        "shared sheet value must stay within one fixed step of the re-measured trial");
+    assertEquals("2.9 s", GamePerformance.zeroTo100Text());
+    assertTrue(session.astra().engineSnapshot().gear() > 1,
+        "automatic shifts ran during the trial (gear=" + session.astra().engineSnapshot().gear() + ")");
+  }
+
+  private static java.io.InputStream resource(String path) {
+    return CarCatalog.class.getClassLoader().getResourceAsStream(path);
+  }
+}

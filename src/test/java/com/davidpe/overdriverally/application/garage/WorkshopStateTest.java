@@ -1,0 +1,108 @@
+package com.davidpe.overdriverally.application.garage;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * OVE-173/174 navigation contract: explored tab, focus and confirmed active car are distinct;
+ * exploring or returning without confirming never changes the active car.
+ */
+class WorkshopStateTest {
+
+  private static WorkshopState state() {
+    return new WorkshopState(CarCatalog.production().cars(), CarCatalog.ASTRA_ID);
+  }
+
+  @Test
+  void startsOnTheActiveCarTabWithFocusOnIt() {
+    WorkshopState state = state();
+
+    assertEquals(CarCatalog.ASTRA_ID, state.activeCarId());
+    assertEquals(CarCatalog.ASTRA_ID, state.openCarId());
+    assertTrue(state.openIsActive());
+    assertTrue(state.isTabFocused(CarCatalog.ASTRA_ID));
+    assertEquals(4, state.focusCount(), "two tabs, then Select, then Back");
+  }
+
+  @Test
+  void exploringAnotherTabKeepsTheActiveCar() {
+    WorkshopState state = state();
+
+    state.openCar(CarCatalog.PORSCHE_ID);
+
+    assertEquals(CarCatalog.PORSCHE_ID, state.openCarId());
+    assertEquals(CarCatalog.ASTRA_ID, state.activeCarId());
+    assertFalse(state.openIsActive());
+    assertTrue(state.isActive(CarCatalog.ASTRA_ID));
+    assertTrue(state.isOpen(CarCatalog.PORSCHE_ID));
+  }
+
+  @Test
+  void adjacentTabWrapsAndUnknownIdsAreRejected() {
+    WorkshopState state = state();
+
+    state.openAdjacentTab(1);
+    assertEquals(CarCatalog.PORSCHE_ID, state.openCarId());
+    state.openAdjacentTab(1);
+    assertEquals(CarCatalog.ASTRA_ID, state.openCarId(), "wraps back to Astra");
+    state.openAdjacentTab(-1);
+    assertEquals(CarCatalog.PORSCHE_ID, state.openCarId());
+    assertThrows(IllegalArgumentException.class, () -> state.openCar("missing-car"));
+  }
+
+  @Test
+  void focusIsDistinctFromTheOpenTab() {
+    WorkshopState state = state();
+
+    state.focusCarTab(CarCatalog.PORSCHE_ID);
+    assertTrue(state.isTabFocused(CarCatalog.PORSCHE_ID));
+    assertEquals(CarCatalog.ASTRA_ID, state.openCarId(),
+        "moving focus alone does not open the tab");
+
+    state.moveFocus(1);
+    assertTrue(state.isSelectFocused());
+    assertEquals(CarCatalog.ASTRA_ID, state.openCarId());
+    state.moveFocus(1);
+    assertTrue(state.isBackFocused());
+    state.moveFocus(1);
+    assertTrue(state.isTabFocused(CarCatalog.ASTRA_ID), "focus wraps to the first tab");
+    assertTrue(state.focusedCarId().isPresent());
+  }
+
+  @Test
+  void confirmationIsTheOnlyWayToChangeTheActiveCar() {
+    WorkshopState state = state();
+    state.openCar(CarCatalog.PORSCHE_ID);
+
+    CarDescriptor confirmed = state.confirmActive();
+
+    assertEquals(CarCatalog.PORSCHE_ID, confirmed.id());
+    assertEquals(CarCatalog.PORSCHE_ID, state.activeCarId());
+    assertTrue(state.openIsActive());
+    assertEquals("Porsche 911 Carrera", state.activeCar().label());
+  }
+
+  @Test
+  void unknownInitialActiveFallsBackToTheFirstCar() {
+    WorkshopState state = new WorkshopState(
+        List.of(CarCatalog.astra(), CarCatalog.porsche()), "stale-id");
+
+    assertEquals(CarCatalog.ASTRA_ID, state.activeCarId());
+    assertEquals(CarCatalog.ASTRA_ID, state.openCarId());
+  }
+
+  @Test
+  void persistedPorscheOpensItsTabOnEntry() {
+    WorkshopState state = new WorkshopState(
+        CarCatalog.production().cars(), CarCatalog.PORSCHE_ID);
+
+    assertEquals(CarCatalog.PORSCHE_ID, state.activeCarId());
+    assertEquals(CarCatalog.PORSCHE_ID, state.openCarId());
+    assertTrue(state.isTabFocused(CarCatalog.PORSCHE_ID));
+  }
+}

@@ -4,6 +4,9 @@ import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.application.race.HallOfFameQuery;
 import com.davidpe.overdriverally.application.race.TrainingHallOfFameRepository;
+import com.davidpe.overdriverally.application.garage.CarCatalog;
+import com.davidpe.overdriverally.application.garage.CarDescriptor;
+import com.davidpe.overdriverally.application.garage.CarSelectionStore;
 import com.davidpe.overdriverally.application.race.TrainingNotificationCoordinator;
 import com.davidpe.overdriverally.application.track.CircuitCatalog;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
@@ -12,6 +15,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionHand
 import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.VideoSettingsScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.WelcomeScreen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.WorkshopScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCardState;
 import com.davidpe.overdriverally.infrastructure.persistence.LocalTrainingHallOfFameRepository;
 import java.util.function.DoubleConsumer;
@@ -39,6 +43,14 @@ public class ScreenFactory {
   private final BooleanSupplier sessionSuspended;
   private final CircuitCatalog circuitCatalog;
   private final HallOfFameQuery hallOfFame;
+  private final CarSelectionStore carSelectionStore;
+  private final CarCatalog carCatalog;
+  /**
+   * OVE-172 confirmed Workshop selection. In-memory mirror of the persisted value: it changes
+   * only in {@link #saveCarSelection} after the store succeeds, and at {@link
+   * #restoreCarSelection()} startup (missing/stale values fall back to Astra).
+   */
+  private CarDescriptor activeCar;
   /**
    * OVE-171 shared pure animation state for the generic trainer card. It has no native resources,
    * so it can outlive a Stage 1 screen: while the initials modal owns the player no screen updates
@@ -88,12 +100,19 @@ public class ScreenFactory {
     this(input, transitions, cameraDistance, delta -> {}, null, cameraDistanceSettings, () -> false, true);
   }
 
+  /** Test seam for the persisted Workshop car selection without constructing graphic resources. */
+  public ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
+      CameraDistanceState cameraDistance, CarSelectionStore carSelectionStore) {
+    this(input, transitions, cameraDistance, delta -> {}, null, null, () -> false,
+        true, null, CircuitCatalog.production(), carSelectionStore);
+  }
+
   /** Test/alternate-profile seam for the local training ranking repository. */
   public ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
       CameraDistanceState cameraDistance,
       TrainingHallOfFameRepository trainingHallOfFameRepository) {
     this(input, transitions, cameraDistance, delta -> {}, null, null, () -> false,
-        true, trainingHallOfFameRepository, CircuitCatalog.production());
+        true, trainingHallOfFameRepository, CircuitCatalog.production(), null);
   }
 
   /** Test seam for a small injected circuit catalog without adding production circuits. */
@@ -101,7 +120,7 @@ public class ScreenFactory {
       CameraDistanceState cameraDistance,
       TrainingHallOfFameRepository trainingHallOfFameRepository, CircuitCatalog circuitCatalog) {
     this(input, transitions, cameraDistance, delta -> {}, null, null, () -> false,
-        true, trainingHallOfFameRepository, circuitCatalog);
+        true, trainingHallOfFameRepository, circuitCatalog, null);
   }
 
   /** Test seam for both video and camera-default persistence boundaries. */
@@ -118,14 +137,15 @@ public class ScreenFactory {
       BooleanSupplier sessionSuspended,
       boolean ignored) {
     this(input, transitions, cameraDistance, driving, videoSettings, cameraDistanceSettings,
-        sessionSuspended, ignored, null, CircuitCatalog.production());
+        sessionSuspended, ignored, null, CircuitCatalog.production(), null);
   }
 
   private ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
       CameraDistanceState cameraDistance, DoubleConsumer driving,
       VideoDisplaySettings videoSettings, CameraDistanceSettingsStore cameraDistanceSettings,
       BooleanSupplier sessionSuspended, boolean ignored,
-      TrainingHallOfFameRepository trainingHallOfFameRepository, CircuitCatalog circuitCatalog) {
+      TrainingHallOfFameRepository trainingHallOfFameRepository, CircuitCatalog circuitCatalog,
+      CarSelectionStore carSelectionStore) {
     this.input = input;
     this.transitions = transitions;
     this.cameraDistance = cameraDistance != null ? cameraDistance : new CameraDistanceState();
@@ -139,11 +159,51 @@ public class ScreenFactory {
         ? trainingHallOfFameRepository : new LocalTrainingHallOfFameRepository();
     this.circuitCatalog = circuitCatalog != null ? circuitCatalog : CircuitCatalog.production();
     this.hallOfFame = new HallOfFameQuery(this.circuitCatalog, repository);
+    this.carSelectionStore = carSelectionStore != null ? carSelectionStore
+        : new LibGdxCarSelectionStore();
+    this.carCatalog = CarCatalog.production();
+    this.activeCar = this.carCatalog.defaultCar();
   }
 
   /** Startup and attract rest screen. */
   public Screen createWelcomeScreen() {
     return new WelcomeScreen(input, transitions);
+  }
+
+  /** Workshop; shows the confirmed selection and confirms new ones through this factory. */
+  public Screen createWorkshopScreen() {
+    return new WorkshopScreen(input, transitions, carCatalog, activeCar, this::saveCarSelection);
+  }
+
+  /** Production car catalog (Astra first, then Porsche 911 Carrera). */
+  public CarCatalog carCatalog() { return carCatalog; }
+
+  /** Confirmed active car; Astra until a valid persisted/confirmed selection says otherwise. */
+  public CarDescriptor selectedCar() { return activeCar; }
+
+  /** Loads the persisted selection at startup; missing/stale values safely use Astra. */
+  public CarDescriptor restoreCarSelection() {
+    try {
+      activeCar = carSelectionStore.loadSelectedCarId()
+          .flatMap(carCatalog::find)
+          .orElse(carCatalog.defaultCar());
+    } catch (RuntimeException unavailableOrCorrupt) {
+      activeCar = carCatalog.defaultCar();
+    }
+    return activeCar;
+  }
+
+  /**
+   * Persists a Workshop confirmation and only then makes it the in-memory active car. A store
+   * failure propagates before the active car changes, so the previous selection stays in force
+   * (the Workshop screen shows the failure and keeps exploring the unconfirmed tab).
+   */
+  public CarDescriptor saveCarSelection(String carId) {
+    CarDescriptor car = carCatalog.find(carId)
+        .orElseThrow(() -> new IllegalArgumentException("Unknown car id: " + carId));
+    carSelectionStore.saveSelectedCarId(car.id());
+    activeCar = car;
+    return activeCar;
   }
 
   /** Stage 1; injects the per-entry session plus the shared camera state and driving step. */
@@ -161,7 +221,7 @@ public class ScreenFactory {
     TrainingNotificationCoordinator lapNotifications = new TrainingNotificationCoordinator(
         hallOfFame.bestDurationMillis(session.definition().id()), trainerNotifications::show);
     return new Stage1Screen(input, transitions, cameraDistance, session, driving, sessionSuspended,
-        this::saveCameraDistanceDefault, trainerNotifications, lapNotifications);
+        this::saveCameraDistanceDefault, trainerNotifications, lapNotifications, activeCar);
   }
 
   /** Shared generic trainer-card state (pure animation; owned here so it can survive a screen). */
