@@ -135,13 +135,8 @@ sectores no cambian de reglas.
 La sesión sigue calculando `rollNorm` y `pitchNorm`. Stage 1 proyecta una sombra suave bajo el coche: el alabeo desplaza ligeramente la sombra hacia el lado que baja, y la altura longitudinal inferida del pitch varía su extensión y opacidad. Las curvas dibujan la carrocería con el sprite base original; la frenada conserva la pose auxiliar `NOSE_DIVE`. El rumbo y los puntos de contacto de las ruedas siguen gobernados por la física. Los dos atlas de alabeo permanecen como recursos históricos, pero ya no se seleccionan durante la partida.
 
 
-## OVE-170 — recuperación direccional rápida sin T
+## OVE-170 — recuperación del derrape en modo deportivo
 
-En modo deportivo, entre 450 y 800 u/s (99–176 km/h) entra progresivamente una amortiguación del exceso de yaw respecto al giro de la velocidad, con recuperación de pequeños ángulos de deriva. Ambas transiciones usan smoothstep; no dependen de la marcha, evitando saltos al cambiar. La ganancia de yaw es 4/s y la de recuperación de slip 2/s. Se conserva el modelo por ejes y su presupuesto de agarre.
+El giro del volante ya no reduce por sí solo el agarre trasero. El contravolante usa el ángulo real de las ruedas. La amortiguación del chasis sigue el giro de la trayectoria y corrige la deriva con su signo, sin cambiar directamente la dirección de la velocidad.
 
-La ayuda se retira entre 8° y 24° de deriva, se escala por superficie y recuperación del freno de mano, y se desactiva inmediatamente al mantener este último. El modo T sigue su ruta independiente. Una corrección de 0,3 durante 0,2 s a 850 u/s seguida de 1,5 s de recuperación pasa de 6,82° de deriva final y 0,346 rad/s de yaw residual a 1,14° y 0,042 rad/s, simétricamente a ambos lados. La revisión de tacto final corresponde al jugador.
-
-
-### Ajuste de drift y contravolante deportivo
-
-La entrada comprometida en curva libera hasta un 12% de la capacidad lateral trasera. La ganancia entra entre 80 y 200 u/s y se retira entre 450 y 700 u/s, preservando la recuperación rápida de OVE-170. Se activa progresivamente por encima del 30% de ángulo de rueda. Cuando las ruedas apuntan hacia la velocidad lateral (contravolante real), su respuesta física aumenta hasta un 20%, progresivamente entre 4° y 16° de deriva y con la misma ventana de velocidad. Las poses siguen el ángulo real de ruedas; no se rota el sprite artificialmente. El modo T usa su implementación independiente.
+La corrección aumenta al levantar el acelerador, al contravolantear y progresivamente entre 99 y 176 km/h. Se usa el mayor de los tres factores para evitar que las ayudas se sumen. La superficie, la velocidad de avance y el agarre trasero durante el freno de mano modulan la respuesta. Al detenerse se elimina el movimiento lateral residual inferior al umbral de reposo. El modo T mantiene su modelo independiente.

@@ -171,19 +171,9 @@ public final class DrivingTuning {
   /** Passive yaw damping, 1/s. */
   public static final float YAW_DAMPING = 1.8f;
 
-  /** Sport cornering: up to 12% rear grip release and 20% extra physical countersteer. */
-  public static final float DRIFT_REAR_GRIP_RELEASE = 0.12f;
-  public static final float DRIFT_COUNTERSTEER_BOOST = 0.20f;
-
   /** OVE-170: progressive sport-mode high-speed yaw recovery (about 99–176 km/h). */
   public static final float FAST_YAW_START_SPEED = 450f;
   public static final float FAST_YAW_FULL_SPEED = 800f;
-  public static final float FAST_YAW_DAMPING = 4f;
-  public static final float FAST_SLIP_RECOVERY = 2f;
-  /** Release recovery progressively for intentional drift; handbrake bypasses it immediately. */
-  public static final float FAST_YAW_SLIP_START_DEGREES = 8f;
-  public static final float FAST_YAW_SLIP_END_DEGREES = 24f;
-
   /** Longitudinal speed floor for slip-angle denominators, u/s (low-speed robustness). */
   public static final float LOW_SPEED_EPSILON = 6f;
 
