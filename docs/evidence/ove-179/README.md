@@ -9,3 +9,5 @@ Real Apple M1 OpenGL captures at 800×600 and 1280×720 were produced with the e
 PO refinement: all dial text reduced (speed 0.42, units 0.15, secondary text 0.12, gear 0.20 font scale). Lateral indicators repositioned for the 116-unit disk. Background RGBA is now exactly the lap timer panel value (0.025, 0.035, 0.05, 0.48).
 
 The redline reference uses muted red (RGBA 0.55/0.27/0.25/0.55). Only the live RPM fill and numeric warning use vivid red when the existing redline threshold is reached.
+
+Final placement: circular HUD at lower-right, horizontal trainer card at lower-left (preferred width 320, minimum height 50, grows with wrapped content). Text is left aligned. Card width is independent of dial size, reserving a gap before the dial; fixed an erroneous diagonal right border.

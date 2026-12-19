@@ -2,11 +2,11 @@ package com.davidpe.overdriverally.infrastructure.gdx.screen;
 
 import com.davidpe.overdriverally.infrastructure.gdx.VirtualScreenSize;
 
-/** Circular lower-left instrument layout in the fixed 800x600 HUD viewport. */
+/** Circular lower-right instrument layout in the fixed 800x600 HUD viewport. */
 final class Stage1HudLayout {
-  static final float LEFT = 22f;
   static final float BOTTOM = 22f;
   static final float DIAMETER = 116f;
+  static final float LEFT = VirtualScreenSize.WIDTH - 22f - DIAMETER;
   static final float WIDTH = DIAMETER;
   static final float HEIGHT = DIAMETER;
   static final float CENTER_X = LEFT + DIAMETER / 2f;

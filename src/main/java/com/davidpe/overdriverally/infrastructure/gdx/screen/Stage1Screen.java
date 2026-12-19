@@ -626,8 +626,7 @@ public final class Stage1Screen extends ScreenBase {
     minimap.updateVehicle(snapshot.x(), snapshot.y(), snapshot.headingDegrees());
     minimap.render(camera);
 
-    // OVE-171: the trainer card floats to the right of the lower dashboard, anchored to it in
-    // virtual HUD coordinates so it keeps its place and margins at every window size.
+    // Trainer card anchors independently at lower-left; the circular dashboard is lower-right.
     NotificationCard.Layout trainerLayout = NotificationCard.layout(viewport.getWorldWidth(),
         viewport.getWorldHeight(), Stage1HudLayout.WIDTH, Stage1HudLayout.HEIGHT,
         Stage1HudLayout.BOTTOM);

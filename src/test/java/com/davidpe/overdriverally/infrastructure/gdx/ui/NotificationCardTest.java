@@ -28,14 +28,17 @@ class NotificationCardTest {
       VirtualScreenSize.HEIGHT - 18f - 136f;
 
   @Test
-  void layoutMatchesDashboardSizeAndHugsTheRightEdge() {
+  void horizontalCardAnchorsLeftAndReservesSpaceForRightHud() {
     NotificationCard.Layout layout = NotificationCard.layout(800f, 600f,
         264f, 50f, DASHBOARD_BOTTOM);
-    assertEquals(800f - NotificationCard.EDGE_MARGIN - 264f, layout.x(), EPS);
-    assertEquals(264f, layout.width(), EPS);
+    assertEquals(NotificationCard.EDGE_MARGIN, layout.x(), EPS);
+    assertEquals(NotificationCard.PREFERRED_WIDTH, layout.width(), EPS);
     assertEquals(50f, layout.height(), EPS);
-    assertTrue(layout.x() + layout.width() <= VirtualScreenSize.WIDTH - NotificationCard.EDGE_MARGIN,
-        "right margin respected");
+    assertTrue(layout.x() + layout.width() + NotificationCard.EDGE_MARGIN
+        <= 800f - NotificationCard.EDGE_MARGIN - 264f);
+    assertEquals(layout.width(), NotificationCard.layout(800f, 600f,
+        116f, 116f, DASHBOARD_BOTTOM).width(), EPS,
+        "shrinking the dial must not shrink the trainer message");
     assertEquals(DASHBOARD_BOTTOM, layout.y(), EPS);
     // The card band (bottom-anchored at the dashboard bottom, even a tall three-line card)
     // stays far below the minimap region, so it can never overlap it at 800x600.
