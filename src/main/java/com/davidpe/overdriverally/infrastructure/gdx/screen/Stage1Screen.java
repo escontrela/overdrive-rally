@@ -590,29 +590,29 @@ public final class Stage1Screen extends ScreenBase {
     batch.setProjectionMatrix(camera.combined);
     drawDashboard(engineSnapshot.rpm());
     batch.begin();
-    dialFont.getData().setScale(0.60f);
+    dialFont.getData().setScale(0.48f);
     drawCenteredHud(dialFont, speedLabel(snapshot), Stage1HudLayout.CENTER_X,
         Stage1HudLayout.SPEED_BASELINE, HUD_TEXT);
-    dialFont.getData().setScale(0.22f);
+    dialFont.getData().setScale(0.17f);
     drawCenteredHud(dialFont, "km/h", Stage1HudLayout.CENTER_X,
         Stage1HudLayout.UNIT_BASELINE, HUD_SUBTEXT);
-    dialFont.getData().setScale(0.18f);
+    dialFont.getData().setScale(0.14f);
     drawCenteredHud(dialFont,
         "(T)",
         Stage1HudLayout.STABILITY_X, Stage1HudLayout.STABILITY_BASELINE,
         input.stabilityControlEnabled() ? HUD_TEXT
             : (slipWarningLit ? HUD_RPM_AMBER : HUD_STABILITY_OFF));
-    dialFont.getData().setScale(0.29f);
+    dialFont.getData().setScale(0.23f);
     boolean handbrakeHeld = input.drivingActions().handbrake();
     drawCenteredHud(dialFont, gearLabel(engineSnapshot),
         Stage1HudLayout.GEAR_X, Stage1HudLayout.GEAR_BASELINE,
         handbrakeHeld ? HUD_BRAKE : HUD_TEXT);
-    dialFont.getData().setScale(0.18f);
+    dialFont.getData().setScale(0.14f);
     drawCenteredHud(dialFont, "A",
         Stage1HudLayout.GEAR_X, Stage1HudLayout.MODE_BASELINE, HUD_SUBTEXT);
     drawCenteredHud(dialFont, "(P)", Stage1HudLayout.HANDBRAKE_X,
         Stage1HudLayout.HANDBRAKE_BASELINE, handbrakeHeld ? HUD_BRAKE : HUD_STABILITY_OFF);
-    dialFont.getData().setScale(0.18f);
+    dialFont.getData().setScale(0.14f);
     drawCenteredHud(dialFont, rpmLabel(engineSnapshot),
         Stage1HudLayout.CENTER_X, Stage1HudLayout.RPM_BASELINE,
         engineSnapshot.rpm() >= EngineTransmission.REDLINE_RPM ? HUD_RPM_RED : HUD_TEXT);
