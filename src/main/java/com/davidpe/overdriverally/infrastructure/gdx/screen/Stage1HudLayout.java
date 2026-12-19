@@ -14,12 +14,12 @@ final class Stage1HudLayout {
   static final float SPEED_BASELINE = CENTER_Y + 4f;
   static final float UNIT_BASELINE = CENTER_Y - 18f;
   static final float RPM_BASELINE = BOTTOM + 26f;
-  static final float GEAR_X = LEFT + 130f;
+  static final float GEAR_X = LEFT + 108f;
   static final float GEAR_BASELINE = BOTTOM + 115f;
   static final float MODE_BASELINE = BOTTOM + 99f;
-  static final float STABILITY_X = LEFT + 53f;
+  static final float STABILITY_X = LEFT + 44f;
   static final float STABILITY_BASELINE = BOTTOM + 109f;
-  static final float HANDBRAKE_X = LEFT + 129f;
+  static final float HANDBRAKE_X = LEFT + 108f;
   static final float HANDBRAKE_BASELINE = BOTTOM + 46f;
   static final float ARC_CX = CENTER_X;
   static final float ARC_CY = CENTER_Y;
