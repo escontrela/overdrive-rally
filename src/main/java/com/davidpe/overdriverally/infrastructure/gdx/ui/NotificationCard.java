@@ -44,13 +44,12 @@ public final class NotificationCard implements Disposable {
   public static final String DEFAULT_PORTRAIT_PATH = "assets/images/ui/trainer_portrait.png";
 
   public static final float EDGE_MARGIN = 20f;
-  public static final float ANCHOR_GAP = 12f;
-  public static final float PREFERRED_WIDTH = 360f;
-  public static final float PADDING = 10f;
-  public static final float PORTRAIT_SIZE = 58f;
-  public static final float PORTRAIT_GAP = 12f;
-  public static final float CORNER_RADIUS = 9f;
-  public static final float TEXT_SCALE = 1.0f;
+  public static final float PREFERRED_WIDTH = 264f;
+  public static final float PADDING = 6f;
+  public static final float PORTRAIT_SIZE = 36f;
+  public static final float PORTRAIT_GAP = 7f;
+  public static final float CORNER_RADIUS = 6f;
+  public static final float TEXT_SCALE = 0.72f;
 
   private static final Color PANEL_RGB = new Color(0.025f, 0.035f, 0.05f, 1f);
   private static final float PANEL_ALPHA = 0.86f;
@@ -58,24 +57,25 @@ public final class NotificationCard implements Disposable {
   private static final float BORDER_ALPHA = 0.72f;
 
   /** Bottom-left anchor plus width, in virtual HUD coordinates. */
-  public record Layout(float x, float y, float width) {}
+  public record Layout(float x, float y, float width, float height) {}
 
   /**
    * Computes a card layout to the right of an anchor's right edge, anchored at its bottom, inside
    * the virtual viewport with {@link #EDGE_MARGIN} kept on the right. The width shrinks on narrow
    * viewports instead of crossing the right margin.
    */
-  public static Layout layout(float viewportWidth, float viewportHeight, float anchorRight,
-      float anchorBottom) {
+  public static Layout layout(float viewportWidth, float viewportHeight, float hudWidth,
+      float hudHeight, float anchorBottom) {
     if (!Float.isFinite(viewportWidth) || viewportWidth <= 0f
         || !Float.isFinite(viewportHeight) || viewportHeight <= 0f
-        || !Float.isFinite(anchorRight) || !Float.isFinite(anchorBottom)) {
+        || !Float.isFinite(hudWidth) || hudWidth <= 0f || !Float.isFinite(hudHeight)
+        || hudHeight <= 0f || !Float.isFinite(anchorBottom)) {
       throw new IllegalArgumentException("viewport and anchor must be finite and positive");
     }
-    float x = anchorRight + ANCHOR_GAP;
-    float width = Math.min(PREFERRED_WIDTH, Math.max(0f, viewportWidth - x - EDGE_MARGIN));
+    float width = Math.min(hudWidth, Math.max(0f, viewportWidth - 2f * EDGE_MARGIN));
+    float x = viewportWidth - EDGE_MARGIN - width;
     float y = Math.max(EDGE_MARGIN, Math.min(anchorBottom, viewportHeight - EDGE_MARGIN));
-    return new Layout(x, y, width);
+    return new Layout(x, y, width, hudHeight);
   }
 
   private final NotificationCardState state;
@@ -191,17 +191,16 @@ public final class NotificationCard implements Disposable {
     try {
       font.getData().setScale(TEXT_SCALE);
       ensureWrapped(font, state.message(), wrapWidth);
-      float lineStep = font.getData().lineHeight + 4f;
+      float lineStep = font.getData().lineHeight + 1f;
       float textHeight = wrappedLines.size() * lineStep;
-      float cardHeight = Math.max(portraitSize + PADDING * 2f, textHeight + PADDING * 2f);
+      float cardHeight = layout.height();
       float x = layout.x();
       float y = layout.y();
       drawPanel(shapes, batch.getProjectionMatrix(), x, y, layout.width(), cardHeight, alpha);
       float textX = x + PADDING + portraitSize + portraitGap;
-      // Centre the text block vertically against the portrait; the first baseline sits one
-      // cap height (plus the font ascent gap) below the block top.
-      float firstBaseline = y + (cardHeight - textHeight) / 2f
-          + font.getData().capHeight + font.getData().ascent;
+      float textWidth = layout.width() - PADDING * 2f - portraitSize - portraitGap;
+      float firstBaseline = y + (cardHeight + textHeight) / 2f
+          - font.getData().capHeight - font.getData().ascent;
       batch.begin();
       try {
         batch.setColor(1f, 1f, 1f, alpha);
@@ -211,7 +210,7 @@ public final class NotificationCard implements Disposable {
         }
         textColor.set(1f, 1f, 1f, alpha);
         font.setColor(textColor);
-        drawRevealedLines(batch, font, textX, firstBaseline, lineStep);
+        drawRevealedLines(batch, font, textX, firstBaseline, lineStep, textWidth);
       } finally {
         batch.end();
       }
@@ -294,7 +293,7 @@ public final class NotificationCard implements Disposable {
   }
 
   private void drawRevealedLines(com.badlogic.gdx.graphics.g2d.SpriteBatch batch, BitmapFont font,
-      float textX, float firstBaseline, float lineHeight) {
+      float textX, float firstBaseline, float lineHeight, float textWidth) {
     int remaining = state.visibleCodePoints();
     for (int i = 0; i < wrappedLines.size() && remaining > 0; i++) {
       String line = wrappedLines.get(i);
@@ -304,8 +303,9 @@ public final class NotificationCard implements Disposable {
         int end = line.offsetByCodePoints(0, take);
         String slice = take == lineCodePoints ? line : line.substring(0, end);
         measure.setText(font, slice);
-        font.draw(batch, measure, textX, firstBaseline - i * lineHeight);
-        font.draw(batch, measure, textX + 0.30f, firstBaseline - i * lineHeight); // HUD text weight
+        float centeredX = textX + Math.max(0f, (textWidth - measure.width) / 2f);
+        font.draw(batch, measure, centeredX, firstBaseline - i * lineHeight);
+        font.draw(batch, measure, centeredX + 0.30f, firstBaseline - i * lineHeight); // HUD text weight
       }
       remaining -= take;
       if (remaining > 0 && i < wrappedLines.size() - 1) {

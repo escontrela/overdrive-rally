@@ -28,31 +28,32 @@ class NotificationCardTest {
       VirtualScreenSize.HEIGHT - 18f - 136f;
 
   @Test
-  void layoutSitsRightOfTheDashboardInsideTheVirtualScreen() {
+  void layoutMatchesDashboardSizeAndHugsTheRightEdge() {
     NotificationCard.Layout layout = NotificationCard.layout(800f, 600f,
-        DASHBOARD_RIGHT, DASHBOARD_BOTTOM);
-    assertEquals(DASHBOARD_RIGHT + NotificationCard.ANCHOR_GAP, layout.x(), EPS);
-    assertTrue(layout.x() > DASHBOARD_RIGHT, "card starts to the right of the speed/RPM HUD");
+        264f, 50f, DASHBOARD_BOTTOM);
+    assertEquals(800f - NotificationCard.EDGE_MARGIN - 264f, layout.x(), EPS);
+    assertEquals(264f, layout.width(), EPS);
+    assertEquals(50f, layout.height(), EPS);
     assertTrue(layout.x() + layout.width() <= VirtualScreenSize.WIDTH - NotificationCard.EDGE_MARGIN,
         "right margin respected");
     assertEquals(DASHBOARD_BOTTOM, layout.y(), EPS);
     // The card band (bottom-anchored at the dashboard bottom, even a tall three-line card)
     // stays far below the minimap region, so it can never overlap it at 800x600.
     assertTrue(DASHBOARD_TOP < MINIMAP_BOTTOM, "dashboard band and minimap band are disjoint");
-    assertTrue(layout.y() + 120f < MINIMAP_BOTTOM,
-        "even a tall wrapped card clears the minimap bottom");
+    assertTrue(layout.y() + layout.height() < MINIMAP_BOTTOM,
+        "dashboard-sized card clears the minimap bottom");
   }
 
   @Test
   void layoutShrinksInsteadOfCrossingTheRightMarginOnNarrowViewports() {
-    NotificationCard.Layout layout = NotificationCard.layout(500f, 600f,
-        DASHBOARD_RIGHT, DASHBOARD_BOTTOM);
+    NotificationCard.Layout layout = NotificationCard.layout(250f, 600f,
+        264f, 50f, DASHBOARD_BOTTOM);
     assertTrue(layout.width() < NotificationCard.PREFERRED_WIDTH);
-    assertTrue(layout.x() + layout.width() <= 500f - NotificationCard.EDGE_MARGIN + EPS);
+    assertTrue(layout.x() + layout.width() <= 250f - NotificationCard.EDGE_MARGIN + EPS);
     assertThrows(IllegalArgumentException.class,
-        () -> NotificationCard.layout(0f, 600f, DASHBOARD_RIGHT, DASHBOARD_BOTTOM));
+        () -> NotificationCard.layout(0f, 600f, 264f, 50f, DASHBOARD_BOTTOM));
     assertThrows(IllegalArgumentException.class,
-        () -> NotificationCard.layout(800f, Float.NaN, DASHBOARD_RIGHT, DASHBOARD_BOTTOM));
+        () -> NotificationCard.layout(800f, Float.NaN, 264f, 50f, DASHBOARD_BOTTOM));
   }
 
   @Test
