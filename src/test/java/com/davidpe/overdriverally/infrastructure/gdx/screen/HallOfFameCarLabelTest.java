@@ -24,6 +24,8 @@ class HallOfFameCarLabelTest {
         new TrainingLapRecord("2", TRACK, "POR", 81_000, CarCatalog.PORSCHE_ID), catalog));
     assertEquals("Audi Q3 Sportback", HallOfFameScreen.carLabelFor(
         new TrainingLapRecord("3", TRACK, "AUD", 82_000, CarCatalog.AUDI_ID), catalog));
+    assertEquals("MINI John Cooper Works", HallOfFameScreen.carLabelFor(
+        new TrainingLapRecord("4", TRACK, "MIN", 83_000, CarCatalog.MINI_ID), catalog));
   }
 
   @Test

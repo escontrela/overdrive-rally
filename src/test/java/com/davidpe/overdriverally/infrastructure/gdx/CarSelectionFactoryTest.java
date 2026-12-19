@@ -62,6 +62,21 @@ class CarSelectionFactoryTest {
   }
 
   @Test
+  void confirmedMiniSurvivesRestart() {
+    MemoryCarStore store = new MemoryCarStore(null);
+    ScreenFactory first = factory(store);
+    first.restoreCarSelection();
+
+    assertEquals(CarCatalog.MINI_ID, first.saveCarSelection(CarCatalog.MINI_ID).id());
+    assertEquals(CarCatalog.MINI_ID, store.loadSelectedCarId().orElseThrow());
+
+    ScreenFactory restarted = factory(store);
+    assertEquals(CarCatalog.MINI_ID, restarted.restoreCarSelection().id(),
+        "the MINI selection is conserved across a restart");
+    assertEquals("MINI John Cooper Works", restarted.selectedCar().label());
+  }
+
+  @Test
   void stalePersistedIdFallsBackToAstra() {
     ScreenFactory factory = factory(new MemoryCarStore("porsche-356-obsolete"));
 

@@ -63,9 +63,11 @@ public final class WorkshopScreen extends ScreenBase {
 
   private static final float CARD_X = 14f;
   private static final float CARD_WIDTH = 148f;
-  private static final float CARD_HEIGHT = 102f;
+  // Compact cards (OVE-178): four vehicles fit the 800x600 sidebar with the SELECT CAR
+  // button and status text clear below the fourth card (cards at y492/386/280/174).
+  private static final float CARD_HEIGHT = 96f;
   private static final float CARD_FIRST_TOP = 588f;
-  private static final float CARD_STEP = 114f;
+  private static final float CARD_STEP = 106f;
 
   private static final float SELECT_X = 14f;
   private static final float SELECT_Y = 36f;
@@ -385,19 +387,27 @@ public final class WorkshopScreen extends ScreenBase {
       float[] rect = vehicleRect(i);
       CarDescriptor car = state.cars().get(i);
       boolean openVehicle = state.isOpen(car.id());
-      List<String> lines = wrapLines(car.label().toUpperCase(Locale.ROOT), 0.85f,
+      // Long labels (e.g. MINI JOHN COOPER WORKS) shrink until they wrap into the two-line
+      // label band under the thumbnail instead of spilling past the card bottom.
+      float labelScale = 0.85f;
+      List<String> lines = wrapLines(car.label().toUpperCase(Locale.ROOT), labelScale,
           rect[2] - 24f);
+      while (lines.size() > 2 && labelScale > 0.6f) {
+        labelScale -= 0.07f;
+        lines = wrapLines(car.label().toUpperCase(Locale.ROOT), labelScale, rect[2] - 24f);
+      }
       float baseline = lines.size() > 1 ? rect[1] + 32f : rect[1] + 26f;
       for (String line : lines) {
-        float width = measuredWidth(0.85f, line);
-        drawLeftScaled(0.85f, line, rect[0] + (rect[2] - width) / 2f, baseline,
+        float width = measuredWidth(labelScale, line);
+        drawLeftScaled(labelScale, line, rect[0] + (rect[2] - width) / 2f, baseline,
             openVehicle ? WHITE : MUTED);
         baseline -= 17f;
       }
       // The active car is marked by its amber fill/border/bar only (no extra active text).
     }
     if (!statusMessage.isBlank()) {
-      drawWrappedCentered(0.7f, statusMessage, SELECT_X + SELECT_WIDTH / 2f, 150f,
+      // Between the fourth card (bottom y174) and the SELECT CAR button (top y92).
+      drawWrappedCentered(0.7f, statusMessage, SELECT_X + SELECT_WIDTH / 2f, 156f,
           SELECT_WIDTH - 8f, 15f, AMBER, 3);
     }
   }

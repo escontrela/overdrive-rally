@@ -166,6 +166,26 @@ public final class AstraSpriteLayout {
     return new AstraSpriteLayout(cell, AstraSpriteSheet.CELL_HEIGHT, measured);
   }
 
+  /**
+   * Layout measured offline from {@code mini-john-cooper-works-sprite-sheet-v1.png} (OVE-178,
+   * alpha &gt;= 16, inclusive bounds), generated deterministically by
+   * {@code scripts/PrepareMiniAssets.java} from the PO combined sheet's top view scaled to the
+   * same 621 px visible height, so the shared 64-unit scale is unchanged. All three poses
+   * share the silhouette bounds (mirrors are the widest points at x[209,513]; turned tires
+   * stay inside them).
+   */
+  public static AstraSpriteLayout measuredMini() {
+    int cell = AstraSpriteSheet.CELL_WIDTH;
+    Map<Astra.SteeringPose, VisibleBoundsPx> measured = new EnumMap<>(Astra.SteeringPose.class);
+    // STRAIGHT cell 0: x[209,513] y[48,668]
+    measured.put(Astra.SteeringPose.STRAIGHT, new VisibleBoundsPx(209, 48, 513, 668));
+    // LEFT cell 1: x[209,513] y[48,668]
+    measured.put(Astra.SteeringPose.LEFT, new VisibleBoundsPx(209, 48, 513, 668));
+    // RIGHT cell 2: x[209,513] y[48,668]
+    measured.put(Astra.SteeringPose.RIGHT, new VisibleBoundsPx(209, 48, 513, 668));
+    return new AstraSpriteLayout(cell, AstraSpriteSheet.CELL_HEIGHT, measured);
+  }
+
   public int cellWidthPx() { return cellWidthPx; }
   public int cellHeightPx() { return cellHeightPx; }
 

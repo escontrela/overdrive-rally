@@ -26,7 +26,7 @@ class WorkshopStateTest {
     assertEquals(CarCatalog.ASTRA_ID, state.openCarId());
     assertTrue(state.openIsActive());
     assertTrue(state.isTabFocused(CarCatalog.ASTRA_ID));
-    assertEquals(4, state.focusCount(), "three vehicles, then Select");
+    assertEquals(5, state.focusCount(), "four vehicles, then Select");
   }
 
   @Test
@@ -51,9 +51,11 @@ class WorkshopStateTest {
     state.openAdjacentTab(1);
     assertEquals(CarCatalog.AUDI_ID, state.openCarId());
     state.openAdjacentTab(1);
+    assertEquals(CarCatalog.MINI_ID, state.openCarId());
+    state.openAdjacentTab(1);
     assertEquals(CarCatalog.ASTRA_ID, state.openCarId(), "wraps back to Astra");
     state.openAdjacentTab(-1);
-    assertEquals(CarCatalog.AUDI_ID, state.openCarId());
+    assertEquals(CarCatalog.MINI_ID, state.openCarId(), "backwards wraps to the last car");
     assertThrows(IllegalArgumentException.class, () -> state.openCar("missing-car"));
   }
 
@@ -68,6 +70,8 @@ class WorkshopStateTest {
 
     state.moveFocus(1);
     assertTrue(state.isTabFocused(CarCatalog.AUDI_ID));
+    state.moveFocus(1);
+    assertTrue(state.isTabFocused(CarCatalog.MINI_ID));
     state.moveFocus(1);
     assertTrue(state.isSelectFocused());
     assertEquals(CarCatalog.ASTRA_ID, state.openCarId());
@@ -106,6 +110,29 @@ class WorkshopStateTest {
     assertEquals(CarCatalog.AUDI_ID, state.activeCarId());
     assertEquals(CarCatalog.AUDI_ID, state.openCarId());
     assertTrue(state.isTabFocused(CarCatalog.AUDI_ID));
+  }
+
+  @Test
+  void persistedMiniOpensItsTabOnEntry() {
+    WorkshopState state = new WorkshopState(
+        CarCatalog.production().cars(), CarCatalog.MINI_ID);
+
+    assertEquals(CarCatalog.MINI_ID, state.activeCarId());
+    assertEquals(CarCatalog.MINI_ID, state.openCarId());
+    assertTrue(state.isTabFocused(CarCatalog.MINI_ID));
+    assertEquals("MINI John Cooper Works", state.activeCar().label());
+  }
+
+  @Test
+  void confirmingTheMiniFollowsTheSamePersistFirstFlow() {
+    WorkshopState state = state();
+    state.openCar(CarCatalog.MINI_ID);
+
+    CarDescriptor confirmed = state.confirmActive();
+
+    assertEquals(CarCatalog.MINI_ID, confirmed.id());
+    assertEquals(CarCatalog.MINI_ID, state.activeCarId());
+    assertTrue(state.openIsActive());
   }
 
   @Test

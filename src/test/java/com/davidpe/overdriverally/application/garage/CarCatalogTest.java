@@ -26,23 +26,27 @@ import org.junit.jupiter.api.Test;
 class CarCatalogTest {
 
   @Test
-  void productionCatalogRegistersAstraThenPorscheThenAudi() {
+  void productionCatalogRegistersAstraThenPorscheThenAudiThenMini() {
     CarCatalog catalog = CarCatalog.production();
 
-    assertEquals(3, catalog.cars().size());
+    assertEquals(4, catalog.cars().size());
     assertEquals(CarCatalog.ASTRA_ID, catalog.cars().get(0).id());
     assertEquals(CarCatalog.PORSCHE_ID, catalog.cars().get(1).id());
     assertEquals(CarCatalog.AUDI_ID, catalog.cars().get(2).id());
+    assertEquals(CarCatalog.MINI_ID, catalog.cars().get(3).id());
     assertEquals("astra", CarCatalog.ASTRA_ID);
     assertEquals("porsche-911-carrera", CarCatalog.PORSCHE_ID);
     assertEquals("audi-q3-sportback", CarCatalog.AUDI_ID);
+    assertEquals("mini-john-cooper-works", CarCatalog.MINI_ID);
     assertEquals("Astra", catalog.defaultCar().label());
     assertEquals("Porsche 911 Carrera", catalog.cars().get(1).label());
     assertEquals("Audi Q3 Sportback", catalog.cars().get(2).label());
+    assertEquals("MINI John Cooper Works", catalog.cars().get(3).label());
     assertEquals(catalog.defaultCar(), catalog.resolve(null));
     assertEquals(catalog.defaultCar(), catalog.resolve("stale-car-from-an-old-version"));
     assertEquals(catalog.cars().get(1), catalog.resolve(CarCatalog.PORSCHE_ID));
     assertEquals(catalog.cars().get(2), catalog.resolve(CarCatalog.AUDI_ID));
+    assertEquals(catalog.cars().get(3), catalog.resolve(CarCatalog.MINI_ID));
     assertTrue(catalog.find("nope").isEmpty());
     assertThrows(IllegalArgumentException.class,
         () -> new CarCatalog(List.of(CarCatalog.astra(), CarCatalog.astra())),
@@ -76,6 +80,21 @@ class CarCatalogTest {
     assertNull(audi.wheelbaseMm());
     assertNull(audi.weightKg());
     assertEquals(AstraSpriteSheet.AUDI, audi.drivingArt());
+
+    CarDescriptor mini = CarCatalog.mini();
+    assertEquals("mini-john-cooper-works", mini.id());
+    assertEquals("MINI John Cooper Works", mini.label());
+    assertEquals("MINI John Cooper Works three-door hatchback (PO artwork)", mini.variantNote());
+    assertFalse(mini.dimensionsComplete(),
+        "no verified MINI dimension source is recorded, so nothing is guessed");
+    assertEquals("To be confirmed x To be confirmed x To be confirmed mm",
+        mini.dimensionsText());
+    assertNull(mini.lengthMm());
+    assertNull(mini.widthMm());
+    assertNull(mini.heightMm());
+    assertNull(mini.wheelbaseMm());
+    assertNull(mini.weightKg());
+    assertEquals(AstraSpriteSheet.MINI, mini.drivingArt());
   }
 
   @Test
@@ -150,6 +169,7 @@ class CarCatalogTest {
     assertEquals("Astra", catalog.labelForRecordCarId(CarCatalog.ASTRA_ID));
     assertEquals("Porsche 911 Carrera", catalog.labelForRecordCarId(CarCatalog.PORSCHE_ID));
     assertEquals("Audi Q3 Sportback", catalog.labelForRecordCarId(CarCatalog.AUDI_ID));
+    assertEquals("MINI John Cooper Works", catalog.labelForRecordCarId(CarCatalog.MINI_ID));
     assertEquals("Desconocido", CarCatalog.UNKNOWN_CAR_LABEL);
     assertEquals("Desconocido", catalog.labelForRecordCarId(null));
     assertEquals("Desconocido", catalog.labelForRecordCarId(""));

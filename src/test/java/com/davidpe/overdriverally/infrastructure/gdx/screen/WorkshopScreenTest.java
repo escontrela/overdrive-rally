@@ -55,23 +55,29 @@ class WorkshopScreenTest {
       assertEquals(CarCatalog.AUDI_ID, screen.openCarId(), "Down previews the Audi");
       assertEquals(CarCatalog.ASTRA_ID, screen.activeCarId());
 
+      tap(input, keys, screen, GameInput.KEY_DOWN);
+      assertEquals(CarCatalog.MINI_ID, screen.openCarId(), "Down previews the MINI");
+      assertEquals(CarCatalog.ASTRA_ID, screen.activeCarId());
+
       tap(input, keys, screen, GameInput.KEY_UP);
-      assertEquals(CarCatalog.PORSCHE_ID, screen.openCarId(), "Up previews the previous vehicle");
+      assertEquals(CarCatalog.AUDI_ID, screen.openCarId(), "Up previews the previous vehicle");
+      tap(input, keys, screen, GameInput.KEY_DOWN);
+      assertEquals(CarCatalog.MINI_ID, screen.openCarId());
 
       // Regression: Enter while the previewed car's sidebar row has focus confirms it directly.
-      assertTrue(screen.state().isTabFocused(CarCatalog.PORSCHE_ID));
+      assertTrue(screen.state().isTabFocused(CarCatalog.MINI_ID));
       tap(input, keys, screen, GameInput.KEY_CONFIRM);
-      assertEquals(List.of(CarCatalog.PORSCHE_ID), saved, "Enter on a focused row persists once");
-      assertEquals(CarCatalog.PORSCHE_ID, screen.activeCarId());
+      assertEquals(List.of(CarCatalog.MINI_ID), saved, "Enter on a focused row persists once");
+      assertEquals(CarCatalog.MINI_ID, screen.activeCarId());
       assertTrue(screen.statusMessage().contains("selected"));
 
       // Enter also confirms the previewed car when the SELECT CAR button holds focus.
-      tap(input, keys, screen, GameInput.KEY_DOWN);
+      tap(input, keys, screen, GameInput.KEY_UP);
       assertEquals(CarCatalog.AUDI_ID, screen.openCarId());
       hoverAt(input, mouse, screen, WorkshopScreen.selectRect());
       assertTrue(screen.state().isSelectFocused());
       tap(input, keys, screen, GameInput.KEY_CONFIRM);
-      assertEquals(List.of(CarCatalog.PORSCHE_ID, CarCatalog.AUDI_ID), saved);
+      assertEquals(List.of(CarCatalog.MINI_ID, CarCatalog.AUDI_ID), saved);
       assertEquals(CarCatalog.AUDI_ID, screen.activeCarId());
 
       tap(input, keys, screen, GameInput.KEY_EXIT);
@@ -100,9 +106,13 @@ class WorkshopScreenTest {
       assertEquals(CarCatalog.AUDI_ID, screen.openCarId());
       assertEquals(CarCatalog.ASTRA_ID, screen.activeCarId());
 
+      click(input, mouse, screen, WorkshopScreen.vehicleRect(3));
+      assertEquals(CarCatalog.MINI_ID, screen.openCarId(), "the fourth card opens the MINI");
+      assertEquals(CarCatalog.ASTRA_ID, screen.activeCarId());
+
       click(input, mouse, screen, WorkshopScreen.selectRect());
-      assertEquals(List.of(CarCatalog.AUDI_ID), saved);
-      assertEquals(CarCatalog.AUDI_ID, screen.activeCarId());
+      assertEquals(List.of(CarCatalog.MINI_ID), saved);
+      assertEquals(CarCatalog.MINI_ID, screen.activeCarId());
 
       // Clicking SELECTED again does not re-save.
       click(input, mouse, screen, WorkshopScreen.selectRect());
@@ -143,7 +153,8 @@ class WorkshopScreenTest {
     assertNotNull(WorkshopScreen.selectRect());
     for (float[] rect : new float[][] {
         WorkshopScreen.vehicleRect(0), WorkshopScreen.vehicleRect(1),
-        WorkshopScreen.vehicleRect(2), WorkshopScreen.selectRect(),
+        WorkshopScreen.vehicleRect(2), WorkshopScreen.vehicleRect(3),
+        WorkshopScreen.selectRect(),
         WorkshopScreen.sidebarRect(), WorkshopScreen.techRect(),
         WorkshopScreen.frontViewRect(),
         WorkshopScreen.sideViewRect(), WorkshopScreen.viewsRect()}) {
@@ -153,7 +164,18 @@ class WorkshopScreenTest {
     // Sidebar cards and the SELECT CAR button live in the sidebar, left of the main area.
     float mainX = WorkshopScreen.techRect()[0];
     assertTrue(WorkshopScreen.vehicleRect(2)[0] + WorkshopScreen.vehicleRect(2)[2] < mainX);
+    assertTrue(WorkshopScreen.vehicleRect(3)[0] + WorkshopScreen.vehicleRect(3)[2] < mainX);
     assertTrue(WorkshopScreen.selectRect()[0] + WorkshopScreen.selectRect()[2] <= mainX);
+    // All four cards fit stacked without overlap, and the fourth clears the SELECT button.
+    for (int i = 0; i + 1 < CarCatalog.production().cars().size(); i++) {
+      float[] upper = WorkshopScreen.vehicleRect(i);
+      float[] lower = WorkshopScreen.vehicleRect(i + 1);
+      assertTrue(upper[1] > lower[1] + lower[3],
+          "cards " + i + " and " + (i + 1) + " must not overlap");
+    }
+    assertTrue(WorkshopScreen.vehicleRect(3)[1]
+        > WorkshopScreen.selectRect()[1] + WorkshopScreen.selectRect()[3],
+        "fourth card bottom must clear the SELECT CAR button");
     // The technical panel spans the full main-area width at the bottom of the screen.
     float[] tech = WorkshopScreen.techRect();
     assertEquals(800f, tech[0] + tech[2], 0.001f);

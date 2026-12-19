@@ -11,8 +11,9 @@ import java.util.Set;
 /**
  * Ordered catalog of selectable cars for the Workshop (OVE-172/173). Production registers Astra
  * first (the historical default), then the Porsche 911 Carrera, then the Audi Q3 Sportback as
- * the third selectable car; all are available from the start and share the same simulation. The
- * catalog holds product metadata and art paths only: no textures, screens or stores.
+ * the third selectable car, then the MINI John Cooper Works as the fourth (OVE-178); all are
+ * available from the start and share the same simulation. The catalog holds product metadata
+ * and art paths only: no textures, screens or stores.
  *
  * <p>Documented variants behind the technical sheet:
  * <ul>
@@ -27,6 +28,11 @@ import java.util.Set;
  *       dimension from a verified source is recorded in this repository, so length, width,
  *       height, wheelbase and weight stay unconfirmed and are presented as
  *       {@value CarDescriptor#UNCONFIRMED} rather than guessed.</li>
+ *   <li><b>MINI</b> — MINI John Cooper Works three-door hatchback (PO artwork: black, black
+ *       wheels with red calipers and accents; the three-door body in the photos, not the
+ *       five-door of the search title behind them). As with the Audi, no dimension from a
+ *       verified source for this exact variant is recorded in this repository, so length,
+ *       width, height, wheelbase and weight stay unconfirmed rather than guessed.</li>
  * </ul>
  */
 public final class CarCatalog {
@@ -34,6 +40,7 @@ public final class CarCatalog {
   public static final String ASTRA_ID = "astra";
   public static final String PORSCHE_ID = "porsche-911-carrera";
   public static final String AUDI_ID = "audi-q3-sportback";
+  public static final String MINI_ID = "mini-john-cooper-works";
 
   /**
    * Exact Hall of Fame label for a record with no known car (OVE-177): historical records that
@@ -57,9 +64,10 @@ public final class CarCatalog {
     this.cars = List.copyOf(cars);
   }
 
-  /** Production catalog: Astra (default) first, then Porsche 911 Carrera, then Audi Q3 Sportback. */
+  /** Production catalog: Astra (default) first, then Porsche 911 Carrera, then Audi Q3
+   *  Sportback, then MINI John Cooper Works. */
   public static CarCatalog production() {
-    return new CarCatalog(List.of(astra(), porsche(), audi()));
+    return new CarCatalog(List.of(astra(), porsche(), audi(), mini()));
   }
 
   public static CarDescriptor astra() {
@@ -85,6 +93,15 @@ public final class CarCatalog {
         "assets/images/ui/garage/audi-q3-sportback-front-v1.png",
         "assets/images/ui/garage/audi-q3-sportback-side-v1.png",
         AstraSpriteSheet.AUDI,
+        null, null, null, null, null);
+  }
+
+  public static CarDescriptor mini() {
+    return new CarDescriptor(MINI_ID, "MINI John Cooper Works",
+        "MINI John Cooper Works three-door hatchback (PO artwork)",
+        "assets/images/ui/garage/mini-john-cooper-works-front-v1.png",
+        "assets/images/ui/garage/mini-john-cooper-works-side-v1.png",
+        AstraSpriteSheet.MINI,
         null, null, null, null, null);
   }
 

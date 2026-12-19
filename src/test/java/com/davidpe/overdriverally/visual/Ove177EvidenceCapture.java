@@ -32,10 +32,10 @@ import java.util.Set;
 
 /**
  * OVE-177 real-GL evidence. Seeds a byte-exact format-v1 Monza file with one legacy record,
- * loads it (unknown car, file unchanged), saves three new records driven with the Porsche,
- * Astra and Audi (upgrading the file to v2), reloads from disk and captures the production
- * {@link HallOfFameScreen} at 800x600 and 1280x720 showing all three cars plus the legacy
- * "Desconocido" row in ranking order.
+ * loads it (unknown car, file unchanged), saves four new records driven with the Porsche,
+ * Astra, MINI John Cooper Works (OVE-178) and Audi (upgrading the file to v2), reloads from
+ * disk and captures the production {@link HallOfFameScreen} at 800x600 and 1280x720 showing
+ * all four cars plus the legacy "Desconocido" row in ranking order.
  */
 public final class Ove177EvidenceCapture extends ApplicationAdapter {
 
@@ -111,10 +111,11 @@ public final class Ove177EvidenceCapture extends ApplicationAdapter {
     require(java.util.Arrays.equals(v1Bytes, Files.readAllBytes(file)),
         "loading a v1 file must not rewrite it");
 
-    // 3) Save three new records (one per selectable car): this legitimate save upgrades to v2.
+    // 3) Save four new records (one per selectable car): this legitimate save upgrades to v2.
     TrainingHallOfFame updated = loaded.ranking()
         .register(new TrainingLapRecord("porsche-1", trackId, "POR", 81_234, CarCatalog.PORSCHE_ID))
         .register(new TrainingLapRecord("astra-1", trackId, "AST", 82_001, CarCatalog.ASTRA_ID))
+        .register(new TrainingLapRecord("mini-1", trackId, "MIN", 83_450, CarCatalog.MINI_ID))
         .register(new TrainingLapRecord("audi-1", trackId, "AUD", 83_777, CarCatalog.AUDI_ID));
     repository.save(updated);
     String v2Content = Files.readString(file, StandardCharsets.UTF_8);
@@ -125,8 +126,8 @@ public final class Ove177EvidenceCapture extends ApplicationAdapter {
 
     // 4) Fresh reload + fresh query (restart/refresh): labels are resolved from persisted ids.
     var reloaded = new LocalTrainingHallOfFameRepository(directory).load(trackId);
-    require(reloaded.writable() && reloaded.ranking().entries().size() == 4,
-        "reload must keep all four records");
+    require(reloaded.writable() && reloaded.ranking().entries().size() == 5,
+        "reload must keep all five records");
     CarCatalog catalog = CarCatalog.production();
     StringBuilder rows = new StringBuilder();
     for (int i = 0; i < reloaded.ranking().entries().size(); i++) {
@@ -143,8 +144,10 @@ public final class Ove177EvidenceCapture extends ApplicationAdapter {
     require("Desconocido".equals(catalog.labelForRecordCarId(
         reloaded.ranking().entries().get(2).carId())),
         "row 3 must be the legacy record, still Desconocido after the upgrade");
+    require("MINI John Cooper Works".equals(catalog.labelForRecordCarId(
+        reloaded.ranking().entries().get(3).carId())), "row 4 must be the MINI");
     require("Audi Q3 Sportback".equals(catalog.labelForRecordCarId(
-        reloaded.ranking().entries().get(3).carId())), "row 4 must be the Audi");
+        reloaded.ranking().entries().get(4).carId())), "row 5 must be the Audi");
 
     HallOfFameQuery query = new HallOfFameQuery(CircuitCatalog.production(), repository);
     ScriptedKeys keys = new ScriptedKeys();
@@ -167,7 +170,7 @@ public final class Ove177EvidenceCapture extends ApplicationAdapter {
       screen.dispose();
     }
     log.append(String.format(
-        "OVE-177 %dx%d phase=hall-of-fame-cars records=4 cars=Porsche911Carrera,Astra,Desconocido,AudiQ3Sportback%n",
+        "OVE-177 %dx%d phase=hall-of-fame-cars records=5 cars=Porsche911Carrera,Astra,Desconocido,MINIJohnCooperWorks,AudiQ3Sportback%n",
         width, height));
   }
 

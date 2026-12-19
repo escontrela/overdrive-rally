@@ -35,12 +35,13 @@ import java.util.Set;
 
 /**
  * OVE-172 real-GL evidence. Renders the production Welcome menu with the GARAGE entry, the
- * production Workshop (all three sidebar vehicles, keyboard Down/Up browsing with Enter
+ * production Workshop (all four sidebar vehicles, keyboard Down/Up browsing with Enter
  * confirming the previewed car, mouse exploration/selection, and a synthetic missing
  * dimension) and Stage 1 with each car (moving straight, left pose under braking, reverse
- * lamps) at 800x600 and 1280x720, through scripted keyboard/pointer input into the real
- * {@link GameInput}. Only the synthetic "To be confirmed" catalog is test-only evidence;
- * the production catalog registers Astra, Porsche 911 Carrera and Audi Q3 Sportback.
+ * lamps; the MINI also right pose under braking) at 800x600 and 1280x720, through scripted
+ * keyboard/pointer input into the real {@link GameInput}. Only the synthetic "To be
+ * confirmed" catalog is test-only evidence; the production catalog registers Astra, Porsche
+ * 911 Carrera, Audi Q3 Sportback and the MINI John Cooper Works (OVE-178).
  */
 public final class Ove172EvidenceCapture extends ApplicationAdapter {
 
@@ -136,7 +137,7 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
       capture(width, height, "workshop-astra-active");
       logPhase(width, height, "astra-active", screen, saved);
 
-      // Keyboard: Down browses the preview (Porsche, then Audi) without confirming.
+      // Keyboard: Down browses the preview (Porsche, then Audi, then MINI) without confirming.
       tapWorkshop(input, keys, screen, width, height, GameInput.KEY_DOWN);
       render(input, mouse, screen, width, height, 2);
       capture(width, height, "workshop-porsche-explored");
@@ -147,13 +148,18 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
       capture(width, height, "workshop-audi-explored");
       logPhase(width, height, "audi-explored-keyboard", screen, saved);
 
-      // Keyboard: Enter on the focused Audi sidebar row confirms the previewed Audi directly.
+      tapWorkshop(input, keys, screen, width, height, GameInput.KEY_DOWN);
+      render(input, mouse, screen, width, height, 2);
+      capture(width, height, "workshop-mini-explored");
+      logPhase(width, height, "mini-explored-keyboard", screen, saved);
+
+      // Keyboard: Enter on the focused MINI sidebar row confirms the previewed MINI directly.
       tapWorkshop(input, keys, screen, width, height, GameInput.KEY_CONFIRM);
       render(input, mouse, screen, width, height, 2);
-      capture(width, height, "workshop-audi-selected");
-      logPhase(width, height, "audi-selected-keyboard-enter", screen, saved);
+      capture(width, height, "workshop-mini-selected");
+      logPhase(width, height, "mini-selected-keyboard-enter", screen, saved);
 
-      // Mouse: click the Porsche sidebar card (active stays Audi), then SELECT CAR.
+      // Mouse: click the Porsche sidebar card (active stays MINI), then SELECT CAR.
       float[] porscheCard = WorkshopScreen.vehicleRect(1);
       clickVirtual(input, mouse, screen, width, height,
           porscheCard[0] + porscheCard[2] / 2f, porscheCard[1] + porscheCard[3] / 2f);
@@ -236,6 +242,16 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
       capture(width, height, "stage1-" + carId + "-left-braking");
       logStage(width, height, carId + "-left-braking", session, screen);
 
+      // Right pose under braking as well (MINI only: proves the mirrored turned-wheel art).
+      if (CarCatalog.MINI_ID.equals(car.id())) {
+        resetStage1(session, screen, keys, 270f, 320f);
+        keys.hold(GameInput.KEY_STEER_RIGHT_D);
+        keys.hold(GameInput.KEY_BRAKE_S);
+        render(input, screen, width, height, 18);
+        capture(width, height, "stage1-" + carId + "-right-braking");
+        logStage(width, height, carId + "-right-braking", session, screen);
+      }
+
       // Reverse engaged from rest: the S/Down accelerator held past the engage timer.
       resetStage1(session, screen, keys, 270f, 0f);
       keys.hold(GameInput.KEY_BRAKE_S);
@@ -291,7 +307,8 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
 
   private static String slug(CarDescriptor car) {
     return car.id().replace("porsche-911-carrera", "porsche")
-        .replace("audi-q3-sportback", "audi");
+        .replace("audi-q3-sportback", "audi")
+        .replace("mini-john-cooper-works", "mini");
   }
 
   private void tapWorkshop(GameInput input, ScriptedKeys keys, WorkshopScreen screen,

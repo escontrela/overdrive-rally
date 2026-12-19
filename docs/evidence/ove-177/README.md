@@ -13,7 +13,8 @@ Both frames show the same persisted ranking, in order:
 1. `POR` — Porsche 911 Carrera — 1:21.234
 2. `AST` — Astra — 1:22.001
 3. `OLD` — Desconocido — 1:22.917 (historical v1 record, no car persisted)
-4. `AUD` — Audi Q3 Sportback — 1:23.777
+4. `MIN` — MINI John Cooper Works — 1:23.450 (OVE-178; the long label fits the CAR column on one line)
+5. `AUD` — Audi Q3 Sportback — 1:23.777
 
 The CAR column does not overlap DRIVER or LAP TIME at either resolution.
 
@@ -22,13 +23,13 @@ The CAR column does not overlap DRIVER or LAP TIME at either resolution.
 1. A byte-exact format-v1 Monza file is seeded (`OVERDRIVE_RALLY_HOF\t1\t…`, one three-column
    legacy row). Loading it yields an unknown-car row with its time intact, and the read alone
    leaves the file bytes unchanged.
-2. Three new records are registered with the stable ids `porsche-911-carrera`, `astra` and
-   `audi-q3-sportback` and saved. That legitimate save rewrites the file as format v2; the
-   legacy row survives with the explicit `-` unknown-car marker — no time is lost and no car
-   is inferred for it.
-3. A fresh repository reload (restart/refresh) and a fresh `HallOfFameQuery` resolve the four
-   persisted ids to Porsche 911 Carrera / Astra / Desconocido / Audi Q3 Sportback, which is
-   what the captures render.
+2. Four new records are registered with the stable ids `porsche-911-carrera`, `astra`,
+   `mini-john-cooper-works` (OVE-178) and `audi-q3-sportback` and saved. That legitimate
+   save rewrites the file as format v2; the legacy row survives with the explicit `-`
+   unknown-car marker — no time is lost and no car is inferred for it.
+3. A fresh repository reload (restart/refresh) and a fresh `HallOfFameQuery` resolve the five
+   persisted ids to Porsche 911 Carrera / Astra / Desconocido / MINI John Cooper Works /
+   Audi Q3 Sportback, which is what the captures render.
 
 Regenerate with:
 
@@ -44,10 +45,12 @@ ranking order before capturing; a failed assertion aborts instead of writing evi
 Focused suite (`TrainingHallOfFameTest`, `TrainingHallOfFameSessionTest`, `HallOfFameQueryTest`,
 `LocalTrainingHallOfFameRepositoryTest`, `CarCatalogTest`, `CarSelectionFactoryTest`,
 `HallOfFameCarLabelTest`, plus `ScreenFactoryTest`/`Stage1PracticeTrackIntegrationTest`/
-`AttractFlowTest` wiring): 71 tests run, 0 failures.
+`AttractFlowTest` wiring): 72 tests run, 0 failures (OVE-178 adds the MINI persistence test
+to `CarSelectionFactoryTest` and the MINI label assertions).
 
-Full `mvn test`: 859 tests run, 4 failures — exactly the four pre-existing failures already
-present at the starting commit `735dea6` (845 tests, same four), with no new failures:
+Full `mvn test` (OVE-178): 869 tests run, 4 failures — exactly the four pre-existing failures
+already present at the starting commit `735dea6` (845 tests, same four), with no new failures
+(OVE-178 adds 10 tests: `MiniAtlasTest` ×7, MINI persistence ×1, MINI workshop-state ×2):
 
 - `GrassTrailFrameRateTest.realDrivingTimelineIsStableAt30_60_120Fps`
 - `AstraAdvanceTest.acceleratesProgressivelyTowardCeiling`
