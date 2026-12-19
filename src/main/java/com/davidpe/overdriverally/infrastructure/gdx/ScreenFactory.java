@@ -4,6 +4,7 @@ import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.application.race.HallOfFameQuery;
 import com.davidpe.overdriverally.application.race.TrainingHallOfFameRepository;
+import com.davidpe.overdriverally.application.race.TrainingNotificationCoordinator;
 import com.davidpe.overdriverally.application.track.CircuitCatalog;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.HallOfFameScreen;
@@ -11,6 +12,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionHand
 import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.VideoSettingsScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.WelcomeScreen;
+import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCardState;
 import com.davidpe.overdriverally.infrastructure.persistence.LocalTrainingHallOfFameRepository;
 import java.util.function.DoubleConsumer;
 import java.util.function.BooleanSupplier;
@@ -37,6 +39,13 @@ public class ScreenFactory {
   private final BooleanSupplier sessionSuspended;
   private final CircuitCatalog circuitCatalog;
   private final HallOfFameQuery hallOfFame;
+  /**
+   * OVE-171 shared pure animation state for the generic trainer card. It has no native resources,
+   * so it can outlive a Stage 1 screen: while the initials modal owns the player no screen updates
+   * it (its animation is frozen), and the next Stage 1 entry resumes the same message.
+   */
+  private final NotificationCardState trainerNotifications = new NotificationCardState();
+  private boolean trainerMessagePreservedForInitials;
   private CameraDistance defaultCameraDistance = CameraDistance.DEFAULT;
   private VideoDisplaySettings.ApplyResult pendingStartupRestore;
 
@@ -140,8 +149,24 @@ public class ScreenFactory {
   /** Stage 1; injects the per-entry session plus the shared camera state and driving step. */
   public Screen createStage1Screen(Stage1Session session) {
     prepareStage1CameraDistance();
+    // OVE-171: a new session starts with fresh lap references and no stale message, unless the
+    // previous message was frozen by the initials modal — then it resumes on this entry instead
+    // of being lost while the record was being saved. The track reference is the persisted best
+    // of this session's circuit, captured before any classification update.
+    if (trainerMessagePreservedForInitials) {
+      trainerMessagePreservedForInitials = false;
+    } else {
+      trainerNotifications.clear();
+    }
+    TrainingNotificationCoordinator lapNotifications = new TrainingNotificationCoordinator(
+        hallOfFame.bestDurationMillis(session.definition().id()), trainerNotifications::show);
     return new Stage1Screen(input, transitions, cameraDistance, session, driving, sessionSuspended,
-        this::saveCameraDistanceDefault);
+        this::saveCameraDistanceDefault, trainerNotifications, lapNotifications);
+  }
+
+  /** Shared generic trainer-card state (pure animation; owned here so it can survive a screen). */
+  public NotificationCardState trainerNotifications() {
+    return trainerNotifications;
   }
 
   /** Resets the shared session camera to the Settings default before a new Stage 1 entry. */
@@ -208,6 +233,11 @@ public class ScreenFactory {
 
   /** Top-ten training records and optional initials editor. */
   public Screen createHallOfFameScreen() {
+    // OVE-171: entering the initials modal freezes any visible trainer message (no Stage 1
+    // screen updates it there); the next Stage 1 entry resumes it once driving continues.
+    if (hallOfFame.editingInitials() && trainerNotifications.isVisible()) {
+      trainerMessagePreservedForInitials = true;
+    }
     hallOfFame.reloadAfterSave();
     return new HallOfFameScreen(input, transitions, hallOfFame);
   }
