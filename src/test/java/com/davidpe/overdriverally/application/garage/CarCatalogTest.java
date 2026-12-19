@@ -25,19 +25,23 @@ import org.junit.jupiter.api.Test;
 class CarCatalogTest {
 
   @Test
-  void productionCatalogRegistersAstraFirstThenPorsche() {
+  void productionCatalogRegistersAstraThenPorscheThenAudi() {
     CarCatalog catalog = CarCatalog.production();
 
-    assertEquals(2, catalog.cars().size());
+    assertEquals(3, catalog.cars().size());
     assertEquals(CarCatalog.ASTRA_ID, catalog.cars().get(0).id());
     assertEquals(CarCatalog.PORSCHE_ID, catalog.cars().get(1).id());
+    assertEquals(CarCatalog.AUDI_ID, catalog.cars().get(2).id());
     assertEquals("astra", CarCatalog.ASTRA_ID);
     assertEquals("porsche-911-carrera", CarCatalog.PORSCHE_ID);
+    assertEquals("audi-q3-sportback", CarCatalog.AUDI_ID);
     assertEquals("Astra", catalog.defaultCar().label());
     assertEquals("Porsche 911 Carrera", catalog.cars().get(1).label());
+    assertEquals("Audi Q3 Sportback", catalog.cars().get(2).label());
     assertEquals(catalog.defaultCar(), catalog.resolve(null));
     assertEquals(catalog.defaultCar(), catalog.resolve("stale-car-from-an-old-version"));
     assertEquals(catalog.cars().get(1), catalog.resolve(CarCatalog.PORSCHE_ID));
+    assertEquals(catalog.cars().get(2), catalog.resolve(CarCatalog.AUDI_ID));
     assertTrue(catalog.find("nope").isEmpty());
     assertThrows(IllegalArgumentException.class,
         () -> new CarCatalog(List.of(CarCatalog.astra(), CarCatalog.astra())),
@@ -60,6 +64,17 @@ class CarCatalogTest {
     assertEquals(Integer.valueOf(2450), porsche.wheelbaseMm());
     assertEquals(Integer.valueOf(1520), porsche.weightKg());
     assertTrue(porsche.dimensionsComplete());
+
+    CarDescriptor audi = CarCatalog.audi();
+    assertEquals(CarCatalog.AUDI_ID, audi.id());
+    assertEquals("Audi Q3 Sportback", audi.label());
+    assertFalse(audi.dimensionsComplete(),
+        "no verified Audi dimension source is recorded, so nothing is guessed");
+    assertEquals("To be confirmed x To be confirmed x To be confirmed mm",
+        audi.dimensionsText());
+    assertNull(audi.wheelbaseMm());
+    assertNull(audi.weightKg());
+    assertEquals(AstraSpriteSheet.AUDI, audi.drivingArt());
   }
 
   @Test

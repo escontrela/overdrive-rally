@@ -147,6 +147,25 @@ public final class AstraSpriteLayout {
     return new AstraSpriteLayout(cell, AstraSpriteSheet.CELL_HEIGHT, measured);
   }
 
+  /**
+   * Layout measured offline from {@code audi-q3-sportback-sprite-sheet-v1.png} (OVE-172,
+   * alpha &gt;= 16, inclusive bounds), generated deterministically by
+   * {@code scripts/PrepareAudiQ3Assets.java} from the single PO top view scaled to the same
+   * 621 px visible height, so the shared 64-unit scale is unchanged. All three poses share
+   * the silhouette bounds (mirrors are the widest points; turned tires stay inside them).
+   */
+  public static AstraSpriteLayout measuredAudi() {
+    int cell = AstraSpriteSheet.CELL_WIDTH;
+    Map<Astra.SteeringPose, VisibleBoundsPx> measured = new EnumMap<>(Astra.SteeringPose.class);
+    // STRAIGHT cell 0: x[213,510] y[48,668]
+    measured.put(Astra.SteeringPose.STRAIGHT, new VisibleBoundsPx(213, 48, 510, 668));
+    // LEFT cell 1: x[213,510] y[48,668]
+    measured.put(Astra.SteeringPose.LEFT, new VisibleBoundsPx(213, 48, 510, 668));
+    // RIGHT cell 2: x[213,510] y[48,668]
+    measured.put(Astra.SteeringPose.RIGHT, new VisibleBoundsPx(213, 48, 510, 668));
+    return new AstraSpriteLayout(cell, AstraSpriteSheet.CELL_HEIGHT, measured);
+  }
+
   public int cellWidthPx() { return cellWidthPx; }
   public int cellHeightPx() { return cellHeightPx; }
 

@@ -16,9 +16,11 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** OVE-174 screen wiring headless: keyboard tabbing, Enter confirmation through the saver,
- * Esc exit, mouse tab/select clicks at the virtual 800x600 size, and the two-preview
- * (front + side only, no top-down) views layout. */
+/** OVE-172/174 screen wiring headless: Up/Down browses the previewed vehicle, Enter directly
+ *  confirms the previewed vehicle even when its sidebar row (or the SELECT CAR button) has
+ *  focus, Esc returns, mouse cards/button clicks work at the virtual 800x600 size, and the
+ *  concept layout rects (sidebar cards, unframed front+side views, full-width technical
+ *  panel, SELECT CAR [ENTER] button) hold. */
 class WorkshopScreenTest {
 
   @BeforeAll
@@ -28,7 +30,7 @@ class WorkshopScreenTest {
   static void restoreHeadless() { HeadlessGdx.restore(); }
 
   @Test
-  void keyboardExploresWithoutConfirmingThenEnterOnSelectPersists() {
+  void downUpBrowsePreviewAndEnterOnSidebarRowConfirmsPreviewedCar() {
     ScriptedKeys keys = new ScriptedKeys();
     ScriptedMouse mouse = new ScriptedMouse();
     GameInput input = new GameInput(keys, mouse);
@@ -42,17 +44,35 @@ class WorkshopScreenTest {
       assertEquals(CarCatalog.ASTRA_ID, screen.openCarId());
       assertEquals(CarCatalog.ASTRA_ID, screen.activeCarId());
 
-      tap(input, keys, screen, GameInput.KEY_RIGHT);
-      assertEquals(CarCatalog.PORSCHE_ID, screen.openCarId(), "Right opens the Porsche tab");
-      assertEquals(CarCatalog.ASTRA_ID, screen.activeCarId(), "exploring does not confirm");
+      tap(input, keys, screen, GameInput.KEY_DOWN);
+      assertEquals(CarCatalog.PORSCHE_ID, screen.openCarId(), "Down previews the next vehicle");
+      assertTrue(screen.state().isTabFocused(CarCatalog.PORSCHE_ID),
+          "focus follows the previewed sidebar row");
+      assertEquals(CarCatalog.ASTRA_ID, screen.activeCarId(), "browsing does not confirm");
       assertTrue(saved.isEmpty());
 
       tap(input, keys, screen, GameInput.KEY_DOWN);
-      assertTrue(screen.state().isSelectFocused());
+      assertEquals(CarCatalog.AUDI_ID, screen.openCarId(), "Down previews the Audi");
+      assertEquals(CarCatalog.ASTRA_ID, screen.activeCarId());
+
+      tap(input, keys, screen, GameInput.KEY_UP);
+      assertEquals(CarCatalog.PORSCHE_ID, screen.openCarId(), "Up previews the previous vehicle");
+
+      // Regression: Enter while the previewed car's sidebar row has focus confirms it directly.
+      assertTrue(screen.state().isTabFocused(CarCatalog.PORSCHE_ID));
       tap(input, keys, screen, GameInput.KEY_CONFIRM);
-      assertEquals(List.of(CarCatalog.PORSCHE_ID), saved, "Enter on SELECT persists once");
+      assertEquals(List.of(CarCatalog.PORSCHE_ID), saved, "Enter on a focused row persists once");
       assertEquals(CarCatalog.PORSCHE_ID, screen.activeCarId());
       assertTrue(screen.statusMessage().contains("selected"));
+
+      // Enter also confirms the previewed car when the SELECT CAR button holds focus.
+      tap(input, keys, screen, GameInput.KEY_DOWN);
+      assertEquals(CarCatalog.AUDI_ID, screen.openCarId());
+      hoverAt(input, mouse, screen, WorkshopScreen.selectRect());
+      assertTrue(screen.state().isSelectFocused());
+      tap(input, keys, screen, GameInput.KEY_CONFIRM);
+      assertEquals(List.of(CarCatalog.PORSCHE_ID, CarCatalog.AUDI_ID), saved);
+      assertEquals(CarCatalog.AUDI_ID, screen.activeCarId());
 
       tap(input, keys, screen, GameInput.KEY_EXIT);
       assertEquals(List.of(ScreenTransitionRequest.EXIT_WORKSHOP), requests);
@@ -72,18 +92,20 @@ class WorkshopScreenTest {
     try {
       screen.resize(800, 600);
       render(input, screen, 2);
-      // Virtual Porsche sidebar-entry centre (146, 345) -> raw screen pixels at 800x600.
-      click(input, mouse, screen, 146, 600 - 345);
+      click(input, mouse, screen, WorkshopScreen.vehicleRect(1));
       assertEquals(CarCatalog.PORSCHE_ID, screen.openCarId());
       assertEquals(CarCatalog.ASTRA_ID, screen.activeCarId());
 
-      // Virtual SELECT centre (146, 140).
-      click(input, mouse, screen, 146, 600 - 140);
-      assertEquals(List.of(CarCatalog.PORSCHE_ID), saved);
-      assertEquals(CarCatalog.PORSCHE_ID, screen.activeCarId());
+      click(input, mouse, screen, WorkshopScreen.vehicleRect(2));
+      assertEquals(CarCatalog.AUDI_ID, screen.openCarId());
+      assertEquals(CarCatalog.ASTRA_ID, screen.activeCarId());
+
+      click(input, mouse, screen, WorkshopScreen.selectRect());
+      assertEquals(List.of(CarCatalog.AUDI_ID), saved);
+      assertEquals(CarCatalog.AUDI_ID, screen.activeCarId());
 
       // Clicking SELECTED again does not re-save.
-      click(input, mouse, screen, 146, 600 - 140);
+      click(input, mouse, screen, WorkshopScreen.selectRect());
       assertEquals(1, saved.size());
     } finally {
       screen.dispose();
@@ -99,10 +121,10 @@ class WorkshopScreenTest {
     try {
       screen.resize(800, 600);
       render(input, screen, 2);
-      tap(input, keys, screen, GameInput.KEY_RIGHT);
       tap(input, keys, screen, GameInput.KEY_DOWN);
       tap(input, keys, screen, GameInput.KEY_CONFIRM);
       assertEquals(CarCatalog.ASTRA_ID, screen.activeCarId());
+      assertEquals(CarCatalog.PORSCHE_ID, screen.openCarId(), "preview is kept after failure");
       assertNotNull(screen.statusMessage());
       assertTrue(screen.statusMessage().contains("Could not save"));
     } finally {
@@ -112,21 +134,30 @@ class WorkshopScreenTest {
 
   @Test
   void hitRectanglesStayInsideTheVirtualScreen() {
-    assertEquals("GARAGE", WorkshopScreen.TITLE);
-    assertEquals("SELECT", WorkshopScreen.SELECT_LABEL);
+    assertEquals("SELECT CAR", WorkshopScreen.SELECT_LABEL);
+    assertEquals("ENTER", WorkshopScreen.ENTER_LABEL);
     assertEquals("SELECTED", WorkshopScreen.SELECTED_LABEL);
+    assertEquals("TECHNICAL DATA", WorkshopScreen.TECHNICAL_DATA_LABEL);
     assertEquals("GARAGE", WelcomeScreen.WORKSHOP);
     assertNotNull(WorkshopScreen.vehicleRect(0));
     assertNotNull(WorkshopScreen.selectRect());
     for (float[] rect : new float[][] {
         WorkshopScreen.vehicleRect(0), WorkshopScreen.vehicleRect(1),
-        WorkshopScreen.selectRect(), WorkshopScreen.frontViewRect(),
+        WorkshopScreen.vehicleRect(2), WorkshopScreen.selectRect(),
+        WorkshopScreen.sidebarRect(), WorkshopScreen.techRect(),
+        WorkshopScreen.frontViewRect(),
         WorkshopScreen.sideViewRect(), WorkshopScreen.viewsRect()}) {
       assertTrue(rect[0] >= 0f && rect[1] >= 0f && rect[0] + rect[2] <= 800f
           && rect[1] + rect[3] <= 600f);
     }
-    // The sidebar selector sits left of the views panel (views start at x=252).
-    assertTrue(WorkshopScreen.vehicleRect(1)[0] + WorkshopScreen.vehicleRect(1)[2] < 252f);
+    // Sidebar cards and the SELECT CAR button live in the sidebar, left of the main area.
+    float mainX = WorkshopScreen.techRect()[0];
+    assertTrue(WorkshopScreen.vehicleRect(2)[0] + WorkshopScreen.vehicleRect(2)[2] < mainX);
+    assertTrue(WorkshopScreen.selectRect()[0] + WorkshopScreen.selectRect()[2] <= mainX);
+    // The technical panel spans the full main-area width at the bottom of the screen.
+    float[] tech = WorkshopScreen.techRect();
+    assertEquals(800f, tech[0] + tech[2], 0.001f);
+    assertEquals(0f, tech[1], 0.001f);
     assertNull(null);
   }
 
@@ -135,28 +166,32 @@ class WorkshopScreenTest {
     float[] views = WorkshopScreen.viewsRect();
     float[] front = WorkshopScreen.frontViewRect();
     float[] side = WorkshopScreen.sideViewRect();
-    // Both previews live inside the views panel, side by side with a clear gap.
+    // Both previews live in the unframed cars area above the technical panel (no panel
+    // around them), side by side with a clear gap.
     assertTrue(front[0] >= views[0] && front[1] >= views[1]
         && front[0] + front[2] <= views[0] + views[2]
-        && front[1] + front[3] <= views[1] + views[3], "front preview inside views panel");
+        && front[1] + front[3] <= views[1] + views[3], "front preview inside cars area");
     assertTrue(side[0] >= views[0] && side[1] >= views[1]
         && side[0] + side[2] <= views[0] + views[2]
-        && side[1] + side[3] <= views[1] + views[3], "side preview inside views panel");
+        && side[1] + side[3] <= views[1] + views[3], "side preview inside cars area");
     assertTrue(front[0] + front[2] < side[0], "front sits left of side");
     assertTrue(side[0] - (front[0] + front[2]) >= 8f, "previews are separated, not overlapping");
-    // Equal-ish prominence: neither preview is squeezed to a third of the panel.
-    assertTrue(front[2] >= 180f, "front preview is large, got width " + front[2]);
-    assertTrue(side[2] >= 250f, "side preview is large, got width " + side[2]);
+    // Large, equal-ish prominence: neither preview is squeezed to a sliver of the area.
+    assertTrue(front[2] >= 190f, "front preview is large, got width " + front[2]);
+    assertTrue(side[2] >= 320f, "side preview is large, got width " + side[2]);
     float widthRatio = front[2] / side[2];
-    assertTrue(widthRatio >= 0.6f && widthRatio <= 0.85f,
+    assertTrue(widthRatio >= 0.5f && widthRatio <= 0.75f,
         "front/side widths are equal-ish, ratio=" + widthRatio);
     // Same floor line and same height band: both cars rest on one ground line.
     assertEquals(front[1], side[1], 0.001f, "previews share the floor line (bottom y)");
     assertEquals(front[3], side[3], 0.001f, "previews share the same height band");
-    // The pair fills the panel width (no room left for a third preview).
+    // The pair fills the cars-area width.
     float usedWidth = side[0] + side[2] - front[0];
     assertTrue(usedWidth >= views[2] - 40f,
-        "front+side fill the views panel width, used=" + usedWidth);
+        "front+side fill the cars area width, used=" + usedWidth);
+    // And both bottoms sit above the technical panel top.
+    float[] tech = WorkshopScreen.techRect();
+    assertTrue(front[1] >= tech[1] + tech[3], "previews sit above the technical panel");
   }
 
   @Test
@@ -198,16 +233,22 @@ class WorkshopScreenTest {
     render(input, screen, 1);
   }
 
-  private static void click(GameInput input, ScriptedMouse mouse, WorkshopScreen screen,
-      int x, int y) {
-    mouse.press(x, y);
-    render(input, mouse, screen, 1);
-    mouse.release();
-    render(input, mouse, screen, 1);
+  private static void hoverAt(GameInput input, ScriptedMouse mouse, WorkshopScreen screen,
+      float[] rect) {
+    float centerX = rect[0] + rect[2] / 2f;
+    float centerY = rect[1] + rect[3] / 2f;
+    mouse.move(Math.round(centerX), Math.round(600f - centerY));
+    render(input, screen, 1);
   }
 
-  private static void render(GameInput input, ScriptedMouse mouse, WorkshopScreen screen, int frames) {
-    render(input, screen, frames);
+  private static void click(GameInput input, ScriptedMouse mouse, WorkshopScreen screen,
+      float[] rect) {
+    float centerX = rect[0] + rect[2] / 2f;
+    float centerY = rect[1] + rect[3] / 2f;
+    mouse.press(Math.round(centerX), Math.round(600f - centerY));
+    render(input, screen, 1);
+    mouse.release();
+    render(input, screen, 1);
   }
 
   private static final class ScriptedKeys implements GameInput.KeyState {
@@ -231,6 +272,11 @@ class WorkshopScreenTest {
       this.x = x;
       this.y = y;
       held.add(GameInput.BUTTON_LEFT);
+    }
+
+    void move(int x, int y) {
+      this.x = x;
+      this.y = y;
     }
 
     void release() { held.clear(); }

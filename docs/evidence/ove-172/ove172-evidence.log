@@ -1,12 +1,18 @@
 OVE-172 800x600 phase=welcome-workshop-option focused=workshop options=PRACTICE,GARAGE,HALL_OF_FAME,SETTINGS shortcut=T
-OVE-172 800x600 phase=astra-active open=astra active=astra saved=[] status= views=front+side frontBox=196x194 sideBox=272x194 sharedFloorY=320
-OVE-172 800x600 phase=porsche-explored-mouse open=porsche-911-carrera active=astra saved=[] status= views=front+side frontBox=196x194 sideBox=272x194 sharedFloorY=320
-OVE-172 800x600 phase=porsche-selected-mouse open=porsche-911-carrera active=porsche-911-carrera saved=[porsche-911-carrera] status=Porsche 911 Carrera selected views=front+side frontBox=196x194 sideBox=272x194 sharedFloorY=320
+OVE-172 800x600 phase=astra-active open=astra active=astra saved=[] status= views=front+side frontBox=212x252 sideBox=356x252 sharedFloorY=190
+OVE-172 800x600 phase=porsche-explored-keyboard open=porsche-911-carrera active=astra saved=[] status= views=front+side frontBox=212x252 sideBox=356x252 sharedFloorY=190
+OVE-172 800x600 phase=audi-explored-keyboard open=audi-q3-sportback active=astra saved=[] status= views=front+side frontBox=212x252 sideBox=356x252 sharedFloorY=190
+OVE-172 800x600 phase=audi-selected-keyboard-enter open=audi-q3-sportback active=audi-q3-sportback saved=[audi-q3-sportback] status=Audi Q3 Sportback selected views=front+side frontBox=212x252 sideBox=356x252 sharedFloorY=190
+OVE-172 800x600 phase=porsche-explored-mouse open=porsche-911-carrera active=audi-q3-sportback saved=[audi-q3-sportback] status=Audi Q3 Sportback selected views=front+side frontBox=212x252 sideBox=356x252 sharedFloorY=190
+OVE-172 800x600 phase=porsche-selected-mouse open=porsche-911-carrera active=porsche-911-carrera saved=[audi-q3-sportback, porsche-911-carrera] status=Porsche 911 Carrera selected views=front+side frontBox=212x252 sideBox=356x252 sharedFloorY=190
 OVE-172 800x600 phase=to-be-confirmed dimensions=4000 x 1800 x To be confirmed mm
 OVE-172 1280x720 phase=welcome-workshop-option focused=workshop options=PRACTICE,GARAGE,HALL_OF_FAME,SETTINGS shortcut=T
-OVE-172 1280x720 phase=astra-active open=astra active=astra saved=[] status= views=front+side frontBox=196x194 sideBox=272x194 sharedFloorY=320
-OVE-172 1280x720 phase=porsche-explored-mouse open=porsche-911-carrera active=astra saved=[] status= views=front+side frontBox=196x194 sideBox=272x194 sharedFloorY=320
-OVE-172 1280x720 phase=porsche-selected-mouse open=porsche-911-carrera active=porsche-911-carrera saved=[porsche-911-carrera] status=Porsche 911 Carrera selected views=front+side frontBox=196x194 sideBox=272x194 sharedFloorY=320
+OVE-172 1280x720 phase=astra-active open=astra active=astra saved=[] status= views=front+side frontBox=212x252 sideBox=356x252 sharedFloorY=190
+OVE-172 1280x720 phase=porsche-explored-keyboard open=porsche-911-carrera active=astra saved=[] status= views=front+side frontBox=212x252 sideBox=356x252 sharedFloorY=190
+OVE-172 1280x720 phase=audi-explored-keyboard open=audi-q3-sportback active=astra saved=[] status= views=front+side frontBox=212x252 sideBox=356x252 sharedFloorY=190
+OVE-172 1280x720 phase=audi-selected-keyboard-enter open=audi-q3-sportback active=audi-q3-sportback saved=[audi-q3-sportback] status=Audi Q3 Sportback selected views=front+side frontBox=212x252 sideBox=356x252 sharedFloorY=190
+OVE-172 1280x720 phase=porsche-explored-mouse open=porsche-911-carrera active=audi-q3-sportback saved=[audi-q3-sportback] status=Audi Q3 Sportback selected views=front+side frontBox=212x252 sideBox=356x252 sharedFloorY=190
+OVE-172 1280x720 phase=porsche-selected-mouse open=porsche-911-carrera active=porsche-911-carrera saved=[audi-q3-sportback, porsche-911-carrera] status=Porsche 911 Carrera selected views=front+side frontBox=212x252 sideBox=356x252 sharedFloorY=190
 OVE-172 1280x720 phase=to-be-confirmed dimensions=4000 x 1800 x To be confirmed mm
 OVE-172 800x600 phase=astra-straight-moving car=astra pose=STRAIGHT lights=NORMAL reverse=false speedKmh=64.8 heading=270.0 pitch=0.244 roll=0.000 gear=3
 OVE-172 800x600 phase=astra-left-braking car=astra pose=LEFT lights=BRAKING reverse=false speedKmh=42.9 heading=254.8 pitch=-0.423 roll=-0.278 gear=1
@@ -22,3 +28,10 @@ OVE-172 1280x720 phase=porsche-straight-moving car=porsche-911-carrera pose=STRA
 OVE-172 1280x720 phase=porsche-left-braking car=porsche-911-carrera pose=LEFT lights=BRAKING reverse=false speedKmh=42.9 heading=254.8 pitch=-0.423 roll=-0.278 gear=1
 OVE-172 1280x720 phase=porsche-reverse car=porsche-911-carrera pose=STRAIGHT lights=REVERSE reverse=true speedKmh=11.2 heading=270.0 pitch=-0.134 roll=0.000 gear=1
 OVE-172 1600x1200 phase=porsche-left-braking-large car=porsche-911-carrera pose=LEFT lights=BRAKING reverse=false speedKmh=47.2 heading=255.2 pitch=-0.423 roll=-0.281 gear=1
+OVE-172 800x600 phase=audi-straight-moving car=audi-q3-sportback pose=STRAIGHT lights=NORMAL reverse=false speedKmh=64.8 heading=270.0 pitch=0.244 roll=0.000 gear=3
+OVE-172 800x600 phase=audi-left-braking car=audi-q3-sportback pose=LEFT lights=BRAKING reverse=false speedKmh=42.9 heading=254.8 pitch=-0.423 roll=-0.278 gear=1
+OVE-172 800x600 phase=audi-reverse car=audi-q3-sportback pose=STRAIGHT lights=REVERSE reverse=true speedKmh=11.2 heading=270.0 pitch=-0.134 roll=0.000 gear=1
+OVE-172 1280x720 phase=audi-straight-moving car=audi-q3-sportback pose=STRAIGHT lights=NORMAL reverse=false speedKmh=64.8 heading=270.0 pitch=0.244 roll=0.000 gear=3
+OVE-172 1280x720 phase=audi-left-braking car=audi-q3-sportback pose=LEFT lights=BRAKING reverse=false speedKmh=42.9 heading=254.8 pitch=-0.423 roll=-0.278 gear=1
+OVE-172 1280x720 phase=audi-reverse car=audi-q3-sportback pose=STRAIGHT lights=REVERSE reverse=true speedKmh=11.2 heading=270.0 pitch=-0.134 roll=0.000 gear=1
+OVE-172 1600x1200 phase=audi-left-braking-large car=audi-q3-sportback pose=LEFT lights=BRAKING reverse=false speedKmh=47.2 heading=255.2 pitch=-0.423 roll=-0.281 gear=1

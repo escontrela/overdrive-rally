@@ -10,8 +10,9 @@ import java.util.Set;
 
 /**
  * Ordered catalog of selectable cars for the Workshop (OVE-172/173). Production registers Astra
- * first (the historical default) and then the Porsche 911 Carrera; both are available from the
- * start. The catalog holds product metadata and art paths only: no textures, screens or stores.
+ * first (the historical default), then the Porsche 911 Carrera, then the Audi Q3 Sportback as
+ * the third selectable car; all are available from the start and share the same simulation. The
+ * catalog holds product metadata and art paths only: no textures, screens or stores.
  *
  * <p>Documented variants behind the technical sheet:
  * <ul>
@@ -22,12 +23,17 @@ import java.util.Set;
  *       wheelbase 2450 mm, DIN weight 1520 kg. The delivered PO artwork keeps the graphite body
  *       and large rear wing of the reference photos; the wing is visual only and the sheet values
  *       are the documented Carrera coupe baseline.</li>
+ *   <li><b>Audi</b> — Audi Q3 Sportback (PO artwork: white, e-hybrid badge side view). No
+ *       dimension from a verified source is recorded in this repository, so length, width,
+ *       height, wheelbase and weight stay unconfirmed and are presented as
+ *       {@value CarDescriptor#UNCONFIRMED} rather than guessed.</li>
  * </ul>
  */
 public final class CarCatalog {
 
   public static final String ASTRA_ID = "astra";
   public static final String PORSCHE_ID = "porsche-911-carrera";
+  public static final String AUDI_ID = "audi-q3-sportback";
 
   private final List<CarDescriptor> cars;
 
@@ -44,9 +50,9 @@ public final class CarCatalog {
     this.cars = List.copyOf(cars);
   }
 
-  /** Production catalog: Astra (default) first, then Porsche 911 Carrera. */
+  /** Production catalog: Astra (default) first, then Porsche 911 Carrera, then Audi Q3 Sportback. */
   public static CarCatalog production() {
-    return new CarCatalog(List.of(astra(), porsche()));
+    return new CarCatalog(List.of(astra(), porsche(), audi()));
   }
 
   public static CarDescriptor astra() {
@@ -64,6 +70,15 @@ public final class CarCatalog {
         "assets/images/ui/garage/porsche-911-carrera-side-v1.png",
         AstraSpriteSheet.PORSCHE,
         4542, 1852, 1302, 2450, 1520);
+  }
+
+  public static CarDescriptor audi() {
+    return new CarDescriptor(AUDI_ID, "Audi Q3 Sportback",
+        "Audi Q3 Sportback (PO artwork)",
+        "assets/images/ui/garage/audi-q3-sportback-front-v1.png",
+        "assets/images/ui/garage/audi-q3-sportback-side-v1.png",
+        AstraSpriteSheet.AUDI,
+        null, null, null, null, null);
   }
 
   public List<CarDescriptor> cars() { return cars; }

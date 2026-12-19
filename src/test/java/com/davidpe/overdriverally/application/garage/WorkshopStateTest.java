@@ -26,7 +26,7 @@ class WorkshopStateTest {
     assertEquals(CarCatalog.ASTRA_ID, state.openCarId());
     assertTrue(state.openIsActive());
     assertTrue(state.isTabFocused(CarCatalog.ASTRA_ID));
-    assertEquals(3, state.focusCount(), "two vehicles, then Select");
+    assertEquals(4, state.focusCount(), "three vehicles, then Select");
   }
 
   @Test
@@ -49,9 +49,11 @@ class WorkshopStateTest {
     state.openAdjacentTab(1);
     assertEquals(CarCatalog.PORSCHE_ID, state.openCarId());
     state.openAdjacentTab(1);
+    assertEquals(CarCatalog.AUDI_ID, state.openCarId());
+    state.openAdjacentTab(1);
     assertEquals(CarCatalog.ASTRA_ID, state.openCarId(), "wraps back to Astra");
     state.openAdjacentTab(-1);
-    assertEquals(CarCatalog.PORSCHE_ID, state.openCarId());
+    assertEquals(CarCatalog.AUDI_ID, state.openCarId());
     assertThrows(IllegalArgumentException.class, () -> state.openCar("missing-car"));
   }
 
@@ -64,6 +66,8 @@ class WorkshopStateTest {
     assertEquals(CarCatalog.ASTRA_ID, state.openCarId(),
         "moving focus alone does not open the tab");
 
+    state.moveFocus(1);
+    assertTrue(state.isTabFocused(CarCatalog.AUDI_ID));
     state.moveFocus(1);
     assertTrue(state.isSelectFocused());
     assertEquals(CarCatalog.ASTRA_ID, state.openCarId());
@@ -92,6 +96,16 @@ class WorkshopStateTest {
 
     assertEquals(CarCatalog.ASTRA_ID, state.activeCarId());
     assertEquals(CarCatalog.ASTRA_ID, state.openCarId());
+  }
+
+  @Test
+  void persistedAudiOpensItsTabOnEntry() {
+    WorkshopState state = new WorkshopState(
+        CarCatalog.production().cars(), CarCatalog.AUDI_ID);
+
+    assertEquals(CarCatalog.AUDI_ID, state.activeCarId());
+    assertEquals(CarCatalog.AUDI_ID, state.openCarId());
+    assertTrue(state.isTabFocused(CarCatalog.AUDI_ID));
   }
 
   @Test

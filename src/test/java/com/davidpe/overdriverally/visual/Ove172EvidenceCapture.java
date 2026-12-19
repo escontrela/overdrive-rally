@@ -35,11 +35,12 @@ import java.util.Set;
 
 /**
  * OVE-172 real-GL evidence. Renders the production Welcome menu with the GARAGE entry, the
- * production Workshop (both sidebar vehicles, mouse exploration/selection, and a synthetic
- * missing dimension) and Stage 1 with each car (moving straight, left pose under braking,
- * reverse lamps) at 800x600 and 1280x720, through scripted keyboard/pointer input into the
- * real {@link GameInput}. Only the synthetic "To be confirmed" catalog is test-only evidence;
- * the production catalog always registers exactly Astra and Porsche 911 Carrera.
+ * production Workshop (all three sidebar vehicles, keyboard Down/Up browsing with Enter
+ * confirming the previewed car, mouse exploration/selection, and a synthetic missing
+ * dimension) and Stage 1 with each car (moving straight, left pose under braking, reverse
+ * lamps) at 800x600 and 1280x720, through scripted keyboard/pointer input into the real
+ * {@link GameInput}. Only the synthetic "To be confirmed" catalog is test-only evidence;
+ * the production catalog registers Astra, Porsche 911 Carrera and Audi Q3 Sportback.
  */
 public final class Ove172EvidenceCapture extends ApplicationAdapter {
 
@@ -135,14 +136,34 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
       capture(width, height, "workshop-astra-active");
       logPhase(width, height, "astra-active", screen, saved);
 
-      // Mouse: click the Porsche sidebar entry (virtual centre 146,345), active stays Astra.
-      clickVirtual(input, mouse, screen, width, height, 146f, 345f);
+      // Keyboard: Down browses the preview (Porsche, then Audi) without confirming.
+      tapWorkshop(input, keys, screen, width, height, GameInput.KEY_DOWN);
       render(input, mouse, screen, width, height, 2);
       capture(width, height, "workshop-porsche-explored");
+      logPhase(width, height, "porsche-explored-keyboard", screen, saved);
+
+      tapWorkshop(input, keys, screen, width, height, GameInput.KEY_DOWN);
+      render(input, mouse, screen, width, height, 2);
+      capture(width, height, "workshop-audi-explored");
+      logPhase(width, height, "audi-explored-keyboard", screen, saved);
+
+      // Keyboard: Enter on the focused Audi sidebar row confirms the previewed Audi directly.
+      tapWorkshop(input, keys, screen, width, height, GameInput.KEY_CONFIRM);
+      render(input, mouse, screen, width, height, 2);
+      capture(width, height, "workshop-audi-selected");
+      logPhase(width, height, "audi-selected-keyboard-enter", screen, saved);
+
+      // Mouse: click the Porsche sidebar card (active stays Audi), then SELECT CAR.
+      float[] porscheCard = WorkshopScreen.vehicleRect(1);
+      clickVirtual(input, mouse, screen, width, height,
+          porscheCard[0] + porscheCard[2] / 2f, porscheCard[1] + porscheCard[3] / 2f);
+      render(input, mouse, screen, width, height, 2);
+      capture(width, height, "workshop-porsche-explored-mouse");
       logPhase(width, height, "porsche-explored-mouse", screen, saved);
 
-      // Mouse: click SELECT (virtual centre 146,140).
-      clickVirtual(input, mouse, screen, width, height, 146f, 140f);
+      float[] select = WorkshopScreen.selectRect();
+      clickVirtual(input, mouse, screen, width, height,
+          select[0] + select[2] / 2f, select[1] + select[3] / 2f);
       render(input, mouse, screen, width, height, 2);
       capture(width, height, "workshop-porsche-selected");
       logPhase(width, height, "porsche-selected-mouse", screen, saved);
@@ -198,7 +219,7 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
     try {
       screen.show();
       resizeInPixels(screen, width, height);
-      String carId = car.id().equals(CarCatalog.ASTRA_ID) ? "astra" : "porsche";
+      String carId = slug(car);
 
       // Moving straight along the spawn straight at the nearest zoom.
       resetStage1(session, screen, keys, 270f, 0f);
@@ -237,7 +258,7 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
     try {
       screen.show();
       resizeInPixels(screen, 1600, 1200);
-      String carId = car.id().equals(CarCatalog.ASTRA_ID) ? "astra" : "porsche";
+      String carId = slug(car);
       resetStage1(session, screen, keys, 270f, 340f);
       keys.hold(GameInput.KEY_STEER_LEFT_A);
       keys.hold(GameInput.KEY_BRAKE_S);
@@ -266,6 +287,19 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
     screen.cameraDistanceState().resetTo(CameraDistance.CERCANA);
     screen.worldCamera().zoom = CameraDistance.CERCANA.zoomFactor();
     screen.worldCamera().update();
+  }
+
+  private static String slug(CarDescriptor car) {
+    return car.id().replace("porsche-911-carrera", "porsche")
+        .replace("audi-q3-sportback", "audi");
+  }
+
+  private void tapWorkshop(GameInput input, ScriptedKeys keys, WorkshopScreen screen,
+      int width, int height, int key) {
+    keys.tap(key);
+    render(input, screen, width, height, 1);
+    keys.clear();
+    render(input, screen, width, height, 1);
   }
 
   private void logStage(int width, int height, String phase, Stage1Session session,
