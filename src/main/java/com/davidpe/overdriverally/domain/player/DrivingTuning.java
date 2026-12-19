@@ -171,6 +171,9 @@ public final class DrivingTuning {
   /** Passive yaw damping, 1/s. */
   public static final float YAW_DAMPING = 1.8f;
 
+  /** OVE-170: progressive sport-mode high-speed yaw recovery (about 99–176 km/h). */
+  public static final float FAST_YAW_START_SPEED = 450f;
+  public static final float FAST_YAW_FULL_SPEED = 800f;
   /** Longitudinal speed floor for slip-angle denominators, u/s (low-speed robustness). */
   public static final float LOW_SPEED_EPSILON = 6f;
 

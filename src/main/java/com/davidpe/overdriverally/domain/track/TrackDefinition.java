@@ -24,7 +24,9 @@ import java.util.Set;
  * decorative trees in deep green-grass clearings, outside sand, barrier and the finish-straight
  * boxes corridor; OVE-160–OVE-164 add the twin elevated oval control towers (solid placements
  * on the outside grass of the reserved straight, clear of asphalt, kerb, pit band, sand and
- * barrier, so no valid route or record changes). Spawn sits on asphalt behind the line in the
+ * barrier, so no valid route or record changes); OVE-165 adds the knockable centerline cone row
+ * on the S08 straight before the S09 U-turn, with a full-car-width lane on both sides, so no
+ * valid route or record changes either. Spawn sits on asphalt behind the line in the
  * driving direction. See {@link Spawn} for the angular convention.
  */
 public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
@@ -55,6 +57,11 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
      * which changes what lap times are achievable on the same geometry, so the active revision
      * becomes {@code practice-track-monza-v9} through the existing identity mechanism. The v8
      * file and every earlier TSV are preserved intact, never read, migrated or compared.
+     *
+     * <p>OVE-165 adds knockable centerline cones on the S08 straight. Both lanes stay fully
+     * drivable without contact, hitting a cone does not invalidate a lap, and no checkpoint,
+     * timing or geometry changes, so the active revision deliberately stays
+     * {@code practice-track-monza-v9}: existing records remain comparable.
      */
     public static final String FIRST_CIRCUIT_ID = "practice-track-monza-v9";
 

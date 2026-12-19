@@ -144,9 +144,10 @@ class AstraDynamicsTest {
   void liftOffAloneRecoversDriftProgressively() {
     Astra car = driftRight();
     float before = Math.abs(car.slipAngle());
-    for (int i = 0; i < 180; i++) {
-      car.advance(DrivingActions.neutral(), DT);
-    }
+    run(car, DrivingActions.neutral(), 80);
+    assertTrue(car.longitudinalSpeed() > 40f && Math.abs(car.slipAngle()) < before / 2f,
+        "slide must settle while still moving");
+    run(car, DrivingActions.neutral(), 100);
     assertTrue(Math.abs(car.slipAngle()) < before,
         "lift-off reduces slip: before=" + before + " after=" + car.slipAngle());
   }

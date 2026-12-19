@@ -31,7 +31,7 @@ src/main/java/com/davidpe/overdriverally/
 │   ├── SessionSuspension.java
 │   ├── menu/           MenuModel, MenuOption, MenuAction, MenuResult
 │   ├── race/           TrainingHallOfFameSession, HallOfFameQuery,
-│   │                   HallOfFameNavigation
+│   │                   HallOfFameNavigation, TrainingNotificationCoordinator
 │   └── track/          CircuitCatalog (ordered, injectable product catalog)
 ├── domain/
 │   ├── player/       Astra, Heading, DrivingActions, DrivingTuning,
@@ -66,7 +66,8 @@ src/main/java/com/davidpe/overdriverally/
     │                 boxes, torres de control, conos, pájaro ambiental y sombra proyectada genérica
     ├── audio/        sonido de motor y frenada
     ├── input/        lectura de teclado y acciones de juego
-    ├── ui/           TrackMinimap reutilizable
+    ├── ui/           TrackMinimap reutilizable, NotificationCard
+    │                   + NotificationCardState (tarjeta genérica del entrenador)
     └── *.java        composición de pantallas, cámara, vídeo,
                       resolución virtual y preferencias
 └── infrastructure/persistence/
@@ -218,6 +219,21 @@ en la proyección al suelo y eleva/rota el sprite; posee el `ConeSpriteSheet` (a
 libera en `dispose()`. `Stage1Screen` lo crea una vez, lo dibuja tras las gradas y antes de los
 efectos/coche y lo libera en `disposeExtra()`.
 
+**Fila central de conos (OVE-165).** `PracticeTrackCenterlineCones` añade tras los grupos de
+hombro de OVE-104 una fila de 13 conos derribables sobre el eje (lateral 0, separación 80) en la
+recta S08, anclada a la geometría autoritativa: la puerta `CP-S07-EXIT` que abre la recta, el
+primer panel S09 (150 m) y la entrada de la curva de 180°. El último cono queda 650 unidades
+antes del panel de 150 m, con lo que la secuencia completa de frenada y la entrada a la curva
+quedan libres, y el primero deja al menos 1 400 unidades de reacción desde el inicio de la recta.
+Cada pose deriva de `pointAt`/`tangentAt`; la validación comprueba footprint sobre asfalto,
+corredores de al menos una anchura visible de coche a ambos lados, paneles, gradas, spawn, meta,
+checkpoints y el resto de conos. Los placements se anexan a la misma lista `TrackDefinition.cones()`,
+así que `ConeBody`, sesión, reset y `ConeRenderer` los reutilizan sin cambios; no se alteran
+checkpoints, cronometraje, ancho ni la identidad de récords `practice-track-monza-v9`. Las
+pruebas puras (`PracticeTrackCenterlineConesTest`) verifican gálibo con el footprint real de
+Astra en ambos carriles y `Stage1CenterlineConeIntegrationTest` el paso limpio, el golpe y el
+reset en el paso fijo real.
+
 **Escapatorias de arena y guardarraíl (OVE-132).** `domain.track.RunoffConfig` concentra el
 tuning (anchuras tras el piano, ondulación, transición de la recta reservada, distancia de la
 valla en metros vía `TrackDistanceScale`, gruesos y márgenes) y `RunoffPlanner` deriva en una
@@ -349,6 +365,14 @@ Stage 1 tiene dos cámaras y dos viewports independientes:
 
 `Stage1HudLayout` concentra la geometría de una banda compacta en la esquina inferior izquierda: velocidad con cifra dominante y unidad debajo, marcha dentro de un marco con el modo de transmisión debajo, RPM numéricas y un medidor lineal con escala continua cian/ámbar/rojo siempre visible y marcador móvil de RPM. El panel de esquinas redondeadas y el medidor usan alfa para mantener visible la pista; no se dibujan el nombre de la etapa, el nivel de cámara, los atajos ni la indicación de salida. `Stage1HudReadout` convierte la velocidad interna en unidades de mundo por segundo a una escala arcade de km/h únicamente para presentación; no altera la simulación ni su tuning. `EngineHudMeter` conserva el rango de RPM de la transmisión y marca la zona de redline. Evita crear fuentes, geometría o cadenas innecesarias cada frame; usa buffers reutilizables cuando el valor se actualiza con frecuencia.
 
+### Tarjeta de notificaciones del entrenador (OVE-171)
+
+`infrastructure.gdx.ui.NotificationCardState` es el estado de animación genérico y puro (sin LibGDX): recibe texto arbitrario y una `Config` opcional (total 10 s, fade-in 0,35 s, fade-out final 0,8 s y escritura 30 puntos de código Unicode/s por defecto), con `show`/`replace` que sustituye el mensaje visible reiniciando la animación, sin cola. `update(delta, active)` solo avanza conduciendo; con pausa, suspensión o modal el tiempo se congela y el mensaje no se pierde ni expira. `infrastructure.gdx.ui.NotificationCard` dibuja ese estado: fondo oscuro translúcido con borde fino y esquinas redondeadas coherentes con el resto del HUD, retrato pixel art a la izquierda (`assets/images/ui/trainer_portrait.png`, cargado una vez con filtrado nearest y liberado en `dispose()` por la pantalla propietaria) y texto a la derecha con wrapping calculado una vez sobre el mensaje completo (sin saltos al revelar caracteres), altura adaptada a las líneas y color/escala de batch y fuente restaurados tras dibujar. El widget no conoce vueltas, BEST/WORST, récords, rankings ni circuitos, y no dibuja nada cuando el estado está oculto.
+
+`application.race.TrainingNotificationCoordinator` es el coordinador Training separado: observa el contador autoritativo de `LapTimer` una vez por frame y procesa cada vuelta válida exactamente una vez, comparando milisegundos redondeados con las referencias anteriores. La primera vuelta establece la referencia de sesión y solo se felicita si bate un récord persistido preexistente; BEST exige mejorar estrictamente la mejor vuelta anterior de la sesión, WORST superar estrictamente el peor, y los empates o intentos inválidos no anuncian nada. TRACK RECORD exige mejorar estrictamente el mejor récord persistido del circuito activo, capturado al entrar en Stage 1 (`HallOfFameQuery.bestDurationMillis`, antes de actualizar la clasificación); si no existen récords, la primera vuelta establece la referencia en memoria sin anunciar récord superado. La prioridad es TRACK RECORD &gt; BEST &gt; WORST, un solo mensaje por vuelta, y tras anunciar un récord la referencia en memoria pasa al nuevo tiempo para no reanunciarlo con vueltas peores. `reset(...)` reinicia referencias y deduplicación al cambiar de sesión/circuito. Los textos son locales y deterministas, en inglés como el resto de la UI.
+
+`Stage1Screen` observa el temporizador tras el paso de conducción, alimenta el coordinador (cuyo sumidero es el `show` genérico de la tarjeta) y dibuja la tarjeta después del minimapa, anclada en coordenadas virtuales a la derecha del HUD inferior (`Stage1HudLayout`) con márgenes respetados a 800×600 y 1280×720 y sin solapar HUD ni minimapa. La validación de vueltas, la persistencia y el diálogo de iniciales no cambian. Como el editor de iniciales vive en `HallOfFameScreen`, `ScreenFactory` conserva el estado puro entre pantallas: al abrirse el modal con un mensaje visible lo marca para preservarlo y en la siguiente entrada a Stage 1 la tarjeta reanuda su animación en lugar de expirar mientras se guarda el récord; sin modal, cada sesión nueva limpia el estado. Las capturas GL reales (vuelta real del autopiloto, texto WORST y un mensaje arbitrario a mitad de escritura y completo, en ambas resoluciones) están en `docs/evidence/ove-171/` y se regeneran con `scripts/capture_ove171_evidence.sh`.
+
 ### Minimapa reutilizable
 
 `domain.minimap` define el contrato puro `ClosedTrackPath`: un camino cerrado inmutable de puntos en coordenadas de mundo, accesibles como primitivas, con `MinimapWorldBounds` finitos y no degenerados. `StaticClosedTrackPath` valida y copia geometrías sintéticas o externas; `MinimapProjection` normaliza mundo→panel con escala uniforme, centrado y padding, y convierte el heading del vehículo (grados horarios desde el norte) a un vector visual en coordenadas Y-arriba. Caminos con menos de tres puntos, área cero, coordenadas no finitas o puntos fuera de los bounds fallan de forma controlada.
@@ -433,7 +457,8 @@ OverdriveRallyGame.render()
   │   ├─ dibuja pista → paneles → gradas → guardarraíl → conos → sombra del pájaro →
   │   │  efectos → Astra → árboles → sprite del pájaro en el viewport del mundo
   │   ├─ dibuja HUD de velocidad/tiempos en el viewport independiente
-  │   └─ actualiza y dibuja el minimapa HUD con el mismo snapshot
+  │   ├─ actualiza y dibuja el minimapa HUD con el mismo snapshot
+  │   └─ observa la vuelta, avanza (si conduce) y dibuja la tarjeta del entrenador
   └─ endFrame(): transición solicitada, si existe
       └─ reemplaza y dispone la pantalla saliente
 ```
@@ -445,6 +470,8 @@ La sesión actualiza la lógica a 120 Hz máximo, independientemente de los FPS 
 La mayoría de reglas puras se prueban con JUnit 5 sin crear ventana. Las pruebas de integración cubren pasos de sesión, interacción conducción/superficie, selección/ciclo de cámara, navegación de Settings, transiciones, framing y expiración de efectos. Hay utilidades de test LibGDX headless cuando una clase necesita un contexto mínimo. OVE-93 añade pruebas puras de geometría convexa, gradas rectas/curvas sin huecos, colocación segura y paneles, separación y visibilidad conjunta de los tres grupos de S00 en la panorámica, y del solver (frontal, oblicuo, tangencia, esquina, interior de curva, dos caras, contacto persistente, separación, máxima velocidad y muro fino), además de integración de sesión a 30/60/144 FPS y de renderer cacheado con culling y dispose. OVE-104 añade pruebas de impulso entre masas finitas, separación sin impulso, conservación de energía, estático↔dinámico y no tunneling del cuerpo pequeño a 200 km/h; colocación de conos contra toda la pista y objetos existentes; atlas con alfa; y transiciones de sesión de primer lanzamiento, aterrizaje, segundo golpe/rodadura, reposo, pausa y reset. OVE-110 añade pruebas puras del planificador (primer vuelo dentro de su ventana, un solo pájaro, separación entre vuelos, misma semilla → mismo vuelo, reset), de la animación de alas, del atlas original con cuatro siluetas distintas y alfa real, de la proyección genérica de sombra (tamaño, desplazamiento y opacidad frente a altura) y del ciclo de vida de los renderers (culling, dispose idempotente, fallo tras dispose). La integración comprueba que pausa congela y reanuda el mismo vuelo, que reset lo descarta, que la trayectoria es determinista a 30/60/120 FPS, que cada vuelo cruza el viewport vivo de la cámara de seguimiento en todos los zooms con el coche conduciendo, que la frecuencia no depende del recorrido del foco ni de la longitud de pista y que coche, conos, cronómetro y transmisión son idénticos con el pájaro activo o desactivado, incluso durante un impacto contra un cono. OVE-111 añade pruebas puras y de sesión del temporizador de solicitud, cancelación por pausa/reset, rechazo de rebote, W→avance tras transición, freno de mano y W+S, tope de 25 km/h, coast y dirección con signo, materiales de hierba, determinismo a 30/60/120 FPS, escape tras impacto frontal/oblicuo contra gradas rectas y curvas y tras un cono, y del atlas de reversa (alfa, silueta, pivote, regiones y tres poses).
 
 OVE-117 añade pruebas puras del catálogo (Monza único, identidad `practice-track-monza-v6`, duplicados/fallback), del coordinador de consulta (dos circuitos aislados, A→B→A sin escrituras, candidato ligado al origen, error de almacenamiento seguro, conservación byte a byte del fichero Monza actual), de la navegación (una/varias/muchas opciones, scroll y paneles) y del acceso H/OPEN_HALL_OF_FAME. La evidencia GL `docs/evidence/ove-117/` usa el `WelcomeScreen` y `HallOfFameScreen` de producción con repositorios temporales y un catálogo largo solo de prueba, a 800×600 y 1280×720. OVE-124 añade pruebas del mixer por capas (ralentí, fundido de reposo, pitch comprimido/acotado, parcial/sostener/soltar gas, fundido origen→destino con `shiftProgress`, reversa en 1ª), eventos únicos de subida/reducción con sincronización de base tras pausa/stop, lifecycle acotado y fallo parcial del adaptador, recursos intactos/derivados con seams continuos, y la regresión obligatoria de frenazos simultáneos con motor y reducción; la evidencia audible/renderizada y la matriz de aceptación viven en `docs/evidence/ove-124/`. OVE-132 añade pruebas de la geometría de arena (reserva de la recta, exteriores de curva, clamp por rayo con anchuras extremas, determinismo), de la valla (distancia configurada en metros, huecos ante gradas, chunks y continuidad), del sampler de tres superficies, de la integración en sesión (arena e impactos frontal/oblicuo/a 909/marcha atrás contra la valla, pausa/reset) y de los meshes cacheados; la evidencia GL real a 800×600 y 1280×720 vive en `docs/evidence/ove-132/`. OVE-139 añade pruebas del polvo por rueda (contacto, persistencia tras salir de la arena, pool acotado, teletransporte y adapter sin GL), de la geometría de boxes (monotonía canónica con wrap, banda y bordes taperizados, despejes, grip con contacto mixto), del tracker por ambas rutas (vuelta por pista y por boxes, parada/reversa/repeticiones sin progreso, atajos por hierba sin crédito, meta extendida una sola vez), del renderer cacheado con culling y layout vacío, de los árboles cercanos (márgenes métricos por muestra, visibilidad medida en el anillo de copa y corredor de boxes libre) y del ramal del minimapa sin cambio de escala; la evidencia GL real a 800×600 y 1280×720 vive en `docs/evidence/ove-139/`.
+
+OVE-171 añade pruebas puras del estado genérico de la tarjeta (defaults de fade/escritura, texto arbitrario, reemplazo a mitad de escritura, congelación por pausa/modal, expiración, Unicode por puntos de código y configuración inválida), del coordinador Training (primera vuelta con y sin récord previo, BEST/WORST estrictos, empates en milisegundos redondeados, prioridad y actualización de la referencia de récord, invalidación, deduplicación observando el mismo contador durante muchos frames, reset y entrega al control genérico), del layout del widget frente al HUD y el minimapa a 800×600, del retrato comprometido y de la referencia persistida por circuito de `HallOfFameQuery`; la evidencia GL real vive en `docs/evidence/ove-171/`.
 
 Comandos habituales:
 

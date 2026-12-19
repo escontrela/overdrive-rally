@@ -577,6 +577,21 @@ public final class Astra {
       yawAccel += clamp(-DrivingTuning.DRIFT_ASSIST_GAIN * excessR * yawRateRadPerSecond,
           -DrivingTuning.DRIFT_ASSIST_MAX_ACCEL, DrivingTuning.DRIFT_ASSIST_MAX_ACCEL);
     }
+    // A positive slip means velocity points right of the nose. Rotate toward it on
+    // lift-off, with more freedom under power. Keep tyre forces and wheel angles physical.
+    float slip = (float) Math.atan2(vLat, Math.max(vLong, 1f));
+    float fast = clamp((vLong - DrivingTuning.FAST_YAW_START_SPEED)
+        / (DrivingTuning.FAST_YAW_FULL_SPEED - DrivingTuning.FAST_YAW_START_SPEED), 0f, 1f);
+    fast = fast * fast * (3f - 2f * fast);
+    float forward = clamp(vLong / 100f, 0f, 1f);
+    float steering = nextWheel / DrivingTuning.MAX_STEERING_DEGREES;
+    float counter = clamp(steering * slip * 8f, 0f, 1f);
+    float recovery = Math.max(fast, Math.max(counter, 1f - effectiveThrottle));
+    float grip = forward * clamp(surfaceScale, 0f, 1f) * nextHandbrakeFactor;
+    float damping = grip * (1f + 3f * recovery);
+    float pathRate = ay / Math.max(vLong, 100f);
+    yawAccel += damping * (pathRate - yawRateRadPerSecond)
+        + grip * (3f + 12f * recovery) * slip;
     float nextYawRate = clamp(yawRateRadPerSecond + yawAccel * dtSeconds, -3.5f, 3.5f);
     float nextHeading = headingDegrees() + (float) Math.toDegrees(nextYawRate) * dtSeconds;
 
@@ -594,6 +609,12 @@ public final class Astra {
       nextVLong = approach(nextVLong, engineSpeedLimit, coastResistance * dtSeconds);
     }
     float nextVLat = vLat + ay * dtSeconds;
+    // Clear residual slide at rest so atan2 cannot report a sideways drift after stopping.
+    if (hasDragToZero && nextVLong == 0f && Math.abs(nextVLat) < DrivingTuning.REST_EPSILON) {
+      nextVLat = 0f;
+      nextYawRate = 0f;
+      nextHeading = headingDegrees();
+    }
     // Driven-wheel excess: unmet demand spins the wheel, grip/lift-off recovers it progressively.
     float unmet = driveDemand - fxDrive;
     float nextSpin = wheelSpinExcess + unmet * DrivingTuning.SPIN_BUILD_RATE * dtSeconds;

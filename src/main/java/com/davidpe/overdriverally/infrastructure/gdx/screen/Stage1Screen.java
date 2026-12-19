@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.race.TrainingNotificationCoordinator;
 import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
 import com.davidpe.overdriverally.domain.effect.BrakingFeedback;
 import com.davidpe.overdriverally.domain.effect.TireSlipFeedback;
@@ -41,8 +42,11 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.PitLaneRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCard;
+import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCardState;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimap;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
@@ -135,6 +139,14 @@ public final class Stage1Screen extends ScreenBase {
   /** OVE-75: fixed upper-right HUD minimap; generic widget, Practice Track adapter at this seam. */
   private final TrackMinimap minimap;
 
+  /**
+   * OVE-171: generic trainer notification card (portrait owned here) and the Training lap
+   * coordinator that feeds it plain messages. The card's pure animation state may be shared by
+   * the factory so a message frozen by the initials modal resumes on the next Stage 1 entry.
+   */
+  private final NotificationCard trainerCard;
+  private final TrainingNotificationCoordinator lapNotifications;
+
   /** OVE-51: reused compact dashboard buffers; no per-frame String allocation. */
   private final LapTimerHud lapTimerHud = new LapTimerHud();
   private final StringBuilder speedText = new StringBuilder(16);
@@ -175,6 +187,21 @@ public final class Stage1Screen extends ScreenBase {
   public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
       Stage1Session session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
       Consumer<CameraDistance> cameraDistanceSaver) {
+    this(input, transitions, cameraDistance, session, driving, sessionSuspended,
+        cameraDistanceSaver, null, null);
+  }
+
+  /**
+   * OVE-171 full wiring: {@code trainerState} is the generic card animation state (shared by the
+   * factory across screens so the initials modal freezes rather than loses a message) and
+   * {@code lapNotifications} is the per-entry Training coordinator with this circuit's persisted
+   * reference. Either may be {@code null} for direct/test construction: a fresh state and a
+   * no-prior-record coordinator feeding this screen's card are then created.
+   */
+  public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
+      Stage1Session session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
+      Consumer<CameraDistance> cameraDistanceSaver, NotificationCardState trainerState,
+      TrainingNotificationCoordinator lapNotifications) {
     this.input = input;
     this.transitions = transitions;
     this.cameraDistance = cameraDistance != null ? cameraDistance : new CameraDistanceState();
@@ -207,6 +234,7 @@ public final class Stage1Screen extends ScreenBase {
     TreeRenderer createdTrees = null;
     ControlTowerRenderer createdControlTowers = null;
     TrackMinimap createdMinimap = null;
+    NotificationCard createdTrainerCard = null;
     ShapeRenderer createdSmokeShapes = null;
     AstraSmokeEffect createdSmokeEffect = null;
     AstraGrassEffect createdGrassEffect = null;
@@ -232,11 +260,14 @@ public final class Stage1Screen extends ScreenBase {
       if (!circuit.pitLane().isEmpty()) {
         createdMinimap.setSpurPath(new PitLaneMinimapPath(circuit.pitLane()));
       }
+      createdTrainerCard = new NotificationCard(
+          trainerState != null ? trainerState : new NotificationCardState());
       createdSmokeShapes = new ShapeRenderer();
       createdSmokeEffect = new AstraSmokeEffect(createdSprites.layout());
       createdGrassEffect = new AstraGrassEffect();
       createdEngineAudio = new EngineAudio();
     } catch (RuntimeException | Error failure) {
+      if (createdTrainerCard != null) createdTrainerCard.dispose();
       if (createdEngineAudio != null) createdEngineAudio.dispose();
       if (createdGrassEffect != null) createdGrassEffect.reset();
       if (createdSmokeShapes != null) {
@@ -298,6 +329,9 @@ public final class Stage1Screen extends ScreenBase {
     this.controlTowers = createdControlTowers;
     this.controlTowerPlacements = circuit.controlTowers();
     this.minimap = createdMinimap;
+    this.trainerCard = createdTrainerCard;
+    this.lapNotifications = lapNotifications != null ? lapNotifications
+        : new TrainingNotificationCoordinator(OptionalLong.empty(), createdTrainerCard::show);
     this.smokeShapes = createdSmokeShapes;
     this.smokeEffect = createdSmokeEffect;
     this.grassEffect = createdGrassEffect;
@@ -313,6 +347,16 @@ public final class Stage1Screen extends ScreenBase {
   /** Current world-camera zoom level. */
   public CameraDistance cameraDistance() {
     return cameraDistance.current();
+  }
+
+  /** OVE-171 generic trainer card owned by this screen (portrait texture released on dispose). */
+  public NotificationCard trainerCard() {
+    return trainerCard;
+  }
+
+  /** OVE-171 per-entry Training lap coordinator feeding {@link #trainerCard()}. */
+  public TrainingNotificationCoordinator lapNotifications() {
+    return lapNotifications;
   }
 
   /** OVE-27: number of live smoke puffs (diagnostics/tests; no GL pass). */
@@ -400,6 +444,19 @@ public final class Stage1Screen extends ScreenBase {
       }
       driving.accept(delta); // physics steps (suspended-aware), once
     }
+
+    // OVE-171: observe the authoritative lap counter once per frame (the coordinator deduplicates
+    // it and delivers at most one message per valid lap), then advance the card animation only
+    // while driving is active. Pause/focus suspension and the exit frame freeze the animation;
+    // while the initials modal owns the player this screen is gone and nothing updates the shared
+    // state, so the message resumes on the next Stage 1 entry instead of expiring unseen.
+    boolean notificationsActive = !exitRequested && !sessionSuspended.getAsBoolean()
+        && !input.neutralRequired();
+    if (!exitRequested) {
+      lapNotifications.observeCompletedLaps(session.lapTimer().completedLaps(),
+          session.lapTimer().lastSeconds(), session.lapTimer().lastLapInvalid());
+    }
+    trainerCard.update(Math.max(0f, Math.min(delta, 0.1f)), notificationsActive);
 
     // Single interpolated snapshot shared by the car and the camera.
     Astra.Snapshot snapshot = session.visualSnapshot();
@@ -533,6 +590,13 @@ public final class Stage1Screen extends ScreenBase {
     // OVE-75: the same interpolated visual snapshot drives the car, camera and minimap marker.
     minimap.updateVehicle(snapshot.x(), snapshot.y(), snapshot.headingDegrees());
     minimap.render(camera);
+
+    // OVE-171: the trainer card floats to the right of the lower dashboard, anchored to it in
+    // virtual HUD coordinates so it keeps its place and margins at every window size.
+    NotificationCard.Layout trainerLayout = NotificationCard.layout(viewport.getWorldWidth(),
+        viewport.getWorldHeight(), Stage1HudLayout.WIDTH, Stage1HudLayout.HEIGHT,
+        Stage1HudLayout.BOTTOM);
+    trainerCard.render(batch, smokeShapes, hintFont, trainerLayout);
   }
 
   @Override
@@ -558,6 +622,15 @@ public final class Stage1Screen extends ScreenBase {
     }
     if (tireRubberEffect != null) {
       tireRubberEffect.reset();
+    }
+    if (trainerCard != null) {
+      try {
+        trainerCard.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) {
+          first = e;
+        }
+      }
     }
     if (minimap != null) {
       try {

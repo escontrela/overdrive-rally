@@ -133,3 +133,10 @@ sectores no cambian de reglas.
 ## Sombra dinámica de suspensión
 
 La sesión sigue calculando `rollNorm` y `pitchNorm`. Stage 1 proyecta una sombra suave bajo el coche: el alabeo desplaza ligeramente la sombra hacia el lado que baja, y la altura longitudinal inferida del pitch varía su extensión y opacidad. Las curvas dibujan la carrocería con el sprite base original; la frenada conserva la pose auxiliar `NOSE_DIVE`. El rumbo y los puntos de contacto de las ruedas siguen gobernados por la física. Los dos atlas de alabeo permanecen como recursos históricos, pero ya no se seleccionan durante la partida.
+
+
+## OVE-170 — recuperación del derrape en modo deportivo
+
+El giro del volante ya no reduce por sí solo el agarre trasero. El contravolante usa el ángulo real de las ruedas. La amortiguación del chasis sigue el giro de la trayectoria y corrige la deriva con su signo, sin cambiar directamente la dirección de la velocidad.
+
+La corrección aumenta al levantar el acelerador, al contravolantear y progresivamente entre 99 y 176 km/h. Se usa el mayor de los tres factores para evitar que las ayudas se sumen. La superficie, la velocidad de avance y el agarre trasero durante el freno de mano modulan la respuesta. Al detenerse se elimina el movimiento lateral residual inferior al umbral de reposo. El modo T mantiene su modelo independiente.

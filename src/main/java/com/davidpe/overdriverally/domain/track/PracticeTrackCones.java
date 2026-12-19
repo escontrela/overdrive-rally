@@ -17,6 +17,11 @@ import java.util.Objects;
  * add a new recoverable obstacle to the driving surface, the layout identity advances to
  * {@code practice-track-monza-v6} (later superseded by the OVE-132 runoff revision, which
  * preserves the v6 file untouched like every earlier revision).
+ *
+ * <p>OVE-165 appends the {@link PracticeTrackCenterlineCones} row on the S08 straight before the
+ * S09 U-turn, after the shoulder groups, so their ids and order are unchanged. The knockable row
+ * creates no shortcut and no invalid lap, and a clean line exists on both sides of it, so the
+ * active record identity ({@code practice-track-monza-v9}) is deliberately preserved.
  */
 public final class PracticeTrackCones {
 
@@ -37,6 +42,7 @@ public final class PracticeTrackCones {
      * are tried tightest-first; a combination that would overlap a grandstand, panel, gate, spawn
      * or another cone is skipped deterministically. The active route has enough separated bends
      * to publish three groups, and a two-group fallback keeps the contract for tighter circuits.
+     * The OVE-165 centerline row is then appended and cross-checked against the shoulder groups.
      */
     public static List<ConePlacement> create(PracticeTrack track, List<BrakingPanel> panels,
             List<? extends Grandstand> grandstands, Spawn spawn, FinishLine finishLine) {
@@ -52,7 +58,8 @@ public final class PracticeTrackCones {
                             List.of(curves.get(a), curves.get(b), curves.get(c)),
                             panels, grandstands, spawn, finishLine);
                     if (placements != null) {
-                        return placements;
+                        return withCenterlineRow(track, placements, panels, grandstands, spawn,
+                                finishLine);
                     }
                 }
             }
@@ -63,11 +70,36 @@ public final class PracticeTrackCones {
                         List.of(curves.get(a), curves.get(b)),
                         panels, grandstands, spawn, finishLine);
                 if (placements != null) {
-                    return placements;
+                    return withCenterlineRow(track, placements, panels, grandstands, spawn,
+                            finishLine);
                 }
             }
         }
         throw new IllegalStateException("No safe cone group combination exists on this circuit");
+    }
+
+    /**
+     * Appends the OVE-165 centerline row after the shoulder groups and checks that no centerline
+     * footprint comes within the shared cone gap of a shoulder footprint.
+     */
+    private static List<ConePlacement> withCenterlineRow(PracticeTrack track,
+            List<ConePlacement> shoulderCones, List<BrakingPanel> panels,
+            List<? extends Grandstand> grandstands, Spawn spawn, FinishLine finishLine) {
+        List<ConePlacement> row = PracticeTrackCenterlineCones.create(track, panels, grandstands,
+                spawn, finishLine);
+        for (ConePlacement centerline : row) {
+            for (ConePlacement shoulder : shoulderCones) {
+                if (centerline.bounds().expanded(ConeTrackPlanner.MIN_CONE_GAP)
+                        .intersects(shoulder.bounds())) {
+                    throw new IllegalStateException("Centerline cone " + centerline.id()
+                            + " overlaps shoulder cone " + shoulder.id());
+                }
+            }
+        }
+        List<ConePlacement> all = new ArrayList<>(shoulderCones.size() + row.size());
+        all.addAll(shoulderCones);
+        all.addAll(row);
+        return List.copyOf(all);
     }
 
     private static List<ConePlacement> tryCombination(PracticeTrack track,

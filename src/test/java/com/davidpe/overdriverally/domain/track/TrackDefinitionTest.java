@@ -27,7 +27,8 @@ class TrackDefinitionTest {
         assertEquals("practice-track-monza-v9", CONFIG.id(), "layout revision after OVE-149 handling change");
         assertEquals("first-circuit", TrackDefinition.LEGACY_OVAL_TRACK_ID, "preserved oval identity");
         assertEquals(CONFIG.id(), TrackDefinition.FIRST_CIRCUIT.id());
-        assertEquals(9, CONFIG.cones().size(), "three groups of three cones");
+        assertEquals(22, CONFIG.cones().size(),
+                "three shoulder groups of three cones plus the 13-cone OVE-165 centerline row");
     }
 
     @Test

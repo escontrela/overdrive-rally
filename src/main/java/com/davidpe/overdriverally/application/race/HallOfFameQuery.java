@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 /**
  * Coordinates read-only Hall of Fame queries per circuit and keeps a pending record bound to the
@@ -56,6 +57,23 @@ public final class HallOfFameQuery {
       sessions.remove(selected.trackId());
     }
     session(selected);
+  }
+
+  /**
+   * Best persisted lap of one circuit, in whole milliseconds — the reference a Training session
+   * captures on entry, before any classification update can change the ranking. Unknown circuits
+   * and empty/unreadable tables yield empty (never a fallback circuit's record). After a save,
+   * the saved circuit's session is invalidated first so the persisted file stays authoritative.
+   */
+  public OptionalLong bestDurationMillis(String trackId) {
+    Optional<CircuitDescriptor> circuit = catalog.findByTrackId(trackId);
+    if (circuit.isEmpty()) return OptionalLong.empty();
+    if (savedSessionNeedsReload && trackId.equals(selected.trackId())) {
+      savedSessionNeedsReload = false;
+      sessions.remove(trackId);
+    }
+    List<TrainingLapRecord> entries = session(circuit.get()).ranking().entries();
+    return entries.isEmpty() ? OptionalLong.empty() : OptionalLong.of(entries.get(0).durationMillis());
   }
 
   public TrainingHallOfFame ranking() { return session(selected).ranking(); }

@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -64,6 +65,27 @@ class HallOfFameQueryTest {
     assertEquals(2, query.ranking().entries().size());
     assertTrue(query.ranking().entries().stream().anyMatch(row -> "NEW".equals(row.initials())));
     assertNotEquals(null, query.registeredId());
+  }
+
+  @Test
+  void bestDurationMillisReturnsEachCircuitsOwnPersistedBestAndRefreshesAfterSave() {
+    MemoryRepository repository = new MemoryRepository();
+    repository.seed(A.trackId(), new TrainingLapRecord("a-1", A.trackId(), "AAA", 10_000));
+    repository.seed(B.trackId(), new TrainingLapRecord("b-1", B.trackId(), "BBB", 20_000));
+    HallOfFameQuery query = new HallOfFameQuery(new CircuitCatalog(List.of(A, B)), repository);
+
+    assertEquals(OptionalLong.of(10_000), query.bestDurationMillis(A.trackId()));
+    assertEquals(OptionalLong.of(20_000), query.bestDurationMillis(B.trackId()),
+        "each circuit keeps its own reference; no fallback mixing");
+    assertTrue(query.bestDurationMillis("not-in-catalog").isEmpty());
+    assertEquals(0, repository.saves, "reading the reference never writes");
+
+    // Capture + save a faster lap for A: the next reference read must see the persisted file.
+    assertTrue(query.captureBestCompletedLap(A.trackId(), 1, 9.0));
+    assertTrue(query.confirmPending("ACE"));
+    assertEquals(OptionalLong.of(9_000), query.bestDurationMillis(A.trackId()),
+        "after a save the reference reloads from the persisted ranking");
+    assertEquals(OptionalLong.of(20_000), query.bestDurationMillis(B.trackId()));
   }
 
   @Test
