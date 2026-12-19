@@ -25,7 +25,7 @@ class Stage1HudLayoutTest {
   @Test
   void circularDashboardFitsAtBottomLeft() {
     assertTrue(Stage1HudLayout.fitsVirtualScreen());
-    assertTrue(Stage1HudLayout.DIAMETER >= 120f && Stage1HudLayout.DIAMETER <= 130f);
+    assertTrue(Stage1HudLayout.DIAMETER >= 110f && Stage1HudLayout.DIAMETER <= 120f);
     assertTrue(Stage1HudLayout.ARC_RADIUS < Stage1HudLayout.DIAMETER / 2f);
     assertTrue(Stage1HudLayout.RPM_BASELINE < Stage1HudLayout.CENTER_Y);
   }

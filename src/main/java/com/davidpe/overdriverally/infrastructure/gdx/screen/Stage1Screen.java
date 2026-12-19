@@ -90,6 +90,7 @@ public final class Stage1Screen extends ScreenBase {
   private static final Color HUD_RPM_NEUTRAL = new Color(0.94f, 0.97f, 1f, 0.98f);
   private static final Color HUD_RPM_AMBER = new Color(1f, 0.68f, 0.18f, 0.98f);
   private static final Color HUD_RPM_RED = new Color(1f, 0.19f, 0.12f, 1f);
+  private static final Color HUD_RPM_RED_IDLE = new Color(0.55f, 0.27f, 0.25f, 0.55f);
   private static final Color HUD_BRAKE = new Color(1f, 0.12f, 0.10f, 1f);
   private static final Color HUD_STABILITY_OFF = new Color(0.52f, 0.56f, 0.60f, 1f);
 
@@ -590,29 +591,29 @@ public final class Stage1Screen extends ScreenBase {
     batch.setProjectionMatrix(camera.combined);
     drawDashboard(engineSnapshot.rpm());
     batch.begin();
-    dialFont.getData().setScale(0.48f);
+    dialFont.getData().setScale(0.42f);
     drawCenteredHud(dialFont, speedLabel(snapshot), Stage1HudLayout.CENTER_X,
         Stage1HudLayout.SPEED_BASELINE, HUD_TEXT);
-    dialFont.getData().setScale(0.17f);
+    dialFont.getData().setScale(0.15f);
     drawCenteredHud(dialFont, "km/h", Stage1HudLayout.CENTER_X,
         Stage1HudLayout.UNIT_BASELINE, HUD_SUBTEXT);
-    dialFont.getData().setScale(0.14f);
+    dialFont.getData().setScale(0.12f);
     drawCenteredHud(dialFont,
         "(T)",
         Stage1HudLayout.STABILITY_X, Stage1HudLayout.STABILITY_BASELINE,
         input.stabilityControlEnabled() ? HUD_TEXT
             : (slipWarningLit ? HUD_RPM_AMBER : HUD_STABILITY_OFF));
-    dialFont.getData().setScale(0.23f);
+    dialFont.getData().setScale(0.20f);
     boolean handbrakeHeld = input.drivingActions().handbrake();
     drawCenteredHud(dialFont, gearLabel(engineSnapshot),
         Stage1HudLayout.GEAR_X, Stage1HudLayout.GEAR_BASELINE,
         handbrakeHeld ? HUD_BRAKE : HUD_TEXT);
-    dialFont.getData().setScale(0.14f);
+    dialFont.getData().setScale(0.12f);
     drawCenteredHud(dialFont, "A",
         Stage1HudLayout.GEAR_X, Stage1HudLayout.MODE_BASELINE, HUD_SUBTEXT);
     drawCenteredHud(dialFont, "(P)", Stage1HudLayout.HANDBRAKE_X,
         Stage1HudLayout.HANDBRAKE_BASELINE, handbrakeHeld ? HUD_BRAKE : HUD_STABILITY_OFF);
-    dialFont.getData().setScale(0.14f);
+    dialFont.getData().setScale(0.12f);
     drawCenteredHud(dialFont, rpmLabel(engineSnapshot),
         Stage1HudLayout.CENTER_X, Stage1HudLayout.RPM_BASELINE,
         engineSnapshot.rpm() >= EngineTransmission.REDLINE_RPM ? HUD_RPM_RED : HUD_TEXT);
@@ -942,7 +943,7 @@ public final class Stage1Screen extends ScreenBase {
     float redline = EngineHudMeter.redlineStart();
     // Draw narrow annular segments, never filled sectors (which cover the dial centre).
     drawMeterArc(0f, redline, HUD_STABILITY_OFF);
-    drawMeterArc(redline, 1f, HUD_RPM_RED);
+    drawMeterArc(redline, 1f, HUD_RPM_RED_IDLE);
     for (int i = 0; i < 96; i++) {
       float from = i / 96f;
       if (from >= progress) break;
@@ -967,9 +968,9 @@ public final class Stage1Screen extends ScreenBase {
       float ay = Stage1HudLayout.CENTER_Y + Stage1HudLayout.ARC_RADIUS * com.badlogic.gdx.math.MathUtils.sinDeg(a);
       float bx = Stage1HudLayout.CENTER_X + Stage1HudLayout.ARC_RADIUS * com.badlogic.gdx.math.MathUtils.cosDeg(b);
       float by = Stage1HudLayout.CENTER_Y + Stage1HudLayout.ARC_RADIUS * com.badlogic.gdx.math.MathUtils.sinDeg(b);
-      smokeShapes.rectLine(ax, ay, bx, by, 4f);
-      smokeShapes.circle(ax, ay, 2f, 8);
-      if (i == count - 1) smokeShapes.circle(bx, by, 2f, 8);
+      smokeShapes.rectLine(ax, ay, bx, by, 3.4f);
+      smokeShapes.circle(ax, ay, 1.7f, 8);
+      if (i == count - 1) smokeShapes.circle(bx, by, 1.7f, 8);
     }
   }
 
