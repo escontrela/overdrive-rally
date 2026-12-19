@@ -80,19 +80,20 @@ import java.util.function.DoubleConsumer;
 public final class Stage1Screen extends ScreenBase {
 
   private static final Color CLEAR_COLOR = new Color(0.09f, 0.10f, 0.13f, 1f);
-  private static final Color HUD_PANEL = new Color(0.025f, 0.035f, 0.05f, 0.48f);
+  private static final Color HUD_PANEL = new Color(0.025f, 0.035f, 0.05f, 0.78f);
   private static final Color HUD_TEXT = new Color(1f, 1f, 1f, 0.98f);
   private static final Color HUD_SUBTEXT = new Color(1f, 1f, 1f, 0.98f);
   private static final Color HUD_OUTLINE = new Color(0.96f, 0.98f, 1f, 0.72f);
   private static final Color HUD_TRACK = new Color(0.01f, 0.015f, 0.02f, 0.62f);
   private static final Color HUD_MARKER = new Color(1f, 1f, 1f, 1f);
-  private static final Color HUD_RPM_LOW = new Color(0.12f, 0.55f, 1f, 0.98f);
+  private static final Color HUD_RPM_LOW = new Color(0f, 0.95f, 0.97f, 1f);
   private static final Color HUD_RPM_NEUTRAL = new Color(0.94f, 0.97f, 1f, 0.98f);
   private static final Color HUD_RPM_AMBER = new Color(1f, 0.68f, 0.18f, 0.98f);
   private static final Color HUD_RPM_RED = new Color(1f, 0.19f, 0.12f, 1f);
   private static final Color HUD_BRAKE = new Color(1f, 0.12f, 0.10f, 1f);
   private static final Color HUD_STABILITY_OFF = new Color(0.52f, 0.56f, 0.60f, 1f);
 
+  private final BitmapFont dialFont = new BitmapFont(Gdx.files.internal("assets/ui/hud-sans.fnt"));
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
   private final CameraDistanceState cameraDistance;
@@ -230,6 +231,9 @@ public final class Stage1Screen extends ScreenBase {
     this.sessionSuspended = sessionSuspended != null ? sessionSuspended : () -> false;
     titleFont.getData().setScale(1.28f);
     hintFont.getData().setScale(0.82f);
+    dialFont.getRegion().getTexture().setFilter(
+        com.badlogic.gdx.graphics.Texture.TextureFilter.Linear,
+        com.badlogic.gdx.graphics.Texture.TextureFilter.Linear);
 
     this.worldCamera.setToOrtho(false, WORLD_WIDTH, WORLD_HEIGHT);
     this.worldCamera.zoom = this.cameraDistance.current().zoomFactor();
@@ -586,26 +590,32 @@ public final class Stage1Screen extends ScreenBase {
     batch.setProjectionMatrix(camera.combined);
     drawDashboard(engineSnapshot.rpm());
     batch.begin();
-    drawCenteredHud(titleFont, speedLabel(snapshot),
-        Stage1HudLayout.SPEED_X + 25f, Stage1HudLayout.SPEED_VALUE_BASELINE, HUD_TEXT);
-    drawCenteredHud(hintFont, "km/h", Stage1HudLayout.SPEED_X + 25f,
-        Stage1HudLayout.SPEED_UNIT_BASELINE, HUD_SUBTEXT);
-    drawCenteredHud(hintFont,
+    dialFont.getData().setScale(0.90f);
+    drawCenteredHud(dialFont, speedLabel(snapshot), Stage1HudLayout.CENTER_X,
+        Stage1HudLayout.SPEED_BASELINE, HUD_TEXT);
+    dialFont.getData().setScale(0.30f);
+    drawCenteredHud(dialFont, "km/h", Stage1HudLayout.CENTER_X,
+        Stage1HudLayout.UNIT_BASELINE, HUD_SUBTEXT);
+    dialFont.getData().setScale(0.23f);
+    drawCenteredHud(dialFont,
         "(T)",
-        Stage1HudLayout.STABILITY_STATUS_CENTER_X, Stage1HudLayout.STABILITY_STATUS_CENTER_Y,
+        Stage1HudLayout.STABILITY_X, Stage1HudLayout.STABILITY_BASELINE,
         input.stabilityControlEnabled() ? HUD_TEXT
             : (slipWarningLit ? HUD_RPM_AMBER : HUD_STABILITY_OFF));
-    titleFont.getData().setScale(0.98f);
+    dialFont.getData().setScale(0.40f);
     boolean handbrakeHeld = input.drivingActions().handbrake();
-    drawCenteredHud(titleFont, handbrakeHeld ? "B" : gearLabel(engineSnapshot),
-        Stage1HudLayout.GEAR_BOX_X + Stage1HudLayout.GEAR_BOX_WIDTH / 2f,
-        Stage1HudLayout.GEAR_VALUE_BASELINE, handbrakeHeld ? HUD_BRAKE : HUD_TEXT);
-    drawCenteredHud(hintFont, "A",
-        Stage1HudLayout.GEAR_BOX_X + Stage1HudLayout.GEAR_BOX_WIDTH / 2f,
-        Stage1HudLayout.GEAR_MODE_BASELINE, HUD_SUBTEXT);
-    titleFont.getData().setScale(0.92f);
-    drawCenteredHud(titleFont, rpmLabel(engineSnapshot),
-        Stage1HudLayout.RPM_X + Stage1HudLayout.METER_WIDTH / 2f, Stage1HudLayout.RPM_BASELINE, HUD_TEXT);
+    drawCenteredHud(dialFont, gearLabel(engineSnapshot),
+        Stage1HudLayout.GEAR_X, Stage1HudLayout.GEAR_BASELINE,
+        handbrakeHeld ? HUD_BRAKE : HUD_TEXT);
+    dialFont.getData().setScale(0.23f);
+    drawCenteredHud(dialFont, "A",
+        Stage1HudLayout.GEAR_X, Stage1HudLayout.MODE_BASELINE, HUD_SUBTEXT);
+    drawCenteredHud(dialFont, "(P)", Stage1HudLayout.HANDBRAKE_X,
+        Stage1HudLayout.HANDBRAKE_BASELINE, handbrakeHeld ? HUD_BRAKE : HUD_STABILITY_OFF);
+    dialFont.getData().setScale(0.23f);
+    drawCenteredHud(dialFont, rpmLabel(engineSnapshot),
+        Stage1HudLayout.CENTER_X, Stage1HudLayout.RPM_BASELINE,
+        engineSnapshot.rpm() >= EngineTransmission.REDLINE_RPM ? HUD_RPM_RED : HUD_TEXT);
     batch.end();
     titleFont.getData().setScale(1.28f);
     lapTimerHud.draw(session.lapTimer(), session.sectorTiming(), Math.max(0f, delta),
@@ -633,6 +643,7 @@ public final class Stage1Screen extends ScreenBase {
   /** Releases only the resources this screen created; safe against partial construction. */
   @Override
   protected void disposeExtra() {
+    dialFont.dispose();
     RuntimeException first = null;
     if (grassEffect != null) {
       grassEffect.reset();
@@ -905,86 +916,61 @@ public final class Stage1Screen extends ScreenBase {
     }
   }
 
-  /** Translucent dashboard panel and linear RPM bar, reusing the existing screen renderer. */
+  /** Circular translucent dashboard and animated RPM arc, reusing the screen renderer. */
   private void drawDashboard(float rpm) {
     Gdx.gl.glEnable(GL20.GL_BLEND);
     Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
     smokeShapes.setProjectionMatrix(camera.combined);
     smokeShapes.begin(ShapeRenderer.ShapeType.Filled);
     smokeShapes.setColor(HUD_PANEL);
-    roundedPanel(true);
+    smokeShapes.circle(Stage1HudLayout.CENTER_X, Stage1HudLayout.CENTER_Y,
+        Stage1HudLayout.DIAMETER / 2f, 64);
     drawEngineMeter(rpm);
     smokeShapes.end();
     smokeShapes.begin(ShapeRenderer.ShapeType.Line);
     smokeShapes.setColor(HUD_OUTLINE);
-    roundedPanel(false);
-    smokeShapes.rect(Stage1HudLayout.GEAR_BOX_X, Stage1HudLayout.GEAR_BOX_Y,
-        Stage1HudLayout.GEAR_BOX_WIDTH, Stage1HudLayout.GEAR_BOX_HEIGHT);
-    smokeShapes.setColor(HUD_OUTLINE);
-    smokeShapes.line(Stage1HudLayout.DIVIDER_X, Stage1HudLayout.DIVIDER_BOTTOM,
-        Stage1HudLayout.DIVIDER_X, Stage1HudLayout.DIVIDER_TOP);
+    smokeShapes.circle(Stage1HudLayout.CENTER_X, Stage1HudLayout.CENTER_Y,
+        Stage1HudLayout.DIAMETER / 2f, 96);
     smokeShapes.end();
     Gdx.gl.glDisable(GL20.GL_BLEND);
   }
 
-  /** Same perimeter for the translucent fill and thin outline, with no overlapping alpha fills. */
-  private void roundedPanel(boolean filled) {
-    float x = Stage1HudLayout.LEFT;
-    float y = Stage1HudLayout.BOTTOM;
-    float w = Stage1HudLayout.WIDTH;
-    float h = Stage1HudLayout.HEIGHT;
-    float r = 7f;
-    if (filled) {
-      smokeShapes.rect(x + r, y, w - 2f * r, h);
-      smokeShapes.rect(x, y + r, r, h - 2f * r);
-      smokeShapes.rect(x + w - r, y + r, r, h - 2f * r);
-    } else {
-      smokeShapes.line(x + r, y, x + w - r, y);
-      smokeShapes.line(x + r, y + h, x + w - r, y + h);
-      smokeShapes.line(x, y + r, x, y + h - r);
-      smokeShapes.line(x + w, y + r, x + w, y + h - r);
-    }
-    roundedCorner(x + r, y + r, r, 180f, filled);
-    roundedCorner(x + w - r, y + r, r, 270f, filled);
-    roundedCorner(x + w - r, y + h - r, r, 0f, filled);
-    roundedCorner(x + r, y + h - r, r, 90f, filled);
-  }
-
-  private void roundedCorner(float cx, float cy, float radius, float start, boolean filled) {
-    if (filled) {
-      smokeShapes.arc(cx, cy, radius, start, 90f, 10);
-      return;
-    }
-    for (int i = 0; i < 10; i++) {
-      float a = start + i * 9f;
-      float b = a + 9f;
-      smokeShapes.line(cx + radius * com.badlogic.gdx.math.MathUtils.cosDeg(a),
-          cy + radius * com.badlogic.gdx.math.MathUtils.sinDeg(a),
-          cx + radius * com.badlogic.gdx.math.MathUtils.cosDeg(b),
-          cy + radius * com.badlogic.gdx.math.MathUtils.sinDeg(b));
-    }
-  }
+  private final Color meterColor = new Color();
 
   private void drawEngineMeter(float rpm) {
-    float x = Stage1HudLayout.METER_X;
-    float y = Stage1HudLayout.METER_Y;
-    float width = Stage1HudLayout.METER_WIDTH;
-    float height = Stage1HudLayout.METER_HEIGHT;
-    float markerX = x + width * EngineHudMeter.progress(rpm);
-    smokeShapes.setColor(HUD_TRACK);
-    smokeShapes.rect(x, y, width, height);
-    // Vertex colors follow bottom-left, bottom-right, top-right, top-left.
-    // Keep the full scale visible with a horizontal blue/neutral/orange/red gradient.
-    float knee = EngineHudMeter.redlineStart();
-    float neutral = 0.45f;
-    smokeShapes.rect(x, y, width * neutral, height,
-        HUD_RPM_LOW, HUD_RPM_NEUTRAL, HUD_RPM_NEUTRAL, HUD_RPM_LOW);
-    smokeShapes.rect(x + width * neutral, y, width * (knee - neutral), height,
-        HUD_RPM_NEUTRAL, HUD_RPM_AMBER, HUD_RPM_AMBER, HUD_RPM_NEUTRAL);
-    smokeShapes.rect(x + width * knee, y, width * (1f - knee), height,
-        HUD_RPM_AMBER, HUD_RPM_RED, HUD_RPM_RED, HUD_RPM_AMBER);
-    smokeShapes.setColor(rpm >= EngineTransmission.REDLINE_RPM ? HUD_RPM_RED : HUD_MARKER);
-    smokeShapes.rect(markerX - 0.5f, y - 1f, 1f, height + 2f);
+    float progress = EngineHudMeter.progress(rpm);
+    float redline = EngineHudMeter.redlineStart();
+    // Draw narrow annular segments, never filled sectors (which cover the dial centre).
+    drawMeterArc(0f, redline, HUD_STABILITY_OFF);
+    drawMeterArc(redline, 1f, HUD_RPM_RED);
+    for (int i = 0; i < 96; i++) {
+      float from = i / 96f;
+      if (from >= progress) break;
+      float to = Math.min(progress, (i + 1f) / 96f);
+      if (from >= redline) meterColor.set(HUD_RPM_RED);
+      else if (from < 0.45f) meterColor.set(HUD_RPM_LOW);
+      else meterColor.set(HUD_RPM_LOW).lerp(HUD_RPM_AMBER,
+          (from - 0.45f) / Math.max(0.01f, redline - 0.45f));
+      drawMeterArc(from, to, meterColor);
+    }
+  }
+
+  private void drawMeterArc(float from, float to, Color color) {
+    smokeShapes.setColor(color);
+    int count = Math.max(1, (int) Math.ceil((to - from) * 96));
+    for (int i = 0; i < count; i++) {
+      float a = Stage1HudLayout.ARC_START_DEGREES + Stage1HudLayout.ARC_SWEEP_DEGREES
+          * (from + (to - from) * i / count);
+      float b = Stage1HudLayout.ARC_START_DEGREES + Stage1HudLayout.ARC_SWEEP_DEGREES
+          * (from + (to - from) * (i + 1) / count);
+      float ax = Stage1HudLayout.CENTER_X + Stage1HudLayout.ARC_RADIUS * com.badlogic.gdx.math.MathUtils.cosDeg(a);
+      float ay = Stage1HudLayout.CENTER_Y + Stage1HudLayout.ARC_RADIUS * com.badlogic.gdx.math.MathUtils.sinDeg(a);
+      float bx = Stage1HudLayout.CENTER_X + Stage1HudLayout.ARC_RADIUS * com.badlogic.gdx.math.MathUtils.cosDeg(b);
+      float by = Stage1HudLayout.CENTER_Y + Stage1HudLayout.ARC_RADIUS * com.badlogic.gdx.math.MathUtils.sinDeg(b);
+      smokeShapes.rectLine(ax, ay, bx, by, 4f);
+      smokeShapes.circle(ax, ay, 2f, 8);
+      if (i == count - 1) smokeShapes.circle(bx, by, 2f, 8);
+    }
   }
 
   private void drawCenteredHud(BitmapFont font, CharSequence text,

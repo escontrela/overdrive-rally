@@ -23,16 +23,11 @@ class Stage1HudLayoutTest {
   static void restoreGlobals() { HeadlessGdx.restore(); }
 
   @Test
-  void compactDashboardFitsAtBottomLeftAndStaysSmall() {
+  void circularDashboardFitsAtBottomLeft() {
     assertTrue(Stage1HudLayout.fitsVirtualScreen());
-    assertTrue(Stage1HudLayout.WIDTH < VirtualScreenSize.WIDTH / 2f);
-    assertTrue(Stage1HudLayout.HEIGHT < 70f);
-    assertTrue(Stage1HudLayout.GEAR_BOX_WIDTH > 20f);
-    assertTrue(Stage1HudLayout.gearBoxFitsPanel());
-    assertTrue(Stage1HudLayout.METER_X > Stage1HudLayout.DIVIDER_X);
-    assertTrue(Stage1HudLayout.DIVIDER_TOP < Stage1HudLayout.BOTTOM + Stage1HudLayout.HEIGHT);
-    assertTrue(Stage1HudLayout.METER_X + Stage1HudLayout.METER_WIDTH
-        < Stage1HudLayout.LEFT + Stage1HudLayout.WIDTH);
+    assertTrue(Stage1HudLayout.DIAMETER >= 160f && Stage1HudLayout.DIAMETER <= 180f);
+    assertTrue(Stage1HudLayout.ARC_RADIUS < Stage1HudLayout.DIAMETER / 2f);
+    assertTrue(Stage1HudLayout.RPM_BASELINE < Stage1HudLayout.CENTER_Y);
   }
 
   @Test
