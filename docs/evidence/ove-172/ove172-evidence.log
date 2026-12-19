@@ -1,13 +1,13 @@
-OVE-172 800x600 phase=welcome-workshop-option focused=workshop options=PRACTICE,TALLER,HALL_OF_FAME,SETTINGS shortcut=T
+OVE-172 800x600 phase=welcome-workshop-option focused=workshop options=PRACTICE,GARAGE,HALL_OF_FAME,SETTINGS shortcut=T
 OVE-172 800x600 phase=astra-active open=astra active=astra saved=[] status=
 OVE-172 800x600 phase=porsche-explored-mouse open=porsche-911-carrera active=astra saved=[] status=
-OVE-172 800x600 phase=porsche-selected-mouse open=porsche-911-carrera active=porsche-911-carrera saved=[porsche-911-carrera] status=Porsche 911 Carrera seleccionado
-OVE-172 800x600 phase=por-confirmar dimensions=4000 x 1800 x Por confirmar mm
-OVE-172 1280x720 phase=welcome-workshop-option focused=workshop options=PRACTICE,TALLER,HALL_OF_FAME,SETTINGS shortcut=T
+OVE-172 800x600 phase=porsche-selected-mouse open=porsche-911-carrera active=porsche-911-carrera saved=[porsche-911-carrera] status=Porsche 911 Carrera selected
+OVE-172 800x600 phase=to-be-confirmed dimensions=4000 x 1800 x To be confirmed mm
+OVE-172 1280x720 phase=welcome-workshop-option focused=workshop options=PRACTICE,GARAGE,HALL_OF_FAME,SETTINGS shortcut=T
 OVE-172 1280x720 phase=astra-active open=astra active=astra saved=[] status=
 OVE-172 1280x720 phase=porsche-explored-mouse open=porsche-911-carrera active=astra saved=[] status=
-OVE-172 1280x720 phase=porsche-selected-mouse open=porsche-911-carrera active=porsche-911-carrera saved=[porsche-911-carrera] status=Porsche 911 Carrera seleccionado
-OVE-172 1280x720 phase=por-confirmar dimensions=4000 x 1800 x Por confirmar mm
+OVE-172 1280x720 phase=porsche-selected-mouse open=porsche-911-carrera active=porsche-911-carrera saved=[porsche-911-carrera] status=Porsche 911 Carrera selected
+OVE-172 1280x720 phase=to-be-confirmed dimensions=4000 x 1800 x To be confirmed mm
 OVE-172 800x600 phase=astra-straight-moving car=astra pose=STRAIGHT lights=NORMAL reverse=false speedKmh=64.8 heading=270.0 pitch=0.244 roll=0.000 gear=3
 OVE-172 800x600 phase=astra-left-braking car=astra pose=LEFT lights=BRAKING reverse=false speedKmh=42.9 heading=254.8 pitch=-0.423 roll=-0.278 gear=1
 OVE-172 800x600 phase=astra-reverse car=astra pose=STRAIGHT lights=REVERSE reverse=true speedKmh=11.2 heading=270.0 pitch=-0.134 roll=0.000 gear=1

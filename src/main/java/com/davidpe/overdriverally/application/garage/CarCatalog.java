@@ -50,7 +50,7 @@ public final class CarCatalog {
   }
 
   public static CarDescriptor astra() {
-    return new CarDescriptor(ASTRA_ID, "Astra", "Opel Astra K 5 puertas (2015-2021)",
+    return new CarDescriptor(ASTRA_ID, "Astra", "Opel Astra K 5-door (2015-2021)",
         "assets/images/ui/garage/astra-front-v1.png",
         "assets/images/ui/garage/astra-side-v1.png",
         AstraSpriteSheet.ASTRA,

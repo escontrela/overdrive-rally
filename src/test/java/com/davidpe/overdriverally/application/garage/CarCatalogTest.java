@@ -47,7 +47,7 @@ class CarCatalogTest {
   @Test
   void documentedVariantDimensionsAreCompleteAndFormattedInMillimetres() {
     CarDescriptor astra = CarCatalog.astra();
-    assertEquals("Opel Astra K 5 puertas (2015-2021)", astra.variantNote());
+    assertEquals("Opel Astra K 5-door (2015-2021)", astra.variantNote());
     assertEquals("4370 x 1809 x 1485 mm", astra.dimensionsText());
     assertEquals(Integer.valueOf(2662), astra.wheelbaseMm());
     assertNull(astra.weightKg(),
@@ -63,14 +63,14 @@ class CarCatalogTest {
   }
 
   @Test
-  void missingMandatoryDimensionIsShownAsPorConfirmar() {
+  void missingMandatoryDimensionIsShownAsToBeConfirmed() {
     CarDescriptor missing = new CarDescriptor("test-car", "Test", "Test variant",
         "assets/images/ui/garage/astra-front-v1.png",
         "assets/images/ui/garage/astra-side-v1.png",
         AstraSpriteSheet.ASTRA, 4000, 1800, null, null, null);
 
     assertFalse(missing.dimensionsComplete());
-    assertEquals("4000 x 1800 x Por confirmar mm", missing.dimensionsText());
+    assertEquals("4000 x 1800 x To be confirmed mm", missing.dimensionsText());
     assertThrows(IllegalArgumentException.class,
         () -> new CarDescriptor("bad", "Bad", "Variant", "f.png", "s.png",
             AstraSpriteSheet.ASTRA, 0, 1800, 1400, null, null),

@@ -34,12 +34,12 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * OVE-172 real-GL evidence. Renders the production Welcome menu with the TALLER entry, the
- * production Workshop (both tabs, mouse exploration/selection, and a synthetic missing
- * dimension) and Stage 1 with each car (moving straight, left pose under braking, reverse
- * lamps) at 800x600 and 1280x720, through scripted keyboard/pointer input into the real
- * {@link GameInput}. Only the synthetic "Por confirmar" catalog is test-only evidence; the
- * production catalog always registers exactly Astra and Porsche 911 Carrera.
+ * OVE-172 real-GL evidence. Renders the production Welcome menu with the GARAGE entry, the
+ * production Workshop (both sidebar vehicles, mouse exploration/selection, and a synthetic
+ * missing dimension) and Stage 1 with each car (moving straight, left pose under braking,
+ * reverse lamps) at 800x600 and 1280x720, through scripted keyboard/pointer input into the
+ * real {@link GameInput}. Only the synthetic "To be confirmed" catalog is test-only evidence;
+ * the production catalog always registers exactly Astra and Porsche 911 Carrera.
  */
 public final class Ove172EvidenceCapture extends ApplicationAdapter {
 
@@ -70,7 +70,7 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
       for (int[] resolution : RESOLUTIONS) {
         captureWelcome(resolution[0], resolution[1]);
         captureWorkshop(resolution[0], resolution[1]);
-        captureWorkshopPorConfirmar(resolution[0], resolution[1]);
+        captureWorkshopToBeConfirmed(resolution[0], resolution[1]);
       }
       for (CarDescriptor car : CarCatalog.production().cars()) {
         captureStage1(car, 800, 600);
@@ -112,7 +112,7 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
       render(input, screen, width, height, 2);
       capture(width, height, "welcome-workshop-option");
       log.append(String.format(Locale.ROOT,
-          "OVE-172 %dx%d phase=welcome-workshop-option focused=%s options=PRACTICE,TALLER,"
+          "OVE-172 %dx%d phase=welcome-workshop-option focused=%s options=PRACTICE,GARAGE,"
               + "HALL_OF_FAME,SETTINGS shortcut=T%n", width, height, screen.selectedMenuId()));
     } finally {
       screen.dispose();
@@ -135,14 +135,14 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
       capture(width, height, "workshop-astra-active");
       logPhase(width, height, "astra-active", screen, saved);
 
-      // Mouse: click the Porsche tab (virtual centre 584,519), active stays Astra.
-      clickVirtual(input, mouse, screen, width, height, 584f, 519f);
+      // Mouse: click the Porsche sidebar entry (virtual centre 146,345), active stays Astra.
+      clickVirtual(input, mouse, screen, width, height, 146f, 345f);
       render(input, mouse, screen, width, height, 2);
       capture(width, height, "workshop-porsche-explored");
       logPhase(width, height, "porsche-explored-mouse", screen, saved);
 
-      // Mouse: click SELECCIONAR (virtual centre 214,199).
-      clickVirtual(input, mouse, screen, width, height, 214f, 199f);
+      // Mouse: click SELECT (virtual centre 146,140).
+      clickVirtual(input, mouse, screen, width, height, 146f, 140f);
       render(input, mouse, screen, width, height, 2);
       capture(width, height, "workshop-porsche-selected");
       logPhase(width, height, "porsche-selected-mouse", screen, saved);
@@ -151,8 +151,8 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
     }
   }
 
-  private void captureWorkshopPorConfirmar(int width, int height) {
-    CarDescriptor missing = new CarDescriptor("test-car", "Test", "Variante de prueba",
+  private void captureWorkshopToBeConfirmed(int width, int height) {
+    CarDescriptor missing = new CarDescriptor("test-car", "Test", "Test variant",
         "assets/images/ui/garage/astra-front-v1.png",
         "assets/images/ui/garage/astra-side-v1.png",
         AstraSpriteSheet.ASTRA, 4000, 1800, null, null, null);
@@ -165,9 +165,9 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
       screen.show();
       resizeInPixels(screen, width, height);
       render(input, mouse, screen, width, height, 3);
-      capture(width, height, "workshop-por-confirmar");
+      capture(width, height, "workshop-to-be-confirmed");
       log.append(String.format(Locale.ROOT,
-          "OVE-172 %dx%d phase=por-confirmar dimensions=%s%n",
+          "OVE-172 %dx%d phase=to-be-confirmed dimensions=%s%n",
           width, height, missing.dimensionsText()));
     } finally {
       screen.dispose();

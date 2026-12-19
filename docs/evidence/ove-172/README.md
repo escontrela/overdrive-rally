@@ -15,11 +15,11 @@ input into the real `GameInput`, rendering to framebuffers at 800x600 and 1280x7
 
 | File (per resolution unless noted) | What it proves |
 |---|---|
-| `welcome-workshop-option-*.png` | Main menu has the **TALLER** entry, focused; existing entries preserved |
-| `workshop-astra-active-*.png` | Astra tab open and active (`ACTIVO`), SELECCIONADO, front/top/side views + sheet |
-| `workshop-porsche-explored-*.png` | Mouse click opens the Porsche tab while Astra stays active; SELECCIONAR ready, sheet switched |
-| `workshop-porsche-selected-*.png` | Mouse click on SELECCIONAR confirms: Porsche `ACTIVO`, status message, persisted in harness log |
-| `workshop-por-confirmar-*.png` | Synthetic catalog car with a missing mandatory dimension shows `Por confirmar` (test-only catalog) |
+| `welcome-workshop-option-*.png` | Main menu has the **GARAGE** entry, focused; existing entries preserved and no bottom help/shortcut text |
+| `workshop-astra-active-*.png` | Astra sidebar entry open and active (amber accent + ACTIVE CAR summary), SELECTED, front/top/side views without per-view labels + info panel |
+| `workshop-porsche-explored-*.png` | Mouse click opens the Porsche sidebar entry while Astra stays active; SELECT ready, sheet switched, no VOLVER button or footer help |
+| `workshop-porsche-selected-*.png` | Mouse click on SELECT confirms: Porsche active, status message, persisted in harness log |
+| `workshop-to-be-confirmed-*.png` | Synthetic catalog car with a missing mandatory dimension shows `To be confirmed` (test-only catalog) |
 | `stage1-<car>-straight-moving-*.png` | Each car driving on the same track/HUD (identical telemetry in the log) |
 | `stage1-<car>-left-braking-*.png` | Left steering pose with braking lamps, same HUD/audio path |
 | `stage1-<car>-reverse-*.png` | Reverse engaged, white lamps, `R` in the HUD gear box |

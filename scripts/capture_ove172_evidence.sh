@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# OVE-172: real-GL evidence for Welcome TALLER entry, both Workshop tabs (mouse), the
-# "Por confirmar" sheet and Stage 1 driving poses for Astra and Porsche, at 800x600/1280x720.
+# OVE-172: real-GL evidence for Welcome GARAGE entry, both Workshop sidebar vehicles
+# (mouse), the "To be confirmed" sheet and Stage 1 driving poses for Astra and Porsche,
+# at 800x600/1280x720.
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 

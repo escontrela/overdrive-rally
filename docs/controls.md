@@ -21,21 +21,21 @@ Stage 1 usa el teclado compartido de `GameInput`; las pantallas nunca leen tecla
 | Acción | Teclas | Comportamiento |
 |---|---|---|
 | Abrir Hall of Fame | `H` | Atajo directo desde Welcome. No tiene efecto en conducción ni en el editor de iniciales. |
-| Abrir Taller | `T` | Atajo directo desde Welcome (OVE-172). En Stage 1, la misma tecla conserva su toggle de estabilidad. |
-| Elegir opción | `↑` / `↓` + `Enter` | Navega Practice Track, Taller, Hall of Fame y Settings. |
+| Abrir Garage | `T` | Atajo directo desde Welcome (OVE-172). En Stage 1, la misma tecla conserva su toggle de estabilidad. |
+| Elegir opción | `↑` / `↓` + `Enter` | Navega Practice Track, Garage, Hall of Fame y Settings. |
 | Practice Track / Settings | `Y` / `F1` | Conservan sus atajos actuales en Welcome. |
 | Enfocar circuito | `↑` / `↓` | Mueve el foco por el lateral; no cambia la tabla, no escribe y no crea candidatos. |
 | Consultar circuito | `Enter` | Confirma el circuito enfocado y carga su Top 10. |
 | Volver a Welcome | `Esc` | Sale de la consulta. |
 
-## Taller (OVE-172)
+## Garage (OVE-172)
 
 | Acción | Teclas / ratón | Comportamiento |
 |---|---|---|
-| Abrir pestaña | `←` / `→`, flechas con foco en una pestaña + `Enter`, o clic en la pestaña | Muestra juntas las vistas frontal, cenital y lateral de ese coche y su ficha. Explorar no cambia el coche activo. |
-| Mover el foco | `↑` / `↓` o mover el ratón | El foco (contorno cian) es distinto de la pestaña abierta y del coche activo (`ACTIVO`). |
-| Seleccionar coche | `Enter` sobre SELECCIONAR o clic en SELECCIONAR | Confirma y guarda la selección; identificados con `SELECCIONADO`/`ACTIVO`. Solo la confirmación persiste. |
-| Volver | `Esc`, `Enter` sobre VOLVER o clic en VOLVER | Vuelve a Welcome. Salir sin confirmar conserva el coche activo anterior. |
+| Abrir vehículo | `←` / `→`, flechas con foco en una entrada del lateral + `Enter`, o clic en la entrada | Muestra juntas las vistas frontal, cenital y lateral de ese coche y su ficha en el panel de información. Explorar no cambia el coche activo. |
+| Mover el foco | `↑` / `↓` o mover el ratón | El foco (contorno cian) es distinto del vehículo abierto y del coche activo (acento ámbar y resumen `ACTIVE CAR` en el lateral). |
+| Seleccionar coche | `Enter` sobre SELECT o clic en SELECT | Confirma y guarda la selección; identificado con `SELECTED`. Solo la confirmación persiste. |
+| Volver | `Esc` | Vuelve a Welcome (sin botón visible). Salir sin confirmar conserva el coche activo anterior. |
 
 El coche confirmado es el que aparece en Stage 1, con los mismos controles, motor, física, HUD, cámara, circuito y reglas para ambos coches. Astra es la opción inicial; la selección confirmada sobrevive al reinicio. La ficha muestra las dimensiones de la variante documentada y, separadas, las `Prestaciones en juego` de la simulación compartida (200 km/h, 0-100 km/h en 2,9 s, 6 marchas).
 

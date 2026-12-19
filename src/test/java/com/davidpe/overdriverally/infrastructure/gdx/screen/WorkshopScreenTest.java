@@ -49,9 +49,9 @@ class WorkshopScreenTest {
       tap(input, keys, screen, GameInput.KEY_DOWN);
       assertTrue(screen.state().isSelectFocused());
       tap(input, keys, screen, GameInput.KEY_CONFIRM);
-      assertEquals(List.of(CarCatalog.PORSCHE_ID), saved, "Enter on SELECCIONAR persists once");
+      assertEquals(List.of(CarCatalog.PORSCHE_ID), saved, "Enter on SELECT persists once");
       assertEquals(CarCatalog.PORSCHE_ID, screen.activeCarId());
-      assertTrue(screen.statusMessage().contains("seleccionado"));
+      assertTrue(screen.statusMessage().contains("selected"));
 
       tap(input, keys, screen, GameInput.KEY_EXIT);
       assertEquals(List.of(ScreenTransitionRequest.EXIT_WORKSHOP), requests);
@@ -71,18 +71,18 @@ class WorkshopScreenTest {
     try {
       screen.resize(800, 600);
       render(input, screen, 2);
-      // Virtual Porsche tab centre (584, 519) -> raw screen pixels at 800x600.
-      click(input, mouse, screen, 584, 600 - 519);
+      // Virtual Porsche sidebar-entry centre (146, 345) -> raw screen pixels at 800x600.
+      click(input, mouse, screen, 146, 600 - 345);
       assertEquals(CarCatalog.PORSCHE_ID, screen.openCarId());
       assertEquals(CarCatalog.ASTRA_ID, screen.activeCarId());
 
-      // Virtual SELECCIONAR centre (214, 199).
-      click(input, mouse, screen, 214, 600 - 199);
+      // Virtual SELECT centre (146, 140).
+      click(input, mouse, screen, 146, 600 - 140);
       assertEquals(List.of(CarCatalog.PORSCHE_ID), saved);
       assertEquals(CarCatalog.PORSCHE_ID, screen.activeCarId());
 
-      // Clicking SELECCIONADO again does not re-save.
-      click(input, mouse, screen, 214, 600 - 199);
+      // Clicking SELECTED again does not re-save.
+      click(input, mouse, screen, 146, 600 - 140);
       assertEquals(1, saved.size());
     } finally {
       screen.dispose();
@@ -103,7 +103,7 @@ class WorkshopScreenTest {
       tap(input, keys, screen, GameInput.KEY_CONFIRM);
       assertEquals(CarCatalog.ASTRA_ID, screen.activeCarId());
       assertNotNull(screen.statusMessage());
-      assertTrue(screen.statusMessage().contains("No se pudo"));
+      assertTrue(screen.statusMessage().contains("Could not save"));
     } finally {
       screen.dispose();
     }
@@ -111,15 +111,20 @@ class WorkshopScreenTest {
 
   @Test
   void hitRectanglesStayInsideTheVirtualScreen() {
-    assertNotNull(WorkshopScreen.tabRect(0));
+    assertEquals("GARAGE", WorkshopScreen.TITLE);
+    assertEquals("SELECT", WorkshopScreen.SELECT_LABEL);
+    assertEquals("SELECTED", WorkshopScreen.SELECTED_LABEL);
+    assertEquals("GARAGE", WelcomeScreen.WORKSHOP);
+    assertNotNull(WorkshopScreen.vehicleRect(0));
     assertNotNull(WorkshopScreen.selectRect());
-    assertNotNull(WorkshopScreen.backRect());
     for (float[] rect : new float[][] {
-        WorkshopScreen.tabRect(0), WorkshopScreen.tabRect(1),
-        WorkshopScreen.selectRect(), WorkshopScreen.backRect()}) {
+        WorkshopScreen.vehicleRect(0), WorkshopScreen.vehicleRect(1),
+        WorkshopScreen.selectRect()}) {
       assertTrue(rect[0] >= 0f && rect[1] >= 0f && rect[0] + rect[2] <= 800f
           && rect[1] + rect[3] <= 600f);
     }
+    // The sidebar selector sits left of the views panel (views start at x=252).
+    assertTrue(WorkshopScreen.vehicleRect(1)[0] + WorkshopScreen.vehicleRect(1)[2] < 252f);
     assertNull(null);
   }
 

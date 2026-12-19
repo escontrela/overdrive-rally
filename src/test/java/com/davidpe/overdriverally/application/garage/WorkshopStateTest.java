@@ -26,7 +26,7 @@ class WorkshopStateTest {
     assertEquals(CarCatalog.ASTRA_ID, state.openCarId());
     assertTrue(state.openIsActive());
     assertTrue(state.isTabFocused(CarCatalog.ASTRA_ID));
-    assertEquals(4, state.focusCount(), "two tabs, then Select, then Back");
+    assertEquals(3, state.focusCount(), "two vehicles, then Select");
   }
 
   @Test
@@ -68,9 +68,7 @@ class WorkshopStateTest {
     assertTrue(state.isSelectFocused());
     assertEquals(CarCatalog.ASTRA_ID, state.openCarId());
     state.moveFocus(1);
-    assertTrue(state.isBackFocused());
-    state.moveFocus(1);
-    assertTrue(state.isTabFocused(CarCatalog.ASTRA_ID), "focus wraps to the first tab");
+    assertTrue(state.isTabFocused(CarCatalog.ASTRA_ID), "focus wraps to the first vehicle");
     assertTrue(state.focusedCarId().isPresent());
   }
 

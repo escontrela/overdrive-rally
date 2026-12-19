@@ -22,7 +22,7 @@ public record CarDescriptor(String id, String label, String variantNote,
     Integer wheelbaseMm, Integer weightKg) {
 
   /** Display text for a mandatory model datum that has no verified value for the variant. */
-  public static final String UNCONFIRMED = "Por confirmar";
+  public static final String UNCONFIRMED = "To be confirmed";
 
   public CarDescriptor {
     requireText(id, "Car id");
