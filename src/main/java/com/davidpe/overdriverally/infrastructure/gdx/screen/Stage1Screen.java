@@ -590,7 +590,7 @@ public final class Stage1Screen extends ScreenBase {
     batch.setProjectionMatrix(camera.combined);
     drawDashboard(engineSnapshot.rpm());
     batch.begin();
-    dialFont.getData().setScale(0.90f);
+    dialFont.getData().setScale(0.78f);
     drawCenteredHud(dialFont, speedLabel(snapshot), Stage1HudLayout.CENTER_X,
         Stage1HudLayout.SPEED_BASELINE, HUD_TEXT);
     dialFont.getData().setScale(0.30f);
