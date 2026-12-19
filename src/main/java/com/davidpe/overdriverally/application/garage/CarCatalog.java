@@ -35,6 +35,13 @@ public final class CarCatalog {
   public static final String PORSCHE_ID = "porsche-911-carrera";
   public static final String AUDI_ID = "audi-q3-sportback";
 
+  /**
+   * Exact Hall of Fame label for a record with no known car (OVE-177): historical records that
+   * predate car persistence and ids that are not in this catalog. It is never the current
+   * selection and never the catalog default.
+   */
+  public static final String UNKNOWN_CAR_LABEL = "Desconocido";
+
   private final List<CarDescriptor> cars;
 
   public CarCatalog(Collection<CarDescriptor> cars) {
@@ -97,5 +104,15 @@ public final class CarCatalog {
       if (car.id().equals(carId)) return Optional.of(car);
     }
     return Optional.empty();
+  }
+
+  /**
+   * Hall of Fame label for a persisted record car id (OVE-177). Known ids show their catalog
+   * label; {@code null}, blank and unknown ids show {@value #UNKNOWN_CAR_LABEL}. Unlike {@link
+   * #resolve}, this never falls back to the default (active) car, so historical records are not
+   * attributed to whatever car is currently selected.
+   */
+  public String labelForRecordCarId(String carId) {
+    return find(carId).map(CarDescriptor::label).orElse(UNKNOWN_CAR_LABEL);
   }
 }

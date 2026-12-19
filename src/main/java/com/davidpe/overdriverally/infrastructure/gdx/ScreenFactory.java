@@ -52,6 +52,13 @@ public class ScreenFactory {
    */
   private CarDescriptor activeCar;
   /**
+   * OVE-177: car frozen at actual Stage 1 entry for {@link #raceEntrySession}. A record is
+   * attributed to the car the player entered the race with — the same descriptor handed to that
+   * {@code Stage1Screen} — never to whatever the Workshop confirms afterwards.
+   */
+  private Stage1Session raceEntrySession;
+  private String raceEntryCarId;
+  /**
    * OVE-171 shared pure animation state for the generic trainer card. It has no native resources,
    * so it can outlive a Stage 1 screen: while the initials modal owns the player no screen updates
    * it (its animation is frozen), and the next Stage 1 entry resumes the same message.
@@ -113,6 +120,14 @@ public class ScreenFactory {
       TrainingHallOfFameRepository trainingHallOfFameRepository) {
     this(input, transitions, cameraDistance, delta -> {}, null, null, () -> false,
         true, trainingHallOfFameRepository, CircuitCatalog.production(), null);
+  }
+
+  /** Test seam combining an isolated Hall of Fame repository with an in-memory car store. */
+  public ScreenFactory(GameInput input, ScreenTransitionHandler transitions,
+      CameraDistanceState cameraDistance,
+      TrainingHallOfFameRepository trainingHallOfFameRepository, CarSelectionStore carSelectionStore) {
+    this(input, transitions, cameraDistance, delta -> {}, null, null, () -> false,
+        true, trainingHallOfFameRepository, CircuitCatalog.production(), carSelectionStore);
   }
 
   /** Test seam for a small injected circuit catalog without adding production circuits. */
@@ -206,8 +221,21 @@ public class ScreenFactory {
     return activeCar;
   }
 
+  /**
+   * Freezes the entry car for one Stage 1 session (OVE-177). Production calls this from {@link
+   * #createStage1Screen} with the confirmed car handed to the screen; tests without a GL screen
+   * use it to simulate that same entry moment.
+   */
+  void noteRaceEntryCar(Stage1Session session, String carId) {
+    raceEntrySession = session;
+    raceEntryCarId = carId;
+  }
+
   /** Stage 1; injects the per-entry session plus the shared camera state and driving step. */
   public Screen createStage1Screen(Stage1Session session) {
+    // OVE-177: actual race session entry. Freeze the confirmed car now, together with the
+    // descriptor passed to the screen below, before any later Workshop change can occur.
+    noteRaceEntryCar(session, activeCar != null ? activeCar.id() : null);
     prepareStage1CameraDistance();
     // OVE-171: a new session starts with fresh lap references and no stale message, unless the
     // previous message was frozen by the initials modal — then it resumes on this entry instead
@@ -280,11 +308,25 @@ public class ScreenFactory {
     return result;
   }
 
-  /** Current completed Stage 1 result; only a qualifying completed lap opens initials entry. */
+  /**
+   * Current completed Stage 1 result; only a qualifying completed lap opens initials entry. The
+   * persisted car is the one frozen at this session's entry (OVE-177); sessions captured without
+   * a Stage 1 screen entry (direct/test harnesses) fall back to the currently confirmed car,
+   * matching the historical behaviour of this overload.
+   */
   public boolean captureTrainingResult(Stage1Session session) {
     if (session == null) return false;
+    String entryCarId = session == raceEntrySession && raceEntryCarId != null
+        ? raceEntryCarId
+        : activeCar != null ? activeCar.id() : null;
+    return captureTrainingResult(session, entryCarId);
+  }
+
+  /** Explicit-entry overload: attributes the candidate to {@code entryCarId} (OVE-177). */
+  public boolean captureTrainingResult(Stage1Session session, String entryCarId) {
+    if (session == null) return false;
     return hallOfFame.captureBestCompletedLap(session.definition().id(),
-        session.lapTimer().completedLaps(), session.lapTimer().bestSeconds());
+        session.lapTimer().completedLaps(), session.lapTimer().bestSeconds(), entryCarId);
   }
 
   public boolean isEnteringTrainingInitials() {
@@ -299,7 +341,7 @@ public class ScreenFactory {
       trainerMessagePreservedForInitials = true;
     }
     hallOfFame.reloadAfterSave();
-    return new HallOfFameScreen(input, transitions, hallOfFame);
+    return new HallOfFameScreen(input, transitions, hallOfFame, carCatalog);
   }
 
   /** Hall of Fame query coordinator shared by the rest screen and Stage 1 exit capture. */

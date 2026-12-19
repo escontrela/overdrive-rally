@@ -11,6 +11,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.davidpe.overdriverally.application.menu.MenuAction;
 import com.davidpe.overdriverally.application.menu.MenuOption;
 import com.davidpe.overdriverally.application.menu.MenuResult;
+import com.davidpe.overdriverally.application.garage.CarCatalog;
 import com.davidpe.overdriverally.application.race.HallOfFameNavigation;
 import com.davidpe.overdriverally.application.race.HallOfFameQuery;
 import com.davidpe.overdriverally.application.race.HallOfFameQuery.PendingRecord;
@@ -56,7 +57,9 @@ public final class HallOfFameScreen extends ScreenBase {
   private static final float TABLE_WIDTH = 512f;
   private static final float TABLE_HEIGHT = 436f;
   private static final float TABLE_POS_X = TABLE_X + 24f;
-  private static final float TABLE_DRIVER_X = TABLE_X + 120f;
+  private static final float TABLE_DRIVER_X = TABLE_X + 76f;
+  // OVE-177: per-record car column between DRIVER and LAP TIME.
+  private static final float TABLE_CAR_X = TABLE_X + 148f;
   private static final float TABLE_TIME_RIGHT = TABLE_X + TABLE_WIDTH - 24f;
   private static final float TABLE_ROWS_TOP = 432f;
   private static final float TABLE_ROW_STEP = 27f;
@@ -64,16 +67,25 @@ public final class HallOfFameScreen extends ScreenBase {
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
   private final HallOfFameQuery query;
+  /** Resolves persisted record car ids to labels; unknown ids show "Desconocido" (OVE-177). */
+  private final CarCatalog carCatalog;
   private final HallOfFameNavigation navigation;
   private final TrainingInitialsEditor initials = new TrainingInitialsEditor();
   private final ShapeRenderer shapes = new ShapeRenderer();
   private final Texture background;
 
+  /** Compatibility constructor: resolves record cars against the production catalog. */
   public HallOfFameScreen(GameInput input, ScreenTransitionHandler transitions,
       HallOfFameQuery query) {
+    this(input, transitions, query, CarCatalog.production());
+  }
+
+  public HallOfFameScreen(GameInput input, ScreenTransitionHandler transitions,
+      HallOfFameQuery query, CarCatalog carCatalog) {
     this.input = input;
     this.transitions = transitions;
     this.query = query;
+    this.carCatalog = carCatalog != null ? carCatalog : CarCatalog.production();
     // Entry is the only read point for the retained selection. Never performed per frame.
     query.enter();
     String initialCircuit = query.pending().map(pending -> pending.circuit().id())
@@ -236,6 +248,7 @@ public final class HallOfFameScreen extends ScreenBase {
     drawCrispLeft(titleFont, circuit.displayName(), TABLE_X + 20f, 494f, CYAN);
     drawCrispLeft(hintFont, "POS", TABLE_POS_X, 458f, PANEL_BORDER);
     drawCrispLeft(hintFont, "DRIVER", TABLE_DRIVER_X, 458f, PANEL_BORDER);
+    drawCrispLeft(hintFont, "CAR", TABLE_CAR_X, 458f, PANEL_BORDER);
     drawCrispRight(hintFont, "LAP TIME", TABLE_TIME_RIGHT, 458f, PANEL_BORDER);
 
     List<TrainingLapRecord> records = query.ranking().entries();
@@ -254,6 +267,7 @@ public final class HallOfFameScreen extends ScreenBase {
         Color color = highlighted ? CYAN : WHITE;
         drawCrispLeft(hintFont, String.format("%02d", i + 1), TABLE_POS_X, y, color);
         drawCrispLeft(hintFont, row.initials(), TABLE_DRIVER_X, y, color);
+        drawCrispLeft(hintFont, carLabelFor(row, carCatalog), TABLE_CAR_X, y, color);
         drawCrispRight(hintFont, formatTime(row.durationMillis()), TABLE_TIME_RIGHT, y, color);
       }
       if (query.hasError() && !query.message().isBlank()) {
@@ -281,7 +295,10 @@ public final class HallOfFameScreen extends ScreenBase {
     batch.begin();
     TrainingLapRecord candidate = pending.record();
     drawCrispCentered(titleFont, "NEW LAP RECORD", WORLD_WIDTH / 2f, 386f, CYAN);
-    drawCrispCentered(hintFont, pending.circuit().displayName(), WORLD_WIDTH / 2f, 356f, CYAN);
+    // OVE-177: the pending candidate's frozen entry car rides along with circuit and time.
+    drawCrispCentered(hintFont,
+        pending.circuit().displayName() + " - " + carLabelFor(candidate, carCatalog),
+        WORLD_WIDTH / 2f, 356f, CYAN);
     drawCrispCentered(hintFont, "ENTER YOUR INITIALS", WORLD_WIDTH / 2f, 330f, WHITE);
     // Keep the result time clearly above the initial boxes; the previous baseline touched the
     // selected box border at normal 16:9 sizing and looked like the timer overlapped the initials.
@@ -317,6 +334,16 @@ public final class HallOfFameScreen extends ScreenBase {
 
   private boolean editingInitials() {
     return query.editingInitials();
+  }
+
+  /**
+   * Label shown for one record's car (OVE-177): the catalog label for a known id, otherwise
+   * exactly {@value CarCatalog#UNKNOWN_CAR_LABEL}. The active/default car is never substituted,
+   * so historical and unknown-id records stay unknown whatever is selected in the Workshop.
+   */
+  static String carLabelFor(TrainingLapRecord record, CarCatalog catalog) {
+    CarCatalog resolved = catalog != null ? catalog : CarCatalog.production();
+    return resolved.labelForRecordCarId(record == null ? null : record.carId());
   }
 
   private static String formatTime(long millis) {

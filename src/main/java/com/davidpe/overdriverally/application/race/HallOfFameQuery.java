@@ -104,12 +104,23 @@ public final class HallOfFameQuery {
    * Captures a completed lap only into the circuit that owns {@code trackId}. Unknown tracks are
    * rejected instead of being written into the fallback circuit.
    */
+  /** Compatibility overload: captures without a known car (unknown-car record). */
   public boolean captureBestCompletedLap(String trackId, int completedLaps, double bestSeconds) {
+    return captureBestCompletedLap(trackId, completedLaps, bestSeconds, null);
+  }
+
+  /**
+   * Captures a completed lap only into the circuit that owns {@code trackId}, freezing the race
+   * entry {@code carId} onto the pending candidate (OVE-177). The candidate (car included) stays
+   * bound to its origin circuit across later selection changes and is only confirmed there.
+   */
+  public boolean captureBestCompletedLap(String trackId, int completedLaps, double bestSeconds,
+      String carId) {
     Optional<CircuitDescriptor> circuit = catalog.findByTrackId(trackId);
     if (circuit.isEmpty()) return false;
     CircuitDescriptor origin = circuit.get();
     selected = origin;
-    return session(origin).captureBestCompletedLap(completedLaps, bestSeconds);
+    return session(origin).captureBestCompletedLap(completedLaps, bestSeconds, carId);
   }
 
   /**

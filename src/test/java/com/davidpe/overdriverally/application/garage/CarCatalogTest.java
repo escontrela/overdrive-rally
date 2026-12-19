@@ -3,6 +3,7 @@ package com.davidpe.overdriverally.application.garage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -139,6 +140,25 @@ class CarCatalogTest {
     assertEquals("2.9 s", GamePerformance.zeroTo100Text());
     assertTrue(session.astra().engineSnapshot().gear() > 1,
         "automatic shifts ran during the trial (gear=" + session.astra().engineSnapshot().gear() + ")");
+  }
+
+  @Test
+  void recordCarLabelsUseCatalogLabelsAndDesconocidoForUnknownIds() {
+    // OVE-177: known ids show their model label; null/blank/unknown ids show exactly
+    // "Desconocido" and must never fall back to the default (Astra) or active car.
+    CarCatalog catalog = CarCatalog.production();
+    assertEquals("Astra", catalog.labelForRecordCarId(CarCatalog.ASTRA_ID));
+    assertEquals("Porsche 911 Carrera", catalog.labelForRecordCarId(CarCatalog.PORSCHE_ID));
+    assertEquals("Audi Q3 Sportback", catalog.labelForRecordCarId(CarCatalog.AUDI_ID));
+    assertEquals("Desconocido", CarCatalog.UNKNOWN_CAR_LABEL);
+    assertEquals("Desconocido", catalog.labelForRecordCarId(null));
+    assertEquals("Desconocido", catalog.labelForRecordCarId(""));
+    assertEquals("Desconocido", catalog.labelForRecordCarId("  "));
+    assertEquals("Desconocido", catalog.labelForRecordCarId("-"));
+    assertEquals("Desconocido", catalog.labelForRecordCarId("future-hover-car"),
+        "an id from another catalog version displays safely as unknown");
+    assertNotEquals(catalog.defaultCar().label(), catalog.labelForRecordCarId(null),
+        "unknown never resolves to the default/active Astra");
   }
 
   private static java.io.InputStream resource(String path) {

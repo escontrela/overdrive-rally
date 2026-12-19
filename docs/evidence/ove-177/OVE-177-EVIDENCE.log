@@ -1,0 +1,10 @@
+OVE-177 800x600 seed=format-v1 trackId=practice-track-monza-v9 file=practice-track-monza-v9.hof.tsv rows=1 legacyInitials=OLD legacyMillis=82917
+OVE-177 v1-content=OVERDRIVE_RALLY_HOF\t1\tcHJhY3RpY2UtdHJhY2stbW9uemEtdjk\nlegacy-1\tT0xE\t82917\n
+OVE-177 v2-content=OVERDRIVE_RALLY_HOF\t2\tcHJhY3RpY2UtdHJhY2stbW9uemEtdjk\nporsche-1\tUE9S\t81234\tporsche-911-carrera\nastra-1\tQVNU\t82001\tastra\nlegacy-1\tT0xE\t82917\t-\naudi-1\tQVVE\t83777\taudi-q3-sportback\n
+OVE-177 800x600 reloaded rows= [01 POR 81234ms carId=porsche-911-carrera label=Porsche 911 Carrera] [02 AST 82001ms carId=astra label=Astra] [03 OLD 82917ms carId=null label=Desconocido] [04 AUD 83777ms carId=audi-q3-sportback label=Audi Q3 Sportback]
+OVE-177 800x600 phase=hall-of-fame-cars records=4 cars=Porsche911Carrera,Astra,Desconocido,AudiQ3Sportback
+OVE-177 1280x720 seed=format-v1 trackId=practice-track-monza-v9 file=practice-track-monza-v9.hof.tsv rows=1 legacyInitials=OLD legacyMillis=82917
+OVE-177 v1-content=OVERDRIVE_RALLY_HOF\t1\tcHJhY3RpY2UtdHJhY2stbW9uemEtdjk\nlegacy-1\tT0xE\t82917\n
+OVE-177 v2-content=OVERDRIVE_RALLY_HOF\t2\tcHJhY3RpY2UtdHJhY2stbW9uemEtdjk\nporsche-1\tUE9S\t81234\tporsche-911-carrera\nastra-1\tQVNU\t82001\tastra\nlegacy-1\tT0xE\t82917\t-\naudi-1\tQVVE\t83777\taudi-q3-sportback\n
+OVE-177 1280x720 reloaded rows= [01 POR 81234ms carId=porsche-911-carrera label=Porsche 911 Carrera] [02 AST 82001ms carId=astra label=Astra] [03 OLD 82917ms carId=null label=Desconocido] [04 AUD 83777ms carId=audi-q3-sportback label=Audi Q3 Sportback]
+OVE-177 1280x720 phase=hall-of-fame-cars records=4 cars=Porsche911Carrera,Astra,Desconocido,AudiQ3Sportback

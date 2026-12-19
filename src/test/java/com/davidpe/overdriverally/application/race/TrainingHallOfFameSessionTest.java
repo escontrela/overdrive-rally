@@ -37,6 +37,36 @@ class TrainingHallOfFameSessionTest {
     assertEquals(1, session.ranking().entries().size());
   }
 
+  @Test
+  void capturedCarSurvivesInitialsConfirmationAndSaveRetry() {
+    // OVE-177: the entry car is frozen on the pending candidate and copied to the saved record.
+    MemoryRepository repo = new MemoryRepository();
+    TrainingHallOfFameSession session = new TrainingHallOfFameSession(repo, "practice");
+    session.load();
+    assertTrue(session.captureBestCompletedLap(1, 12.0, "porsche-911-carrera"));
+    assertEquals("porsche-911-carrera", session.pending().orElseThrow().carId());
+    repo.fail = true;
+    assertFalse(session.confirm("POR"));
+    assertEquals("porsche-911-carrera", session.pending().orElseThrow().carId(),
+        "a failed save keeps the candidate with its car for retry");
+    repo.fail = false;
+    assertTrue(session.confirm("POR"));
+    assertEquals("porsche-911-carrera", session.ranking().entries().get(0).carId());
+    assertEquals("POR", session.ranking().entries().get(0).initials());
+  }
+
+  @Test
+  void oldCaptureOverloadProducesAnUnknownCarRecord() {
+    MemoryRepository repo = new MemoryRepository();
+    TrainingHallOfFameSession session = new TrainingHallOfFameSession(repo, "practice");
+    session.load();
+    assertTrue(session.captureBestCompletedLap(1, 12.345));
+    assertNull(session.pending().orElseThrow().carId(),
+        "historical callers keep working and produce an unknown-car record");
+    assertTrue(session.confirm("AAA"));
+    assertNull(session.ranking().entries().get(0).carId());
+  }
+
   private static final class MemoryRepository implements TrainingHallOfFameRepository {
     final AtomicInteger saves = new AtomicInteger();
     boolean fail;
