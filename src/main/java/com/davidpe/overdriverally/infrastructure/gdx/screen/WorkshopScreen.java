@@ -15,25 +15,25 @@ import com.davidpe.overdriverally.application.garage.CarDescriptor;
 import com.davidpe.overdriverally.application.garage.CarSelectionSaver;
 import com.davidpe.overdriverally.application.garage.GamePerformance;
 import com.davidpe.overdriverally.application.garage.WorkshopState;
-import com.davidpe.overdriverally.domain.player.Astra;
-import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Garage (OVE-172/174): a compact left sidebar vehicle selector beside the front, top and
+ * Garage (OVE-172/174): a compact left sidebar vehicle selector beside the large front and
  * side views of the browsed car, together with a polished technical-information panel, on the
- * delivered workshop background. The top view is the straight normal frame of the driving
- * atlas, cropped to its visible silhouette so the cell padding does not shrink it.
+ * delivered workshop background. The top-down driving atlas is intentionally not shown here:
+ * it belongs to Stage 1 gameplay only and is loaded there from the same {@code ArtSet}; this
+ * screen never loads it. The two previews share one floor line at the bottom of the views
+ * panel (their preview boxes are roughly equal in prominence, scaled to fit without distortion).
  *
  * <p>Three states stay visually distinct: the open vehicle (filled sidebar entry), the focused
  * element (cyan outline, moved with Up/Down or the mouse, opened with Left/Right or a click)
  * and the confirmed active car (amber accent plus the sidebar active-car summary). Only SELECT
  * (or Enter on it) persists a new active car through the injected saver; browsing vehicles or
  * leaving with Esc changes nothing and there is no visible Back button. The screen owns the
- * background and every view texture it loads and releases them in {@code disposeExtra()}.
+ * background and the front/side view textures it loads and releases them in {@code disposeExtra()}.
  */
 public final class WorkshopScreen extends ScreenBase {
 
@@ -76,6 +76,20 @@ public final class WorkshopScreen extends ScreenBase {
   private static final float VIEWS_WIDTH = 500f;
   private static final float VIEWS_HEIGHT = 216f;
 
+  // Two large, bottom-aligned previews filling the views panel: front on the left, side on
+  // the right, both resting on the same floor line near the panel bottom. Box widths are
+  // equal-ish (196 vs 272) so neither view is squeezed into a third of the panel; each image
+  // is scaled to fit its box without distortion.
+  private static final float FRONT_VIEW_X = 262f;
+  private static final float FRONT_VIEW_Y = 320f;
+  private static final float FRONT_VIEW_WIDTH = 196f;
+  private static final float FRONT_VIEW_HEIGHT = 194f;
+
+  private static final float SIDE_VIEW_X = 470f;
+  private static final float SIDE_VIEW_Y = 320f;
+  private static final float SIDE_VIEW_WIDTH = 272f;
+  private static final float SIDE_VIEW_HEIGHT = 194f;
+
   private static final float INFO_X = 252f;
   private static final float INFO_Y = 104f;
   private static final float INFO_WIDTH = 500f;
@@ -101,32 +115,21 @@ public final class WorkshopScreen extends ScreenBase {
   private static final class CarViews {
     private final Texture front;
     private final Texture side;
-    private final Texture topAtlas;
     private final TextureRegion frontRegion;
     private final TextureRegion sideRegion;
-    private final TextureRegion topRegion;
 
     private CarViews(CarDescriptor car) {
+      // Front and side Workshop views only. The driving top-down atlas ({@code car.drivingArt()})
+      // is deliberately not loaded here; Stage1Screen owns it for gameplay.
       this.front = loadTexture(car.frontPath());
       this.side = loadTexture(car.sidePath());
-      this.topAtlas = loadTexture(car.drivingArt().normalPath());
       this.frontRegion = front == null ? null : new TextureRegion(front);
       this.sideRegion = side == null ? null : new TextureRegion(side);
-      if (topAtlas != null) {
-        // Crop to the straight pose visible silhouette so cell padding does not shrink it.
-        AstraSpriteLayout.VisibleBoundsPx bounds = car.drivingArt().layout()
-            .visibleBoundsPx(Astra.SteeringPose.STRAIGHT);
-        this.topRegion = new TextureRegion(topAtlas,
-            bounds.minX(), bounds.minY(), bounds.widthPx(), bounds.heightPx());
-      } else {
-        this.topRegion = null;
-      }
     }
 
     private void dispose() {
       if (front != null) front.dispose();
       if (side != null) side.dispose();
-      if (topAtlas != null) topAtlas.dispose();
     }
   }
 
@@ -171,6 +174,21 @@ public final class WorkshopScreen extends ScreenBase {
 
   public static float[] selectRect() {
     return new float[] {SELECT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT};
+  }
+
+  /** Views panel rectangle {@code [x, y, width, height]} holding the front and side previews. */
+  public static float[] viewsRect() {
+    return new float[] {VIEWS_X, VIEWS_Y, VIEWS_WIDTH, VIEWS_HEIGHT};
+  }
+
+  /** Front-preview box {@code [x, y, width, height]}; its bottom is the shared floor line. */
+  public static float[] frontViewRect() {
+    return new float[] {FRONT_VIEW_X, FRONT_VIEW_Y, FRONT_VIEW_WIDTH, FRONT_VIEW_HEIGHT};
+  }
+
+  /** Side-preview box {@code [x, y, width, height]}; same bottom as {@link #frontViewRect()}. */
+  public static float[] sideViewRect() {
+    return new float[] {SIDE_VIEW_X, SIDE_VIEW_Y, SIDE_VIEW_WIDTH, SIDE_VIEW_HEIGHT};
   }
 
   static boolean contains(float[] rect, float x, float y) {
@@ -342,9 +360,10 @@ public final class WorkshopScreen extends ScreenBase {
 
     batch.begin();
     if (carViews != null) {
-      drawFit(carViews.frontRegion, 262f, 316f, 138f, 196f);
-      drawFit(carViews.topRegion, 408f, 316f, 100f, 196f);
-      drawFit(carViews.sideRegion, 516f, 316f, 226f, 196f);
+      float[] frontRect = frontViewRect();
+      float[] sideRect = sideViewRect();
+      drawBottomFit(carViews.frontRegion, frontRect[0], frontRect[1], frontRect[2], frontRect[3]);
+      drawBottomFit(carViews.sideRegion, sideRect[0], sideRect[1], sideRect[2], sideRect[3]);
     }
     batch.end();
 
@@ -484,12 +503,12 @@ public final class WorkshopScreen extends ScreenBase {
     return lines;
   }
 
-  private void drawFit(TextureRegion region, float x, float y, float width, float height) {
+  /**
+   * Draws {@code region} scaled to fit the box (aspect preserved), centred horizontally and
+   * resting on the box bottom ({@code y}) so the front and side previews share a floor line.
+   */
+  private void drawBottomFit(TextureRegion region, float x, float y, float width, float height) {
     if (region == null) return;
-    drawFitRegion(region, x, y, width, height);
-  }
-
-  private void drawFitRegion(TextureRegion region, float x, float y, float width, float height) {
     float imageWidth = region.getRegionWidth();
     float imageHeight = region.getRegionHeight();
     if (imageWidth <= 0f || imageHeight <= 0f) return;
@@ -497,8 +516,7 @@ public final class WorkshopScreen extends ScreenBase {
     float drawnWidth = imageWidth * scale;
     float drawnHeight = imageHeight * scale;
     batch.setColor(Color.WHITE);
-    batch.draw(region, x + (width - drawnWidth) / 2f, y + (height - drawnHeight) / 2f,
-        drawnWidth, drawnHeight);
+    batch.draw(region, x + (width - drawnWidth) / 2f, y, drawnWidth, drawnHeight);
   }
 
   private void drawCrispCentered(BitmapFont font, CharSequence text, float centerX,

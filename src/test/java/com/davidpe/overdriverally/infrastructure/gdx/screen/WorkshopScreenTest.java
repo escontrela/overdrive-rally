@@ -17,7 +17,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /** OVE-174 screen wiring headless: keyboard tabbing, Enter confirmation through the saver,
- * Esc exit, and mouse tab/select clicks at the virtual 800x600 size. */
+ * Esc exit, mouse tab/select clicks at the virtual 800x600 size, and the two-preview
+ * (front + side only, no top-down) views layout. */
 class WorkshopScreenTest {
 
   @BeforeAll
@@ -119,13 +120,68 @@ class WorkshopScreenTest {
     assertNotNull(WorkshopScreen.selectRect());
     for (float[] rect : new float[][] {
         WorkshopScreen.vehicleRect(0), WorkshopScreen.vehicleRect(1),
-        WorkshopScreen.selectRect()}) {
+        WorkshopScreen.selectRect(), WorkshopScreen.frontViewRect(),
+        WorkshopScreen.sideViewRect(), WorkshopScreen.viewsRect()}) {
       assertTrue(rect[0] >= 0f && rect[1] >= 0f && rect[0] + rect[2] <= 800f
           && rect[1] + rect[3] <= 600f);
     }
     // The sidebar selector sits left of the views panel (views start at x=252).
     assertTrue(WorkshopScreen.vehicleRect(1)[0] + WorkshopScreen.vehicleRect(1)[2] < 252f);
     assertNull(null);
+  }
+
+  @Test
+  void frontAndSidePreviewsAreLargeEqualIshAndShareAFloorLine() {
+    float[] views = WorkshopScreen.viewsRect();
+    float[] front = WorkshopScreen.frontViewRect();
+    float[] side = WorkshopScreen.sideViewRect();
+    // Both previews live inside the views panel, side by side with a clear gap.
+    assertTrue(front[0] >= views[0] && front[1] >= views[1]
+        && front[0] + front[2] <= views[0] + views[2]
+        && front[1] + front[3] <= views[1] + views[3], "front preview inside views panel");
+    assertTrue(side[0] >= views[0] && side[1] >= views[1]
+        && side[0] + side[2] <= views[0] + views[2]
+        && side[1] + side[3] <= views[1] + views[3], "side preview inside views panel");
+    assertTrue(front[0] + front[2] < side[0], "front sits left of side");
+    assertTrue(side[0] - (front[0] + front[2]) >= 8f, "previews are separated, not overlapping");
+    // Equal-ish prominence: neither preview is squeezed to a third of the panel.
+    assertTrue(front[2] >= 180f, "front preview is large, got width " + front[2]);
+    assertTrue(side[2] >= 250f, "side preview is large, got width " + side[2]);
+    float widthRatio = front[2] / side[2];
+    assertTrue(widthRatio >= 0.6f && widthRatio <= 0.85f,
+        "front/side widths are equal-ish, ratio=" + widthRatio);
+    // Same floor line and same height band: both cars rest on one ground line.
+    assertEquals(front[1], side[1], 0.001f, "previews share the floor line (bottom y)");
+    assertEquals(front[3], side[3], 0.001f, "previews share the same height band");
+    // The pair fills the panel width (no room left for a third preview).
+    float usedWidth = side[0] + side[2] - front[0];
+    assertTrue(usedWidth >= views[2] - 40f,
+        "front+side fill the views panel width, used=" + usedWidth);
+  }
+
+  @Test
+  void workshopLoadsNoTopDownPreview() {
+    // Regression guard: the Workshop must not load or hold the driving top-down atlas.
+    // (Stage1Screen still loads it for gameplay; this only covers the Workshop screen.)
+    for (Class<?> viewClass : WorkshopScreen.class.getDeclaredClasses()) {
+      if (!viewClass.getSimpleName().contains("Views")) continue;
+      for (java.lang.reflect.Field field : viewClass.getDeclaredFields()) {
+        String name = field.getName().toLowerCase(java.util.Locale.ROOT);
+        assertTrue(!name.contains("top") && !name.contains("driving"),
+            "Workshop view holder must not carry a top-down/driving field: " + field.getName());
+      }
+    }
+    for (java.lang.reflect.Field field : WorkshopScreen.class.getDeclaredFields()) {
+      String name = field.getName().toLowerCase(java.util.Locale.ROOT);
+      assertTrue(!name.contains("topatlas") && !name.contains("topregion"),
+          "WorkshopScreen must not hold a top-down preview: " + field.getName());
+    }
+    // No top-view accessor either.
+    for (java.lang.reflect.Method method : WorkshopScreen.class.getDeclaredMethods()) {
+      assertTrue(!method.getName().toLowerCase(java.util.Locale.ROOT).contains("topview")
+          && !method.getName().toLowerCase(java.util.Locale.ROOT).contains("topregion"),
+          "WorkshopScreen must not expose a top view: " + method.getName());
+    }
   }
 
   private static void render(GameInput input, WorkshopScreen screen, int frames) {

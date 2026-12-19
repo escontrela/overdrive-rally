@@ -176,10 +176,13 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
 
   private void logPhase(int width, int height, String phase, WorkshopScreen screen,
       List<String> saved) {
+    float[] front = WorkshopScreen.frontViewRect();
+    float[] side = WorkshopScreen.sideViewRect();
     log.append(String.format(Locale.ROOT,
-        "OVE-172 %dx%d phase=%s open=%s active=%s saved=%s status=%s%n",
+        "OVE-172 %dx%d phase=%s open=%s active=%s saved=%s status=%s views=front+side"
+            + " frontBox=%.0fx%.0f sideBox=%.0fx%.0f sharedFloorY=%.0f%n",
         width, height, phase, screen.openCarId(), screen.activeCarId(), saved,
-        screen.statusMessage()));
+        screen.statusMessage(), front[2], front[3], side[2], side[3], front[1]));
   }
 
   // ---------------------------------------------------------------- Stage 1

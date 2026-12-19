@@ -32,7 +32,7 @@ Stage 1 usa el teclado compartido de `GameInput`; las pantallas nunca leen tecla
 
 | Acción | Teclas / ratón | Comportamiento |
 |---|---|---|
-| Abrir vehículo | `←` / `→`, flechas con foco en una entrada del lateral + `Enter`, o clic en la entrada | Muestra juntas las vistas frontal, cenital y lateral de ese coche y su ficha en el panel de información. Explorar no cambia el coche activo. |
+| Abrir vehículo | `←` / `→`, flechas con foco en una entrada del lateral + `Enter`, o clic en la entrada | Muestra juntas las vistas frontal y lateral de ese coche y su ficha en el panel de información (la cenital es solo de la conducción en Stage 1). Explorar no cambia el coche activo. |
 | Mover el foco | `↑` / `↓` o mover el ratón | El foco (contorno cian) es distinto del vehículo abierto y del coche activo (acento ámbar y resumen `ACTIVE CAR` en el lateral). |
 | Seleccionar coche | `Enter` sobre SELECT o clic en SELECT | Confirma y guarda la selección; identificado con `SELECTED`. Solo la confirmación persiste. |
 | Volver | `Esc` | Vuelve a Welcome (sin botón visible). Salir sin confirmar conserva el coche activo anterior. |

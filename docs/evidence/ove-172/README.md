@@ -16,7 +16,7 @@ input into the real `GameInput`, rendering to framebuffers at 800x600 and 1280x7
 | File (per resolution unless noted) | What it proves |
 |---|---|
 | `welcome-workshop-option-*.png` | Main menu has the **GARAGE** entry, focused; existing entries preserved and no bottom help/shortcut text |
-| `workshop-astra-active-*.png` | Astra sidebar entry open and active (amber accent + ACTIVE CAR summary), SELECTED, front/top/side views without per-view labels + info panel |
+| `workshop-astra-active-*.png` | Astra sidebar entry open and active (amber accent + ACTIVE CAR summary), SELECTED, large front + side views on a shared floor line (no top-down view — that stays gameplay-only in Stage 1) without per-view labels + info panel |
 | `workshop-porsche-explored-*.png` | Mouse click opens the Porsche sidebar entry while Astra stays active; SELECT ready, sheet switched, no VOLVER button or footer help |
 | `workshop-porsche-selected-*.png` | Mouse click on SELECT confirms: Porsche active, status message, persisted in harness log |
 | `workshop-to-be-confirmed-*.png` | Synthetic catalog car with a missing mandatory dimension shows `To be confirmed` (test-only catalog) |
