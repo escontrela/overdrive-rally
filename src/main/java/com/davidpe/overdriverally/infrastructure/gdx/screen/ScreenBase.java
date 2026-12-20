@@ -6,9 +6,12 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.davidpe.overdriverally.infrastructure.gdx.VirtualScreenSize;
+import com.davidpe.overdriverally.infrastructure.gdx.input.ControllerSide;
+import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 
 /**
  * Shared plumbing for simple OVE-6 screens: an 800x600 {@link FitViewport}, one {@link SpriteBatch}
@@ -33,6 +36,7 @@ abstract class ScreenBase extends ScreenAdapter {
   protected final BitmapFont titleFont = createFont(TITLE_SCALE);
   protected final BitmapFont hintFont = createFont(HINT_SCALE);
   protected final GlyphLayout layout = new GlyphLayout();
+  private final ShapeRenderer controllerIndicator = new ShapeRenderer();
 
   protected ScreenBase() {
     camera.position.set(WORLD_WIDTH / 2f, WORLD_HEIGHT / 2f, 0f);
@@ -102,11 +106,35 @@ abstract class ScreenBase extends ScreenAdapter {
     batch.dispose();
     titleFont.dispose();
     hintFont.dispose();
+    controllerIndicator.dispose();
     disposeExtra();
   }
 
   /** Releases resources created by the subclass; called at most once. */
   protected void disposeExtra() {}
+
+  /** Draws the active individual Joy-Con in the corner on screens outside Stage 1. */
+  protected final void drawJoyConIndicator(GameInput input) {
+    GameInput.JoyConStatus status = input.joyConStatus();
+    if (!status.visible()) return;
+    viewport.apply();
+    camera.update();
+    controllerIndicator.setProjectionMatrix(camera.combined);
+    boolean left = status.side() == ControllerSide.LEFT;
+    controllerIndicator.begin(ShapeRenderer.ShapeType.Filled);
+    controllerIndicator.setColor(left ? 0.12f : 0.96f, left ? 0.78f : 0.25f,
+        left ? 0.94f : 0.31f, 0.96f);
+    float x = 758f;
+    float y = 520f;
+    controllerIndicator.rect(x + 2f, y, 18f, 38f);
+    controllerIndicator.circle(x + 11f, y + 38f, 9f, 24);
+    controllerIndicator.circle(x + 11f, y, 9f, 24);
+    controllerIndicator.setColor(0.08f, 0.1f, 0.13f, 1f);
+    controllerIndicator.circle(x + 11f, y + 25f, 3f, 16);
+    controllerIndicator.circle(x + (left ? 7f : 15f), y + 11f, 1.7f, 12);
+    controllerIndicator.circle(x + (left ? 15f : 7f), y + 16f, 1.7f, 12);
+    controllerIndicator.end();
+  }
 
   private static BitmapFont createFont(float scale) {
     BitmapFont font = new BitmapFont();

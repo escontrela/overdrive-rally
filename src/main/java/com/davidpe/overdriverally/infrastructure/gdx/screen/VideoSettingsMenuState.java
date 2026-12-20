@@ -11,7 +11,7 @@ import java.util.List;
 public final class VideoSettingsMenuState {
   public static final int PAGE_SIZE = 10;
 
-  public enum Action { SELECT_MODE, SELECT_CAMERA, WINDOWED, FULLSCREEN, APPLY, REFRESH, BACK }
+  public enum Action { SELECT_MODE, SELECT_CAMERA, CONTROLLER_SETTINGS, WINDOWED, FULLSCREEN, APPLY, REFRESH, BACK }
 
   private static final CameraDistance[] CAMERA_LEVELS = CameraDistance.values();
 
@@ -65,7 +65,7 @@ public final class VideoSettingsMenuState {
     selectedCameraDistance = cameraDistance != null ? cameraDistance : CameraDistance.DEFAULT;
   }
   public boolean targetFullscreen() { return targetFullscreen; }
-  public int controlCount() { return 5; }
+  public int controlCount() { return 6; }
   public int cameraEntryCount() { return CAMERA_LEVELS.length; }
   public int entryCount() { return modes.size() + cameraEntryCount() + controlCount(); }
   public int pageStart() {
@@ -111,10 +111,11 @@ public final class VideoSettingsMenuState {
       return Action.SELECT_CAMERA;
     }
     return switch (selectedEntry - cameraStart - cameraEntryCount()) {
-      case 0 -> { targetFullscreen = false; yield Action.WINDOWED; }
-      case 1 -> { targetFullscreen = true; yield Action.FULLSCREEN; }
-      case 2 -> Action.APPLY;
-      case 3 -> Action.REFRESH;
+      case 0 -> Action.CONTROLLER_SETTINGS;
+      case 1 -> { targetFullscreen = false; yield Action.WINDOWED; }
+      case 2 -> { targetFullscreen = true; yield Action.FULLSCREEN; }
+      case 3 -> Action.APPLY;
+      case 4 -> Action.REFRESH;
       default -> Action.BACK;
     };
   }
@@ -134,10 +135,11 @@ public final class VideoSettingsMenuState {
           + (level == selectedCameraDistance ? " [ACTUAL]" : "");
     }
     return switch (entry - modes.size() - cameraEntryCount()) {
-      case 0 -> "Windowed";
-      case 1 -> "Fullscreen";
-      case 2 -> "Aplicar";
-      case 3 -> "Refresh";
+      case 0 -> "Joy-Con / Controles";
+      case 1 -> "Windowed";
+      case 2 -> "Fullscreen";
+      case 3 -> "Aplicar";
+      case 4 -> "Refresh";
       default -> "Volver";
     };
   }
@@ -148,6 +150,7 @@ public final class VideoSettingsMenuState {
         "resolution:" + mode.width() + "x" + mode.height(), mode.label()));
     for (CameraDistance distance : CAMERA_LEVELS) entries.add(new MenuOption(
         "camera:" + distance.name(), distance.displayName()));
+    entries.add(new MenuOption("controller-settings", "Joy-Con / Controles"));
     entries.add(new MenuOption("windowed", "Windowed"));
     entries.add(new MenuOption("fullscreen", "Fullscreen"));
     entries.add(new MenuOption("apply", "Aplicar"));

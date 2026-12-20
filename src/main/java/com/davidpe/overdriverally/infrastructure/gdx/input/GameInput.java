@@ -4,6 +4,8 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -33,6 +35,19 @@ import java.util.Set;
  * read the snapshot and never read hardware or key codes. Driving keys are held-only (no edge), and
  * a neutralization gate suppresses both the held state ({@link #isDown(int)}) and the actions after
  * {@link #reset()} or {@link #suspend()} until a neutral sample is observed.
+ *
+ * <p><b>OVE-184: individual Joy-Con.</b> After the LibGDX context exists,
+ * {@link #initializeControllers()} attaches the gdx-controllers backend through
+ * {@link ControllerInput}; a native failure is recorded and the keyboard/mouse keep working. The
+ * single per-frame {@link #poll()} then also samples the explicitly selected Joy-Con and merges it
+ * with the keyboard: the stick edges and the confirm/back/camera/T actions surface through the same
+ * {@code KEY_*} edge queries the screens already use, and the driving sample ORs the gamepad's
+ * digital directions and held buttons into {@link #drivingActions()} without ever summing intensity
+ * (criterion 2). The gamepad keeps its own neutral gate, so a held button, a noisy stick, a
+ * reconnection, a screen change or a focus change never leaks into the new context (criterion 5);
+ * {@link #neutralRequired()} reports the combined gate, and icon state queries use
+ * {@link #joyConStatus()}. No listener is registered anywhere: replacing screens cannot accumulate
+ * callbacks.
  */
 public final class GameInput {
 
@@ -137,6 +152,19 @@ public final class GameInput {
   private boolean mouseJustClicked;
   private boolean mouseBlockedUntilReleased;
 
+  /**
+   * OVE-184: optional gamepad side of the shared sample. Null until
+   * {@link #initializeControllers()} succeeds (production) or after a backend failure; a source
+   * supplied through a test seam marks it initialized from the start.
+   */
+  private ControllerInput controllers;
+  private boolean controllersInitialized;
+  private String controllerError;
+  private ActionSnapshot controllerActions = ActionSnapshot.EMPTY;
+  private ControllerSide preferredProfile = ControllerSide.UNKNOWN;
+  private String preferredDeviceName = "";
+  private boolean profileRestoreAttempted;
+
   /** Real keyboard and pointer backed by LibGDX; {@link #poll()} needs the context to exist. */
   public GameInput() {
     this(new GdxKeyState(), new GdxMouseState());
@@ -151,6 +179,31 @@ public final class GameInput {
   public GameInput(KeyState keys, MouseState mouse) {
     this.keys = keys;
     this.mouse = mouse != null ? mouse : NO_MOUSE;
+  }
+
+  /**
+   * OVE-184 test seam with a simulated gamepad source: the controller side is wired from the start
+   * and no native library is touched. A null source behaves like a backend failure (keyboard only).
+   */
+  public GameInput(GamepadSource source, KeyState keys) {
+    this(keys);
+    attachSource(source);
+  }
+
+  /** OVE-184 test seam with a simulated gamepad source and pointer state. */
+  public GameInput(GamepadSource source, KeyState keys, MouseState mouse) {
+    this(keys, mouse);
+    attachSource(source);
+  }
+
+  private void attachSource(GamepadSource source) {
+    if (source == null) {
+      controllersInitialized = true;
+      controllerError = "backend no disponible";
+      return;
+    }
+    controllers = new ControllerInput(source);
+    controllersInitialized = true;
   }
 
   /** Reads keyboard state once and recomputes this frame's edges and driving actions. */
@@ -196,6 +249,88 @@ public final class GameInput {
       }
       drivingActions = translate(drivingDown).withStabilityControl(stabilityControlEnabled);
     }
+    pollControllers();
+  }
+
+  /**
+   * OVE-184: samples the selected Joy-Con once and merges it into this frame's keyboard state.
+   * The controller's own neutral gate already suppresses held buttons and noisy sticks after a
+   * reset, selection, reconnection, screen change or focus change, so the merged keyboard edges
+   * and the driving sample stay safe without any per-screen logic.
+   */
+  private void pollControllers() {
+    controllerActions = ActionSnapshot.EMPTY;
+    if (controllers == null) {
+      return;
+    }
+    try {
+      ControllerSnapshot frame = controllers.poll();
+      if (restorePersistedProfile(frame)) {
+        frame = controllers.lastSnapshot();
+      }
+      controllerActions = frame.actions(controllers.bindings());
+    } catch (RuntimeException | LinkageError failure) {
+      disableControllers(failure);
+      controllerActions = ActionSnapshot.EMPTY;
+    }
+    mergeControllerEdges();
+    mergeControllerDriving();
+  }
+
+  /**
+   * Surfaces the gamepad's logical edges through the same {@code KEY_*} queries the screens
+   * already read, so menus, the initials editor and Stage 1 consume one merged sample and never
+   * touch a device. Only fresh edges are synthesized: the neutral gate in {@link ControllerInput}
+   * already suppresses anything held across a transition.
+   */
+  private void mergeControllerEdges() {
+    if (controllerActions.justPressed(InputAction.CONFIRM)) {
+      justPressed.add(KEY_CONFIRM);
+    }
+    if (controllerActions.justPressed(InputAction.BACK)) {
+      justPressed.add(KEY_EXIT);
+    }
+    if (controllerActions.justPressed(InputAction.CAMERA_ZOOM_OUT)) {
+      justPressed.add(KEY_CAMERA_ZOOM_OUT);
+    }
+    if (controllerActions.justPressed(InputAction.CAMERA_ZOOM_IN)) {
+      justPressed.add(KEY_CAMERA_ZOOM_IN);
+    }
+    if (controllerActions.justPressed(InputAction.STABILITY_TOGGLE)) {
+      // Same T edge as the keyboard: Stage 1 toggles stability, Welcome opens the Garage.
+      justPressed.add(KEY_STABILITY_CONTROL_TOGGLE);
+    }
+    if (controllerActions.stickJustPressed().up()) {
+      justPressed.add(KEY_UP);
+    }
+    if (controllerActions.stickJustPressed().down()) {
+      justPressed.add(KEY_DOWN);
+    }
+    if (controllerActions.stickJustPressed().left()) {
+      justPressed.add(KEY_LEFT);
+    }
+    if (controllerActions.stickJustPressed().right()) {
+      justPressed.add(KEY_RIGHT);
+    }
+  }
+
+  /**
+   * ORs the gamepad's held driving buttons and digital stick directions into the driving sample.
+   * No intensity is ever summed: the stick's left+right is neutral exactly like the keyboard's
+   * A+D, throttle+brake keeps both flags for the domain's braking priority, and steering stays a
+   * digital -1/0/+1 request so the domain's progressive steering is untouched.
+   */
+  private void mergeControllerDriving() {
+    boolean throttle = drivingActions.throttle() > 0f
+        || controllerActions.held(InputAction.ACCELERATE);
+    boolean brake = drivingActions.brake() > 0f || controllerActions.held(InputAction.BRAKE);
+    boolean handbrake = drivingActions.handbrake()
+        || controllerActions.held(InputAction.HANDBRAKE);
+    boolean steerLeft = drivingActions.steering() < 0f || controllerActions.stick().left();
+    boolean steerRight = drivingActions.steering() > 0f || controllerActions.stick().right();
+    float steering = (steerRight ? 1f : 0f) - (steerLeft ? 1f : 0f);
+    drivingActions = new DrivingActions(throttle ? 1f : 0f, brake ? 1f : 0f, steering,
+        handbrake, stabilityControlEnabled);
   }
 
   /** True exactly once per press, on the first frame the key is seen down. */
@@ -247,6 +382,231 @@ public final class GameInput {
     drivingActions = drivingActions.withStabilityControl(stabilityControlEnabled);
   }
 
+  // ------------------------------------------------------------------ OVE-184 gamepad API
+
+  /**
+   * Initializes the real gamepad backend once, after the LibGDX context exists. A native linkage
+   * failure is recorded and the game continues with keyboard/mouse instead of aborting the launch;
+   * test seams that supplied a simulated source (or no source) are already initialized.
+   */
+  public void initializeControllers() {
+    if (controllersInitialized) {
+      return;
+    }
+    controllersInitialized = true;
+    try {
+      controllers = new ControllerInput(new GdxGamepadSource());
+      controllerError = null;
+    } catch (RuntimeException | LinkageError failure) {
+      disableControllers(failure);
+    }
+  }
+
+  /** True while the gamepad backend is available (never after a recorded failure). */
+  public boolean controllerAvailable() {
+    return controllers != null;
+  }
+
+  /** Null while the backend is available; a description of the failure otherwise. */
+  public String controllerError() {
+    return controllerError;
+  }
+
+  /** Connected devices for the settings UI; empty when the backend is unavailable. */
+  public List<DeviceView> devices() {
+    return controllers == null ? List.of() : controllers.devices();
+  }
+
+  /** Presentation view of the explicit selection, or null (also while disconnected). */
+  public DeviceView selectedDevice() {
+    return controllers == null ? null : controllers.lastSnapshot().selected();
+  }
+
+  /**
+   * Selects one connected device explicitly. Combined pairs and unknown ids are rejected without
+   * changing the current selection.
+   */
+  public boolean selectDevice(String uniqueId) {
+    if (controllers == null) {
+      return false;
+    }
+    try {
+      boolean selected = controllers.select(uniqueId);
+      if (selected) {
+        // An explicit choice always wins over the saved profile.
+        profileRestoreAttempted = true;
+        DeviceView chosen = controllers.lastSnapshot().selected();
+        if (chosen != null) {
+          preferredProfile = chosen.side();
+          preferredDeviceName = chosen.name();
+        }
+      }
+      return selected;
+    } catch (RuntimeException | LinkageError failure) {
+      disableControllers(failure);
+      return false;
+    }
+  }
+
+  /** Drops the explicit selection; a later poll may restore the saved profile once. */
+  public void clearSelection() {
+    if (controllers != null) {
+      controllers.clearSelection();
+      preferredProfile = ControllerSide.UNKNOWN;
+      preferredDeviceName = "";
+      profileRestoreAttempted = true;
+    }
+  }
+
+  /** First physical button edge of the selected device this frame, or -1 (binding capture). */
+  public int firstJustPressedButton() {
+    if (controllers == null) {
+      return -1;
+    }
+    int first = -1;
+    for (Integer button : controllers.lastSnapshot().justPressedButtons()) {
+      if (button != null && (first < 0 || button < first)) {
+        first = button;
+      }
+    }
+    return first;
+  }
+
+  /** Raw selected-device snapshot for diagnostics; empty when the backend is unavailable. */
+  public ControllerSnapshot controllerSnapshot() {
+    return controllers == null ? ControllerSnapshot.empty() : controllers.lastSnapshot();
+  }
+
+  /** Physical button count of the selected connected Joy-Con, or zero. */
+  public int selectedButtonCount() {
+    return controllers == null ? 0 : controllers.selectedButtonCount();
+  }
+
+  /**
+   * Applies persisted controller settings (OVE-186). Custom bindings replace the mapping-derived
+   * defaults; otherwise the adapter clears them and derives new defaults from the selected device.
+   * Stick rules always apply. Both paths reset edge detection and require a neutral sample.
+   */
+  public void applyControllerSettings(ControllerSettings settings) {
+    Objects.requireNonNull(settings, "settings");
+    preferredProfile = settings.profile();
+    preferredDeviceName = settings.deviceName();
+    if (controllers == null) {
+      return;
+    }
+    try {
+      controllers.setStickSettings(settings.stickSettings());
+      if (settings.bindingsCustomised()) {
+        controllers.setBindings(settings.bindings());
+      } else {
+        controllers.clearBindings();
+      }
+      // Restore the saved logical profile only when nothing is selected yet.
+      profileRestoreAttempted = controllers.selectedUniqueId() != null;
+    } catch (RuntimeException | LinkageError failure) {
+      disableControllers(failure);
+    }
+  }
+
+  public ActionBindings bindings() {
+    return controllers == null ? ActionBindings.genericDefaults() : controllers.bindings();
+  }
+
+  public void setBindings(ActionBindings bindings) {
+    if (controllers != null) {
+      controllers.setBindings(bindings);
+    }
+  }
+
+  public StickSettings stickSettings() {
+    return controllers == null ? StickSettings.DEFAULTS : controllers.stickSettings();
+  }
+
+  public void setStickSettings(StickSettings settings) {
+    if (controllers != null) {
+      controllers.setStickSettings(settings);
+    }
+  }
+
+  /**
+   * Presentation state of the active-controller icon (criterion 6). Visible only when a device is
+   * explicitly selected, connected, the backend is healthy and the Joy-Con has passed its neutral
+   * gate; hidden with no selection, while disconnected or waiting for neutral, and after a backend
+   * failure. It never depends on the last input gesture: using the keyboard while the Joy-Con stays
+   * active does not hide it.
+   */
+  public JoyConStatus joyConStatus() {
+    if (controllers == null) {
+      return JoyConStatus.HIDDEN;
+    }
+    DeviceView selected = controllers.lastSnapshot().selected();
+    if (selected == null || !selected.connected() || !selected.individualJoyCon()
+        || controllers.neutralRequired()) {
+      return JoyConStatus.HIDDEN;
+    }
+    return new JoyConStatus(true, selected.side());
+  }
+
+  /** Icon-ready summary of the selected controller. */
+  public record JoyConStatus(boolean visible, ControllerSide side) {
+    public static final JoyConStatus HIDDEN = new JoyConStatus(false, ControllerSide.UNKNOWN);
+  }
+
+  /**
+   * Restores a persisted left/right profile once, and only when exactly one individual Joy-Con of
+   * that side is connected. A combined pair, a different side or an ambiguous set is never adopted;
+   * after this attempt the player must choose explicitly. This keeps the adapter's no-auto-adoption
+   * rule while making the saved selection survive a restart.
+   */
+  private boolean restorePersistedProfile(ControllerSnapshot frame) {
+    if (profileRestoreAttempted || preferredProfile == ControllerSide.UNKNOWN
+        || controllers == null || controllers.selectedUniqueId() != null) {
+      return false;
+    }
+    if (frame.devices().isEmpty()) {
+      return false;
+    }
+    DeviceView match = null;
+    for (DeviceView device : frame.devices()) {
+      if (!device.individualJoyCon() || device.side() != preferredProfile) {
+        continue;
+      }
+      if (!preferredDeviceName.isBlank()
+          && !device.name().strip().equalsIgnoreCase(preferredDeviceName.strip())) {
+        continue;
+      }
+      if (match != null) {
+        // Two possible devices are ambiguous: wait for an explicit selection.
+        profileRestoreAttempted = true;
+        return false;
+      }
+      match = device;
+    }
+    if (match == null) {
+      // Keep waiting for the saved side; never adopt a different or combined device.
+      return false;
+    }
+    profileRestoreAttempted = true;
+    return controllers.select(match.uniqueId());
+  }
+
+  private static String describe(Throwable failure) {
+    String message = failure.getMessage();
+    return message == null || message.isBlank()
+        ? failure.getClass().getSimpleName()
+        : failure.getClass().getSimpleName() + ": " + message;
+  }
+
+  private void disableControllers(Throwable failure) {
+    controllers = null;
+    controllerError = describe(failure);
+    controllerActions = ActionSnapshot.EMPTY;
+    if (Gdx.app != null) {
+      Gdx.app.error("GameInput",
+          "No se pudo inicializar el soporte de mandos; se conserva el teclado.", failure);
+    }
+  }
+
   /** Clears edges and blocks currently held keys until released; called on screen replacement. */
   public void reset() {
     justPressed.clear();
@@ -256,20 +616,36 @@ public final class GameInput {
       mouseBlockedUntilReleased = true;
     }
     neutralizeDriving();
+    resetControllers();
   }
 
   /**
    * OVE-16/OVE-23: explicit suspension (focus loss / pause). Releases driving actions and requires a
    * neutral sample of all held driving keys before they rearm. Unlike {@link #reset()}, it does not
-   * block edge keys, so navigation keys (Esc/Y/zoom) keep priority during suspension.
+   * block edge keys, so navigation keys (Esc/Y/zoom) keep priority during suspension. OVE-184: the
+   * gamepad is reset too, so regaining focus requires one neutral Joy-Con sample before it acts
+   * again (criterion 5).
    */
   public void suspend() {
     neutralizeDriving();
+    resetControllers();
   }
 
   /** True while driving input is neutralized and awaiting a neutral sample. */
   public boolean neutralRequired() {
-    return drivingNeutralRequired;
+    return drivingNeutralRequired || controllerNeutralRequired();
+  }
+
+  private boolean controllerNeutralRequired() {
+    return controllers != null && controllers.neutralRequired();
+  }
+
+  /** OVE-184: drops every gamepad edge and requires a neutral sample before it acts again. */
+  private void resetControllers() {
+    if (controllers != null) {
+      controllers.reset();
+      controllerActions = ActionSnapshot.EMPTY;
+    }
   }
 
   private void neutralizeDriving() {

@@ -110,6 +110,7 @@ public final class HallOfFameScreen extends ScreenBase {
     drawBackground();
     if (editingInitials()) drawInitialsEntry();
     else drawLeaderboard();
+    drawJoyConIndicator(input);
   }
 
   private void handleNavigationInput() {

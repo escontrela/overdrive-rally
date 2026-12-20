@@ -201,6 +201,7 @@ public final class WorkshopScreen extends ScreenBase {
     drawBackground();
     drawPanels();
     drawViewsAndText();
+    drawJoyConIndicator(input);
   }
 
   private void handleInput() {

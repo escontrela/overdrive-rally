@@ -19,8 +19,10 @@ class VideoSettingsMenuStateTest {
     int cameras = state.cameraEntryCount();
     assertEquals(5, cameras, "five camera levels including Extrema lejana (OVE-148)");
 
-    assertEquals(cameras + 5, state.entryCount());
+    assertEquals(cameras + 6, state.entryCount());
     state.move(cameras);
+    assertEquals(VideoSettingsMenuState.Action.CONTROLLER_SETTINGS, state.activate());
+    state.move(1);
     assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
     state.move(-cameras);
     assertTrue(state.isCameraEntry(state.selectedEntry()), "camera rows stay available without display modes");
@@ -41,10 +43,10 @@ class VideoSettingsMenuStateTest {
     assertEquals(1, state.selectedEntry(), "current mode is highlighted first");
     assertEquals(VideoSettingsMenuState.Action.SELECT_MODE, state.activate());
     assertEquals(1, state.selectedModeIndex());
-    state.move(state.cameraEntryCount() + 1);
+    state.move(state.cameraEntryCount() + 2);
     assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
     assertFalse(state.targetFullscreen());
-    state.move(-1);
+    state.move(-2);
     assertEquals(VideoSettingsMenuState.Action.SELECT_CAMERA, state.activate());
     assertEquals(CameraDistance.EXTREMA_LEJANA, state.selectedCameraDistance());
     assertEquals("EXTREMA LEJANA [ACTUAL]", state.entryLabel(state.selectedEntry()));
@@ -79,12 +81,12 @@ class VideoSettingsMenuStateTest {
 
     assertEquals(2, state.pageNumber());
     assertEquals(10, state.pageEnd() - state.pageStart());
-    int windowedEntry = modes.size() + state.cameraEntryCount();
+    int windowedEntry = modes.size() + state.cameraEntryCount() + 1;
     state.move(windowedEntry - state.selectedEntry());
     assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
     assertEquals(3, state.pageNumber(), "controls stay on the final page");
     assertEquals(3, state.pageCount());
-    state.move(-state.cameraEntryCount());
+    state.move(-(state.cameraEntryCount() + 1));
     assertEquals(modes.size(), state.selectedEntry(), "camera entries follow the paginated mode catalog");
     assertEquals(3, state.pageNumber(), "camera rows remain available on the final resolution page");
     assertEquals("CERCANA [ACTUAL]", state.entryLabel(state.selectedEntry()));

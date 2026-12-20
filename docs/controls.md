@@ -2,6 +2,35 @@
 
 Stage 1 usa el teclado compartido de `GameInput`; las pantallas nunca leen teclas directamente.
 
+## Joy-Con individuales (Nintendo Switch 1)
+
+Conecta un Joy-Con L o R al escritorio y abre **Settings → Joy-Con / Controles**. La fila
+«Joy-Con» recorre los dispositivos individuales detectados y la opción sin mando; los pares
+combinados no se pueden seleccionar. El mando activo se recuerda por lado lógico (L/R) y nombre
+reportado, no por el identificador efímero del backend. Si la coincidencia guardada no es única,
+se requiere una elección explícita. En macOS, abre **Ajustes del Sistema → Bluetooth**, pon el Joy-Con en modo de
+emparejamiento manteniendo pulsado el botón SYNC interior hasta que parpadeen sus luces y conecta
+el dispositivo que aparezca; después selecciónalo en los ajustes del juego. Apple documenta el
+flujo para accesorios Bluetooth y el botón SYNC interior se describe en [Macworld](https://www.macworld.com/article/672481/how-to-use-nintendo-switch-controller-with-mac-connect-joy-cons-to-macos.html).
+Teclado y ratón siguen disponibles en todo momento.
+
+En la página de controles, `↑`/`↓` enfocan una fila, `←`/`→` cambian el valor y `Enter` confirma o
+captura un botón del Joy-Con. Se pueden ajustar zona muerta, intercambio e inversión de ejes,
+reasignar acciones, restaurar valores predeterminados y volver con `Esc`. Los conflictos de botones
+se rechazan dentro de cada contexto (conducción o menú); aceleración y confirmar pueden compartir
+botón porque nunca se ejecutan juntos. Los ajustes se guardan bajo preferencias propias de Rally.
+
+El stick izquierdo navega menús y dirige; los botones aceleran, frenan, activan freno de mano,
+control de estabilidad y tracción, y zoom. La asignación inicial se deriva del mapping semántico que
+exponga el backend y usa índices de reserva cuando falte un mapping. Tras seleccionar, cambiar de
+pantalla, recuperar foco o reconectar, el Joy-Con debe quedar neutro antes de volver a actuar.
+Durante Stage 1 aparece el dial de conducción normal y no se dibuja el icono del mando. El pequeño
+icono L/R solo aparece en Welcome, Settings, Garage y Hall of Fame cuando el Joy-Con seleccionado
+está conectado y ya superó ese estado neutro; no desaparece por usar el teclado.
+
+La validación de esta entrega usa dispositivos simulados. Falta probar Joy-Con Switch 1 L y R en
+hardware real bajo macOS; no se declara compatibilidad física verificada todavía.
+
 ## Conducción
 
 | Acción | Teclas | Comportamiento |
