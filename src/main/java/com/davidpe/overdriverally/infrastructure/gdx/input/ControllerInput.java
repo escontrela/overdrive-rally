@@ -24,7 +24,10 @@ import java.util.Set;
  * <p>Every button edge is computed against the previous frame, so holding a button never repeats an
  * action. After a selection, reset, focus change or screen transition the adapter waits for all
  * buttons to be released and the stick to return inside the dead zone; this prevents a held trigger
- * or a noisy stick from leaking into the new context.
+ * or a noisy stick from leaking into the new context. While nothing is selected there is no device
+ * to wait for, so no neutral sample is reported as pending and the shared keyboard gate stays
+ * unblocked; a selection that disconnects keeps the gate armed so any reconnection still needs a
+ * full neutral sample.
  */
 public final class ControllerInput {
 
@@ -69,15 +72,18 @@ public final class ControllerInput {
     GamepadDevice selectedDevice =
         selectedUniqueId == null ? null : byId.get(selectedUniqueId);
     if (selectedDevice == null) {
-      // Disconnect: release every held action immediately and require a neutral sample again.
+      // No selected device can contribute input this frame. With no selection at all there is
+      // also nothing waiting for a neutral sample, so the gate must not read as pending and the
+      // keyboard side stays unblocked; a selection that went away keeps the gate armed so a
+      // reconnection (same or recovered id) can never leak held state.
       previousButtons = Map.of();
       previousStick = StickDirection.NEUTRAL;
-      neutralRequired = true;
+      neutralRequired = selectedUniqueId != null;
       if (selectedView != null) {
         selectedView = selectedView.withConnected(false);
       }
       lastSnapshot = new ControllerSnapshot(views, selectedView, Set.of(), Set.of(),
-          StickDirection.NEUTRAL, StickDirection.NEUTRAL, false, true);
+          StickDirection.NEUTRAL, StickDirection.NEUTRAL, false, neutralRequired);
       return lastSnapshot;
     }
 

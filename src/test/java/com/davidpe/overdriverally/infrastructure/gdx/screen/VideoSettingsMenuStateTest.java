@@ -102,11 +102,80 @@ class VideoSettingsMenuStateTest {
 
     var confirmed = state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.CONFIRM);
     assertEquals(com.davidpe.overdriverally.application.menu.MenuResult.Kind.CONFIRMED, confirmed.kind());
-    assertEquals("resolution:1280x720", confirmed.selectedId());
+    assertEquals("resolution:1280x720@60", confirmed.selectedId());
     assertEquals(VideoSettingsMenuState.Action.SELECT_MODE, state.consumeActivatedAction());
 
     var back = state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.BACK);
     assertEquals(com.davidpe.overdriverally.application.menu.MenuResult.Kind.BACK, back.kind());
     assertEquals(VideoSettingsMenuState.Action.BACK, state.back());
+  }
+
+  @Test
+  void leftRightChangeColumnsAndRememberTheLastFocusedRow() {
+    VideoSettingsMenuState state = new VideoSettingsMenuState();
+    List<VideoMode> modes = List.of(new VideoMode(1280, 720, 60),
+        new VideoMode(1920, 1080, 144), new VideoMode(1600, 900, 60));
+    state.replaceCatalog(modes, false, modes.get(1));
+    assertEquals(1, state.selectedEntry(), "current mode row is highlighted first");
+
+    // UP/DOWN keep their flat traversal inside the resolution column.
+    state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.UP);
+    assertEquals(0, state.selectedEntry());
+    state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.DOWN);
+    assertEquals(1, state.selectedEntry());
+
+    assertTrue(state.moveColumn(1), "RIGHT jumps to the right controls");
+    assertEquals(3, state.selectedEntry(), "RIGHT lands on the first camera row");
+    assertTrue(state.isCameraEntry(state.selectedEntry()));
+    assertFalse(state.moveColumn(1), "RIGHT again stays in the right column");
+
+    // UP/DOWN still cross between the columns when the focus walks past the boundaries.
+    state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.UP);
+    assertEquals(2, state.selectedEntry(), "UP walks back into the last resolution row");
+    state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.DOWN);
+    assertEquals(3, state.selectedEntry());
+
+    for (int i = 0; i < 6; i++) {
+      state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.DOWN);
+    }
+    assertEquals(9, state.selectedEntry(), "DOWN reaches the Windowed control row");
+
+    assertTrue(state.moveColumn(-1), "LEFT returns to the resolution column");
+    assertEquals(2, state.selectedEntry(), "LEFT returns to the last resolution row focused");
+    assertFalse(state.moveColumn(-1), "LEFT again stays in the resolution column");
+
+    assertTrue(state.moveColumn(1), "RIGHT returns to the remembered right row");
+    assertEquals(9, state.selectedEntry(), "the remembered control row is restored, not the top");
+    assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
+  }
+
+  @Test
+  void emptyCatalogKeepsColumnMovesInTheRightControls() {
+    VideoSettingsMenuState state = new VideoSettingsMenuState();
+    state.replaceCatalog(List.of(), true, null);
+
+    assertFalse(state.moveColumn(-1), "no resolutions to return to");
+    assertFalse(state.moveColumn(1), "already in the right column");
+    assertTrue(state.isCameraEntry(state.selectedEntry()));
+    state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.DOWN);
+    assertEquals(VideoSettingsMenuState.Action.SELECT_CAMERA, state.activate());
+  }
+
+  @Test
+  void resolutionIdsIncludeTheRefreshRateAndStayUnique() {
+    VideoSettingsMenuState state = new VideoSettingsMenuState();
+    // A catalog with several refresh rates for one resolution must keep unique stable ids;
+    // MenuModel rejects duplicates, so building the options must not throw.
+    List<VideoMode> modes = List.of(new VideoMode(1920, 1080, 60),
+        new VideoMode(1920, 1080, 144), new VideoMode(1280, 720, 60));
+    state.replaceCatalog(modes, false, modes.get(1));
+
+    assertEquals(3 + 5 + 6, state.entryCount());
+    var confirmed = state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.CONFIRM);
+    assertEquals("resolution:1920x1080@144", confirmed.selectedId());
+
+    // Focus is preserved by the stable id when the catalog is refreshed.
+    state.replaceCatalog(modes, false, modes.get(1));
+    assertEquals(1, state.selectedEntry());
   }
 }

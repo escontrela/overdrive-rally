@@ -112,6 +112,8 @@ public final class PracticeGhost {
 
   public void toggleVisibility() { visible = !visible; }
 
+  public boolean isVisible() { return visible; }
+
   public Pose visiblePose(LapTimer timer) {
     return visible && best != null && timer.running() ? best.at(timer.currentSeconds()) : null;
   }

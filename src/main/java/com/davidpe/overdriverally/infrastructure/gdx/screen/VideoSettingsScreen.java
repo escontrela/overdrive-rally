@@ -27,7 +27,8 @@ import java.util.function.Consumer;
 /** Video-only Settings screen; all screen replacement is requested through the composition root. */
 public final class VideoSettingsScreen extends ScreenBase {
   public static final String TITLE = "SETTINGS";
-  public static final String HELP = "UP / DOWN SELECT     ENTER APPLY     ESC BACK";
+  public static final String HELP =
+      "UP / DOWN MOVE     LEFT / RIGHT COLUMN     ENTER SELECT     ESC BACK";
   public static final String EMPTY_CATALOG = "No hay modos disponibles para este monitor";
 
   private static final Color CLEAR_COLOR = new Color(0.015f, 0.025f, 0.07f, 1f);
@@ -157,6 +158,10 @@ public final class VideoSettingsScreen extends ScreenBase {
     }
     if (input.justPressed(GameInput.KEY_UP)) menu.navigate(MenuAction.UP);
     if (input.justPressed(GameInput.KEY_DOWN)) menu.navigate(MenuAction.DOWN);
+    // Keyboard fix for the two-column layout: LEFT/RIGHT jump between the resolution list and the
+    // right controls instead of forcing dozens of UP/DOWN presses through the resolution rows.
+    if (input.justPressed(GameInput.KEY_LEFT)) menu.moveColumn(-1);
+    if (input.justPressed(GameInput.KEY_RIGHT)) menu.moveColumn(1);
     if (input.justPressed(GameInput.KEY_CONFIRM)) {
       MenuResult result = menu.navigate(MenuAction.CONFIRM);
       if (result.kind() == MenuResult.Kind.CONFIRMED) activateSelection();

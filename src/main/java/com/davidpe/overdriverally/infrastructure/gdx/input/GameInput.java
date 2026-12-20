@@ -46,8 +46,10 @@ import java.util.Set;
  * (criterion 2). The gamepad keeps its own neutral gate, so a held button, a noisy stick, a
  * reconnection, a screen change or a focus change never leaks into the new context (criterion 5);
  * {@link #neutralRequired()} reports the combined gate, and icon state queries use
- * {@link #joyConStatus()}. No listener is registered anywhere: replacing screens cannot accumulate
- * callbacks.
+ * {@link #joyConStatus()}. The gamepad side of that combined gate only applies while an individual
+ * Joy-Con is explicitly selected <b>and</b> connected: an unavailable backend, no selection or a
+ * disconnected device can never block keyboard gameplay actions or visuals. No listener is
+ * registered anywhere: replacing screens cannot accumulate callbacks.
  */
 public final class GameInput {
 
@@ -632,13 +634,23 @@ public final class GameInput {
     resetControllers();
   }
 
-  /** True while driving input is neutralized and awaiting a neutral sample. */
+  /**
+   * True while driving input is neutralized and awaiting a neutral sample. The keyboard gate is
+   * armed by {@link #reset()}/{@link #suspend()} and clears on a neutral keyboard sample; the
+   * gamepad gate only participates while an individual Joy-Con is explicitly selected and
+   * connected, so an unavailable backend, an absent selection or a disconnected device can never
+   * block keyboard gameplay actions or visuals.
+   */
   public boolean neutralRequired() {
     return drivingNeutralRequired || controllerNeutralRequired();
   }
 
   private boolean controllerNeutralRequired() {
-    return controllers != null && controllers.neutralRequired();
+    if (controllers == null) {
+      return false;
+    }
+    DeviceView selected = controllers.lastSnapshot().selected();
+    return selected != null && selected.connected() && controllers.neutralRequired();
   }
 
   /** OVE-184: drops every gamepad edge and requires a neutral sample before it acts again. */

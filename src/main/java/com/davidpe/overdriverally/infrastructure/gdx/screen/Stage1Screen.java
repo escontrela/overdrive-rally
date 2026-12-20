@@ -616,6 +616,10 @@ public final class Stage1Screen extends ScreenBase {
         Stage1HudLayout.STABILITY_X, Stage1HudLayout.STABILITY_BASELINE,
         input.stabilityControlEnabled() ? HUD_TEXT
             : (slipWarningLit ? HUD_RPM_AMBER : HUD_STABILITY_OFF));
+    // OVE-191: the ghost shortcut sits beside T and lights only when toggled on.
+    drawCenteredHud(dialFont, "(G)", Stage1HudLayout.GHOST_X,
+        Stage1HudLayout.STABILITY_BASELINE,
+        session.practiceGhostVisible() ? HUD_TEXT : HUD_STABILITY_OFF);
     dialFont.getData().setScale(0.20f);
     boolean handbrakeHeld = input.drivingActions().handbrake();
     drawCenteredHud(dialFont, gearLabel(engineSnapshot),

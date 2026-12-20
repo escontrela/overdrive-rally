@@ -18,6 +18,7 @@ final class Stage1HudLayout {
   static final float GEAR_BASELINE = BOTTOM + 91.35f;
   static final float MODE_BASELINE = BOTTOM + 78.66f;
   static final float STABILITY_X = LEFT + 34.98f;
+  static final float GHOST_X = LEFT + 53f;
   static final float STABILITY_BASELINE = BOTTOM + 86.64f;
   static final float HANDBRAKE_X = LEFT + 85.82f;
   static final float HANDBRAKE_BASELINE = BOTTOM + 36.52f;

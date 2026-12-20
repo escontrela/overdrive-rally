@@ -168,6 +168,10 @@ public final class Stage1Session {
     return practiceGhost == null ? null : practiceGhost.visiblePose(laps.timer());
   }
 
+  public boolean practiceGhostVisible() {
+    return practiceGhost != null && practiceGhost.isVisible();
+  }
+
   /** Session-only S1/S2/S3 timing; the HUD reads it, the domain tracker owns it. */
   public SectorTiming sectorTiming() { return laps.sectorTiming(); }
 

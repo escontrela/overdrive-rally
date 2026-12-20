@@ -102,3 +102,5 @@ Prioridad explícita, de mayor a menor:
 4. **Normal:** sin luces encendidas.
 
 Por eso `S/Down` como acelerador de reversa muestra blancas, mientras que el freno de mano muestra siempre rojas. Las tres poses (`STRAIGHT`, `LEFT`, `RIGHT`) comparten exactamente la misma rejilla, alpha, pivote y geometría del coche; solo cambian las lámparas posteriores y su halo.
+
+Settings: izquierda/derecha cambian entre resoluciones y opciones de la columna derecha, recordando el foco de cada columna. Arriba/abajo recorren las filas; Enter selecciona la fila (la resolución se aplica al confirmar Aplicar); Escape vuelve.

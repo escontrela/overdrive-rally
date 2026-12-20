@@ -519,3 +519,5 @@ OVE-179: HUD circular de 116 unidades en la esquina inferior derecha. La tarjeta
 
 ### Fantasma personal de Practice Track (OVE-191)
 `Stage1Session` alimenta `PracticeGhost` con los mismos tramos de simulación y las fronteras de vuelta del cronómetro existente. El grabador solo conserva la vuelta válida más rápida de la pareja versión de circuito/coche, con muestras de posición y orientación acotadas y reproducción interpolada. `LocalPracticeGhostStore` guarda una copia versionada por pareja en `~/.overdrive-rally/practice-ghosts`, independiente del Hall of Fame. El render de Stage 1 es optativo (`G`) y no interviene en la simulación.
+
+La neutralización compartida de GameInput solo incluye al Joy-Con mientras está seleccionado y conectado. Un backend sin selección o un mando desconectado no bloquean T, G ni los efectos del teclado; ControllerInput conserva su protección de reconexión. Settings permite saltar entre columnas con izquierda/derecha y conserva el foco de cada una.

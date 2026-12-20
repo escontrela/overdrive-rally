@@ -7,7 +7,15 @@ import com.davidpe.overdriverally.application.menu.MenuModel;
 import com.davidpe.overdriverally.application.menu.MenuOption;
 import java.util.List;
 
-/** Pure keyboard/menu state for the video Settings screen. */
+/**
+ * Pure keyboard/menu state for the video Settings screen.
+ *
+ * <p>The screen draws two columns: paginated resolution rows on the left and camera rows plus
+ * screen actions on the right. UP/DOWN traverse the flat entry list with wrap, and LEFT/RIGHT jump
+ * between the two columns through {@link #moveColumn(int)}, remembering the last focused row of
+ * each. Resolution ids include the refresh rate so a catalog with several rates for one resolution
+ * keeps unique stable ids.
+ */
 public final class VideoSettingsMenuState {
   public static final int PAGE_SIZE = 10;
 
@@ -21,6 +29,8 @@ public final class VideoSettingsMenuState {
   private boolean targetFullscreen;
   private CameraDistance selectedCameraDistance = CameraDistance.DEFAULT;
   private Action activatedAction;
+  private int rememberedLeftEntry = -1;
+  private int rememberedRightEntry = -1;
 
   public void replaceCatalog(List<VideoMode> modes, boolean fullscreen, VideoMode currentMode) {
     replaceCatalog(modes, fullscreen, currentMode, CameraDistance.DEFAULT);
@@ -36,10 +46,13 @@ public final class VideoSettingsMenuState {
     if (currentMode != null) {
       for (int i = 0; i < this.modes.size(); i++) {
         VideoMode candidate = this.modes.get(i);
-        if (candidate.equals(currentMode)
-            || (candidate.width() == currentMode.width() && candidate.height() == currentMode.height())) {
+        if (candidate.equals(currentMode)) {
           selectedModeIndex = i;
           break;
+        }
+        if (selectedModeIndex < 0 && candidate.width() == currentMode.width()
+            && candidate.height() == currentMode.height()) {
+          selectedModeIndex = i;
         }
       }
     }
@@ -81,10 +94,58 @@ public final class VideoSettingsMenuState {
   public void move(int direction) {
     if (entryCount() == 0 || direction == 0) return;
     navigation.setSelectedIndex(Math.floorMod(selectedEntry() + direction, entryCount()));
+    rememberColumnEntries();
+  }
+
+  /**
+   * Keyboard fix for the two-column layout: LEFT/RIGHT jump between the resolution column and the
+   * right controls (camera rows + screen actions). The last focused row of each column is
+   * remembered, UP/DOWN keep their flat wrap traversal, and an empty resolution catalog keeps the
+   * focus in the right column.
+   *
+   * @return {@code true} when the focus changed columns
+   */
+  public boolean moveColumn(int direction) {
+    if (entryCount() == 0 || direction == 0) return false;
+    int modeCount = modes.size();
+    int current = selectedEntry();
+    if (direction > 0) {
+      if (current >= modeCount) return false; // already in the right column
+      rememberedLeftEntry = current; // a later LEFT returns to this resolution row
+      int target = rememberedRightEntry;
+      if (target < modeCount || target >= entryCount()) {
+        target = modeCount; // first camera row
+      }
+      navigation.setSelectedIndex(target);
+      rememberColumnEntries();
+      return true;
+    }
+    if (current < modeCount || modeCount == 0) {
+      return false; // already in the left column, or no resolutions to return to
+    }
+    rememberedRightEntry = current; // a later RIGHT returns to this control row
+    int target = rememberedLeftEntry;
+    if (target < 0 || target >= modeCount) {
+      target = Math.max(0, Math.min(selectedModeIndex, modeCount - 1));
+    }
+    navigation.setSelectedIndex(target);
+    rememberColumnEntries();
+    return true;
+  }
+
+  /** Keeps the last focused row of each column so LEFT/RIGHT return where the player left off. */
+  private void rememberColumnEntries() {
+    int current = selectedEntry();
+    if (current < modes.size()) {
+      rememberedLeftEntry = current;
+    } else {
+      rememberedRightEntry = current;
+    }
   }
 
   public com.davidpe.overdriverally.application.menu.MenuResult navigate(MenuAction action) {
     var result = navigation.apply(action);
+    rememberColumnEntries();
     if (result.kind() == com.davidpe.overdriverally.application.menu.MenuResult.Kind.CONFIRMED) {
       activatedAction = activate();
     }
@@ -146,8 +207,11 @@ public final class VideoSettingsMenuState {
 
   private List<MenuOption> allEntries() {
     java.util.ArrayList<MenuOption> entries = new java.util.ArrayList<>(entryCount());
+    // The refresh rate is part of the stable id: a catalog that ever lists several rates for one
+    // resolution keeps unique ids (MenuModel rejects duplicates) and preserves focus by mode.
     for (VideoMode mode : modes) entries.add(new MenuOption(
-        "resolution:" + mode.width() + "x" + mode.height(), mode.label()));
+        "resolution:" + mode.width() + "x" + mode.height() + "@" + mode.refreshRate(),
+        mode.label()));
     for (CameraDistance distance : CAMERA_LEVELS) entries.add(new MenuOption(
         "camera:" + distance.name(), distance.displayName()));
     entries.add(new MenuOption("controller-settings", "Joy-Con / Controles"));
