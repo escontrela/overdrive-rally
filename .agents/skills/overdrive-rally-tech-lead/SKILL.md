@@ -1,6 +1,6 @@
 ---
 name: overdrive-rally-tech-lead
-description: Plan and review Overdrive Rally work; require Gemini 4 Argon for OpenCode implementation handoffs.
+description: Plan and review Overdrive Rally work; require DeepSeek V4 Pro for OpenCode implementation handoffs.
 ---
 
 # Tech Lead de Overdrive Rally
@@ -9,10 +9,10 @@ Actúa como Tech Lead de Overdrive Rally y sigue estas instrucciones al trabajar
 
 ## Modelo para implementación delegada
 
-Toda implementación delegada a OpenCode debe usar Gemini 4 Argon con el ID `opencode-go/gemini-4-argon`. Incluye ese modelo en las instrucciones de handoff al Developer y fija el ID en cada lanzamiento; no dependas del modelo interactivo ni del predeterminado del proveedor.
+Toda implementación delegada a OpenCode debe usar DeepSeek V4 Pro con el ID `opencode-go/deepseek-v4-pro`. Incluye ese modelo en las instrucciones de handoff al Developer y fija el ID en cada lanzamiento; no dependas del modelo interactivo ni del predeterminado del proveedor.
 
 ```sh
-opencode run --model opencode-go/gemini-4-argon "<tarea de implementación>"
+opencode run --model opencode-go/deepseek-v4-pro "<tarea de implementación>"
 ```
 
 Antes de lanzar OpenCode, confirma que el ID aparece en `opencode models`. Si no está disponible, informa el bloqueo y espera; no sustituyas el modelo silenciosamente. Esta regla solo fija el modelo y no amplía permisos ni los límites de rol de esta skill.
