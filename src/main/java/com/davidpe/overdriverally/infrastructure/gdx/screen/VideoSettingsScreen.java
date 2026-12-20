@@ -396,8 +396,6 @@ public final class VideoSettingsScreen extends ScreenBase {
   private void drawControllerSettingsContents() {
     hintFont.setColor(Color.CYAN);
     hintFont.draw(batch, "MANDO JOY-CON", 42f, 435f);
-    hintFont.setColor(Color.LIGHT_GRAY);
-    hintFont.draw(batch, "ARRIBA/ABAJO FOCO   IZQ/DER CAMBIAR   ENTER OK   ESC VOLVER", 42f, 414f);
     DeviceView selected = input.selectedDevice();
     String deviceText = selected == null ? "Ninguno seleccionado"
         : selected.name() + (selected.connected() ? " · CONECTADO" : " · DESCONECTADO");
