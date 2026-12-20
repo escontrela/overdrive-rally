@@ -2,33 +2,30 @@ package com.davidpe.overdriverally.infrastructure.gdx.screen;
 
 import com.davidpe.overdriverally.infrastructure.gdx.VirtualScreenSize;
 
-/** Compact lower-left dashboard layout in the fixed 800x600 HUD viewport. */
+/** Circular lower-right instrument layout in the fixed 800x600 HUD viewport. */
 final class Stage1HudLayout {
-
-  static final float LEFT = 20f;
-  static final float BOTTOM = 20f;
-  static final float WIDTH = 264f;
-  static final float HEIGHT = 50f;
-  static final float SPEED_X = LEFT + 1f;
-  static final float SPEED_VALUE_BASELINE = BOTTOM + 32f;
-  static final float SPEED_UNIT_BASELINE = BOTTOM + 12f;
-  static final float GEAR_BOX_X = LEFT + 65f;
-  static final float GEAR_BOX_Y = BOTTOM + 22f;
-  static final float GEAR_BOX_WIDTH = 23f;
-  static final float GEAR_BOX_HEIGHT = 21f;
-  static final float GEAR_VALUE_BASELINE = GEAR_BOX_Y + GEAR_BOX_HEIGHT / 2f;
-  static final float GEAR_MODE_BASELINE = SPEED_UNIT_BASELINE;
-  static final float DIVIDER_X = LEFT + 100f;
-  static final float DIVIDER_BOTTOM = BOTTOM + 11f;
-  static final float DIVIDER_TOP = BOTTOM + HEIGHT - 11f;
-  static final float RPM_X = LEFT + 113f;
-  static final float RPM_BASELINE = SPEED_VALUE_BASELINE;
-  static final float METER_X = RPM_X;
-  static final float METER_Y = BOTTOM + 11f;
-  static final float METER_WIDTH = 137f;
-  static final float METER_HEIGHT = 4f;
-  static final float STABILITY_STATUS_CENTER_X = LEFT + 124f;
-  static final float STABILITY_STATUS_CENTER_Y = RPM_BASELINE;
+  static final float BOTTOM = 22f;
+  static final float DIAMETER = 116f;
+  static final float LEFT = VirtualScreenSize.WIDTH - 22f - DIAMETER;
+  static final float WIDTH = DIAMETER;
+  static final float HEIGHT = DIAMETER;
+  static final float CENTER_X = LEFT + DIAMETER / 2f;
+  static final float CENTER_Y = BOTTOM + DIAMETER / 2f;
+  static final float SPEED_BASELINE = CENTER_Y + 3.17f;
+  static final float UNIT_BASELINE = CENTER_Y - 14.32f;
+  static final float RPM_BASELINE = BOTTOM + 20.66f;
+  static final float GEAR_X = LEFT + 85.82f;
+  static final float GEAR_BASELINE = BOTTOM + 91.35f;
+  static final float MODE_BASELINE = BOTTOM + 78.66f;
+  static final float STABILITY_X = LEFT + 34.98f;
+  static final float STABILITY_BASELINE = BOTTOM + 86.64f;
+  static final float HANDBRAKE_X = LEFT + 85.82f;
+  static final float HANDBRAKE_BASELINE = BOTTOM + 36.52f;
+  static final float ARC_CX = CENTER_X;
+  static final float ARC_CY = CENTER_Y;
+  static final float ARC_RADIUS = 52.47f;
+  static final float ARC_START_DEGREES = 228f;
+  static final float ARC_SWEEP_DEGREES = -110f;
 
   private Stage1HudLayout() {}
 
@@ -36,11 +33,5 @@ final class Stage1HudLayout {
     return LEFT >= 0f && BOTTOM >= 0f
         && LEFT + WIDTH <= VirtualScreenSize.WIDTH
         && BOTTOM + HEIGHT <= VirtualScreenSize.HEIGHT;
-  }
-
-  static boolean gearBoxFitsPanel() {
-    return GEAR_BOX_X >= LEFT && GEAR_BOX_Y >= BOTTOM
-        && GEAR_BOX_X + GEAR_BOX_WIDTH <= LEFT + WIDTH
-        && GEAR_BOX_Y + GEAR_BOX_HEIGHT <= BOTTOM + HEIGHT;
   }
 }

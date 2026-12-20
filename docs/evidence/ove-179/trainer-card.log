@@ -1,0 +1,10 @@
+resolution=800x600 lapMillis=110496 announcement=TRACK_RECORD message=New track record! Outstanding driving!
+  lap-triggered          800x600 visible=true codePoints=38/38 alpha=1.00 message=New track record! Outstanding driving!
+  session-worst          800x600 visible=true codePoints=64/64 alpha=1.00 message=That was our slowest lap. Focus on the exits. We need more pace.
+  arbitrary-typing       800x600 visible=true codePoints=22/57 alpha=1.00 message=One more lap, smooth inputs and patience on the throttle.
+  arbitrary-complete     800x600 visible=true codePoints=57/57 alpha=1.00 message=One more lap, smooth inputs and patience on the throttle.
+resolution=1280x720 lapMillis=110496 announcement=TRACK_RECORD message=New track record! Outstanding driving!
+  lap-triggered          1280x720 visible=true codePoints=38/38 alpha=1.00 message=New track record! Outstanding driving!
+  session-worst          1280x720 visible=true codePoints=64/64 alpha=1.00 message=That was our slowest lap. Focus on the exits. We need more pace.
+  arbitrary-typing       1280x720 visible=true codePoints=22/57 alpha=1.00 message=One more lap, smooth inputs and patience on the throttle.
+  arbitrary-complete     1280x720 visible=true codePoints=57/57 alpha=1.00 message=One more lap, smooth inputs and patience on the throttle.
