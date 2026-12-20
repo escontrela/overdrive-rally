@@ -515,3 +515,7 @@ El launcher incluye `-XstartOnFirstThread`, necesario en macOS. Los mensajes de 
 El atajo T de Stage 1 selecciona explícitamente el modelo original anterior a OVE-149 (`Astra.advanceStable`) o el deportivo por ejes. El modelo estable conserva las ecuaciones longitudinales originales, dirección bicicleta sin memoria de yaw y recuperación lateral exponencial por superficie. El HUD muestra solo `(T)` con color de estado.
 
 OVE-179: HUD circular de 116 unidades en la esquina inferior derecha. La tarjeta del entrenador tiene ancho preferido 320, alto mínimo 50 adaptable al texto y alineación izquierda; su tamaño no deriva del diámetro del HUD. El layout reserva separación respecto al dial.
+
+
+### Fantasma personal de Practice Track (OVE-191)
+`Stage1Session` alimenta `PracticeGhost` con los mismos tramos de simulación y las fronteras de vuelta del cronómetro existente. El grabador solo conserva la vuelta válida más rápida de la pareja versión de circuito/coche, con muestras de posición y orientación acotadas y reproducción interpolada. `LocalPracticeGhostStore` guarda una copia versionada por pareja en `~/.overdrive-rally/practice-ghosts`, independiente del Hall of Fame. El render de Stage 1 es optativo (`G`) y no interviene en la simulación.

@@ -1,6 +1,8 @@
 package com.davidpe.overdriverally.infrastructure.gdx;
 
 import com.badlogic.gdx.Screen;
+import com.davidpe.overdriverally.application.race.PracticeGhost;
+import com.davidpe.overdriverally.infrastructure.persistence.LocalPracticeGhostStore;
 import com.davidpe.overdriverally.application.Stage1Session;
 import com.davidpe.overdriverally.application.race.HallOfFameQuery;
 import com.davidpe.overdriverally.application.race.TrainingHallOfFameRepository;
@@ -240,6 +242,8 @@ public class ScreenFactory {
     // OVE-177: actual race session entry. Freeze the confirmed car now, together with the
     // descriptor passed to the screen below, before any later Workshop change can occur.
     noteRaceEntryCar(session, activeCar != null ? activeCar.id() : null);
+    session.attachPracticeGhost(new PracticeGhost(session.definition().id(),
+        (activeCar != null ? activeCar : carCatalog.defaultCar()).id(), new LocalPracticeGhostStore()));
     prepareStage1CameraDistance();
     // OVE-171: a new session starts with fresh lap references and no stale message, unless the
     // previous message was frozen by the initials modal — then it resumes on this entry instead

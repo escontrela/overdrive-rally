@@ -1,5 +1,6 @@
 package com.davidpe.overdriverally.application;
 
+import com.davidpe.overdriverally.application.race.PracticeGhost;
 import com.davidpe.overdriverally.domain.ambient.AmbientBirdFlock;
 import com.davidpe.overdriverally.domain.ambient.BirdConfig;
 import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
@@ -41,6 +42,7 @@ import java.util.Objects;
  * mutates the physics state.
  */
 public final class Stage1Session {
+  private PracticeGhost practiceGhost;
 
   /** Exact fixed step in double ({@code 1/120}s); the accumulator runs in double precision. */
   private static final double STEP_SECONDS = 1.0 / 120.0;
@@ -152,6 +154,19 @@ public final class Stage1Session {
   }
 
   public com.davidpe.overdriverally.domain.race.LapTimer lapTimer() { return laps.timer(); }
+
+  /** Installs the practice-only presentation for this entry's confirmed car and circuit. */
+  public void attachPracticeGhost(PracticeGhost ghost) {
+    if (practiceGhost == null) practiceGhost = Objects.requireNonNull(ghost, "ghost");
+  }
+
+  public void togglePracticeGhost() {
+    if (practiceGhost != null) practiceGhost.toggleVisibility();
+  }
+
+  public PracticeGhost.Pose practiceGhostPose() {
+    return practiceGhost == null ? null : practiceGhost.visiblePose(laps.timer());
+  }
 
   /** Session-only S1/S2/S3 timing; the HUD reads it, the domain tracker owns it. */
   public SectorTiming sectorTiming() { return laps.sectorTiming(); }
@@ -390,7 +405,20 @@ public final class Stage1Session {
         CollisionSolver.PathPoint to = path.get(segment);
         double seconds = STEP_SECONDS * (to.timeFraction() - from.timeFraction());
         if (seconds > 0.0) {
-          laps.step(from.x(), from.y(), to.x(), to.y(), seconds);
+          if (practiceGhost == null) {
+            laps.step(from.x(), from.y(), to.x(), to.y(), seconds);
+          } else {
+            var timer = laps.timer();
+            double elapsed = timer.currentSeconds();
+            int completed = timer.completedLaps();
+            boolean running = timer.running();
+            laps.step(from.x(), from.y(), to.x(), to.y(), seconds);
+            double turn = Math.IEEEremainder(
+                (double) currentState.headingDegrees() - before.headingDegrees(), 360);
+            practiceGhost.segment(running, elapsed, completed, timer, seconds,
+                from.x(), from.y(), (float) (before.headingDegrees() + turn * from.timeFraction()),
+                to.x(), to.y(), (float) (before.headingDegrees() + turn * to.timeFraction()));
+          }
         }
       }
       currentEngineState = astra.engineSnapshot();
@@ -411,6 +439,7 @@ public final class Stage1Session {
    * for a real restart.
    */
   public void reset() {
+    if (practiceGhost != null) practiceGhost.discardRecording();
     for (ConeBody cone : cones) {
       cone.reset();
     }

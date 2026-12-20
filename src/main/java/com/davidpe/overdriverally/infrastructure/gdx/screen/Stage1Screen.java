@@ -18,6 +18,7 @@ import com.davidpe.overdriverally.domain.effect.TireSlipFeedback;
 import com.davidpe.overdriverally.domain.effect.GrassTrail;
 import com.davidpe.overdriverally.domain.effect.TireRubberTrail;
 import com.davidpe.overdriverally.domain.player.Astra;
+import com.davidpe.overdriverally.domain.player.Heading;
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
 import com.davidpe.overdriverally.domain.player.AstraSuspensionSheet;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
@@ -471,6 +472,10 @@ public final class Stage1Screen extends ScreenBase {
           && input.justPressed(GameInput.KEY_STABILITY_CONTROL_TOGGLE)) {
         input.toggleStabilityControl();
       }
+      if (!input.neutralRequired() && !sessionSuspended.getAsBoolean()
+          && input.justPressed(GameInput.KEY_PRACTICE_GHOST)) {
+        session.togglePracticeGhost();
+      }
       driving.accept(delta); // physics steps (suspended-aware), once
     }
 
@@ -578,6 +583,14 @@ public final class Stage1Screen extends ScreenBase {
     drawSuspensionShadow(snapshot);
     batch.setProjectionMatrix(worldCamera.combined);
     batch.begin();
+    var ghost = session.practiceGhostPose();
+    if (ghost != null) {
+      float packedColor = batch.getPackedColor();
+      batch.setColor(0.65f, 0.9f, 1f, 0.42f);
+      Astra.drawPose(batch, sprites, Astra.SteeringPose.STRAIGHT,
+          ghost.x(), ghost.y(), new Heading(ghost.heading()).spriteRotationDegrees());
+      batch.setPackedColor(packedColor);
+    }
     suspensionPose = snapshot.draw(batch, sprites, suspensionSprites, suspensionPose);
     batch.end();
     // OVE-138: canopies draw over the car so foliage occludes it when passing under a tree;
