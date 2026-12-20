@@ -14,6 +14,11 @@ import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings.Displa
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings.VideoMode;
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings.VideoState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
+import com.davidpe.overdriverally.infrastructure.gdx.input.ControllerSettings;
+import com.davidpe.overdriverally.infrastructure.gdx.input.ControllerSide;
+import com.davidpe.overdriverally.infrastructure.gdx.input.DeviceView;
+import com.davidpe.overdriverally.infrastructure.gdx.input.InputAction;
+import com.davidpe.overdriverally.infrastructure.gdx.input.StickSettings;
 import com.davidpe.overdriverally.application.menu.MenuAction;
 import com.davidpe.overdriverally.application.menu.MenuResult;
 import java.util.List;
@@ -40,6 +45,7 @@ public final class VideoSettingsScreen extends ScreenBase {
   private final VideoDisplaySettings videoSettings;
   private final ApplyResult startupRestore;
   private final Consumer<CameraDistance> cameraDistanceSaver;
+  private final Consumer<ControllerSettings> controllerSettingsSaver;
   private final VideoSettingsMenuState menu = new VideoSettingsMenuState();
   private final Texture background = loadTexture(WelcomeScreen.BACKGROUND_PATH);
   private final Texture logo = loadTexture(WelcomeScreen.LOGO_PATH);
@@ -49,6 +55,12 @@ public final class VideoSettingsScreen extends ScreenBase {
   private VideoState currentState;
   private String feedback = "";
   private boolean catalogLoaded;
+  private boolean controllerSettingsPage;
+  private ControllerSettings controllerSettings = ControllerSettings.DEFAULTS;
+  private int controllerRow;
+  private boolean waitingForBinding;
+  private static final InputAction[] BINDABLE_ACTIONS = InputAction.values();
+  private boolean controllerSettingsProvided;
 
   public VideoSettingsScreen(GameInput input, ScreenTransitionHandler transitions,
       VideoDisplaySettings videoSettings) {
@@ -63,6 +75,14 @@ public final class VideoSettingsScreen extends ScreenBase {
   public VideoSettingsScreen(GameInput input, ScreenTransitionHandler transitions,
       VideoDisplaySettings videoSettings, ApplyResult startupRestore,
       CameraDistance selectedCameraDistance, Consumer<CameraDistance> cameraDistanceSaver) {
+    this(input, transitions, videoSettings, startupRestore, selectedCameraDistance,
+        cameraDistanceSaver, settings -> {});
+  }
+
+  public VideoSettingsScreen(GameInput input, ScreenTransitionHandler transitions,
+      VideoDisplaySettings videoSettings, ApplyResult startupRestore,
+      CameraDistance selectedCameraDistance, Consumer<CameraDistance> cameraDistanceSaver,
+      Consumer<ControllerSettings> controllerSettingsSaver) {
     this.input = input;
     this.transitions = transitions;
     this.videoSettings = videoSettings;
@@ -70,6 +90,8 @@ public final class VideoSettingsScreen extends ScreenBase {
     this.selectedCameraDistance = selectedCameraDistance != null
         ? selectedCameraDistance : CameraDistance.DEFAULT;
     this.cameraDistanceSaver = cameraDistanceSaver != null ? cameraDistanceSaver : distance -> {};
+    this.controllerSettingsSaver = controllerSettingsSaver != null
+        ? controllerSettingsSaver : settings -> {};
     hintFont.getData().setScale(0.86f);
     hintFont.setUseIntegerPositions(true);
     hintFont.getRegion().getTexture().setFilter(TextureFilter.Nearest, TextureFilter.Nearest);
@@ -78,6 +100,12 @@ public final class VideoSettingsScreen extends ScreenBase {
   @Override
   public void show() {
     refreshCatalog();
+    if (!controllerSettingsProvided) {
+      controllerSettings = new ControllerSettings(input.selectedDevice() == null
+          ? ControllerSettings.DEFAULTS.profile() : input.selectedDevice().side(),
+          input.bindings(), input.stickSettings(), false,
+          input.selectedDevice() == null ? "" : input.selectedDevice().name());
+    }
     String startupMessage = startupFeedback(startupRestore);
     if (!startupMessage.isBlank()) feedback = startupMessage;
   }
@@ -95,6 +123,7 @@ public final class VideoSettingsScreen extends ScreenBase {
     batch.begin();
     drawContents();
     endFrame();
+    drawJoyConIndicator(input);
   }
 
   @Override
@@ -107,11 +136,20 @@ public final class VideoSettingsScreen extends ScreenBase {
   VideoSettingsMenuState menuState() { return menu; }
   String feedback() { return feedback; }
 
+  public void setControllerSettings(ControllerSettings settings) {
+    controllerSettings = settings != null ? settings : ControllerSettings.DEFAULTS;
+    controllerSettingsProvided = true;
+  }
+
   static String startupFeedback(ApplyResult result) {
     return result != null && !result.success() ? result.message() : "";
   }
 
   private void handleInput() {
+    if (controllerSettingsPage) {
+      handleControllerSettingsInput();
+      return;
+    }
     if (input.justPressed(GameInput.KEY_EXIT)) {
       menu.navigate(MenuAction.BACK);
       transitions.onTransitionRequested(ScreenTransitionRequest.EXIT_SETTINGS);
@@ -128,6 +166,11 @@ public final class VideoSettingsScreen extends ScreenBase {
   private void activateSelection() {
     switch (menu.consumeActivatedAction()) {
       case SELECT_MODE -> feedback = "Modo seleccionado. Pulsa ENTER en Aplicar.";
+      case CONTROLLER_SETTINGS -> {
+        controllerSettingsPage = true;
+        controllerRow = 0;
+        waitingForBinding = false;
+      }
       case SELECT_CAMERA -> {
         CameraDistance requestedDistance = menu.selectedCameraDistance();
         try {
@@ -145,6 +188,116 @@ public final class VideoSettingsScreen extends ScreenBase {
       case APPLY -> applySelection();
       case REFRESH -> refreshCatalog();
       case BACK -> transitions.onTransitionRequested(ScreenTransitionRequest.EXIT_SETTINGS);
+    }
+  }
+
+  private void handleControllerSettingsInput() {
+    if (waitingForBinding && input.justPressed(GameInput.KEY_EXIT)) {
+      waitingForBinding = false;
+      return;
+    }
+    if (input.justPressed(GameInput.KEY_EXIT)) {
+      controllerSettingsPage = false;
+      waitingForBinding = false;
+      return;
+    }
+    if (waitingForBinding) {
+      int button = input.firstJustPressedButton();
+      if (button >= 0) {
+        InputAction action = BINDABLE_ACTIONS[Math.max(0, controllerRow - 5)];
+        if (controllerSettings.bindings().conflictingAction(action, button) != null) {
+          feedback = "Ese botón ya está asignado a una acción del mismo contexto.";
+        } else {
+          controllerSettings = controllerSettings.withBindings(
+              controllerSettings.bindings().withBinding(action, button), true);
+          saveControllerSettings();
+        }
+        waitingForBinding = false;
+      }
+      return;
+    }
+    if (input.justPressed(GameInput.KEY_UP)) controllerRow = Math.floorMod(controllerRow - 1, 15);
+    else if (input.justPressed(GameInput.KEY_DOWN)) controllerRow = (controllerRow + 1) % 15;
+    if (input.justPressed(GameInput.KEY_LEFT)) adjustControllerRow(-1);
+    else if (input.justPressed(GameInput.KEY_RIGHT)) adjustControllerRow(1);
+    if (input.justPressed(GameInput.KEY_CONFIRM)) {
+      if (controllerRow == 0) selectNextDevice(1);
+      else if (controllerRow >= 5 && controllerRow < 13) waitingForBinding = true;
+      else if (controllerRow == 13) {
+        controllerSettings = ControllerSettings.DEFAULTS;
+        input.clearSelection();
+        input.applyControllerSettings(controllerSettings);
+        saveControllerSettings();
+      } else if (controllerRow == 14) controllerSettingsPage = false;
+      else adjustControllerRow(1);
+    }
+  }
+
+  private void adjustControllerRow(int direction) {
+    StickSettings stick = controllerSettings.stickSettings();
+    if (controllerRow == 0) {
+      selectNextDevice(direction);
+    } else if (controllerRow == 1) {
+      float deadZone = Math.max(0f, Math.min(0.9f, stick.deadZone() + direction * 0.05f));
+      controllerSettings = controllerSettings.withStickSettings(
+          new StickSettings(stick.swapAxes(), stick.invertX(), stick.invertY(), deadZone));
+      saveControllerSettings();
+    } else if (controllerRow >= 2 && controllerRow <= 4) {
+      StickSettings changed = switch (controllerRow) {
+        case 2 -> new StickSettings(!stick.swapAxes(), stick.invertX(), stick.invertY(), stick.deadZone());
+        case 3 -> new StickSettings(stick.swapAxes(), !stick.invertX(), stick.invertY(), stick.deadZone());
+        default -> new StickSettings(stick.swapAxes(), stick.invertX(), !stick.invertY(), stick.deadZone());
+      };
+      controllerSettings = controllerSettings.withStickSettings(changed);
+      saveControllerSettings();
+    } else if (controllerRow >= 5 && controllerRow < 13) {
+      InputAction action = BINDABLE_ACTIONS[controllerRow - 5];
+      int count = input.selectedButtonCount();
+      if (count < 1) {
+        feedback = "Selecciona y conecta un Joy-Con para editar sus botones.";
+        return;
+      }
+      int button = Math.floorMod(controllerSettings.bindings().buttonFor(action) + direction, count);
+      if (controllerSettings.bindings().conflictingAction(action, button) != null) {
+        feedback = "Ese botón ya está asignado a una acción del mismo contexto.";
+      } else {
+        controllerSettings = controllerSettings.withBindings(
+            controllerSettings.bindings().withBinding(action, button), true);
+        saveControllerSettings();
+      }
+    }
+  }
+
+  private void selectNextDevice(int direction) {
+    List<DeviceView> devices = input.devices().stream().filter(DeviceView::individualJoyCon).toList();
+    int current = 0; // 0 is the explicit disabled/no-device option.
+    String selected = input.selectedDevice() == null ? null : input.selectedDevice().uniqueId();
+    for (int i = 0; i < devices.size(); i++) {
+      if (devices.get(i).uniqueId().equals(selected)) current = i + 1;
+    }
+    int nextIndex = Math.floorMod(current + direction, devices.size() + 1);
+    if (nextIndex == 0) {
+      input.clearSelection();
+      controllerSettings = controllerSettings.withProfile(ControllerSide.UNKNOWN).withDeviceName("");
+      saveControllerSettings();
+      feedback = "Joy-Con desactivado.";
+      return;
+    }
+    DeviceView next = devices.get(nextIndex - 1);
+    if (input.selectDevice(next.uniqueId())) {
+      controllerSettings = controllerSettings.withProfile(next.side()).withDeviceName(next.name());
+      saveControllerSettings();
+      feedback = "Joy-Con " + next.side().id().toUpperCase() + " seleccionado.";
+    }
+  }
+
+  private void saveControllerSettings() {
+    try {
+      controllerSettingsSaver.accept(controllerSettings);
+      input.applyControllerSettings(controllerSettings);
+      feedback = "Configuración del Joy-Con guardada.";
+    } catch (RuntimeException failure) {
+      feedback = "No se pudo guardar la configuración del Joy-Con.";
     }
   }
 
@@ -180,6 +333,10 @@ public final class VideoSettingsScreen extends ScreenBase {
   }
 
   private void drawContents() {
+    if (controllerSettingsPage) {
+      drawControllerSettingsContents();
+      return;
+    }
     if (logo != null) batch.draw(logo, 320f, 519f, 160f, 53f);
     layout.setText(hintFont, TITLE);
     hintFont.setColor(Color.CYAN);
@@ -234,6 +391,66 @@ public final class VideoSettingsScreen extends ScreenBase {
     }
     hintFont.setColor(Color.LIGHT_GRAY);
     hintFont.draw(batch, HELP, 32f, 46f);
+  }
+
+  private void drawControllerSettingsContents() {
+    hintFont.setColor(Color.CYAN);
+    hintFont.draw(batch, "MANDO JOY-CON", 42f, 435f);
+    DeviceView selected = input.selectedDevice();
+    String deviceText = selected == null ? "Ninguno seleccionado"
+        : selected.name() + (selected.connected() ? " · CONECTADO" : " · DESCONECTADO");
+    String backendStatus = input.controllerAvailable() ? deviceText
+        : "Backend no disponible";
+    hintFont.setColor(Color.CYAN);
+    hintFont.draw(batch, "DISPOSITIVO Y STICK", 48f, 382f);
+    String[] deviceRows = {
+        "Joy-Con: " + backendStatus,
+        "Zona muerta: " + Math.round(controllerSettings.stickSettings().deadZone() * 100f) + "%",
+        "Intercambiar ejes: " + yesNo(controllerSettings.stickSettings().swapAxes()),
+        "Invertir eje X: " + yesNo(controllerSettings.stickSettings().invertX()),
+        "Invertir eje Y: " + yesNo(controllerSettings.stickSettings().invertY())
+    };
+    for (int i = 0; i < deviceRows.length; i++) {
+      hintFont.setColor(i == controllerRow ? Color.CYAN : Color.WHITE);
+      hintFont.draw(batch, (i == controllerRow ? "> " : "  ") + deviceRows[i], 48f,
+          354f - i * 27f);
+    }
+    hintFont.setColor(Color.CYAN);
+    hintFont.draw(batch, "ASIGNACIÓN DE BOTONES", 430f, 382f);
+    for (int i = 0; i < BINDABLE_ACTIONS.length; i++) {
+      int row = i + 5;
+      InputAction action = BINDABLE_ACTIONS[i];
+      String label = actionLabel(action) + ": botón " + controllerSettings.bindings().buttonFor(action);
+      hintFont.setColor(row == controllerRow ? Color.CYAN : Color.WHITE);
+      hintFont.draw(batch, (row == controllerRow ? "> " : "  ") + label, 430f,
+          354f - i * 27f);
+    }
+    hintFont.setColor(controllerRow == 13 ? Color.CYAN : Color.WHITE);
+    hintFont.draw(batch, (controllerRow == 13 ? "> " : "  ") + "Restaurar predeterminados", 48f, 200f);
+    hintFont.setColor(controllerRow == 14 ? Color.CYAN : Color.WHITE);
+    hintFont.draw(batch, (controllerRow == 14 ? "> " : "  ") + "Volver", 48f, 173f);
+    if (waitingForBinding) {
+      hintFont.setColor(Color.YELLOW);
+      hintFont.draw(batch, "Pulsa el botón del Joy-Con que quieres asignar; ESC cancela.", 48f, 72f);
+    } else if (!feedback.isBlank()) {
+      hintFont.setColor(Color.YELLOW);
+      hintFont.draw(batch, feedback, 48f, 72f);
+    }
+  }
+
+  private static String yesNo(boolean value) { return value ? "Sí" : "No"; }
+
+  private static String actionLabel(InputAction action) {
+    return switch (action) {
+      case ACCELERATE -> "Acelerar";
+      case BRAKE -> "Frenar / reversa";
+      case HANDBRAKE -> "Freno de mano";
+      case CAMERA_ZOOM_OUT -> "Alejar cámara";
+      case CAMERA_ZOOM_IN -> "Acercar cámara";
+      case STABILITY_TOGGLE -> "Estabilidad (T)";
+      case CONFIRM -> "Confirmar";
+      case BACK -> "Volver";
+    };
   }
 
   private void drawRow(String text, float x, float baseline, boolean selected) {

@@ -10,6 +10,7 @@ import com.davidpe.overdriverally.application.garage.CarSelectionStore;
 import com.davidpe.overdriverally.application.race.TrainingNotificationCoordinator;
 import com.davidpe.overdriverally.application.track.CircuitCatalog;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
+import com.davidpe.overdriverally.infrastructure.gdx.input.ControllerSettings;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.HallOfFameScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionHandler;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
@@ -40,6 +41,7 @@ public class ScreenFactory {
   private final DoubleConsumer driving;
   private final VideoDisplaySettings videoSettings;
   private final CameraDistanceSettingsStore cameraDistanceSettings;
+  private final ControllerSettingsStore controllerSettingsStore;
   private final BooleanSupplier sessionSuspended;
   private final CircuitCatalog circuitCatalog;
   private final HallOfFameQuery hallOfFame;
@@ -66,6 +68,7 @@ public class ScreenFactory {
   private final NotificationCardState trainerNotifications = new NotificationCardState();
   private boolean trainerMessagePreservedForInitials;
   private CameraDistance defaultCameraDistance = CameraDistance.DEFAULT;
+  private ControllerSettings controllerSettings = ControllerSettings.DEFAULTS;
   private VideoDisplaySettings.ApplyResult pendingStartupRestore;
 
   /** Two-arg constructor: fresh {@link CameraDistanceState}, no driving step. */
@@ -169,6 +172,7 @@ public class ScreenFactory {
         : new VideoDisplaySettings().withSettingsStore(new LibGdxVideoSettingsStore());
     this.cameraDistanceSettings = cameraDistanceSettings != null ? cameraDistanceSettings
         : new LibGdxCameraDistanceSettingsStore();
+    this.controllerSettingsStore = new LibGdxControllerSettingsStore();
     this.sessionSuspended = sessionSuspended != null ? sessionSuspended : () -> false;
     TrainingHallOfFameRepository repository = trainingHallOfFameRepository != null
         ? trainingHallOfFameRepository : new LocalTrainingHallOfFameRepository();
@@ -264,8 +268,10 @@ public class ScreenFactory {
 
   public Screen createVideoSettingsScreen() {
     VideoDisplaySettings.ApplyResult startupRestore = consumeStartupRestore();
-    return new VideoSettingsScreen(input, transitions, videoSettings, startupRestore,
-        defaultCameraDistance, this::saveCameraDistanceDefault);
+    VideoSettingsScreen screen = new VideoSettingsScreen(input, transitions, videoSettings, startupRestore,
+        defaultCameraDistance, this::saveCameraDistanceDefault, this::saveControllerSettings);
+    screen.setControllerSettings(controllerSettings);
+    return screen;
   }
 
   /** Restores saved video state after LibGDX has created the desktop backend. */
@@ -282,6 +288,26 @@ public class ScreenFactory {
       defaultCameraDistance = CameraDistance.DEFAULT;
     }
     return defaultCameraDistance;
+  }
+
+  /** Loads and applies the saved Joy-Con profile/settings after the input backend is initialized. */
+  public ControllerSettings restoreControllerSettings() {
+    ControllerSettings settings;
+    try {
+      settings = controllerSettingsStore.load();
+    } catch (RuntimeException unavailableOrCorrupt) {
+      settings = ControllerSettings.DEFAULTS;
+    }
+    controllerSettings = settings;
+    input.applyControllerSettings(settings);
+    return settings;
+  }
+
+  /** Saves the selected Joy-Con side, button bindings, and stick preferences. */
+  public void saveControllerSettings(ControllerSettings settings) {
+    controllerSettingsStore.save(settings);
+    controllerSettings = settings;
+    input.applyControllerSettings(settings);
   }
 
   /**

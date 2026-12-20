@@ -66,6 +66,10 @@ public final class OverdriveRallyGame extends Game {
     startupVideoRestoreResult = screenFactory.restoreVideoSettings();
     screenFactory.restoreCameraDistance();
     screenFactory.restoreCarSelection();
+    // OVE-184: the gamepad backend needs the LibGDX context, so it is attached here, before the
+    // first poll; a native failure only disables the controller side and keeps keyboard/mouse.
+    input.initializeControllers();
+    screenFactory.restoreControllerSettings();
     showWelcomeScreen();
   }
 

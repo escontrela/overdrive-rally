@@ -450,9 +450,9 @@ Reglas de ciclo de vida:
 
 ## Entrada
 
-`GameInput` consulta el estado de teclado en el hilo de render y adapta teclas a `DrivingActions` y acciones de menú. Se toma una muestra por frame en `OverdriveRallyGame` antes de renderizar la pantalla. Las acciones por flanco son adecuadas para zoom, confirmar o transición; las acciones mantenidas alimentan acelerador/freno. OVE-111 conserva simultáneamente los flags de acelerador y freno cuando W y S están pulsados; la prioridad de frenado y la negativa a engranar R se resuelven en el dominio, no borrando la entrada en el adaptador. Al cambiar de pantalla o recuperar foco, el input se resetea para evitar acciones residuales.
+`GameInput` consulta teclado/ratón y, cuando se inicializa el backend de gdx-controllers, una muestra del Joy-Con seleccionado en el hilo de render. Adapta ambas fuentes a `DrivingActions` y acciones de menú. La muestra ocurre una vez por frame en `OverdriveRallyGame` antes de renderizar la pantalla. Las acciones por flanco sirven para zoom, confirmar o transición; las mantenidas alimentan acelerador/freno. OVE-111 conserva simultáneamente los flags de acelerador y freno cuando W y S están pulsados; la prioridad de frenado y la negativa a engranar R se resuelven en el dominio, no borrando la entrada en el adaptador. Tras cambiar de pantalla, selección, foco o reconexión, el Joy-Con espera una muestra neutra; el teclado mantiene su regla de liberación propia.
 
-No añadas lecturas directas de teclado a varios componentes para una misma acción. Amplía `GameInput` y pasa snapshots/acciones normalizados a quienes los necesitan. El soporte actual no debe describirse como un sistema de bindings reconfigurables ni de perfiles de mandos.
+No añadas lecturas directas de teclado ni de `Controllers` a varios componentes para una misma acción. Amplía `GameInput` y pasa snapshots/acciones normalizados a quienes los necesitan. El mapa de acciones del Joy-Con y su perfil lógico L/R se guardan en la preferencia `overdrive-rally.controller`; los IDs del backend son solo de sesión. La configuración de botones valida colisiones por contexto, y la selección persistida se restaura solo cuando hay una única coincidencia individual inequívoca.
 
 ## Navegación reutilizable de menús
 

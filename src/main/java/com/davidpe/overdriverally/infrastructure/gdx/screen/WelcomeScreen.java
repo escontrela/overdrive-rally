@@ -112,6 +112,7 @@ public final class WelcomeScreen extends ScreenBase {
       drawMenuText(menu.options().get(row).label(), row);
     }
     batch.end();
+    drawJoyConIndicator(input);
   }
 
   private void drawMenuText(String text, int row) {
