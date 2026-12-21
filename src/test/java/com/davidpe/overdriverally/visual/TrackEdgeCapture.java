@@ -13,14 +13,14 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 
 /**
  * Manual track-edge evidence harness. It renders the production Stage 1 terrain with the car parked
@@ -45,7 +45,7 @@ public final class TrackEdgeCapture extends ApplicationAdapter {
   private int resolutionIndex;
   private int framesAtResolution;
   private int captured;
-  private Stage1Screen screen;
+  private TrackScreen screen;
   private FrameBuffer frameBuffer;
 
   public static void main(String[] args) {
@@ -123,12 +123,12 @@ public final class TrackEdgeCapture extends ApplicationAdapter {
     float progress = track.centerlineLength() * SCENES[sceneIndex].progressFraction;
     TrackPoint position = track.pointAt(progress);
     TrackPoint tangent = track.tangentAt(progress);
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     session.astra().setPosition(position.x(), position.y());
     session.astra().setHeadingDegrees((float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y())));
     session.astra().setVelocity(0f, 0f);
     session.reset();
-    screen = new Stage1Screen(new GameInput(), request -> {}, new CameraDistanceState(),
+    screen = new TrackScreen(new GameInput(), request -> {}, new CameraDistanceState(),
         session, delta -> {});
     screen.show();
     resolutionIndex = 0;

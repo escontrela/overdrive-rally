@@ -4,7 +4,7 @@ package com.davidpe.overdriverally.infrastructure.gdx;
  * OVE-12 single mutable in-memory session state for the world-camera {@link CameraDistance}.
  *
  * <p>Exactly one instance is owned by the composition root ({@code ScreenFactory}) and injected
- * into every {@code Stage1Screen} created during the session. Settings supplies its initial value
+ * into every {@code TrackScreen} created during the session. Settings supplies its initial value
  * when a new Stage 1 entry is created; Page Up/Page Down then mutate this session state and the
  * screen saves the new level through the Settings boundary so both stay synchronized (OVE-148).
  * Persistence itself belongs to that boundary, never to this mutable state object.

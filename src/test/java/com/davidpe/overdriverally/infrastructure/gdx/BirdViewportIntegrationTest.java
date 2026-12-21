@@ -2,7 +2,7 @@ package com.davidpe.overdriverally.infrastructure.gdx;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
@@ -26,7 +26,7 @@ class BirdViewportIntegrationTest {
     }
 
     private static void assertCrossings(float zoom) {
-        Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+        TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
         Astra astra = session.astra();
         astra.setVelocity(astra.forwardX() * 350f, astra.forwardY() * 350f);
         session.reset();

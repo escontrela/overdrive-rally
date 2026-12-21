@@ -31,13 +31,13 @@ final class Stage1PitLaneIntegrationTest {
   private static final DrivingActions BRAKE = new DrivingActions(0f, 1f, 0f, false);
   private static final float WEST = 270f;
 
-  private static void step(Stage1Session session, DrivingActions actions, int steps) {
+  private static void step(TrackSession session, DrivingActions actions, int steps) {
     for (int i = 0; i < steps; i++) {
       session.step(actions, H);
     }
   }
 
-  private static void place(Stage1Session session, float x, float y, float headingDegrees) {
+  private static void place(TrackSession session, float x, float y, float headingDegrees) {
     Astra astra = session.astra();
     astra.setPosition(x, y);
     astra.setHeadingDegrees(headingDegrees);
@@ -72,7 +72,7 @@ final class Stage1PitLaneIntegrationTest {
 
   @Test
   void drivesFreelyAlongTheLaneOnFullAsphaltGrip() {
-    Stage1Session session = new Stage1Session(DEFINITION);
+    TrackSession session = new TrackSession(DEFINITION);
     int sample = sampleNearCanonical(38800f); // just after the entry ramp
     float startX = PIT.centreXAt(sample);
     place(session, startX, PIT.centreYAt(sample),
@@ -93,7 +93,7 @@ final class Stage1PitLaneIntegrationTest {
   @Test
   void buildingFrontStopsTheCarWithoutTunnelling() {
     PitBuilding building = PIT.buildings().get(2); // centred on the finish longitude
-    Stage1Session session = new Stage1Session(DEFINITION);
+    TrackSession session = new TrackSession(DEFINITION);
     float frontY = building.bounds().minY(); // south (main-track) face of the module
     place(session, building.centerX(), frontY - 220f, 0f); // heading north (+Y) at the facade
     step(session, THROTTLE, 360);
@@ -107,7 +107,7 @@ final class Stage1PitLaneIntegrationTest {
 
   @Test
   void pauseSyncsTheLaneSessionAndResetClearsReverse() {
-    Stage1Session session = new Stage1Session(DEFINITION);
+    TrackSession session = new TrackSession(DEFINITION);
     int sample = sampleNearCanonical(200f); // just past the finish, inside the lane
     place(session, PIT.centreXAt(sample), PIT.centreYAt(sample), WEST);
     step(session, BRAKE, 90); // engage R from rest (>= 0.35 s at rest)
@@ -128,7 +128,7 @@ final class Stage1PitLaneIntegrationTest {
 
   @Test
   void pitFinishCrossingThroughTheSessionClosesTheAttempt() {
-    Stage1Session session = new Stage1Session(DEFINITION);
+    TrackSession session = new TrackSession(DEFINITION);
     // Arm CURRENT on the main track just before the finish.
     TrackPoint beforeFinish = TRACK.pointAt(LENGTH - 300f);
     place(session, beforeFinish.x(), beforeFinish.y(), WEST);
@@ -149,7 +149,7 @@ final class Stage1PitLaneIntegrationTest {
 
   @Test
   void sessionStillReportsMainTrackGripOutsideTheLane() {
-    Stage1Session session = new Stage1Session(DEFINITION);
+    TrackSession session = new TrackSession(DEFINITION);
     assertEquals(1f, session.asphaltFraction(), 0.001f, "spawn grip unchanged by the lane");
     TrackPoint centre = TRACK.pointAt(1000f);
     place(session, centre.x(), centre.y(), WEST);

@@ -8,7 +8,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionRequest;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 
 /**
  * LibGDX composition root; owns the active screen lifecycle.
@@ -32,7 +32,7 @@ public final class OverdriveRallyGame extends Game {
   private final GameInput input;
   private final ScreenFactory screenFactory;
   private final AttractCycle attractCycle = new AttractCycle();
-  private Stage1Session session;
+  private TrackSession session;
   private final SessionSuspension suspension;
   private ScreenTransitionRequest pendingTransition;
   private VideoDisplaySettings.ApplyResult startupVideoRestoreResult;
@@ -113,13 +113,13 @@ public final class OverdriveRallyGame extends Game {
   }
 
   private void synchronizeStageAudioSuspension() {
-    if (getScreen() instanceof Stage1Screen stage) {
+    if (getScreen() instanceof TrackScreen stage) {
       stage.setSessionAudioSuspended(suspension.isSuspended());
     }
   }
 
   /** The Stage 1 driving session (owned here so suspension can pause it; OVE-24 renders it). */
-  public Stage1Session session() {
+  public TrackSession session() {
     return session;
   }
 
@@ -136,7 +136,7 @@ public final class OverdriveRallyGame extends Game {
   /**
    * Advances the driving session by one frame from the currently-sampled input. Does nothing while
    * suspended; discards the first delta after a resume (never simulating inactive time). OVE-24
-   * calls this once per frame from Stage1Screen — not from every screen, and never duplicating the
+   * calls this once per frame from TrackScreen — not from every screen, and never duplicating the
    * step.
    */
   public void advanceDriving(double deltaSeconds) {
@@ -255,8 +255,8 @@ public final class OverdriveRallyGame extends Game {
   /** Shows Stage 1 with a fresh session; the rest timer neither counts nor rotates until Esc. */
   private void showStage1Screen() {
     restPage = null;
-    session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
-    showScreen(screenFactory.createStage1Screen(session));
+    session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
+    showScreen(screenFactory.createTrackScreen(session));
   }
 
   /** Shows the Workshop without entering a race and pauses the rest timer while it is open. */

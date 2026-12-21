@@ -1,6 +1,6 @@
 package com.davidpe.overdriverally.visual;
 
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
@@ -8,7 +8,7 @@ import com.davidpe.overdriverally.domain.track.TrackPoint;
 
 /**
  * Test/evidence-only deterministic pure-pursuit driver. It only feeds real {@link DrivingActions}
- * into the production {@link Stage1Session}; it never injects lap, sector or coverage state.
+ * into the production {@link TrackSession}; it never injects lap, sector or coverage state.
  */
 public final class EvidenceAutopilot {
   private static final float LOOKAHEAD_BASE = 220f;
@@ -26,7 +26,7 @@ public final class EvidenceAutopilot {
   private EvidenceAutopilot() {}
 
   /** Drives exactly {@code frames} fixed 60 Hz frames. */
-  public static void drive(Stage1Session session, int frames) {
+  public static void drive(TrackSession session, int frames) {
     PracticeTrack track = session.definition().track();
     for (int frame = 0; frame < frames; frame++) {
       Astra.Snapshot pose = session.visualSnapshot();
@@ -50,7 +50,7 @@ public final class EvidenceAutopilot {
   }
 
   /** Drives until the requested number of valid laps is completed or the frame cap is reached. */
-  public static void driveLaps(Stage1Session session, int laps, int maxFrames) {
+  public static void driveLaps(TrackSession session, int laps, int maxFrames) {
     for (int frame = 0; frame < maxFrames; frame++) {
       drive(session, 1);
       if (session.lapTimer().completedLaps() >= laps) {

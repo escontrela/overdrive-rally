@@ -11,17 +11,17 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.race.SectorTiming;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 
 /**
- * Manual OVE-80 evidence harness. It first drives the real {@link Stage1Session} with a deterministic
+ * Manual OVE-80 evidence harness. It first drives the real {@link TrackSession} with a deterministic
  * pure-pursuit autopilot until the second lap has S1/S2 completed with strict improvements and S3 is
- * active. Only then does it build the production {@link Stage1Screen} and read real framebuffer PNGs,
+ * active. Only then does it build the production {@link TrackScreen} and read real framebuffer PNGs,
  * so the sector times, colours and HUD layout come from the production renderer and tracker.
  *
  * <p>Run through {@code scripts/capture_ove80_sectors.sh}; this class is not a Surefire test.
@@ -32,7 +32,7 @@ public final class Stage1SectorHudCapture extends ApplicationAdapter {
   private static final int[][] CAPTURES = {{800, 600}, {1280, 720}};
   private static final String OUTPUT_DIRECTORY = "docs/evidence/ove-80";
 
-  private Stage1Screen screen;
+  private TrackScreen screen;
   private FrameBuffer frameBuffer;
   private int captureIndex;
   private int framesAtResolution;
@@ -51,7 +51,7 @@ public final class Stage1SectorHudCapture extends ApplicationAdapter {
 
   @Override
   public void create() {
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     EvidenceAutopilot.drive(session, AUTOPILOT_FRAMES);
     SectorTiming sectors = session.sectorTiming();
     if (session.lapTimer().completedLaps() < 1 || sectors.activeSector() != 2
@@ -63,7 +63,7 @@ public final class Stage1SectorHudCapture extends ApplicationAdapter {
         session.lapTimer().bestSeconds(), sectors.completedSeconds(0),
         sectors.completedSeconds(1), sectors.currentSeconds());
 
-    screen = new Stage1Screen(new GameInput(), request -> {}, new CameraDistanceState(),
+    screen = new TrackScreen(new GameInput(), request -> {}, new CameraDistanceState(),
         session, delta -> {});
     screen.show();
     beginCapture();

@@ -33,7 +33,7 @@ import java.util.Locale;
  * previewed car is the single source of truth, never the focused element. The prominent orange
  * SELECT CAR button shows its ENTER hint alongside. Only a successful confirmation through the
  * injected saver changes the persisted active car; browsing or leaving with Esc changes nothing.
- * The top-down driving atlas is gameplay-only (Stage1Screen) and is never loaded here.
+ * The top-down driving atlas is gameplay-only (TrackScreen) and is never loaded here.
  */
 public final class WorkshopScreen extends ScreenBase {
 

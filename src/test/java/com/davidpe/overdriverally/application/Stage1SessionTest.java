@@ -26,14 +26,14 @@ class Stage1SessionTest {
   private static final DrivingActions THROTTLE = new DrivingActions(1f, 0f, 0f, false);
   private static final DrivingActions THROTTLE_RIGHT = new DrivingActions(1f, 0f, 1f, false);
 
-  private static Stage1Session newSession() {
+  private static TrackSession newSession() {
     Astra astra = new Astra(SPAWN.x(), SPAWN.y());
     astra.setHeadingDegrees(TrackDefinition.FIRST_CIRCUIT.spawn().orientationDegrees());
-    return new Stage1Session(astra, new SurfaceSampler(new TrackSurface(PracticeTrack.FIRST_CIRCUIT)));
+    return new TrackSession(astra, new SurfaceSampler(new TrackSurface(PracticeTrack.FIRST_CIRCUIT)));
   }
 
   private static Astra runAtFps(DrivingActions actions, int fps, double seconds) {
-    Stage1Session session = newSession();
+    TrackSession session = newSession();
     double dt = 1.0 / fps;
     int frames = (int) Math.round(seconds * fps);
     for (int i = 0; i < frames; i++) {
@@ -63,7 +63,7 @@ class Stage1SessionTest {
 
   /** OVE-26: coasts from the historical 650 u/s reference through the fixed-step path. */
   private static Astra coastAtFps(int fps, double seconds) {
-    Stage1Session session = newSession();
+    TrackSession session = newSession();
     session.astra().setVelocity(-650f, 0f); // historical coast case along the bottom straight
     double dt = 1.0 / fps;
     int frames = (int) Math.round(seconds * fps);
@@ -96,12 +96,12 @@ class Stage1SessionTest {
 
   @Test
   void hitchIsClampedAndBounded() {
-    Stage1Session reference = newSession();
+    TrackSession reference = newSession();
     for (int i = 0; i < 12; i++) {
       reference.step(THROTTLE, H);
     }
 
-    Stage1Session hitch = newSession();
+    TrackSession hitch = newSession();
     hitch.step(THROTTLE, 0.5); // clamped to 0.10s -> 12 steps, excess discarded
 
     assertEquals(reference.astra().x(), hitch.astra().x(), 1e-3f);
@@ -113,7 +113,7 @@ class Stage1SessionTest {
 
   @Test
   void aLongFrameCannotSkipSeveralTransmissionChanges() {
-    Stage1Session session = newSession();
+    TrackSession session = newSession();
     session.astra().setVelocity(-500f, 0f); // along the track, west
     session.reset();
     session.step(THROTTLE, 0.5); // clamped to 0.10 s and exactly twelve fixed steps
@@ -125,7 +125,7 @@ class Stage1SessionTest {
 
   @Test
   void zeroDeltaDoesNotAdvance() {
-    Stage1Session session = newSession();
+    TrackSession session = newSession();
     session.step(THROTTLE, 0.0);
     assertEquals(0f, session.astra().velocityX(), 0f);
     assertEquals(SPAWN.x(), session.astra().x(), 1e-2f);
@@ -134,7 +134,7 @@ class Stage1SessionTest {
 
   @Test
   void nanAndNegativeDeltaDoNotAdvance() {
-    Stage1Session session = newSession();
+    TrackSession session = newSession();
     session.step(THROTTLE, Double.NaN);
     session.step(THROTTLE, Double.POSITIVE_INFINITY);
     session.step(THROTTLE, -1.0);
@@ -145,7 +145,7 @@ class Stage1SessionTest {
 
   @Test
   void pauseEmptiesAccumulator() {
-    Stage1Session session = newSession();
+    TrackSession session = newSession();
     session.step(THROTTLE, H / 2.0); // partial step
     assertTrue(session.alpha() > 0f, "fraction accumulated before pause");
 
@@ -158,7 +158,7 @@ class Stage1SessionTest {
 
   @Test
   void resetEmptiesAccumulator() {
-    Stage1Session session = newSession();
+    TrackSession session = newSession();
     session.step(THROTTLE, H / 2.0);
     session.reset();
     assertEquals(0f, session.alpha(), 0f);
@@ -167,18 +167,18 @@ class Stage1SessionTest {
 
   @Test
   void headingInterpolationUsesShortArc() {
-    assertEquals(0f, Stage1Session.interpolateHeadingDegrees(359f, 1f, 0.5f), 1e-3f);
-    assertEquals(0f, Stage1Session.interpolateHeadingDegrees(1f, 359f, 0.5f), 1e-3f);
-    assertEquals(45f, Stage1Session.interpolateHeadingDegrees(0f, 90f, 0.5f), 1e-3f);
-    assertEquals(0f, Stage1Session.interpolateHeadingDegrees(10f, 350f, 0.5f), 1e-3f);
+    assertEquals(0f, TrackSession.interpolateHeadingDegrees(359f, 1f, 0.5f), 1e-3f);
+    assertEquals(0f, TrackSession.interpolateHeadingDegrees(1f, 359f, 0.5f), 1e-3f);
+    assertEquals(45f, TrackSession.interpolateHeadingDegrees(0f, 90f, 0.5f), 1e-3f);
+    assertEquals(0f, TrackSession.interpolateHeadingDegrees(10f, 350f, 0.5f), 1e-3f);
     // endpoints
-    assertEquals(359f, Stage1Session.interpolateHeadingDegrees(359f, 1f, 0f), 1e-3f);
-    assertEquals(1f, Stage1Session.interpolateHeadingDegrees(359f, 1f, 1f), 1e-3f);
+    assertEquals(359f, TrackSession.interpolateHeadingDegrees(359f, 1f, 0f), 1e-3f);
+    assertEquals(1f, TrackSession.interpolateHeadingDegrees(359f, 1f, 1f), 1e-3f);
   }
 
   @Test
   void visualSnapshotInterpolatesBetweenStates() {
-    Stage1Session session = newSession();
+    TrackSession session = newSession();
     session.step(THROTTLE, H); // one full step
     assertEquals(0f, session.alpha(), 1e-4f);
     float afterStepX = session.astra().x();
@@ -194,7 +194,7 @@ class Stage1SessionTest {
 
   @Test
   void interpolationHasOneTickLatencyAtAlphaZero() {
-    Stage1Session session = newSession();
+    TrackSession session = newSession();
     float startX = session.astra().x(); // spawn x
     session.step(THROTTLE, H); // one full step
     assertEquals(0f, session.alpha(), 1e-4f);
@@ -216,7 +216,7 @@ class Stage1SessionTest {
 
   @Test
   void newSessionStartsInFirstAtIdleAndPauseKeepsTheAuthoritativeGear() {
-    Stage1Session session = newSession();
+    TrackSession session = newSession();
     assertEquals(1, session.engineSnapshot().gear());
     assertEquals(EngineTransmission.IDLE_RPM, session.engineSnapshot().rpm());
     assertEquals(0f, session.engineSnapshot().load());
@@ -245,7 +245,7 @@ class Stage1SessionTest {
   }
 
   private static EngineTransmission.Snapshot engineSnapshotAtFps(int fps, double seconds) {
-    Stage1Session session = newSession();
+    TrackSession session = newSession();
     double dt = 1.0 / fps;
     int frames = (int) Math.round(seconds * fps);
     for (int i = 0; i < frames; i++) session.step(THROTTLE, dt);

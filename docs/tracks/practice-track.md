@@ -353,7 +353,7 @@ La respuesta usa la normal del obstáculo hacia el coche. Solo aplica impulso si
 `friction·(1+e)·|vn|` sin invertirla. Un umbral de reposo evita rebotes perpetuos y nunca se añade
 energía. No se cambia el heading ni se inventa torque.
 
-`Stage1Session` guarda la pose anterior, avanza Astra una sola vez, resuelve el paso y aplica
+`TrackSession` guarda la pose anterior, avanza Astra una sola vez, resuelve el paso y aplica
 posición/velocidad antes de crear el snapshot y avanzar el cronometraje. No hay un segundo avance de
 motor por subpasos. El tracker recibe los segmentos resueltos con sus fracciones de tiempo, no la
 cuerda falsa inicio→fin, de modo que un rebote dentro del paso no cruza meta/puertas de forma
@@ -385,7 +385,7 @@ atraviesa el coche ni una pared fina a 909 unidades/s.
 
 `domain.track.ConePlacement` es la definición inmutable (id, grupo, progreso de arco, lateral,
 centro y orientación). `TrackDefinition.cones()` publica los placements junto al resto del
-circuito. El estado mutable vive en `ConeBody`, dentro de `Stage1Session`; render y colisión leen el
+circuito. El estado mutable vive en `ConeBody`, dentro de `TrackSession`; render y colisión leen el
 mismo footprint y el renderer solo consume `ConeSnapshot` interpolados.
 
 ### Selección y tabla de grupos

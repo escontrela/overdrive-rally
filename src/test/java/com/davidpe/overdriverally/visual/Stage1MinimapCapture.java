@@ -11,12 +11,12 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 
 /**
  * Manual OVE-75 evidence harness. It renders the real Stage 1 screen with the real minimap into
@@ -30,8 +30,8 @@ public final class Stage1MinimapCapture extends ApplicationAdapter {
   private static final int[][] CAPTURES = {{800, 600}, {1280, 720}};
   private static final String OUTPUT_DIRECTORY = "docs/evidence/ove-75";
 
-  private Stage1Screen screen;
-  private Stage1Session session;
+  private TrackScreen screen;
+  private TrackSession session;
   private FrameBuffer frameBuffer;
   private int captureIndex;
   private int framesAtResolution;
@@ -50,10 +50,10 @@ public final class Stage1MinimapCapture extends ApplicationAdapter {
 
   @Override
   public void create() {
-    session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     GameInput input = new GameInput();
     DrivingActions evidenceDriving = new DrivingActions(1f, 0f, 0f, false);
-    screen = new Stage1Screen(input, request -> {}, new CameraDistanceState(), session,
+    screen = new TrackScreen(input, request -> {}, new CameraDistanceState(), session,
         delta -> session.step(evidenceDriving, delta));
     screen.show();
     beginCapture();

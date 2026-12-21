@@ -47,7 +47,7 @@ class Stage1PracticeTrackIntegrationTest {
 
   @Test
   void activeDefinitionIsTheSingleSourceForSessionSurfaceGatesAndStorage() {
-    Stage1Session session = new Stage1Session(DEFINITION);
+    TrackSession session = new TrackSession(DEFINITION);
     assertSame(DEFINITION, session.definition(), "the session keeps the active definition");
 
     // spawn: on the centerline, one spawn gap behind the finish and heading west
@@ -97,7 +97,7 @@ class Stage1PracticeTrackIntegrationTest {
 
   @Test
   void freshSessionStartsWithCleanTimerAndEffects() {
-    Stage1Session session = new Stage1Session(DEFINITION);
+    TrackSession session = new TrackSession(DEFINITION);
     assertFalse(session.lapTimer().running());
     assertEquals(0, session.lapTimer().completedLaps());
     assertEquals(0.0, session.lapTimer().currentSeconds());
@@ -117,7 +117,7 @@ class Stage1PracticeTrackIntegrationTest {
 
   @Test
   void acceleratingFromSpawnArmsS1ThroughTheProductionSession() {
-    Stage1Session session = new Stage1Session(DEFINITION);
+    TrackSession session = new TrackSession(DEFINITION);
     DrivingActions throttle = new DrivingActions(1f, 0f, 0f, false);
     for (int frame = 0; frame < 180; frame++) {
       session.step(throttle, 1f / 60f);
@@ -134,7 +134,7 @@ class Stage1PracticeTrackIntegrationTest {
 
   @Test
   void twoValidProductionLapsUpdateSectorBestsAndResetVisibleSectorTimes() {
-    Stage1Session session = new Stage1Session(DEFINITION);
+    TrackSession session = new TrackSession(DEFINITION);
     // OVE-149: the slower, barrier-safe autopilot pace needs a larger frame budget; the
     // two-valid-laps and sector assertions below are unchanged.
     EvidenceAutopilot.driveLaps(session, 2, 24_000);
@@ -162,7 +162,7 @@ class Stage1PracticeTrackIntegrationTest {
   @Test
   void exitDoesNotAskForInitialsWithoutACompletedLap() {
     ScreenFactory factory = factory();
-    Stage1Session session = new Stage1Session(DEFINITION);
+    TrackSession session = new TrackSession(DEFINITION);
     assertFalse(factory.captureTrainingResult(session), "no lap completed yet");
     assertFalse(factory.isEnteringTrainingInitials());
 
@@ -176,7 +176,7 @@ class Stage1PracticeTrackIntegrationTest {
   @Test
   void exitCapturesOnlyCompletedLaps() {
     ScreenFactory factory = factory();
-    Stage1Session session = new Stage1Session(DEFINITION);
+    TrackSession session = new TrackSession(DEFINITION);
     // transition seam: the lap timer is the session's public clock owned by the gate tracker
     session.lapTimer().crossStartFinish();
     session.lapTimer().advance(12.345);
@@ -190,7 +190,7 @@ class Stage1PracticeTrackIntegrationTest {
   @Test
   void invalidLapIsNeverCapturedByTheHallOfFame() {
     ScreenFactory factory = factory();
-    Stage1Session session = new Stage1Session(DEFINITION);
+    TrackSession session = new TrackSession(DEFINITION);
     session.lapTimer().crossStartFinish();
     session.lapTimer().advance(12.345);
     session.lapTimer().invalidateLap();
@@ -204,10 +204,10 @@ class Stage1PracticeTrackIntegrationTest {
 
   @Test
   void twoSessionsDoNotShareTimerState() {
-    Stage1Session first = new Stage1Session(DEFINITION);
+    TrackSession first = new TrackSession(DEFINITION);
     first.lapTimer().crossStartFinish();
     first.lapTimer().advance(3.0);
-    Stage1Session second = new Stage1Session(DEFINITION);
+    TrackSession second = new TrackSession(DEFINITION);
     assertFalse(second.lapTimer().running(), "new entry starts a clean timer");
     assertEquals(0.0, second.lapTimer().currentSeconds());
     assertEquals(0f, second.alpha(), 0f);

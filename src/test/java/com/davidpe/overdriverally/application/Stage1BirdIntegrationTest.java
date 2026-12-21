@@ -30,7 +30,7 @@ class Stage1BirdIntegrationTest {
 
     @Test
     void pauseFreezesTheBirdAndResumingContinuesTheSameFlight() {
-        Stage1Session session = new Stage1Session(DEFINITION, immediateBird());
+        TrackSession session = new TrackSession(DEFINITION, immediateBird());
         session.step(DrivingActions.neutral(), H);
         BirdSnapshot bird = session.birdRenderState();
         assertTrue(bird.active());
@@ -53,7 +53,7 @@ class Stage1BirdIntegrationTest {
 
     @Test
     void resetDiscardsTheBirdAndRewindsTheSchedule() {
-        Stage1Session session = new Stage1Session(DEFINITION, immediateBird());
+        TrackSession session = new TrackSession(DEFINITION, immediateBird());
         session.step(DrivingActions.neutral(), H);
         assertTrue(session.birdRenderState().active());
         assertEquals(1, session.ambientBirds().launches());
@@ -69,8 +69,8 @@ class Stage1BirdIntegrationTest {
 
     @Test
     void birdsDoNotChangeTheCarConeTimingOrTransmissionDuringACollision() {
-        Stage1Session withBirds = approach(immediateBird(), 600f);
-        Stage1Session withoutBirds = approach(BirdConfig.disabled(), 600f);
+        TrackSession withBirds = approach(immediateBird(), 600f);
+        TrackSession withoutBirds = approach(BirdConfig.disabled(), 600f);
 
         for (int step = 0; step < 600; step++) {
             DrivingActions actions = step % 240 < 180
@@ -101,7 +101,7 @@ class Stage1BirdIntegrationTest {
     }
 
     private static Snapshot runAtFps(int fps) {
-        Stage1Session session = new Stage1Session(DEFINITION, immediateBird());
+        TrackSession session = new TrackSession(DEFINITION, immediateBird());
         double dt = 1.0 / fps;
         int frames = (int) Math.round(2.0 * fps);
         for (int frame = 0; frame < frames; frame++) {
@@ -111,7 +111,7 @@ class Stage1BirdIntegrationTest {
         return new Snapshot(bird.active(), bird.x(), bird.y(), bird.height(), bird.wingFrame());
     }
 
-    private static void assertGameplayEquals(Stage1Session expected, Stage1Session actual) {
+    private static void assertGameplayEquals(TrackSession expected, TrackSession actual) {
         Astra expectedCar = expected.astra();
         Astra actualCar = actual.astra();
         assertEquals(expectedCar.x(), actualCar.x(), 0f);
@@ -140,8 +140,8 @@ class Stage1BirdIntegrationTest {
         assertEquals(leftEngine.rpm(), rightEngine.rpm(), 0f);
     }
 
-    private static Stage1Session approach(BirdConfig birdConfig, float speed) {
-        Stage1Session session = new Stage1Session(DEFINITION, birdConfig);
+    private static TrackSession approach(BirdConfig birdConfig, float speed) {
+        TrackSession session = new TrackSession(DEFINITION, birdConfig);
         ConePlacement placement = DEFINITION.cones().get(CONE_INDEX);
         float heading = placement.headingDegrees();
         float forwardX = (float) Math.sin(Math.toRadians(heading));

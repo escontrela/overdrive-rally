@@ -8,7 +8,7 @@ import com.davidpe.overdriverally.domain.effect.GrassTrail;
 import com.davidpe.overdriverally.domain.player.Astra;
 
 /**
- * LibGDX adapter for {@link GrassTrail}. It owns no native resource: Stage1Screen supplies its
+ * LibGDX adapter for {@link GrassTrail}. It owns no native resource: TrackScreen supplies its
  * already-owned ShapeRenderer. Persistent motes and transient particles are drawn in world space
  * after terrain and before Astra, so both stay fixed to the track while the camera follows.
  */

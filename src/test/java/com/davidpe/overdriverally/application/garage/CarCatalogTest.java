@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.DrivingTuning;
@@ -142,7 +142,7 @@ class CarCatalogTest {
   void zeroTo100MatchesDeterministicStage1Trial() {
     // Documented trial: production session at spawn on asphalt, full throttle, straight,
     // fixed 1/120 s steps, automatic transmission; reach 100 km/h on the HUD scale.
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     DrivingActions fullThrottle = new DrivingActions(1f, 0f, 0f, false);
     double step = 1.0 / 120.0;
     float targetSpeed = 100f / TrackDistanceScale.KMH_PER_WORLD_UNIT_PER_SECOND;

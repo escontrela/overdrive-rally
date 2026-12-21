@@ -11,7 +11,7 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.application.garage.CarCatalog;
 import com.davidpe.overdriverally.application.race.HallOfFameQuery;
 import com.davidpe.overdriverally.application.race.TrainingHallOfFameRepository;
@@ -25,7 +25,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GamepadDevice;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GamepadSource;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.HallOfFameScreen;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.VideoSettingsScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.WelcomeScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.WorkshopScreen;
@@ -108,8 +108,8 @@ public final class Ove184EvidenceCapture extends ApplicationAdapter {
 
     input.reset();
     input.poll();
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
-    Stage1Screen stage = new Stage1Screen(input, request -> {}, new CameraDistanceState(), session,
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
+    TrackScreen stage = new TrackScreen(input, request -> {}, new CameraDistanceState(), session,
         delta -> session.step(input.drivingActions(), delta), () -> false, distance -> {},
         null, null, CarCatalog.astra());
     stage.show();

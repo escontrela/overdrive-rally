@@ -14,7 +14,7 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.ambient.AmbientBirdFlock;
 import com.davidpe.overdriverally.domain.ambient.BirdAnimation;
 import com.davidpe.overdriverally.domain.ambient.BirdConfig;
@@ -30,7 +30,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BirdRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.ProjectedShadowStyle;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -103,8 +103,8 @@ public final class Ove110EvidenceCapture extends ApplicationAdapter {
     }
 
     private void captureLiveSession(int width, int height) {
-        Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
-        Stage1Screen screen = new Stage1Screen(new GameInput(), request -> {},
+        TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
+        TrackScreen screen = new TrackScreen(new GameInput(), request -> {},
                 new CameraDistanceState(CameraDistance.MEDIA), session,
                 delta -> session.step(autopilot(session), delta));
         FrameBuffer frameBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
@@ -171,7 +171,7 @@ public final class Ove110EvidenceCapture extends ApplicationAdapter {
                 .append(" (one bird at a time)\n");
     }
 
-    private void logCapture(int frame, int launches, BirdSnapshot bird, Stage1Session session,
+    private void logCapture(int frame, int launches, BirdSnapshot bird, TrackSession session,
             OrthographicCamera camera, int width, int height) {
         float distance = (float) Math.hypot(bird.x() - session.astra().x(),
                 bird.y() - session.astra().y());
@@ -239,7 +239,7 @@ public final class Ove110EvidenceCapture extends ApplicationAdapter {
                 .append("; launch-count mismatches=").append(launchCountMismatches)
                 .append(" (schedule independent of track length/focus travel)\n");
 
-        Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT,
+        TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT,
                 immediateConfig());
         session.step(DrivingActions.neutral(), (float) H);
         BirdSnapshot bird = session.birdRenderState();
@@ -269,7 +269,7 @@ public final class Ove110EvidenceCapture extends ApplicationAdapter {
         log.append("  bird sprite drawn at y+height, shadow at ground y; sprite pass after car\n");
     }
 
-    private static DrivingActions autopilot(Stage1Session session) {
+    private static DrivingActions autopilot(TrackSession session) {
         Astra astra = session.astra();
         PracticeTrack track = session.definition().track();
         float progress = track.progressAt(astra.x(), astra.y());
@@ -298,7 +298,7 @@ public final class Ove110EvidenceCapture extends ApplicationAdapter {
         return value;
     }
 
-    private static boolean nearCar(Stage1Session session, BirdSnapshot bird) {
+    private static boolean nearCar(TrackSession session, BirdSnapshot bird) {
         return Math.hypot(bird.x() - session.astra().x(), bird.y() - session.astra().y()) <= 150f;
     }
 

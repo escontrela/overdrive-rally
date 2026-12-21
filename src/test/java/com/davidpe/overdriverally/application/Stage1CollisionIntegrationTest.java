@@ -24,7 +24,7 @@ class Stage1CollisionIntegrationTest {
     @Test
     void throttleIntoWallStopsOutsideItAndNeverStartsALap() {
         TrackDefinition definition = withWall();
-        Stage1Session session = new Stage1Session(definition);
+        TrackSession session = new TrackSession(definition);
         float wallFace = definition.spawn().position().x() - WALL_OFFSET + WALL_DEPTH / 2f;
         float minimumCentreX = wallFace + 32f + 0.4f; // car half length plus solver skin
 
@@ -58,8 +58,8 @@ class Stage1CollisionIntegrationTest {
 
     @Test
     void anObstacleCollectionThatIsEmptyKeepsThePreviousDrivingBehaviour() {
-        Stage1Session plain = new Stage1Session(plainDefinition());
-        Stage1Session withFarStands = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+        TrackSession plain = new TrackSession(plainDefinition());
+        TrackSession withFarStands = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
         for (int frame = 0; frame < 300; frame++) {
             plain.step(THROTTLE, 1f / 60f);
             withFarStands.step(THROTTLE, 1f / 60f);
@@ -72,7 +72,7 @@ class Stage1CollisionIntegrationTest {
 
     @Test
     void pauseAndResetAfterImpactLeaveNoStaleContactOrInterpolation() {
-        Stage1Session session = new Stage1Session(withWall());
+        TrackSession session = new TrackSession(withWall());
         for (int frame = 0; frame < 240; frame++) {
             session.step(THROTTLE, 1f / 60f);
         }
@@ -87,7 +87,7 @@ class Stage1CollisionIntegrationTest {
     }
 
     private static Astra runAtFps(int fps, double seconds) {
-        Stage1Session session = new Stage1Session(withWall());
+        TrackSession session = new TrackSession(withWall());
         double dt = 1.0 / fps;
         int frames = (int) Math.round(seconds * fps);
         for (int frame = 0; frame < frames; frame++) {

@@ -13,7 +13,7 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.track.Grandstand;
@@ -22,7 +22,7 @@ import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -88,8 +88,8 @@ public final class Ove111EvidenceCapture extends ApplicationAdapter {
   }
 
   private void runSequence(int width, int height) {
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
-    Stage1Screen screen = new Stage1Screen(input, request -> {},
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
+    TrackScreen screen = new TrackScreen(input, request -> {},
         new CameraDistanceState(), session, delta -> session.step(input.drivingActions(), delta));
     try {
       screen.show();
@@ -132,7 +132,7 @@ public final class Ove111EvidenceCapture extends ApplicationAdapter {
     }
   }
 
-  private void render(Stage1Screen screen, int width, int height, int frames) {
+  private void render(TrackScreen screen, int width, int height, int frames) {
     ensureFrameBuffer(width, height);
     HdpiUtils.setMode(HdpiMode.Pixels);
     frameBuffer.begin();
@@ -144,7 +144,7 @@ public final class Ove111EvidenceCapture extends ApplicationAdapter {
     HdpiUtils.setMode(HdpiMode.Logical);
   }
 
-  private void capture(Stage1Screen screen, Stage1Session session, int width, int height,
+  private void capture(TrackScreen screen, TrackSession session, int width, int height,
       String name, Grandstand stand) {
     ensureFrameBuffer(width, height);
     HdpiUtils.setMode(HdpiMode.Pixels);
@@ -216,7 +216,7 @@ public final class Ove111EvidenceCapture extends ApplicationAdapter {
     throw new IllegalStateException("Practice Track has no straight grandstand");
   }
 
-  private static void placeApproach(Stage1Session session, StraightGrandstand stand, float gap) {
+  private static void placeApproach(TrackSession session, StraightGrandstand stand, float gap) {
     float heading = stand.headingDegrees() + 90f;
     float fx = (float) Math.sin(Math.toRadians(heading));
     float fy = (float) Math.cos(Math.toRadians(heading));

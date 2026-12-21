@@ -12,7 +12,7 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.track.PitLaneLayout;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
@@ -25,7 +25,7 @@ import com.davidpe.overdriverally.domain.track.TreePlacement;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -129,7 +129,7 @@ public final class Ove139EvidenceCapture extends ApplicationAdapter {
         for (int[] resolution : RESOLUTIONS) {
             int width = resolution[0];
             int height = resolution[1];
-            Stage1Session session = new Stage1Session(definition);
+            TrackSession session = new TrackSession(definition);
             session.astra().setPosition(spot.x(), spot.y());
             session.astra().setHeadingDegrees(spot.heading());
             session.astra().setVelocity(0f, 0f);
@@ -154,7 +154,7 @@ public final class Ove139EvidenceCapture extends ApplicationAdapter {
                 frame[0]++;
                 session.step(new DrivingActions(1f, 0f, steer, false), delta);
             };
-            Stage1Screen screen = new Stage1Screen(new GameInput(), request -> {},
+            TrackScreen screen = new TrackScreen(new GameInput(), request -> {},
                     new CameraDistanceState(CameraDistance.MEDIA), session, driving);
             captureScreen(screen, session, name, width, height, frames);
         }
@@ -239,13 +239,13 @@ public final class Ove139EvidenceCapture extends ApplicationAdapter {
         for (int[] resolution : RESOLUTIONS) {
             int width = resolution[0];
             int height = resolution[1];
-            Stage1Session session = new Stage1Session(definition);
+            TrackSession session = new TrackSession(definition);
             session.astra().setPosition(carX, carY);
             session.astra().setHeadingDegrees(heading);
             session.astra().setVelocity(0f, 0f);
             session.reset();
             session.step(DrivingActions.neutral(), 1d / 120d);
-            Stage1Screen screen = new Stage1Screen(new GameInput(), request -> {},
+            TrackScreen screen = new TrackScreen(new GameInput(), request -> {},
                     new CameraDistanceState(distance), session,
                     delta -> session.step(DrivingActions.neutral(), delta));
             captureScreen(screen, session, name, width, height, 110);
@@ -257,19 +257,19 @@ public final class Ove139EvidenceCapture extends ApplicationAdapter {
         for (int[] resolution : RESOLUTIONS) {
             int width = resolution[0];
             int height = resolution[1];
-            Stage1Session session = new Stage1Session(definition);
+            TrackSession session = new TrackSession(definition);
             session.astra().setPosition(carX, carY);
             session.astra().setHeadingDegrees(heading);
             session.astra().setVelocity(0f, 0f);
             session.reset();
-            Stage1Screen screen = new Stage1Screen(new GameInput(), request -> {},
+            TrackScreen screen = new TrackScreen(new GameInput(), request -> {},
                     new CameraDistanceState(CameraDistance.MEDIA), session,
                     delta -> session.step(actions, delta));
             captureScreen(screen, session, name, width, height, frames);
         }
     }
 
-    private void captureScreen(Stage1Screen screen, Stage1Session session, String name,
+    private void captureScreen(TrackScreen screen, TrackSession session, String name,
             int width, int height, int frames) {
         FrameBuffer frameBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
         try {

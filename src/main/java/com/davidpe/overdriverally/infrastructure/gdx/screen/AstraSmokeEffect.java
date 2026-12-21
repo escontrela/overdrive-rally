@@ -92,7 +92,7 @@ final class AstraSmokeEffect {
    * projection of the camera that draws this frame. The session is opened and flushed inside the
    * blend scope, so alpha is composited and the previous GL blend flag is restored only after the
    * vertices reached the GPU. Callers must not have another {@link ShapeRenderer} batch open;
-   * {@code Stage1Screen} calls it after the terrain and before the car batch.
+   * {@code TrackScreen} calls it after the terrain and before the car batch.
    */
   void drawWorldPass(GL20 gl, ShapeRenderer shapes, OrthographicCamera camera) {
     if (shapes == null || camera == null) {

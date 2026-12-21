@@ -11,14 +11,14 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 
 /**
  * OVE-132 evidence harness: renders the production Stage 1 screen (real terrain, sand, barrier,
@@ -49,8 +49,8 @@ public final class Ove132EvidenceCapture extends ApplicationAdapter {
   private int resolutionIndex;
   private int framesAtResolution;
   private int captured;
-  private Stage1Screen screen;
-  private Stage1Session session;
+  private TrackScreen screen;
+  private TrackSession session;
   private FrameBuffer frameBuffer;
 
   public static void main(String[] args) {
@@ -139,7 +139,7 @@ public final class Ove132EvidenceCapture extends ApplicationAdapter {
     float y = center.y() + tangent.x() * scene.lateral;
     float heading = Float.isNaN(scene.headingOverride)
         ? headingDegrees(tangent) : scene.headingOverride;
-    session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     session.astra().setPosition(x, y);
     session.astra().setHeadingDegrees(heading);
     session.astra().setVelocity(0f, 0f);
@@ -151,7 +151,7 @@ public final class Ove132EvidenceCapture extends ApplicationAdapter {
       screen.dispose();
       screen = null;
     }
-    screen = new Stage1Screen(new GameInput(), request -> {}, new CameraDistanceState(),
+    screen = new TrackScreen(new GameInput(), request -> {}, new CameraDistanceState(),
         session, scene.drive ? delta -> session.step(THROTTLE, delta) : delta -> {});
     screen.show();
     resolutionIndex = 0;

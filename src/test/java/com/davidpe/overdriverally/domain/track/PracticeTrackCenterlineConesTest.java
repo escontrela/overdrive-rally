@@ -112,7 +112,7 @@ class PracticeTrackCenterlineConesTest {
     @Test
     void bothLaneCentresFitTheFullCarCollisionFootprintWithoutTouchingCones() {
         AstraSpriteLayout layout = AstraSpriteLayout.measured();
-        // Same footprint Stage1Session collides with (visible size plus the shared 0.5 margin).
+        // Same footprint TrackSession collides with (visible size plus the shared 0.5 margin).
         float carHalfWidth = layout.visibleWidthWorld(Astra.SteeringPose.STRAIGHT) / 2f + 0.5f;
         float carHalfLength = layout.visibleLengthWorld(Astra.SteeringPose.STRAIGHT) / 2f + 0.5f;
         float laneCentre = TRACK.halfWidth() / 2f;

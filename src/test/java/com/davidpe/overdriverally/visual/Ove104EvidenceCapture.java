@@ -15,7 +15,7 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.collision.CollisionSolver;
 import com.davidpe.overdriverally.domain.collision.DynamicBody;
 import com.davidpe.overdriverally.domain.collision.ObstacleMaterial;
@@ -36,7 +36,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.ConeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GrandstandRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -111,7 +111,7 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
     private void captureInitialGroups() {
         for (int[] resolution : RESOLUTIONS) {
             for (String groupId : List.of("CONE-G1", "CONE-G2", "CONE-G3")) {
-                Stage1Session session = initialSession(groupId);
+                TrackSession session = initialSession(groupId);
                 OrthographicCamera camera = groupCamera(session.definition(), groupId, 0.45f);
                 renderWorld(session, camera, "initial-" + groupId.toLowerCase() + "-"
                         + resolution[0] + "x" + resolution[1], resolution[0], resolution[1]);
@@ -121,12 +121,12 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
 
     private void captureFlightAndRolling() {
         for (int[] resolution : RESOLUTIONS) {
-            Stage1Session flight = airborneSession();
+            TrackSession flight = airborneSession();
             OrthographicCamera flightCamera = followCamera(flight, 0.55f);
             renderWorld(flight, flightCamera, "first-impact-airborne-"
                     + resolution[0] + "x" + resolution[1], resolution[0], resolution[1]);
 
-            Stage1Session rolling = rollingSession();
+            TrackSession rolling = rollingSession();
             OrthographicCamera rollingCamera = followCamera(rolling, 0.55f);
             renderWorld(rolling, rollingCamera, "second-impact-rolling-"
                     + resolution[0] + "x" + resolution[1], resolution[0], resolution[1]);
@@ -142,8 +142,8 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
         }
     }
 
-    private void captureStageOne(Stage1Session session, String name, int width, int height) {
-        Stage1Screen screen = new Stage1Screen(new GameInput(), request -> {},
+    private void captureStageOne(TrackSession session, String name, int width, int height) {
+        TrackScreen screen = new TrackScreen(new GameInput(), request -> {},
                 new CameraDistanceState(CameraDistance.CERCANA), session, delta -> {});
         FrameBuffer frameBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
         try {
@@ -163,7 +163,7 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
         }
     }
 
-    private void renderWorld(Stage1Session session, OrthographicCamera camera, String name,
+    private void renderWorld(TrackSession session, OrthographicCamera camera, String name,
             int width, int height) {
         TrackDefinition definition = session.definition();
         PracticeTrackTerrainRenderer terrain = new PracticeTrackTerrainRenderer(
@@ -209,9 +209,9 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
                 .append(groupCount(definition)).append(" groups\n");
         log.append("Track revision: ").append(definition.id()).append("\n\n");
 
-        Stage1Session flight = airborneSimulation();
+        TrackSession flight = airborneSimulation();
         ConeBody launched = flight.cones().get(1);
-        log.append("First impact from Stage1Session fixed step 1/120 s\n");
+        log.append("First impact from TrackSession fixed step 1/120 s\n");
         log.append("  cone=").append(launched.placement().id())
                 .append(" state=").append(launched.state())
                 .append(" height=").append(launched.height())
@@ -219,7 +219,7 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
                 .append(" carSpeed=").append(flight.astra().speed()).append('\n');
         log.append("  car keeps most of its speed; the cone is airborne and moving away\n\n");
 
-        Stage1Session rolling = rollingSimulation();
+        TrackSession rolling = rollingSimulation();
         ConeBody rolled = rolling.cones().get(1);
         log.append("Second impact\n");
         log.append("  state=").append(rolled.state())
@@ -227,7 +227,7 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
                 .append(" spin=").append(rolled.spinDegrees())
                 .append(" carSpeed=").append(rolling.astra().speed()).append('\n');
 
-        Stage1Session maxSpeed = maxSpeedSession();
+        TrackSession maxSpeed = maxSpeedSession();
         log.append("\n200 km/h approach (909 world units/s)\n");
         log.append("  state=").append(maxSpeed.cones().get(1).state())
                 .append(" height=").append(maxSpeed.cones().get(1).height())
@@ -257,22 +257,22 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
         log.append("  response difference is the intended light-prop behaviour\n");
     }
 
-    private static Stage1Session initialSession(String groupId) {
-        Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    private static TrackSession initialSession(String groupId) {
+        TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
         positionCarNearGroup(session, groupId, 70f);
         session.pause();
         return session;
     }
 
-    private static Stage1Session airborneSession() {
-        Stage1Session session = airborneSimulation();
+    private static TrackSession airborneSession() {
+        TrackSession session = airborneSimulation();
         positionCarNearCone(session, session.cones().get(1), 55f, 300f);
         session.pause();
         return session;
     }
 
-    private static Stage1Session airborneSimulation() {
-        Stage1Session session = approach(TARGET_GROUP, 600f);
+    private static TrackSession airborneSimulation() {
+        TrackSession session = approach(TARGET_GROUP, 600f);
         ConeBody cone = session.cones().get(1);
         for (int step = 0; step < 120; step++) {
             session.step(DrivingActions.neutral(), H);
@@ -283,15 +283,15 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
         return session;
     }
 
-    private static Stage1Session rollingSession() {
-        Stage1Session session = rollingSimulation();
+    private static TrackSession rollingSession() {
+        TrackSession session = rollingSimulation();
         positionCarNearCone(session, session.cones().get(1), 55f, 300f);
         session.pause();
         return session;
     }
 
-    private static Stage1Session rollingSimulation() {
-        Stage1Session session = approach(TARGET_GROUP, 600f);
+    private static TrackSession rollingSimulation() {
+        TrackSession session = approach(TARGET_GROUP, 600f);
         ConeBody cone = session.cones().get(1);
         for (int step = 0; step < 600; step++) {
             session.step(DrivingActions.neutral(), H);
@@ -316,8 +316,8 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
         return session;
     }
 
-    private static Stage1Session maxSpeedSession() {
-        Stage1Session session = approach(TARGET_GROUP, 909f);
+    private static TrackSession maxSpeedSession() {
+        TrackSession session = approach(TARGET_GROUP, 909f);
         ConeBody cone = session.cones().get(1);
         for (int step = 0; step < 40 && cone.state() == ConeState.UPRIGHT; step++) {
             session.step(DrivingActions.neutral(), H);
@@ -325,8 +325,8 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
         return session;
     }
 
-    private static Stage1Session approach(String groupId, float speed) {
-        Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    private static TrackSession approach(String groupId, float speed) {
+        TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
         ConePlacement placement = firstCone(session.definition(), groupId);
         float heading = placement.headingDegrees();
         float forwardX = (float) Math.sin(Math.toRadians(heading));
@@ -339,12 +339,12 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
         return session;
     }
 
-    private static void positionCarNearGroup(Stage1Session session, String groupId,
+    private static void positionCarNearGroup(TrackSession session, String groupId,
             float distance) {
         positionCarNearCone(session, firstConeBody(session, groupId), distance, 0f);
     }
 
-    private static void positionCarNearCone(Stage1Session session, ConeBody cone,
+    private static void positionCarNearCone(TrackSession session, ConeBody cone,
             float distance, float speed) {
         float heading = cone.placement().headingDegrees();
         float forwardX = (float) Math.sin(Math.toRadians(heading));
@@ -354,7 +354,7 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
         session.astra().setVelocity(forwardX * speed, forwardY * speed);
     }
 
-    private static ConeBody firstConeBody(Stage1Session session, String groupId) {
+    private static ConeBody firstConeBody(TrackSession session, String groupId) {
         for (ConeBody cone : session.cones()) {
             if (cone.placement().groupId().equals(groupId)) {
                 return cone;
@@ -394,7 +394,7 @@ public final class Ove104EvidenceCapture extends ApplicationAdapter {
         return camera;
     }
 
-    private static OrthographicCamera followCamera(Stage1Session session, float zoom) {
+    private static OrthographicCamera followCamera(TrackSession session, float zoom) {
         OrthographicCamera camera = new OrthographicCamera();
         camera.setToOrtho(false, 800f, 600f);
         camera.zoom = zoom;

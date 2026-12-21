@@ -15,7 +15,7 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.collision.Aabb;
 import com.davidpe.overdriverally.domain.collision.CollisionSolver;
 import com.davidpe.overdriverally.domain.collision.ObstacleMaterial;
@@ -34,7 +34,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.BrakingPanelRendere
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GrandstandRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -246,14 +246,14 @@ public final class Ove93EvidenceCapture extends ApplicationAdapter {
             int width, int height) {
         TrackPoint point = definition.track().pointAt(stand.progress());
         TrackPoint tangent = definition.track().tangentAt(stand.progress());
-        Stage1Session session = new Stage1Session(definition);
+        TrackSession session = new TrackSession(definition);
         session.astra().setPosition(point.x(), point.y());
         session.astra().setHeadingDegrees(
                 (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y())));
         session.astra().setVelocity(0f, 0f);
         session.reset();
         CameraDistanceState state = new CameraDistanceState(level);
-        Stage1Screen screen = new Stage1Screen(new GameInput(), request -> {}, state,
+        TrackScreen screen = new TrackScreen(new GameInput(), request -> {}, state,
                 session, delta -> {});
         FrameBuffer frameBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
         try {
@@ -277,7 +277,7 @@ public final class Ove93EvidenceCapture extends ApplicationAdapter {
     private void captureGrandstandCrash() {
         TrackDefinition definition = TrackDefinition.FIRST_CIRCUIT;
         Grandstand stand = stand(definition, STRAIGHT_ID);
-        Stage1Session session = crashedSession(definition, stand);
+        TrackSession session = crashedSession(definition, stand);
         for (int[] resolution : RESOLUTIONS) {
             int width = resolution[0];
             int height = resolution[1];
@@ -319,8 +319,8 @@ public final class Ove93EvidenceCapture extends ApplicationAdapter {
         }
     }
 
-    private Stage1Session crashedSession(TrackDefinition definition, Grandstand stand) {
-        Stage1Session session = new Stage1Session(definition);
+    private TrackSession crashedSession(TrackDefinition definition, Grandstand stand) {
+        TrackSession session = new TrackSession(definition);
         float startY = stand.bounds().maxY() + 60f;
         session.astra().setPosition(stand.bounds().centerX(), startY);
         session.astra().setHeadingDegrees(180f);
@@ -371,10 +371,10 @@ public final class Ove93EvidenceCapture extends ApplicationAdapter {
                 new CollisionSolver.Pose(-24.85f, 0f, 90f),
                 909f, 0f, car, List.of(thin), 1f / 60f));
 
-        collisionLog.append("\nProduction Stage1Session crash into the straight grandstand:\n");
+        collisionLog.append("\nProduction TrackSession crash into the straight grandstand:\n");
         TrackDefinition definition = TrackDefinition.FIRST_CIRCUIT;
         Grandstand stand = stand(definition, STRAIGHT_ID);
-        Stage1Session session = crashedSession(definition, stand);
+        TrackSession session = crashedSession(definition, stand);
         collisionLog.append("  stand=").append(stand.id())
                 .append(" approachFaceY=").append(stand.bounds().maxY())
                 .append(" final=(").append(session.astra().x()).append(", ")

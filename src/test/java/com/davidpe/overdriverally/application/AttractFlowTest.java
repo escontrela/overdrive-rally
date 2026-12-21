@@ -339,8 +339,8 @@ class AttractFlowTest {
     }
 
     @Override public Screen createWelcomeScreen() { return track(new FakeScreen(WELCOME)); }
-    @Override public Screen createStage1Screen(Stage1Session session) { return track(new FakeScreen(STAGE_1)); }
-    @Override public boolean captureTrainingResult(Stage1Session session) {
+    @Override public Screen createTrackScreen(TrackSession session) { return track(new FakeScreen(STAGE_1)); }
+    @Override public boolean captureTrainingResult(TrackSession session) {
       lastExitEvents.add("capture");
       return false;
     }

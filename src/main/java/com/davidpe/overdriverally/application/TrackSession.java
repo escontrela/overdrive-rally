@@ -41,7 +41,7 @@ import java.util.Objects;
  * 359&deg;&rarr;0&deg; wrap never jumps the long way. Interpolation is a read-only view and never
  * mutates the physics state.
  */
-public final class Stage1Session {
+public final class TrackSession {
   private PracticeGhost practiceGhost;
 
   /** Exact fixed step in double ({@code 1/120}s); the accumulator runs in double precision. */
@@ -86,12 +86,12 @@ public final class Stage1Session {
   private EngineTransmission.Snapshot currentEngineState;
 
   /** Builds a session at the {@link TrackDefinition} spawn on its authoritative surface. */
-  public Stage1Session(TrackDefinition definition) {
+  public TrackSession(TrackDefinition definition) {
     this(definition, BirdConfig.defaults());
   }
 
   /** Builds a session with an explicit ambient-bird policy; gameplay is identical. */
-  public Stage1Session(TrackDefinition definition, BirdConfig birdConfig) {
+  public TrackSession(TrackDefinition definition, BirdConfig birdConfig) {
     Objects.requireNonNull(definition, "definition");
     Objects.requireNonNull(birdConfig, "birdConfig");
     this.definition = definition;
@@ -122,12 +122,12 @@ public final class Stage1Session {
   }
 
   /** Test/integration seam with explicit {@code astra} and {@code sampler}. */
-  public Stage1Session(Astra astra, SurfaceSampler sampler) {
+  public TrackSession(Astra astra, SurfaceSampler sampler) {
     this(astra, sampler, BirdConfig.defaults());
   }
 
   /** Test/integration seam with explicit {@code astra}, {@code sampler} and bird policy. */
-  public Stage1Session(Astra astra, SurfaceSampler sampler, BirdConfig birdConfig) {
+  public TrackSession(Astra astra, SurfaceSampler sampler, BirdConfig birdConfig) {
     Objects.requireNonNull(birdConfig, "birdConfig");
     this.definition = TrackDefinition.FIRST_CIRCUIT;
     this.laps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
@@ -256,7 +256,7 @@ public final class Stage1Session {
 
     public EngineTransmission.Snapshot engineSnapshot() { return astra.engineSnapshot(); }
 
-    public SurfaceState surfaceState() { return Stage1Session.surfaceState(sampler); }
+    public SurfaceState surfaceState() { return TrackSession.surfaceState(sampler); }
 
     /** Restores only this car and discards its held actions and sampled surface history. */
     public void reset() {

@@ -44,7 +44,7 @@ class Stage1CenterlineConeIntegrationTest {
     @Test
     void centreHitLaunchesAConeAndResetRestoresTheRow() {
         ConePlacement target = ROW.get(ROW.size() / 2);
-        Stage1Session session = new Stage1Session(DEFINITION);
+        TrackSession session = new TrackSession(DEFINITION);
         placeCarOnLaneCentre(session, target.progress() - 80f, 0f, 600f);
         ConeBody cone = rowBody(session, target.id());
         float speedBefore = 0f;
@@ -70,7 +70,7 @@ class Stage1CenterlineConeIntegrationTest {
     }
 
     private static void passInLane(float laneSign) {
-        Stage1Session session = new Stage1Session(DEFINITION);
+        TrackSession session = new TrackSession(DEFINITION);
         float laneCentre = laneSign * TRACK.halfWidth() / 2f;
         float startProgress = ROW.get(0).progress() - 300f;
         placeCarOnLaneCentre(session, startProgress, laneCentre, 550f);
@@ -93,7 +93,7 @@ class Stage1CenterlineConeIntegrationTest {
     }
 
     /** Places the car at a progress/lateral offset on the straight, heading along the tangent. */
-    private static void placeCarOnLaneCentre(Stage1Session session, float progress,
+    private static void placeCarOnLaneCentre(TrackSession session, float progress,
             float lateralOffset, float speed) {
         TrackPoint point = TRACK.pointAt(progress);
         TrackPoint tangent = TRACK.tangentAt(progress);
@@ -107,7 +107,7 @@ class Stage1CenterlineConeIntegrationTest {
         session.reset();
     }
 
-    private static ConeBody rowBody(Stage1Session session, String coneId) {
+    private static ConeBody rowBody(TrackSession session, String coneId) {
         for (ConeBody body : session.cones()) {
             if (body.placement().id().equals(coneId)) {
                 return body;

@@ -11,13 +11,13 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.application.race.TrainingNotificationCoordinator;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCardState;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -27,7 +27,7 @@ import java.util.Locale;
 import java.util.OptionalLong;
 
 /**
- * OVE-171 real-GL evidence. The production {@link Stage1Screen} renders the generic trainer card
+ * OVE-171 real-GL evidence. The production {@link TrackScreen} renders the generic trainer card
  * at 800x600 and 1280x720: first a message produced by a real autopilot lap through the Training
  * coordinator (never injected lap state), then the session-worst production text and an arbitrary
  * non-lap message through the same widget {@code show/replace} API, captured mid-typing and complete.
@@ -93,7 +93,7 @@ public final class Ove171EvidenceCapture extends ApplicationAdapter {
   private void captureScene(int width, int height) {
     // Real lap first: drive the production session until a valid lap completes, then let the
     // Training coordinator classify it against a pre-existing (slow) persisted reference.
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     NotificationCardState state = new NotificationCardState();
     TrainingNotificationCoordinator coordinator = new TrainingNotificationCoordinator(
         OptionalLong.of(600_000), state::show);
@@ -110,7 +110,7 @@ public final class Ove171EvidenceCapture extends ApplicationAdapter {
     }
 
     GameInput input = new GameInput();
-    Stage1Screen screen = new Stage1Screen(input, request -> {}, new CameraDistanceState(), session,
+    TrackScreen screen = new TrackScreen(input, request -> {}, new CameraDistanceState(), session,
         delta -> session.step(DrivingActions.neutral(), delta), () -> false, distance -> {},
         state, coordinator);
     FrameBuffer frameBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
@@ -146,7 +146,7 @@ public final class Ove171EvidenceCapture extends ApplicationAdapter {
     }
   }
 
-  private void renderFrames(Stage1Screen screen, int frames) {
+  private void renderFrames(TrackScreen screen, int frames) {
     for (int frame = 0; frame < frames; frame++) {
       screen.render(FRAME);
     }

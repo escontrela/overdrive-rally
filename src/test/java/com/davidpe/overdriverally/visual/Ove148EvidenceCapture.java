@@ -12,7 +12,7 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.track.PitLaneLayout;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
@@ -24,7 +24,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.VideoSettingsScreen;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -40,7 +40,7 @@ import java.util.Set;
 /**
  * OVE-148 evidence harness. Real-GL captures from the production screens at 800x600 and
  * 1280x720: the Settings camera list with the new EXTREMA_LEJANA level selected, gameplay at
- * EXTREMA_LEJANA after driving the real Page Up/Page Down input cycle through Stage1Screen
+ * EXTREMA_LEJANA after driving the real Page Up/Page Down input cycle through TrackScreen
  * (every effective change must hit the saver, in order), and the pit-lane fork/merge seams
  * (OVE-144) at MEDIA zoom for close inspection. No mock geometry is used.
  */
@@ -141,10 +141,10 @@ public final class Ove148EvidenceCapture extends ApplicationAdapter {
         Keys keys = new Keys();
         GameInput input = new GameInput(keys);
         TrackDefinition definition = TrackDefinition.FIRST_CIRCUIT;
-        Stage1Session session = new Stage1Session(definition);
+        TrackSession session = new TrackSession(definition);
         CameraDistanceState state = new CameraDistanceState(CameraDistance.CERCANA);
         List<CameraDistance> saves = new ArrayList<>();
-        Stage1Screen screen = new Stage1Screen(input, request -> {}, state, session,
+        TrackScreen screen = new TrackScreen(input, request -> {}, state, session,
                 delta -> session.step(DrivingActions.neutral(), delta), () -> false,
                 level -> {
                     saves.add(level);
@@ -154,7 +154,7 @@ public final class Ove148EvidenceCapture extends ApplicationAdapter {
         try {
             screen.show();
             screen.resize(800, 600);
-            // The real in-game cycle, edge by edge, through GameInput + Stage1Screen.render.
+            // The real in-game cycle, edge by edge, through GameInput + TrackScreen.render.
             press(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_OUT, "PageUp CERCANA->MEDIA");
             press(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_OUT, "PageUp MEDIA->LEJANA");
             press(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_OUT, "PageUp LEJANA->ULTRA");
@@ -253,7 +253,7 @@ public final class Ove148EvidenceCapture extends ApplicationAdapter {
         note.append(String.format(Locale.ROOT, "  save -> %s%n", level));
     }
 
-    private void press(Stage1Screen screen, GameInput input, Keys keys, int key, String step) {
+    private void press(TrackScreen screen, GameInput input, Keys keys, int key, String step) {
         keys.press(key);
         input.poll();
         screen.render(FRAME);
@@ -264,7 +264,7 @@ public final class Ove148EvidenceCapture extends ApplicationAdapter {
         logCycle(screen, step);
     }
 
-    private void pressBoth(Stage1Screen screen, GameInput input, Keys keys, String step) {
+    private void pressBoth(TrackScreen screen, GameInput input, Keys keys, String step) {
         keys.press(GameInput.KEY_CAMERA_ZOOM_OUT);
         keys.press(GameInput.KEY_CAMERA_ZOOM_IN);
         input.poll();
@@ -277,7 +277,7 @@ public final class Ove148EvidenceCapture extends ApplicationAdapter {
         logCycle(screen, step);
     }
 
-    private void hold(Stage1Screen screen, GameInput input, Keys keys, int key, int frames,
+    private void hold(TrackScreen screen, GameInput input, Keys keys, int key, int frames,
             String step) {
         keys.press(key);
         for (int i = 0; i < frames; i++) {
@@ -292,7 +292,7 @@ public final class Ove148EvidenceCapture extends ApplicationAdapter {
         logCycle(screen, step);
     }
 
-    private void logCycle(Stage1Screen screen, String step) {
+    private void logCycle(TrackScreen screen, String step) {
         log.append(String.format(Locale.ROOT, "Cycle %-38s level=%s zoom=%.3f%n",
                 step, screen.cameraDistance(), screen.worldCamera().zoom));
     }
@@ -306,13 +306,13 @@ public final class Ove148EvidenceCapture extends ApplicationAdapter {
         for (int[] resolution : RESOLUTIONS) {
             int width = resolution[0];
             int height = resolution[1];
-            Stage1Session session = new Stage1Session(definition);
+            TrackSession session = new TrackSession(definition);
             session.astra().setPosition(carX, carY);
             session.astra().setHeadingDegrees(heading);
             session.astra().setVelocity(0f, 0f);
             session.reset();
             session.step(DrivingActions.neutral(), 1d / 120d);
-            Stage1Screen screen = new Stage1Screen(input, request -> {},
+            TrackScreen screen = new TrackScreen(input, request -> {},
                     new CameraDistanceState(distance), session,
                     delta -> session.step(DrivingActions.neutral(), delta));
             try {
@@ -324,7 +324,7 @@ public final class Ove148EvidenceCapture extends ApplicationAdapter {
         }
     }
 
-    private void captureStage1Frames(Stage1Screen screen, GameInput input, Keys keys, String name,
+    private void captureStage1Frames(TrackScreen screen, GameInput input, Keys keys, String name,
             int width, int height) {
         FrameBuffer frameBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
         try {

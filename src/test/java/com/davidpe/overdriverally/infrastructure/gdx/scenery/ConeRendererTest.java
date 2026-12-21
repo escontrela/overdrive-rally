@@ -8,7 +8,7 @@ import com.badlogic.gdx.Files;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.OrthographicCamera;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.HeadlessGdx;
 import java.io.File;
@@ -44,7 +44,7 @@ class ConeRendererTest {
 
     @Test
     void drawsVisibleConesAndCullsTheRest() {
-        Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+        TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
         ConeRenderer renderer = new ConeRenderer();
         try {
             OrthographicCamera camera = new OrthographicCamera();
@@ -75,7 +75,7 @@ class ConeRendererTest {
         renderer.dispose();
         renderer.dispose();
         assertThrows(IllegalStateException.class,
-                () -> renderer.render(camera, new Stage1Session(TrackDefinition.FIRST_CIRCUIT)
+                () -> renderer.render(camera, new TrackSession(TrackDefinition.FIRST_CIRCUIT)
                         .coneRenderStates()));
     }
 }
