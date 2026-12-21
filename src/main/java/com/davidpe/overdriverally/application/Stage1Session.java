@@ -67,6 +67,7 @@ public final class Stage1Session {
   private final com.davidpe.overdriverally.domain.race.CheckpointLapTracker laps;
   private final Astra astra;
   private final SurfaceSampler sampler;
+  private SecondaryVehicle secondaryVehicle;
   private final List<TrackObstacle> obstacles;
   private final CollisionSolver collisions = new CollisionSolver();
   private final List<ConeBody> cones;
@@ -211,6 +212,70 @@ public final class Stage1Session {
     return astra;
   }
 
+  /** Adds the optional second vehicle at its own spawn. No rendering, contacts or lap timing. */
+  public SecondaryVehicle addSecondaryVehicle(float x, float y, float headingDegrees) {
+    if (secondaryVehicle != null) {
+      throw new IllegalStateException("session already has a secondary vehicle");
+    }
+    secondaryVehicle = new SecondaryVehicle(sampler.trackSurface(), x, y, headingDegrees);
+    return secondaryVehicle;
+  }
+
+  /** Fixed-step surface evidence independent of the renderer's interpolated view. */
+  SurfaceState playerSurfaceState() { return surfaceState(sampler); }
+
+  public record SurfaceState(float lateralGrip, float coastResistance, float engineSpeedLimit,
+      int grassMask, int sandMask) {}
+
+  /**
+   * Handle for a second car on the session's clock. External callers supply held driving intent
+   * and can read immutable telemetry; only the session can advance it. Call on the session thread.
+   */
+  public static final class SecondaryVehicle {
+    private final TrackSurface surface;
+    private final float spawnX;
+    private final float spawnY;
+    private final float spawnHeading;
+    private Astra astra;
+    private SurfaceSampler sampler;
+    private DrivingActions actions;
+
+    private SecondaryVehicle(TrackSurface surface, float x, float y, float headingDegrees) {
+      this.surface = surface;
+      this.spawnX = x;
+      this.spawnY = y;
+      this.spawnHeading = headingDegrees;
+      reset();
+    }
+
+    public void setActions(DrivingActions actions) {
+      this.actions = Objects.requireNonNull(actions, "actions");
+    }
+
+    public Astra.Snapshot snapshot() { return astra.snapshot(); }
+
+    public EngineTransmission.Snapshot engineSnapshot() { return astra.engineSnapshot(); }
+
+    public SurfaceState surfaceState() { return Stage1Session.surfaceState(sampler); }
+
+    /** Restores only this car and discards its held actions and sampled surface history. */
+    public void reset() {
+      astra = new Astra(spawnX, spawnY);
+      astra.setHeadingDegrees(spawnHeading);
+      sampler = new SurfaceSampler(surface);
+      sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
+      actions = DrivingActions.neutral();
+    }
+
+    private void pause() {
+      astra.cancelTransientReverseRequests();
+      astra.clearBrakingLights();
+      actions = DrivingActions.neutral();
+    }
+
+    private void advance(float dt) { advanceVehicle(astra, sampler, actions, dt); }
+  }
+
   /** Last fixed-step wheel grass mask; bit 0 is front-left, bit 3 rear-right. */
   public int grassMask() {
     return sampler.grassMask();
@@ -328,9 +393,7 @@ public final class Stage1Session {
       currentConeSnapshots = previousConeSnapshots;
       previousConeSnapshots = oldCurrentCones;
 
-      sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
-      astra.advance(actions, dt, sampler.lateralGrip(), sampler.coastResistance(),
-          sampler.engineSpeedLimit());
+      advanceVehicle(astra, sampler, actions, dt);
       Astra.Snapshot candidate = astra.snapshot();
       List<CollisionSolver.PathPoint> path;
       if (obstacles.isEmpty()) {
@@ -426,6 +489,10 @@ public final class Stage1Session {
         }
       }
       currentEngineState = astra.engineSnapshot();
+      // Secondary telemetry never feeds cones, timing, the ghost, or player interpolation.
+      if (secondaryVehicle != null) {
+        secondaryVehicle.advance(dt);
+      }
       accumulator -= STEP_SECONDS;
       steps++;
     }
@@ -448,6 +515,9 @@ public final class Stage1Session {
       cone.reset();
     }
     birds.reset();
+    if (secondaryVehicle != null) {
+      secondaryVehicle.reset();
+    }
     astra.resetReverseGear();
     astra.resetDynamics();
     synchroniseInterpolation();
@@ -461,6 +531,9 @@ public final class Stage1Session {
    */
   public void pause() {
     astra.cancelTransientReverseRequests();
+    if (secondaryVehicle != null) {
+      secondaryVehicle.pause();
+    }
     synchroniseInterpolation();
   }
 
@@ -498,6 +571,18 @@ public final class Stage1Session {
       delta += 360f;
     }
     return delta;
+  }
+
+  private static void advanceVehicle(
+      Astra astra, SurfaceSampler sampler, DrivingActions actions, float dt) {
+    sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
+    astra.advance(actions, dt, sampler.lateralGrip(), sampler.coastResistance(),
+        sampler.engineSpeedLimit());
+  }
+
+  private static SurfaceState surfaceState(SurfaceSampler sampler) {
+    return new SurfaceState(sampler.lateralGrip(), sampler.coastResistance(),
+        sampler.engineSpeedLimit(), sampler.grassMask(), sampler.sandMask());
   }
 
   private static List<ConeBody> createCones(TrackDefinition definition) {

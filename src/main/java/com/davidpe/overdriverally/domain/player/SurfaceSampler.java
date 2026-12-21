@@ -31,6 +31,9 @@ public final class SurfaceSampler {
     this.surface = Objects.requireNonNull(surface, "surface");
   }
 
+  /** Immutable circuit geometry; a new vehicle must construct its own sampler from it. */
+  public TrackSurface trackSurface() { return surface; }
+
   /** Smoothed lateral grip coefficient, 1/seconds. */
   public float lateralGrip() {
     return lateralGrip;

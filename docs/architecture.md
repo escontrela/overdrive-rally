@@ -96,6 +96,8 @@ El flujo actual conecta las pantallas de bienvenida, Settings, Taller, Stage 1 y
 
 `Stage1Session` es el coordinador de aplicación para una entrada a Stage 1. Posee el `Astra`, el `SurfaceSampler`, los snapshots anterior/actual de coche y motor, y los `ConeBody` de sesión con sus vistas anterior/actual. Consume un valor `DrivingActions` por paso; no lee teclado, dibuja, mueve la cámara ni accede a audio.
 
+**OVE-194 — segundo coche de prueba.** `Stage1Session` puede registrar un segundo `Astra` y lo avanza con las mismas `DrivingActions` y el mismo paso que al jugador. Solo se comparte `TrackSurface`, no sus samplers ni estados. `SecondaryVehicle` permite leer snapshots y reiniciar únicamente ese coche: no toca el acumulador, los conos, el cronómetro ni el fantasma. El juego no lo registra ni lo dibuja todavía; no hay piloto IA ni contactos para él.
+
 La simulación avanza con paso fijo de 1/120 segundo y un acumulador de doble precisión. Los deltas largos se acotan; como máximo se ejecutan los pasos permitidos por frame y el exceso se descarta, sin recuperarlo en frames siguientes. Deltas no positivos o no finitos no avanzan la sesión. Pausar o reiniciar limpia el acumulador.
 
 La vista usa interpolación entre snapshots anteriores y actuales. Posición, velocidad y ángulo de ruedas se interpolan; el rumbo toma el arco angular corto. La interpolación no modifica el estado autoritativo. El mismo snapshot visual del coche se entrega al dibujo y al seguimiento de cámara para que ambos representen la misma posición.
