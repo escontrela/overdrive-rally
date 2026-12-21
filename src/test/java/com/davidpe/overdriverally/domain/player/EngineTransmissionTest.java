@@ -55,10 +55,11 @@ class EngineTransmissionTest {
     assertTrue(shift.shifting());
     assertEquals(1, shift.gear(), "source gear remains discrete during transition");
     assertEquals(2, shift.shiftToGear());
-    // OVE-153: the single step is traction-limited on the driven axle (neutral-load rear share
-    // of MAX_LATERAL_ACCEL) instead of the unlimited historic acceleration step.
-    float speedAfterPhysicsStep = speedBefore
-        + DrivingTuning.MAX_LATERAL_ACCEL * 0.5f * DT;
+    // The shift trigger adds no speed jump beyond the single traction-limited physics step.
+    float rearTractionStep = DrivingTuning.MAX_LATERAL_ACCEL
+        * (1f - DrivingTuning.STATIC_FRONT_LOAD_FRACTION)
+        * DrivingTuning.DRIVE_TRACTION_BUDGET_RATIO * DT;
+    float speedAfterPhysicsStep = speedBefore + rearTractionStep;
     assertEquals(speedAfterPhysicsStep, car.longitudinalSpeed(), 0.05f,
         "the speed change is only the single traction-limited force step");
     assertEquals(EngineTransmission.UPSHIFT_RPM, shift.rpm(), 120f);

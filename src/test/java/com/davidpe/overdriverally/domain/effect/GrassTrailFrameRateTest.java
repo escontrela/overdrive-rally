@@ -26,6 +26,9 @@ import org.junit.jupiter.api.Test;
 class GrassTrailFrameRateTest {
 
   private static final float TOTAL_SECONDS = 7.0f;
+  private static final float EXCURSION_START_SECONDS = 3.0f;
+  private static final float RETURN_STEER_START_SECONDS = 3.6f;
+  private static final float EXCURSION_STEER = 0.5f;
   private static final int MOTE_COUNT_TOLERANCE = 8;
   /** One distance sample plus a small numeric margin at contact transitions. */
   private static final float MOTE_POSITION_TOLERANCE = GrassTrail.MOTE_SPACING * 2f;
@@ -128,9 +131,9 @@ class GrassTrailFrameRateTest {
       Astra.Snapshot snapshot = session.visualSnapshot();
       int mask = session.grassMask();
       sawAsphalt |= mask == 0;
-      sawPartialGrass |= mask != 0 && mask != 0b1111;
-      sawFullGrass |= mask == 0b1111;
-      if (elapsed >= 5.8f && mask == 0) returnedToAsphalt = true;
+      sawPartialGrass |= sawAsphalt && mask != 0 && mask != 0b1111;
+      sawFullGrass |= sawPartialGrass && mask == 0b1111;
+      returnedToAsphalt |= sawFullGrass && mask == 0;
       trail.update(dt, mask, snapshot.x(), snapshot.y(), snapshot.headingDegrees(), snapshot.speed());
       if (frame == Math.round(3f * fps) - 1 || frame == Math.round(4f * fps) - 1) {
         System.out.printf("OVE28_TRACE fps=%d t=%.2f x=%.2f y=%.2f speed=%.2f heading=%.2f gear=%d rpm=%.0f mask=%d%n",
@@ -160,12 +163,11 @@ class GrassTrailFrameRateTest {
   }
 
   private static DrivingActions actionsAt(float time) {
-    // OVE-149 yaw builds with inertia rather than instantaneously, so the excursion phases are
-    // lengthened; the frame-rate stability intent and total timeline are unchanged.
-    if (time < 3f) return new DrivingActions(1f, 0f, 0f, false);
-    if (time < 3.6f) return new DrivingActions(1f, 0f, -1f, false);
-    if (time < 7.0f) return new DrivingActions(1f, 0f, 1f, false);
-    return new DrivingActions(1f, 0f, 0f, false);
+    // A half-steer excursion leaves the track without building too much yaw to rejoin
+    // within the original seven-second window. Keep the same timing at every render rate.
+    if (time < EXCURSION_START_SECONDS) return new DrivingActions(1f, 0f, 0f, false);
+    float steer = time < RETURN_STEER_START_SECONDS ? -EXCURSION_STEER : EXCURSION_STEER;
+    return new DrivingActions(1f, 0f, steer, false);
   }
 
   private static void printRun(int fps, Run run) {

@@ -16,6 +16,12 @@ class AstraAdvanceTest {
   private static final float EPS = 1e-3f;
   private static final float DT = DrivingTuning.SIMULATION_STEP_SECONDS;
 
+  private static float neutralRearTractionStep() {
+    return DrivingTuning.MAX_LATERAL_ACCEL
+        * (1f - DrivingTuning.STATIC_FRONT_LOAD_FRACTION)
+        * DrivingTuning.DRIVE_TRACTION_BUDGET_RATIO * DT;
+  }
+
   private static DrivingActions throttle() {
     return new DrivingActions(1f, 0f, 0f, false);
   }
@@ -28,10 +34,9 @@ class AstraAdvanceTest {
   void acceleratesProgressivelyTowardCeiling() {
     Astra astra = new Astra(0f, 0f); // heading 0: forward = +Y, right = +X
     astra.advance(throttle(), DT);
-    // OVE-153: full first-gear demand (220 u/s^2) exceeds the rear-axle traction share
-    // (MAX_LATERAL_ACCEL x static rear fraction = 200), so the launch step is traction-limited
-    // and the excess spins the driven wheels instead of accelerating the body.
-    float tractionStep = DrivingTuning.MAX_LATERAL_ACCEL * 0.5f * DT;
+    // At launch the engine requests more than the neutral rear axle's longitudinal budget.
+    // The excess spins the driven wheels instead of accelerating the body.
+    float tractionStep = neutralRearTractionStep();
     assertEquals(tractionStep, astra.velocityY(), EPS);
     assertTrue(astra.velocityY() < DrivingTuning.ACCELERATION * DT,
         "launch is traction limited, not timer limited");
@@ -161,7 +166,7 @@ class AstraAdvanceTest {
     astra.advance(throttle(), DT);
     assertEquals(90f, astra.headingDegrees(), 1e-4f, "heading unchanged");
     // OVE-153 traction-limited launch step (see acceleratesProgressivelyTowardCeiling).
-    float tractionStep = DrivingTuning.MAX_LATERAL_ACCEL * 0.5f * DT;
+    float tractionStep = neutralRearTractionStep();
     assertEquals(tractionStep, astra.velocityX(), EPS);
     assertEquals(0f, astra.velocityY(), EPS);
     assertEquals(tractionStep * DT, astra.x(), EPS);
