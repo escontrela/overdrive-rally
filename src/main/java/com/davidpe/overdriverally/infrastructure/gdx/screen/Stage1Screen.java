@@ -2,7 +2,6 @@ package com.davidpe.overdriverally.infrastructure.gdx.screen;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
@@ -81,19 +80,6 @@ import java.util.function.DoubleConsumer;
 public final class Stage1Screen extends ScreenBase {
 
   private static final Color CLEAR_COLOR = new Color(0.09f, 0.10f, 0.13f, 1f);
-  private static final Color HUD_PANEL = new Color(0.025f, 0.035f, 0.05f, 0.48f);
-  private static final Color HUD_TEXT = new Color(1f, 1f, 1f, 0.98f);
-  private static final Color HUD_SUBTEXT = new Color(1f, 1f, 1f, 0.98f);
-  private static final Color HUD_OUTLINE = new Color(0.96f, 0.98f, 1f, 0.72f);
-  private static final Color HUD_TRACK = new Color(0.01f, 0.015f, 0.02f, 0.62f);
-  private static final Color HUD_MARKER = new Color(1f, 1f, 1f, 1f);
-  private static final Color HUD_RPM_LOW = new Color(0f, 0.95f, 0.97f, 1f);
-  private static final Color HUD_RPM_NEUTRAL = new Color(0.94f, 0.97f, 1f, 0.98f);
-  private static final Color HUD_RPM_AMBER = new Color(1f, 0.68f, 0.18f, 0.98f);
-  private static final Color HUD_RPM_RED = new Color(1f, 0.19f, 0.12f, 1f);
-  private static final Color HUD_RPM_RED_IDLE = new Color(0.55f, 0.27f, 0.25f, 0.55f);
-  private static final Color HUD_BRAKE = new Color(1f, 0.12f, 0.10f, 1f);
-  private static final Color HUD_STABILITY_OFF = new Color(0.52f, 0.56f, 0.60f, 1f);
 
   private final BitmapFont dialFont = new BitmapFont(Gdx.files.internal("assets/ui/hud-sans.fnt"));
   private final GameInput input;
@@ -154,14 +140,8 @@ public final class Stage1Screen extends ScreenBase {
   private final NotificationCard trainerCard;
   private final TrainingNotificationCoordinator lapNotifications;
 
-  /** OVE-51: reused compact dashboard buffers; no per-frame String allocation. */
   private final LapTimerHud lapTimerHud = new LapTimerHud();
-  private final StringBuilder speedText = new StringBuilder(16);
-  private final StringBuilder gearText = new StringBuilder(8);
-  private final StringBuilder rpmText = new StringBuilder(16);
-  private int displayedSpeed = Integer.MIN_VALUE;
-  private int displayedGear = Integer.MIN_VALUE;
-  private int displayedRpm = Integer.MIN_VALUE;
+  private final DrivingHud drivingHud = new DrivingHud();
 
   /** OVE-6 constructor; a private session and no driving step (not used in production). */
   public Stage1Screen(GameInput input, ScreenTransitionHandler transitions) {
@@ -602,39 +582,9 @@ public final class Stage1Screen extends ScreenBase {
     // OVE-51: compact translucent dashboard; navigation and keyboard hints stay off the playfield.
     viewport.apply();
     batch.setProjectionMatrix(camera.combined);
-    drawDashboard(engineSnapshot.rpm());
-    batch.begin();
-    dialFont.getData().setScale(0.42f);
-    drawCenteredHud(dialFont, speedLabel(snapshot), Stage1HudLayout.CENTER_X,
-        Stage1HudLayout.SPEED_BASELINE, HUD_TEXT);
-    dialFont.getData().setScale(0.15f);
-    drawCenteredHud(dialFont, "km/h", Stage1HudLayout.CENTER_X,
-        Stage1HudLayout.UNIT_BASELINE, HUD_SUBTEXT);
-    dialFont.getData().setScale(0.12f);
-    drawCenteredHud(dialFont,
-        "(T)",
-        Stage1HudLayout.STABILITY_X, Stage1HudLayout.STABILITY_BASELINE,
-        input.stabilityControlEnabled() ? HUD_TEXT
-            : (slipWarningLit ? HUD_RPM_AMBER : HUD_STABILITY_OFF));
-    // OVE-191: the ghost shortcut sits beside T and lights only when toggled on.
-    drawCenteredHud(dialFont, "(G)", Stage1HudLayout.GHOST_X,
-        Stage1HudLayout.STABILITY_BASELINE,
-        session.practiceGhostVisible() ? HUD_TEXT : HUD_STABILITY_OFF);
-    dialFont.getData().setScale(0.20f);
-    boolean handbrakeHeld = input.drivingActions().handbrake();
-    drawCenteredHud(dialFont, gearLabel(engineSnapshot),
-        Stage1HudLayout.GEAR_X, Stage1HudLayout.GEAR_BASELINE,
-        handbrakeHeld ? HUD_BRAKE : HUD_TEXT);
-    dialFont.getData().setScale(0.12f);
-    drawCenteredHud(dialFont, "A",
-        Stage1HudLayout.GEAR_X, Stage1HudLayout.MODE_BASELINE, HUD_SUBTEXT);
-    drawCenteredHud(dialFont, "(P)", Stage1HudLayout.HANDBRAKE_X,
-        Stage1HudLayout.HANDBRAKE_BASELINE, handbrakeHeld ? HUD_BRAKE : HUD_STABILITY_OFF);
-    dialFont.getData().setScale(0.12f);
-    drawCenteredHud(dialFont, rpmLabel(engineSnapshot),
-        Stage1HudLayout.CENTER_X, Stage1HudLayout.RPM_BASELINE,
-        engineSnapshot.rpm() >= EngineTransmission.REDLINE_RPM ? HUD_RPM_RED : HUD_TEXT);
-    batch.end();
+    drivingHud.draw(smokeShapes, batch, camera.combined, dialFont, snapshot.speed(),
+        engineSnapshot, input.stabilityControlEnabled(), slipWarningLit,
+        session.practiceGhostVisible(), input.drivingActions().handbrake());
     titleFont.getData().setScale(1.28f);
     lapTimerHud.draw(session.lapTimer(), session.sectorTiming(), Math.max(0f, delta),
         batch, smokeShapes, hintFont, 20f, WORLD_HEIGHT - 20f);
@@ -852,58 +802,6 @@ public final class Stage1Screen extends ScreenBase {
     brakingAudio.stop();
   }
 
-  /** Speed value only; the smaller unit is drawn beneath it. */
-  private CharSequence speedLabel(Astra.Snapshot snapshot) {
-    int kmh = Stage1HudReadout.speedKmh(snapshot.speed());
-    if (kmh != displayedSpeed) {
-      displayedSpeed = kmh;
-      speedText.setLength(0);
-      speedText.append(kmh);
-    }
-    return speedText;
-  }
-
-  /**
-   * Gear and RPM are taken from the same interpolated snapshot sent to audio. The reusable text
-   * buffer changes only when the integer values shown to the player change.
-   */
-  private CharSequence gearLabel(EngineTransmission.Snapshot snapshot) {
-    if (snapshot.reverse()) {
-      if (displayedGear != -1) {
-        displayedGear = -1;
-        gearText.setLength(0);
-        gearText.append('R');
-      }
-      return gearText;
-    }
-    int gear = snapshot.shifting() ? snapshot.shiftToGear() : snapshot.gear();
-    if (gear != displayedGear) {
-      displayedGear = gear;
-      gearText.setLength(0);
-      gearText.append(gear);
-    }
-    return gearText;
-  }
-
-  private CharSequence rpmLabel(EngineTransmission.Snapshot snapshot) {
-    int rpm = Math.round(snapshot.rpm());
-    if (rpm != displayedRpm) {
-      displayedRpm = rpm;
-      rpmText.setLength(0);
-      if (rpm >= 1_000 && rpm < 10_000) {
-        rpmText.append(rpm / 1_000).append('.');
-        int remainder = rpm % 1_000;
-        if (remainder < 100) rpmText.append('0');
-        if (remainder < 10) rpmText.append('0');
-        rpmText.append(remainder);
-      } else {
-        rpmText.append(rpm);
-      }
-      rpmText.append(" RPM");
-    }
-    return rpmText;
-  }
-
   /** Soft ground shadow from the physical pitch/roll, anchored to the wheel contact plane. */
   private void drawSuspensionShadow(Astra.Snapshot snapshot) {
     float roll = Math.max(-1f, Math.min(1f, snapshot.rollNorm()));
@@ -931,72 +829,5 @@ public final class Stage1Screen extends ScreenBase {
     } finally {
       carShadow.end();
     }
-  }
-
-  /** Circular translucent dashboard and animated RPM arc, reusing the screen renderer. */
-  private void drawDashboard(float rpm) {
-    Gdx.gl.glEnable(GL20.GL_BLEND);
-    Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-    smokeShapes.setProjectionMatrix(camera.combined);
-    smokeShapes.begin(ShapeRenderer.ShapeType.Filled);
-    smokeShapes.setColor(HUD_PANEL);
-    smokeShapes.circle(Stage1HudLayout.CENTER_X, Stage1HudLayout.CENTER_Y,
-        Stage1HudLayout.DIAMETER / 2f, 64);
-    drawEngineMeter(rpm);
-    smokeShapes.end();
-    smokeShapes.begin(ShapeRenderer.ShapeType.Line);
-    smokeShapes.setColor(HUD_OUTLINE);
-    smokeShapes.circle(Stage1HudLayout.CENTER_X, Stage1HudLayout.CENTER_Y,
-        Stage1HudLayout.DIAMETER / 2f, 96);
-    smokeShapes.end();
-    Gdx.gl.glDisable(GL20.GL_BLEND);
-  }
-
-  private final Color meterColor = new Color();
-
-  private void drawEngineMeter(float rpm) {
-    float progress = EngineHudMeter.progress(rpm);
-    float redline = EngineHudMeter.redlineStart();
-    // Draw narrow annular segments, never filled sectors (which cover the dial centre).
-    drawMeterArc(0f, redline, HUD_STABILITY_OFF);
-    drawMeterArc(redline, 1f, HUD_RPM_RED_IDLE);
-    for (int i = 0; i < 96; i++) {
-      float from = i / 96f;
-      if (from >= progress) break;
-      float to = Math.min(progress, (i + 1f) / 96f);
-      if (from >= redline) meterColor.set(HUD_RPM_RED);
-      else if (from < 0.45f) meterColor.set(HUD_RPM_LOW);
-      else meterColor.set(HUD_RPM_LOW).lerp(HUD_RPM_AMBER,
-          (from - 0.45f) / Math.max(0.01f, redline - 0.45f));
-      drawMeterArc(from, to, meterColor);
-    }
-  }
-
-  private void drawMeterArc(float from, float to, Color color) {
-    smokeShapes.setColor(color);
-    int count = Math.max(1, (int) Math.ceil((to - from) * 96));
-    for (int i = 0; i < count; i++) {
-      float a = Stage1HudLayout.ARC_START_DEGREES + Stage1HudLayout.ARC_SWEEP_DEGREES
-          * (from + (to - from) * i / count);
-      float b = Stage1HudLayout.ARC_START_DEGREES + Stage1HudLayout.ARC_SWEEP_DEGREES
-          * (from + (to - from) * (i + 1) / count);
-      float ax = Stage1HudLayout.CENTER_X + Stage1HudLayout.ARC_RADIUS * com.badlogic.gdx.math.MathUtils.cosDeg(a);
-      float ay = Stage1HudLayout.CENTER_Y + Stage1HudLayout.ARC_RADIUS * com.badlogic.gdx.math.MathUtils.sinDeg(a);
-      float bx = Stage1HudLayout.CENTER_X + Stage1HudLayout.ARC_RADIUS * com.badlogic.gdx.math.MathUtils.cosDeg(b);
-      float by = Stage1HudLayout.CENTER_Y + Stage1HudLayout.ARC_RADIUS * com.badlogic.gdx.math.MathUtils.sinDeg(b);
-      smokeShapes.rectLine(ax, ay, bx, by, 3.4f);
-      smokeShapes.circle(ax, ay, 1.7f, 8);
-      if (i == count - 1) smokeShapes.circle(bx, by, 1.7f, 8);
-    }
-  }
-
-  private void drawCenteredHud(BitmapFont font, CharSequence text,
-      float centerX, float centerY, Color color) {
-    font.setColor(color);
-    layout.setText(font, text);
-    float x = centerX - layout.width / 2f;
-    float y = centerY + layout.height / 2f;
-    font.draw(batch, layout, x, y);
-    font.draw(batch, layout, x + 0.30f, y); // subtle weight without increasing the type size
   }
 }
