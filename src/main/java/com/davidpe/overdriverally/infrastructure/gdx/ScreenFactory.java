@@ -3,7 +3,7 @@ package com.davidpe.overdriverally.infrastructure.gdx;
 import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.application.race.PracticeGhost;
 import com.davidpe.overdriverally.infrastructure.persistence.LocalPracticeGhostStore;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.application.race.HallOfFameQuery;
 import com.davidpe.overdriverally.application.race.TrainingHallOfFameRepository;
 import com.davidpe.overdriverally.application.garage.CarCatalog;
@@ -15,7 +15,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.input.ControllerSettings;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.HallOfFameScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionHandler;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.VideoSettingsScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.WelcomeScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.WorkshopScreen;
@@ -26,10 +26,10 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Creates application screens, wiring each to the shared input, transition handler and (for Stage 1)
- * the driving step and the per-entry {@link Stage1Session}.
+ * the driving step and the per-entry {@link TrackSession}.
  *
  * <p>OVE-12/35: owns <b>one</b> mutable in-memory {@link CameraDistanceState} for the active session
- * and injects it into each {@link Stage1Screen}. A separately persisted Settings default is applied
+ * and injects it into each {@link TrackScreen}. A separately persisted Settings default is applied
  * when a new Stage 1 session starts; Welcome and Hall of Fame do not receive or change camera state.
  * OVE-148: an effective Page Up/Page Down change during gameplay saves through the same persisted
  * default ({@link #saveCameraDistanceDefault}), so in-game level, Settings selection and the next
@@ -58,9 +58,9 @@ public class ScreenFactory {
   /**
    * OVE-177: car frozen at actual Stage 1 entry for {@link #raceEntrySession}. A record is
    * attributed to the car the player entered the race with — the same descriptor handed to that
-   * {@code Stage1Screen} — never to whatever the Workshop confirms afterwards.
+   * {@code TrackScreen} — never to whatever the Workshop confirms afterwards.
    */
-  private Stage1Session raceEntrySession;
+  private TrackSession raceEntrySession;
   private String raceEntryCarId;
   /**
    * OVE-171 shared pure animation state for the generic trainer card. It has no native resources,
@@ -229,16 +229,16 @@ public class ScreenFactory {
 
   /**
    * Freezes the entry car for one Stage 1 session (OVE-177). Production calls this from {@link
-   * #createStage1Screen} with the confirmed car handed to the screen; tests without a GL screen
+   * #createTrackScreen} with the confirmed car handed to the screen; tests without a GL screen
    * use it to simulate that same entry moment.
    */
-  void noteRaceEntryCar(Stage1Session session, String carId) {
+  void noteRaceEntryCar(TrackSession session, String carId) {
     raceEntrySession = session;
     raceEntryCarId = carId;
   }
 
   /** Stage 1; injects the per-entry session plus the shared camera state and driving step. */
-  public Screen createStage1Screen(Stage1Session session) {
+  public Screen createTrackScreen(TrackSession session) {
     // OVE-177: actual race session entry. Freeze the confirmed car now, together with the
     // descriptor passed to the screen below, before any later Workshop change can occur.
     noteRaceEntryCar(session, activeCar != null ? activeCar.id() : null);
@@ -256,7 +256,7 @@ public class ScreenFactory {
     }
     TrainingNotificationCoordinator lapNotifications = new TrainingNotificationCoordinator(
         hallOfFame.bestDurationMillis(session.definition().id()), trainerNotifications::show);
-    return new Stage1Screen(input, transitions, cameraDistance, session, driving, sessionSuspended,
+    return new TrackScreen(input, transitions, cameraDistance, session, driving, sessionSuspended,
         this::saveCameraDistanceDefault, trainerNotifications, lapNotifications, activeCar);
   }
 
@@ -344,7 +344,7 @@ public class ScreenFactory {
    * a Stage 1 screen entry (direct/test harnesses) fall back to the currently confirmed car,
    * matching the historical behaviour of this overload.
    */
-  public boolean captureTrainingResult(Stage1Session session) {
+  public boolean captureTrainingResult(TrackSession session) {
     if (session == null) return false;
     String entryCarId = session == raceEntrySession && raceEntryCarId != null
         ? raceEntryCarId
@@ -353,7 +353,7 @@ public class ScreenFactory {
   }
 
   /** Explicit-entry overload: attributes the candidate to {@code entryCarId} (OVE-177). */
-  public boolean captureTrainingResult(Stage1Session session, String entryCarId) {
+  public boolean captureTrainingResult(TrackSession session, String entryCarId) {
     if (session == null) return false;
     return hallOfFame.captureBestCompletedLap(session.definition().id(),
         session.lapTimer().completedLaps(), session.lapTimer().bestSeconds(), entryCarId);

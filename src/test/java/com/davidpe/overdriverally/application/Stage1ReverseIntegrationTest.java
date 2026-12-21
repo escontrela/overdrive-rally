@@ -34,7 +34,7 @@ class Stage1ReverseIntegrationTest {
   @Test
   void frontalStraightGrandstandImpactEscapesInReverseThenReturnsForward() {
     StraightGrandstand stand = firstStraight();
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     float startDistance = placeStraightApproach(session, stand, 0f, 260f);
 
     step(session, THROTTLE, 240);
@@ -68,7 +68,7 @@ class Stage1ReverseIntegrationTest {
   @Test
   void obliqueStraightGrandstandImpactAlsoEscapes() {
     StraightGrandstand stand = firstStraight();
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     placeStraightApproach(session, stand, 28f, 240f);
 
     step(session, THROTTLE, 300);
@@ -81,7 +81,7 @@ class Stage1ReverseIntegrationTest {
   @Test
   void curvedGrandstandImpactEscapesWithoutTunnellingOrTeleporting() {
     CurvedGrandstand stand = firstCurved();
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     float startDistance = placeCurvedApproach(session, stand, 250f);
 
     step(session, THROTTLE, 300);
@@ -111,7 +111,7 @@ class Stage1ReverseIntegrationTest {
         base.spawn(), base.finishLine(), List.of(), List.of(), List.of(cone),
         RunoffLayout.empty(base.track()),
         com.davidpe.overdriverally.domain.track.PitLaneLayout.empty(base.track()));
-    Stage1Session session = new Stage1Session(definition);
+    TrackSession session = new TrackSession(definition);
 
     step(session, THROTTLE, 90);
     ConeBody body = session.cones().get(0);
@@ -128,7 +128,7 @@ class Stage1ReverseIntegrationTest {
 
   @Test
   void pauseCancelsAPendingRequestAndResetReturnsToForwardGear() {
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     step(session, BRAKE, 20);
     session.pause();
     step(session, BRAKE, 30);
@@ -155,7 +155,7 @@ class Stage1ReverseIntegrationTest {
   }
 
   private static Astra reverseAtFps(int fps) {
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     session.astra().setVelocity(0f, 200f);
     double dt = 1.0 / fps;
     int frames = (int) Math.round(2.5 * fps);
@@ -165,7 +165,7 @@ class Stage1ReverseIntegrationTest {
     return session.astra();
   }
 
-  private static void step(Stage1Session session, DrivingActions actions, int steps) {
+  private static void step(TrackSession session, DrivingActions actions, int steps) {
     for (int i = 0; i < steps; i++) {
       session.step(actions, H);
     }
@@ -190,7 +190,7 @@ class Stage1ReverseIntegrationTest {
   }
 
   /** Places the car on a straight approach and returns its initial distance to the stand centre. */
-  private static float placeStraightApproach(Stage1Session session, StraightGrandstand stand,
+  private static float placeStraightApproach(TrackSession session, StraightGrandstand stand,
       float angleOffsetDegrees, float speed) {
     float heading = stand.headingDegrees() + 90f + angleOffsetDegrees;
     float fx = (float) Math.sin(Math.toRadians(heading));
@@ -202,7 +202,7 @@ class Stage1ReverseIntegrationTest {
     return distance(session.astra(), stand);
   }
 
-  private static float placeCurvedApproach(Stage1Session session, CurvedGrandstand stand,
+  private static float placeCurvedApproach(TrackSession session, CurvedGrandstand stand,
       float speed) {
     float angle = stand.startDegrees() + stand.sweepDegrees() * 0.5f;
     float radians = (float) Math.toRadians(angle);
@@ -216,7 +216,7 @@ class Stage1ReverseIntegrationTest {
     return (float) Math.hypot(x - stand.centerX(), y - stand.centerY());
   }
 
-  private static void position(Stage1Session session, float x, float y, float heading,
+  private static void position(TrackSession session, float x, float y, float heading,
       float forwardSpeed) {
     Astra astra = session.astra();
     astra.setPosition(x, y);

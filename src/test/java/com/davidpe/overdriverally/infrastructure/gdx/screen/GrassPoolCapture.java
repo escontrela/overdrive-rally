@@ -11,7 +11,7 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.effect.GrassTrail;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
@@ -25,7 +25,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 /**
  * TEMPORARY OVE-103 GL offscreen evidence harness. Not a Surefire test.
  *
- * <p>It renders the production {@link Stage1Screen} while a deterministic scripted route keeps all
+ * <p>It renders the production {@link TrackScreen} while a deterministic scripted route keeps all
  * four wheels on grass outside the Practice Track. It is not a physics or desktop smoke test: the
  * route is injected so a long run can exercise TTL expiry and repeated high-water recycling. The
  * first phase uses the real driving speed ceiling (650 U/S); the stress phase uses 1600 U/S to fill
@@ -46,8 +46,8 @@ public final class GrassPoolCapture extends ApplicationAdapter {
   private static String outputDirectory = "docs/evidence/ove-103";
 
   private final PracticeTrack track = PracticeTrack.FIRST_CIRCUIT;
-  private Stage1Session session;
-  private Stage1Screen screen;
+  private TrackSession session;
+  private TrackScreen screen;
   private Astra astra;
   private SurfaceSampler sampler;
   private FrameBuffer frameBuffer;
@@ -126,9 +126,9 @@ public final class GrassPoolCapture extends ApplicationAdapter {
     lateralSign = outsideSign();
     astra = new Astra(track.pointAt(0f).x(), track.pointAt(0f).y());
     sampler = new SurfaceSampler(new TrackSurface(track));
-    session = new Stage1Session(astra, sampler);
+    session = new TrackSession(astra, sampler);
     session.reset();
-    screen = new Stage1Screen(new GameInput(), request -> {}, new CameraDistanceState(),
+    screen = new TrackScreen(new GameInput(), request -> {}, new CameraDistanceState(),
         session, this::driveRoute, () -> false);
     screen.show();
     System.out.printf("OVE103_PHASE name=%s speed=%.1f duration=%.1f lateralSign=%.0f%n",
@@ -155,7 +155,7 @@ public final class GrassPoolCapture extends ApplicationAdapter {
     astra.setPosition(x, y);
     astra.setHeadingDegrees(heading);
     astra.setVelocity(tangent.x() * phase.speed, tangent.y() * phase.speed);
-    // The production sampler is the same one Stage1Session owns; dt=0 refreshes the real mask
+    // The production sampler is the same one TrackSession owns; dt=0 refreshes the real mask
     // after the scripted placement without adding physics state.
     sampler.update(x, y, heading, 0f);
     session.reset();

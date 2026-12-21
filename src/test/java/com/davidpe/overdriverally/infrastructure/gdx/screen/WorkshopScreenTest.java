@@ -219,7 +219,7 @@ class WorkshopScreenTest {
   @Test
   void workshopLoadsNoTopDownPreview() {
     // Regression guard: the Workshop must not load or hold the driving top-down atlas.
-    // (Stage1Screen still loads it for gameplay; this only covers the Workshop screen.)
+    // (TrackScreen still loads it for gameplay; this only covers the Workshop screen.)
     for (Class<?> viewClass : WorkshopScreen.class.getDeclaredClasses()) {
       if (!viewClass.getSimpleName().contains("Views")) continue;
       for (java.lang.reflect.Field field : viewClass.getDeclaredFields()) {

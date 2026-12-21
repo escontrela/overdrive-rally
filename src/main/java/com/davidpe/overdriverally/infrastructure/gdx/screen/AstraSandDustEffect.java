@@ -8,7 +8,7 @@ import com.davidpe.overdriverally.domain.effect.SandDustTrail;
 import com.davidpe.overdriverally.domain.player.Astra;
 
 /**
- * LibGDX adapter for {@link SandDustTrail} (OVE-141). It owns no native resource: Stage1Screen
+ * LibGDX adapter for {@link SandDustTrail} (OVE-141). It owns no native resource: TrackScreen
  * supplies its already-owned {@link ShapeRenderer}. Puffs are drawn in world space after the
  * terrain and before the car (above the grass marks, below the engine smoke), so the yellow
  * cloud stays fixed to the sand while the camera follows.

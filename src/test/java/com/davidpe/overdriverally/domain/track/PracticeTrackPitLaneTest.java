@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.collision.Aabb;
 import com.davidpe.overdriverally.domain.collision.Vec2;
 import com.davidpe.overdriverally.domain.player.DrivingTuning;
@@ -165,7 +165,7 @@ final class PracticeTrackPitLaneTest {
 
   @Test
   void sessionSamplerSeesThePitBandWithoutChangingSpawn() {
-    Stage1Session session = new Stage1Session(DEFINITION);
+    TrackSession session = new TrackSession(DEFINITION);
     assertEquals(1f, session.asphaltFraction(), 0.001f, "spawn still starts on main asphalt");
     assertEquals(0, session.sandMask());
     assertEquals(0, session.grassMask());

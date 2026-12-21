@@ -15,7 +15,7 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
@@ -102,14 +102,14 @@ public final class Ove165EvidenceCapture extends ApplicationAdapter {
         String suffix = "-" + width + "x" + height;
 
         // Approach: car still on the straight before the row, first cones ahead in view.
-        Stage1Session approach = laneSession(-650f, 1f);
+        TrackSession approach = laneSession(-650f, 1f);
         renderWorld(approach,
                 cameraAt((approach.astra().x() + row().get(0).centerX()) / 2f,
                         (approach.astra().y() + row().get(0).centerY()) / 2f, 1.5f),
                 "approach-left" + suffix, width, height);
 
         // Whole row in one frame, ending before the braking boards.
-        Stage1Session panorama = laneSession(0f, 1f);
+        TrackSession panorama = laneSession(0f, 1f);
         ConePlacement first = row().get(0);
         ConePlacement last = row().get(row().size() - 1);
         renderWorld(panorama,
@@ -119,7 +119,7 @@ public final class Ove165EvidenceCapture extends ApplicationAdapter {
 
         // Row end and the 150 m board: the gap that keeps braking and turn-in clear.
         BrakingPanel firstPanel = firstPanel();
-        Stage1Session afterRow = laneSessionAtProgress(last.progress() + 400f, 1f);
+        TrackSession afterRow = laneSessionAtProgress(last.progress() + 400f, 1f);
         renderWorld(afterRow,
                 cameraAt((last.centerX() + firstPanel.position().x()) / 2f,
                         (TRACK.pointAt(last.progress()).y()
@@ -128,17 +128,17 @@ public final class Ove165EvidenceCapture extends ApplicationAdapter {
 
         // Clean passes in each lane, mid-row.
         float midProgress = row().get(row().size() / 2).progress();
-        Stage1Session left = laneSessionAtProgress(midProgress, 1f);
+        TrackSession left = laneSessionAtProgress(midProgress, 1f);
         renderWorld(left, followCamera(left, 1.25f), "left-lane-pass" + suffix, width, height);
-        Stage1Session right = laneSessionAtProgress(midProgress, -1f);
+        TrackSession right = laneSessionAtProgress(midProgress, -1f);
         renderWorld(right, followCamera(right, 1.25f), "right-lane-pass" + suffix, width, height);
 
         // Centre hit: cone airborne with the existing launch behaviour.
-        Stage1Session hit = hitSession();
+        TrackSession hit = hitSession();
         renderWorld(hit, followCamera(hit, 1.0f), "centre-hit-airborne" + suffix, width, height);
 
         // Session reset restores the whole row upright (panorama framing shows every cone).
-        Stage1Session reset = hitSession();
+        TrackSession reset = hitSession();
         reset.reset();
         placeCar(reset, first.progress() - 150f, 1f, 0f);
         reset.pause();
@@ -148,7 +148,7 @@ public final class Ove165EvidenceCapture extends ApplicationAdapter {
                 "reset-row-restored" + suffix, width, height);
     }
 
-    private void renderWorld(Stage1Session session, OrthographicCamera camera, String name,
+    private void renderWorld(TrackSession session, OrthographicCamera camera, String name,
             int width, int height) {
         TrackDefinition definition = session.definition();
         PracticeTrackTerrainRenderer terrain = new PracticeTrackTerrainRenderer(
@@ -218,7 +218,7 @@ public final class Ove165EvidenceCapture extends ApplicationAdapter {
             log.append("  lane ").append(sign > 0f ? "left" : "right")
                     .append(lanePassLog(sign)).append("\n");
         }
-        Stage1Session hit = hitSession();
+        TrackSession hit = hitSession();
         ConeBody launched = rowBody(hit, row().get(row().size() / 2).id());
         log.append("\nCentre hit: cone=").append(launched.placement().id())
                 .append(" state=").append(launched.state())
@@ -240,7 +240,7 @@ public final class Ove165EvidenceCapture extends ApplicationAdapter {
     }
 
     private String lanePassLog(float laneSign) {
-        Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+        TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
         placeCar(session, row().get(0).progress() - 300f, laneSign, 550f);
         float pastRow = row().get(row().size() - 1).progress() + 300f;
         DrivingActions cruise = new DrivingActions(0.45f, 0f, 0f, false);
@@ -270,19 +270,19 @@ public final class Ove165EvidenceCapture extends ApplicationAdapter {
     }
 
     /** Session with the car parked {@code offsetFromFirstCone} before the row in the given lane. */
-    private static Stage1Session laneSession(float offsetFromFirstCone, float laneSign) {
+    private static TrackSession laneSession(float offsetFromFirstCone, float laneSign) {
         return laneSessionAtProgress(row().get(0).progress() + offsetFromFirstCone, laneSign);
     }
 
-    private static Stage1Session laneSessionAtProgress(float progress, float laneSign) {
-        Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    private static TrackSession laneSessionAtProgress(float progress, float laneSign) {
+        TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
         placeCar(session, progress, laneSign, 0f);
         session.pause();
         return session;
     }
 
-    private static Stage1Session hitSession() {
-        Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    private static TrackSession hitSession() {
+        TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
         ConePlacement target = row().get(row().size() / 2);
         placeCar(session, target.progress() - 80f, 0f, 600f);
         ConeBody cone = rowBody(session, target.id());
@@ -296,12 +296,12 @@ public final class Ove165EvidenceCapture extends ApplicationAdapter {
         return session;
     }
 
-    private static void placeCar(Stage1Session session, float progress, float laneSign,
+    private static void placeCar(TrackSession session, float progress, float laneSign,
             float speed) {
         placeCarLateral(session, progress, laneSign * TRACK.halfWidth() / 2f, speed);
     }
 
-    private static void placeCarLateral(Stage1Session session, float progress,
+    private static void placeCarLateral(TrackSession session, float progress,
             float lateralOffset, float speed) {
         TrackPoint point = TRACK.pointAt(progress);
         TrackPoint tangent = TRACK.tangentAt(progress);
@@ -319,7 +319,7 @@ public final class Ove165EvidenceCapture extends ApplicationAdapter {
         session.reset();
     }
 
-    private static ConeBody rowBody(Stage1Session session, String coneId) {
+    private static ConeBody rowBody(TrackSession session, String coneId) {
         for (ConeBody body : session.cones()) {
             if (body.placement().id().equals(coneId)) {
                 return body;
@@ -337,7 +337,7 @@ public final class Ove165EvidenceCapture extends ApplicationAdapter {
         return camera;
     }
 
-    private static OrthographicCamera followCamera(Stage1Session session, float zoom) {
+    private static OrthographicCamera followCamera(TrackSession session, float zoom) {
         return cameraAt(session.astra().x(), session.astra().y(), zoom);
     }
 

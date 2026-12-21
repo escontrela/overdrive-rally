@@ -7,7 +7,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.application.garage.CarCatalog;
 import com.davidpe.overdriverally.application.garage.CarDescriptor;
 import com.davidpe.overdriverally.application.race.TrainingNotificationCoordinator;
@@ -58,7 +58,7 @@ import java.util.function.DoubleConsumer;
  * <p><b>Ownership.</b> {@link ScreenBase} keeps owning the single {@code SpriteBatch} and the HUD
  * text/fonts; this screen adds the world camera/viewport, its own resources ({@link AstraSpriteSheet},
  * {@link PracticeTrackTerrainRenderer} and the OVE-75 {@link TrackMinimap}) and the injected
- * {@link Stage1Session} plus driving step. No batch/font is duplicated and no {@link ScreenBase}
+ * {@link TrackSession} plus driving step. No batch/font is duplicated and no {@link ScreenBase}
  * resource is disposed here.
  *
  * <p><b>Per-frame order.</b> input is sampled once by the composition root; then Esc first requests
@@ -77,7 +77,7 @@ import java.util.function.DoubleConsumer;
  * through the injected sink so gameplay, Settings and the next Stage 1 entry stay synchronized
  * (OVE-148). The HUD stays at zoom 1. Resize updates both viewports.
  */
-public final class Stage1Screen extends ScreenBase {
+public final class TrackScreen extends ScreenBase {
 
   private static final Color CLEAR_COLOR = new Color(0.09f, 0.10f, 0.13f, 1f);
 
@@ -86,7 +86,7 @@ public final class Stage1Screen extends ScreenBase {
   private final ScreenTransitionHandler transitions;
   private final CameraDistanceState cameraDistance;
   private final Consumer<CameraDistance> cameraDistanceSaver;
-  private final Stage1Session session;
+  private final TrackSession session;
   private final DoubleConsumer driving;
   private final BooleanSupplier sessionSuspended;
   private final EngineAudio engineAudio;
@@ -144,24 +144,24 @@ public final class Stage1Screen extends ScreenBase {
   private final DrivingHud drivingHud = new DrivingHud();
 
   /** OVE-6 constructor; a private session and no driving step (not used in production). */
-  public Stage1Screen(GameInput input, ScreenTransitionHandler transitions) {
+  public TrackScreen(GameInput input, ScreenTransitionHandler transitions) {
     this(input, transitions, new CameraDistanceState());
   }
 
   /** OVE-12/OVE-13 constructor; a private session and no driving step. */
-  public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance) {
-    this(input, transitions, cameraDistance, new Stage1Session(TrackDefinition.FIRST_CIRCUIT), delta -> {});
+  public TrackScreen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance) {
+    this(input, transitions, cameraDistance, new TrackSession(TrackDefinition.FIRST_CIRCUIT), delta -> {});
   }
 
   /** OVE-24 constructor: injects the per-entry session and the driving step. */
-  public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
-      Stage1Session session, DoubleConsumer driving) {
+  public TrackScreen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
+      TrackSession session, DoubleConsumer driving) {
     this(input, transitions, cameraDistance, session, driving, () -> false);
   }
 
   /** OVE-45 production wiring; the suspension supplier is the game's real pause/focus coordinator. */
-  public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
-      Stage1Session session, DoubleConsumer driving, BooleanSupplier sessionSuspended) {
+  public TrackScreen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
+      TrackSession session, DoubleConsumer driving, BooleanSupplier sessionSuspended) {
     this(input, transitions, cameraDistance, session, driving, sessionSuspended, distance -> {});
   }
 
@@ -171,8 +171,8 @@ public final class Stage1Screen extends ScreenBase {
    * the level selected while driving is the level Settings shows and the next entry starts at.
    * Test/harness constructors pass a no-op saver and keep the pure session behaviour.
    */
-  public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
-      Stage1Session session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
+  public TrackScreen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
+      TrackSession session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
       Consumer<CameraDistance> cameraDistanceSaver) {
     this(input, transitions, cameraDistance, session, driving, sessionSuspended,
         cameraDistanceSaver, null, null);
@@ -185,8 +185,8 @@ public final class Stage1Screen extends ScreenBase {
    * reference. Either may be {@code null} for direct/test construction: a fresh state and a
    * no-prior-record coordinator feeding this screen's card are then created.
    */
-  public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
-      Stage1Session session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
+  public TrackScreen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
+      TrackSession session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
       Consumer<CameraDistance> cameraDistanceSaver, NotificationCardState trainerState,
       TrainingNotificationCoordinator lapNotifications) {
     this(input, transitions, cameraDistance, session, driving, sessionSuspended,
@@ -199,8 +199,8 @@ public final class Stage1Screen extends ScreenBase {
    * engine, controls, HUD, camera, track, effects, audio and footprint are exactly the Astra
    * ones, and session reset behaviour is untouched.
    */
-  public Stage1Screen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
-      Stage1Session session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
+  public TrackScreen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
+      TrackSession session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
       Consumer<CameraDistance> cameraDistanceSaver, NotificationCardState trainerState,
       TrainingNotificationCoordinator lapNotifications, CarDescriptor selectedCar) {
     this.selectedCar = selectedCar != null ? selectedCar : CarCatalog.production().defaultCar();

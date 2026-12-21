@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import org.junit.jupiter.api.Test;
 
@@ -92,7 +92,7 @@ class AstraBrakingLightsTest {
 
   @Test
   void sessionVisualSnapshotCarriesHeldBrakeAndHandbrake() {
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     assertFalse(session.visualSnapshot().brakingLights());
 
     session.step(new DrivingActions(0f, 1f, 0f, false), 1f / 60f);
@@ -107,14 +107,14 @@ class AstraBrakingLightsTest {
 
   @Test
   void pauseAndReentryNeverLeaveLightsStuckOn() {
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     session.step(new DrivingActions(0f, 1f, 0f, false), 1f / 60f);
     assertTrue(session.visualSnapshot().brakingLights());
 
     session.pause();
     assertFalse(session.visualSnapshot().brakingLights());
 
-    Stage1Session reentry = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession reentry = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     assertFalse(reentry.visualSnapshot().brakingLights());
     assertFalse(reentry.astra().brakingLights());
   }

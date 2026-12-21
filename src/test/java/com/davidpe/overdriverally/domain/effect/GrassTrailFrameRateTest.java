@@ -3,7 +3,7 @@ package com.davidpe.overdriverally.domain.effect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
@@ -14,14 +14,14 @@ import com.davidpe.overdriverally.domain.track.TrackSurface;
 import org.junit.jupiter.api.Test;
 
 /**
- * OVE-28: real Stage1Session fixed-step dynamics at 30/60/120 render FPS.
+ * OVE-28: real TrackSession fixed-step dynamics at 30/60/120 render FPS.
  *
  * <p>Every run starts with the same Astra fixture on the authoritative FIRST_CIRCUIT geometry and
  * applies the same wall-clock action timeline: 3 s throttle straight, a throttle+left excursion
  * to leave the outer edge onto full grass, then throttle+right steering to return. Each frame calls
- * {@link Stage1Session#step(DrivingActions, double)} with that frame's delta; no Astra position,
+ * {@link TrackSession#step(DrivingActions, double)} with that frame's delta; no Astra position,
  * velocity, heading or mask is injected during the run. GrassTrail consumes the observed visual
- * snapshot and {@link Stage1Session#grassMask()} from the real {@link SurfaceSampler}.
+ * snapshot and {@link TrackSession#grassMask()} from the real {@link SurfaceSampler}.
  */
 class GrassTrailFrameRateTest {
 
@@ -116,7 +116,7 @@ class GrassTrailFrameRateTest {
     TrackPoint spawn = TrackDefinition.FIRST_CIRCUIT.spawn().position();
     Astra car = new Astra(spawn.x(), spawn.y());
     car.setHeadingDegrees(270f); // bottom straight, westbound from the spawn
-    Stage1Session session = new Stage1Session(car,
+    TrackSession session = new TrackSession(car,
         new SurfaceSampler(new TrackSurface(PracticeTrack.FIRST_CIRCUIT)));
     GrassTrail trail = new GrassTrail();
     float dt = 1f / fps;

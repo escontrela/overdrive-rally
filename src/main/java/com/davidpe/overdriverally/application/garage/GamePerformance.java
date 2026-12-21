@@ -14,7 +14,7 @@ import java.util.Locale;
  * forward-gear count is {@link EngineTransmission#GEAR_COUNT}.
  *
  * <p><b>0-100 km/h measurement.</b> {@link #ZERO_TO_100_SECONDS} was measured with a
- * deterministic trial of the production simulation: {@code Stage1Session} on
+ * deterministic trial of the production simulation: {@code TrackSession} on
  * {@code TrackDefinition.FIRST_CIRCUIT} at spawn (asphalt fraction 1.0 on the meta straight),
  * full throttle, straight steering, sport mode (stabilityControl off), fixed 1/120 s steps and
  * the automatic transmission inside {@code Astra}. The car reached 100/0.22 u/s at step 344,

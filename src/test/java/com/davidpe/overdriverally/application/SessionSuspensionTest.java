@@ -87,12 +87,12 @@ class SessionSuspensionTest {
     final GameInput input = new GameInput(keys);
     final Astra astra = new Astra(TrackDefinition.FIRST_CIRCUIT.spawn().position().x(),
         TrackDefinition.FIRST_CIRCUIT.spawn().position().y());
-    final Stage1Session session;
+    final TrackSession session;
     final SessionSuspension suspension;
 
     Rig() {
       astra.setHeadingDegrees(TrackDefinition.FIRST_CIRCUIT.spawn().orientationDegrees());
-      session = new Stage1Session(astra,
+      session = new TrackSession(astra,
           new SurfaceSampler(new TrackSurface(PracticeTrack.FIRST_CIRCUIT)));
       suspension = new SessionSuspension(() -> { input.suspend(); session.pause(); });
     }
@@ -249,7 +249,7 @@ class SessionSuspensionTest {
     FakeScreenFactory(GameInput input) {
       super(input, request -> {});
     }
-    @Override public Screen createStage1Screen(Stage1Session session) {
+    @Override public Screen createTrackScreen(TrackSession session) {
       return new FakeScreen();
     }
   }

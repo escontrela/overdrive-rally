@@ -13,7 +13,7 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.collision.Aabb;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
@@ -29,7 +29,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.GrandstandRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -238,13 +238,13 @@ public final class Ove138EvidenceCapture extends ApplicationAdapter {
         for (int[] resolution : RESOLUTIONS) {
             int width = resolution[0];
             int height = resolution[1];
-            Stage1Session session = new Stage1Session(definition);
+            TrackSession session = new TrackSession(definition);
             session.astra().setPosition(carX, carY);
             session.astra().setHeadingDegrees(heading);
             session.astra().setVelocity(0f, 0f);
             session.reset();
             session.step(DrivingActions.neutral(), 1d / 120d);
-            Stage1Screen screen = new Stage1Screen(new GameInput(), request -> {},
+            TrackScreen screen = new TrackScreen(new GameInput(), request -> {},
                     new CameraDistanceState(CameraDistance.ULTRA_LEJANA), session,
                     delta -> session.step(DrivingActions.neutral(), delta));
             FrameBuffer frameBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
@@ -303,7 +303,7 @@ public final class Ove138EvidenceCapture extends ApplicationAdapter {
         GrandstandRenderer stands = new GrandstandRenderer(definition.grandstands());
         TreeRenderer trees = new TreeRenderer();
         ConeRenderer cones = new ConeRenderer();
-        Stage1Session session = new Stage1Session(definition);
+        TrackSession session = new TrackSession(definition);
         try {
             for (int[] resolution : RESOLUTIONS) {
                 int width = resolution[0];

@@ -32,9 +32,9 @@ class Stage1SandBarrierIntegrationTest {
         return degrees < 0f ? degrees + 360f : degrees;
     }
 
-    private static Stage1Session sessionAt(float progress, float lateral, float headingDegrees,
+    private static TrackSession sessionAt(float progress, float lateral, float headingDegrees,
             float velocityX, float velocityY) {
-        Stage1Session session = new Stage1Session(DEF);
+        TrackSession session = new TrackSession(DEF);
         TrackPoint point = at(progress, lateral);
         session.astra().setPosition(point.x(), point.y());
         session.astra().setHeadingDegrees(headingDegrees);
@@ -43,7 +43,7 @@ class Stage1SandBarrierIntegrationTest {
         return session;
     }
 
-    private static void stepSeconds(Stage1Session session, DrivingActions actions, int frames) {
+    private static void stepSeconds(TrackSession session, DrivingActions actions, int frames) {
         for (int i = 0; i < frames; i++) {
             session.step(actions, 1d / 60d);
         }
@@ -56,7 +56,7 @@ class Stage1SandBarrierIntegrationTest {
     @Test
     void frontalImpactOnSandStopsAtTheBarrierAndNeverCrossesIt() {
         // Heading north (0 deg) straight at the left rail, starting in the sand band.
-        Stage1Session session = sessionAt(30_000f, 130f, 0f, 0f, 600f);
+        TrackSession session = sessionAt(30_000f, 130f, 0f, 0f, 600f);
         float maxLateral = -Float.MAX_VALUE;
         for (int frame = 0; frame < 180; frame++) {
             session.step(DrivingActions.neutral(), 1d / 60d);
@@ -77,7 +77,7 @@ class Stage1SandBarrierIntegrationTest {
 
     @Test
     void highSpeedFrontalImpactDoesNotTunnelThroughTheRail() {
-        Stage1Session session = sessionAt(30_000f, 110f, 0f, 0f, 900f);
+        TrackSession session = sessionAt(30_000f, 110f, 0f, 0f, 900f);
         for (int frame = 0; frame < 120; frame++) {
             session.step(DrivingActions.neutral(), 1d / 60d);
             assertTrue(lateralOf(session.astra())
@@ -91,7 +91,7 @@ class Stage1SandBarrierIntegrationTest {
     @Test
     void obliqueImpactSlidesAlongTheRail() {
         // Heading and velocity north-east into the east-west rail: tangent motion must survive.
-        Stage1Session session = sessionAt(30_000f, 120f, 45f, 480f, 480f);
+        TrackSession session = sessionAt(30_000f, 120f, 45f, 480f, 480f);
         float startX = session.astra().x();
         float maxLateral = -Float.MAX_VALUE;
         for (int frame = 0; frame < 180; frame++) {
@@ -109,7 +109,7 @@ class Stage1SandBarrierIntegrationTest {
     void rearFirstMotionIntoTheBarrierAlsoStopsWithoutCrossing() {
         // Car noses south (180 deg) but travels north: the rear meets the rail first. This is
         // the geometry of reversing toward the barrier; heading must never be flipped by impact.
-        Stage1Session session = sessionAt(30_000f, 120f, 180f, 0f, 380f);
+        TrackSession session = sessionAt(30_000f, 120f, 180f, 0f, 380f);
         for (int frame = 0; frame < 150; frame++) {
             session.step(DrivingActions.neutral(), 1d / 60d);
             assertTrue(lateralOf(session.astra()) <= BARRIER_LATERAL - 20f,
@@ -126,7 +126,7 @@ class Stage1SandBarrierIntegrationTest {
         float eastHeading = headingOf(DEF.track().tangentAt(29_000f));
 
         // Under throttle the car pulls away on sand (surface ceiling 620 > achieved speed here).
-        Stage1Session pulling = sessionAt(29_000f, 140f, eastHeading, 0f, 0f);
+        TrackSession pulling = sessionAt(29_000f, 140f, eastHeading, 0f, 0f);
         stepSeconds(pulling, throttle, 30);
         assertEquals(1f, pulling.sandFraction(), 1e-6f, "fully on sand under throttle");
         assertTrue(pulling.astra().speed() > 40f,
@@ -135,9 +135,9 @@ class Stage1SandBarrierIntegrationTest {
 
         // Coasting at the same entry speed, sand resistance (190) bleeds speed faster than
         // asphalt (120) over one second on the same straight.
-        Stage1Session sand = sessionAt(29_000f, 140f, eastHeading, 500f, 0f);
+        TrackSession sand = sessionAt(29_000f, 140f, eastHeading, 500f, 0f);
         stepSeconds(sand, DrivingActions.neutral(), 60);
-        Stage1Session asphalt = sessionAt(29_000f, 0f, eastHeading, 500f, 0f);
+        TrackSession asphalt = sessionAt(29_000f, 0f, eastHeading, 500f, 0f);
         stepSeconds(asphalt, DrivingActions.neutral(), 60);
         assertTrue(sand.astra().speed() < asphalt.astra().speed() - 30f,
                 "sand coast decel > asphalt: sand=" + sand.astra().speed()
@@ -150,7 +150,7 @@ class Stage1SandBarrierIntegrationTest {
 
     @Test
     void pauseAndResetAfterSandBarrierContactLeaveCleanState() {
-        Stage1Session session = sessionAt(30_000f, 130f, 0f, 0f, 600f);
+        TrackSession session = sessionAt(30_000f, 130f, 0f, 0f, 600f);
         stepSeconds(session, DrivingActions.neutral(), 60);
         session.pause();
         assertEquals(0f, session.alpha(), 0f);

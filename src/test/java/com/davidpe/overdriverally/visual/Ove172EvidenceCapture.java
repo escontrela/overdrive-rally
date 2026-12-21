@@ -11,7 +11,7 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.application.garage.CarCatalog;
 import com.davidpe.overdriverally.application.garage.CarDescriptor;
 import com.davidpe.overdriverally.domain.player.Astra;
@@ -20,7 +20,7 @@ import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.WelcomeScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.WorkshopScreen;
 import java.io.IOException;
@@ -217,9 +217,9 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
   private void captureStage1(CarDescriptor car, int width, int height) {
     ScriptedKeys keys = new ScriptedKeys();
     GameInput input = new GameInput(keys, new ScriptedMouse());
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     CameraDistanceState cameraDistance = new CameraDistanceState();
-    Stage1Screen screen = new Stage1Screen(input, request -> {}, cameraDistance, session,
+    TrackScreen screen = new TrackScreen(input, request -> {}, cameraDistance, session,
         delta -> session.step(input.drivingActions(), delta), () -> false, distance -> {},
         null, null, car);
     try {
@@ -267,8 +267,8 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
   private void captureStage1LargeBraking(CarDescriptor car) {
     ScriptedKeys keys = new ScriptedKeys();
     GameInput input = new GameInput(keys, new ScriptedMouse());
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
-    Stage1Screen screen = new Stage1Screen(input, request -> {}, new CameraDistanceState(),
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
+    TrackScreen screen = new TrackScreen(input, request -> {}, new CameraDistanceState(),
         session, delta -> session.step(input.drivingActions(), delta), () -> false,
         distance -> {}, null, null, car);
     try {
@@ -286,7 +286,7 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
     }
   }
 
-  private void resetStage1(Stage1Session session, Stage1Screen screen, ScriptedKeys keys,
+  private void resetStage1(TrackSession session, TrackScreen screen, ScriptedKeys keys,
       float headingDegrees, float forwardSpeed) {
     keys.clear();
     Astra astra = session.astra();
@@ -319,8 +319,8 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
     render(input, screen, width, height, 1);
   }
 
-  private void logStage(int width, int height, String phase, Stage1Session session,
-      Stage1Screen screen) {
+  private void logStage(int width, int height, String phase, TrackSession session,
+      TrackScreen screen) {
     Astra.Snapshot snapshot = session.visualSnapshot();
     log.append(String.format(Locale.ROOT,
         "OVE-172 %dx%d phase=%s car=%s pose=%s lights=%s reverse=%s speedKmh=%.1f "
@@ -350,7 +350,7 @@ public final class Ove172EvidenceCapture extends ApplicationAdapter {
     render(input, screen, width, height, frames);
   }
 
-  private void render(GameInput input, Stage1Screen screen, int width, int height, int frames) {
+  private void render(GameInput input, TrackScreen screen, int width, int height, int frames) {
     ensureFrameBuffer(width, height);
     HdpiUtils.setMode(HdpiMode.Pixels);
     frameBuffer.begin();

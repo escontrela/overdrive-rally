@@ -116,7 +116,7 @@ class WorkshopFlowTest {
 
     @Override public Screen createHallOfFameScreen() { return add("HallOfFame"); }
 
-    @Override public Screen createStage1Screen(Stage1Session session) {
+    @Override public Screen createTrackScreen(TrackSession session) {
       carSeenByStage1 = selectedCar().id();
       return add("Stage1");
     }

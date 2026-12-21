@@ -21,7 +21,7 @@ class Stage1ConeIntegrationTest {
 
     @Test
     void firstImpactLaunchesTheConeAndTheCarKeepsAlmostAllItsSpeed() {
-        Stage1Session session = approach(600f);
+        TrackSession session = approach(600f);
         ConeBody cone = session.cones().get(CONE_INDEX);
         float speedBeforeImpact = session.astra().speed();
         for (int step = 0; step < 40 && cone.state() == ConeState.UPRIGHT; step++) {
@@ -39,7 +39,7 @@ class Stage1ConeIntegrationTest {
 
     @Test
     void firstImpactFallsAndASecondImpactRollsToRest() {
-        Stage1Session session = approach(600f);
+        TrackSession session = approach(600f);
         for (int step = 0; step < 600; step++) {
             session.step(DrivingActions.neutral(), H);
             if (session.cones().get(CONE_INDEX).state() == ConeState.RESTING) {
@@ -83,7 +83,7 @@ class Stage1ConeIntegrationTest {
 
     @Test
     void pauseFreezesTheConeAndResetRestoresEveryPlacement() {
-        Stage1Session session = approach(600f);
+        TrackSession session = approach(600f);
         for (int step = 0; step < 120; step++) {
             session.step(DrivingActions.neutral(), H);
         }
@@ -113,7 +113,7 @@ class Stage1ConeIntegrationTest {
 
     @Test
     void twoHundredKilometresPerHourStillFindsTheSmallCone() {
-        Stage1Session session = approach(909f);
+        TrackSession session = approach(909f);
         ConeBody cone = session.cones().get(CONE_INDEX);
         for (int step = 0; step < 40 && cone.state() == ConeState.UPRIGHT; step++) {
             session.step(DrivingActions.neutral(), H);
@@ -132,7 +132,7 @@ class Stage1ConeIntegrationTest {
     }
 
     private static ConeState runAtFps(int fps) {
-        Stage1Session session = approach(600f);
+        TrackSession session = approach(600f);
         double dt = 1.0 / fps;
         int frames = (int) Math.round(3.0 * fps);
         for (int frame = 0; frame < frames; frame++) {
@@ -141,8 +141,8 @@ class Stage1ConeIntegrationTest {
         return session.cones().get(CONE_INDEX).state();
     }
 
-    private static Stage1Session approach(float speed) {
-        Stage1Session session = new Stage1Session(DEFINITION);
+    private static TrackSession approach(float speed) {
+        TrackSession session = new TrackSession(DEFINITION);
         ConePlacement placement = DEFINITION.cones().get(CONE_INDEX);
         float heading = placement.headingDegrees();
         float forwardX = (float) Math.sin(Math.toRadians(heading));

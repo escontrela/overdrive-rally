@@ -105,7 +105,7 @@ Los umbrales de diversión (sensación al mando y lectura visual de los seis set
 niveles de cámara) quedan **pendientes de revisión PO**: este documento fija las medidas, no
 aprueba la sensación.
 
-## 6. Telemetría (`Astra.Snapshot`, interpolada en `Stage1Session`)
+## 6. Telemetría (`Astra.Snapshot`, interpolada en `TrackSession`)
 
 `yawRateRadPerSecond`, `pitchNorm`, `rollNorm`, `frontSlipRad`, `rearSlipRad`,
 `rearSlipRatio` (rueda motriz), `wheelSpeed`, `loadFrontFraction`, `loadLeftFraction`, más

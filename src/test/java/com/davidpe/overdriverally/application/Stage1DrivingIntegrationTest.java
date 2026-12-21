@@ -49,7 +49,7 @@ class Stage1DrivingIntegrationTest {
   void newEntryCreatesFreshSessionAtSpawn() {
     Harness h = new Harness();
     h.startStage1();
-    Stage1Session first = h.game.session();
+    TrackSession first = h.game.session();
     assertNotNull(first);
 
     first.step(THROTTLE, 1.0 / 60.0); // the fresh session is drivable
@@ -57,7 +57,7 @@ class Stage1DrivingIntegrationTest {
 
     h.exitStage1();
     h.startStage1();
-    Stage1Session second = h.game.session();
+    TrackSession second = h.game.session();
     assertNotSame(first, second, "a new Y creates a fresh session, not a reused one");
 
     assertEquals(SPAWN.x(), second.astra().x(), 1e-2f);
@@ -71,14 +71,14 @@ class Stage1DrivingIntegrationTest {
   @Test
   void threeCyclesEachCreateFreshSession() {
     Harness h = new Harness();
-    List<Stage1Session> sessions = new ArrayList<>();
+    List<TrackSession> sessions = new ArrayList<>();
     for (int i = 0; i < 3; i++) {
       h.startStage1();
       sessions.add(h.game.session());
       h.exitStage1();
     }
     assertEquals(3, sessions.size());
-    for (Stage1Session s : sessions) {
+    for (TrackSession s : sessions) {
       assertEquals(SPAWN.x(), s.astra().x(), 1e-2f);
       assertEquals(SPAWN.y(), s.astra().y(), 1e-2f);
       assertEquals(0f, s.astra().velocityY(), 0f);
@@ -117,7 +117,7 @@ class Stage1DrivingIntegrationTest {
       super(input, request -> {});
     }
     @Override public Screen createWelcomeScreen() { return new FakeScreen(); }
-    @Override public Screen createStage1Screen(Stage1Session session) { return new FakeScreen(); }
+    @Override public Screen createTrackScreen(TrackSession session) { return new FakeScreen(); }
     @Override public Screen createHallOfFameScreen() { return new FakeScreen(); }
   }
 

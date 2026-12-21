@@ -124,7 +124,7 @@ class ScreenFactoryTest {
     assertEquals("EXTREMA_LEJANA", CameraDistance.EXTREMA_LEJANA.name(),
         "persisted key is the enum name the LibGDX store writes");
 
-    // This is the exact call Stage1Screen makes on an effective in-game change.
+    // This is the exact call TrackScreen makes on an effective in-game change.
     session.resetTo(CameraDistance.ULTRA_LEJANA);
     session.zoomOut();
     assertSame(CameraDistance.EXTREMA_LEJANA, session.current());

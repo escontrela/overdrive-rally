@@ -89,7 +89,7 @@ class Stage1DrivingRegressionTest {
   }
 
   private static Run simulate() {
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     List<Row> rows = new ArrayList<>();
     boolean reverseWasEngaged = false;
     boolean forwardWasRestored = false;
@@ -134,7 +134,7 @@ class Stage1DrivingRegressionTest {
     };
   }
 
-  private static Row sample(int tick, Stage1Session session) {
+  private static Row sample(int tick, TrackSession session) {
     var car = session.astra();
     var engine = session.engineSnapshot();
     var timer = session.lapTimer();

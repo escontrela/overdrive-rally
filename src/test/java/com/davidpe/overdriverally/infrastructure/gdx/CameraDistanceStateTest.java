@@ -54,13 +54,13 @@ class CameraDistanceStateTest {
     assertSame(CameraDistance.CERCANA, new CameraDistanceState(null).current());
   }
 
-  // ---- shared between two entries (recreated Stage1Screen shares one instance) ----
+  // ---- shared between two entries (recreated TrackScreen shares one instance) ----
 
   @Test
   void sharedStateBetweenTwoEntries() {
     CameraDistanceState shared = new CameraDistanceState();
 
-    // two "entries" (e.g. two Stage1Screen instances recreated this session) hold the same instance
+    // two "entries" (e.g. two TrackScreen instances recreated this session) hold the same instance
     CameraDistanceState firstEntry = shared;
     CameraDistanceState secondEntry = shared;
     assertSame(firstEntry, secondEntry);

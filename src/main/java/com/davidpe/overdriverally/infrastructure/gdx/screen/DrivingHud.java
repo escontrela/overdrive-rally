@@ -12,7 +12,7 @@ import com.badlogic.gdx.math.Matrix4;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
 
 /**
- * Presentation-only circular driving HUD. Stage1Screen owns the supplied resources and supplies
+ * Presentation-only circular driving HUD. TrackScreen owns the supplied resources and supplies
  * sampled vehicle state and flags; this component has no session, input, audio, or physics access.
  */
 final class DrivingHud {

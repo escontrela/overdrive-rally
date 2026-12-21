@@ -18,7 +18,7 @@ class Stage1SecondaryVehicleTest {
 
   @Test
   void scriptedAndPlayerInputsAdvanceOnTheSameFixedTicks() {
-    Stage1Session session = new Stage1Session(TRACK);
+    TrackSession session = new TrackSession(TRACK);
     var spawn = TRACK.spawn();
     var scripted = session.addSecondaryVehicle(spawn.position().x(), spawn.position().y(),
         spawn.orientationDegrees());
@@ -50,8 +50,8 @@ class Stage1SecondaryVehicleTest {
   }
 
   private static void assertIsolatedOnSurface(float lateral, boolean sand) {
-    Stage1Session alone = new Stage1Session(TRACK);
-    Stage1Session pair = new Stage1Session(TRACK);
+    TrackSession alone = new TrackSession(TRACK);
+    TrackSession pair = new TrackSession(TRACK);
     TrackPoint center = TRACK.track().pointAt(29_000f);
     TrackPoint tangent = TRACK.track().tangentAt(29_000f);
     float x = center.x() - tangent.y() * lateral;

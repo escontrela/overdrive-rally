@@ -12,20 +12,20 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
-import com.davidpe.overdriverally.infrastructure.gdx.screen.Stage1Screen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrackScreen;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
  * Manual OVE-99/102 evidence harness. It feeds the real keyboard translation path into the
- * production {@link Stage1Screen}, renders to framebuffers, and writes comparative ON/OFF PNGs at
+ * production {@link TrackScreen}, renders to framebuffers, and writes comparative ON/OFF PNGs at
  * near/far zoom, the three steering poses, world headings 0/45/90/180/270 and stopped/moving.
  *
  * <p>Run through {@code scripts/capture_ove99_brake_lights.sh}; this class is not a Surefire test.
@@ -84,8 +84,8 @@ public final class Stage1BrakeLightsCapture extends ApplicationAdapter {
 
   private final ScriptedKeys keys = new ScriptedKeys();
   private final GameInput input = new GameInput(keys);
-  private Stage1Session session;
-  private Stage1Screen screen;
+  private TrackSession session;
+  private TrackScreen screen;
   private FrameBuffer frameBuffer;
   private int captured;
 
@@ -102,9 +102,9 @@ public final class Stage1BrakeLightsCapture extends ApplicationAdapter {
 
   @Override
   public void create() {
-    session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
+    session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     CameraDistanceState cameraDistance = new CameraDistanceState();
-    screen = new Stage1Screen(input, request -> {}, cameraDistance, session,
+    screen = new TrackScreen(input, request -> {}, cameraDistance, session,
         delta -> session.step(input.drivingActions(), delta));
     screen.show();
 

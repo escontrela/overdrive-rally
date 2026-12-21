@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.domain.collision.Aabb;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
@@ -213,7 +213,7 @@ class PracticeTrackTreesTest {
     @Test
     void drivingIntoATrunkStopsAgainstTheSharedFootprint() {
         TreePlacement target = DEFINITION.trees().get(0);
-        Stage1Session session = new Stage1Session(DEFINITION);
+        TrackSession session = new TrackSession(DEFINITION);
         Astra astra = session.astra();
         astra.setPosition(target.centerX() - 320f, target.centerY());
         astra.setHeadingDegrees(90f);

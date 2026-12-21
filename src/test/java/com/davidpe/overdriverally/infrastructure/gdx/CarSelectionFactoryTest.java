@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.davidpe.overdriverally.application.Stage1Session;
+import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.application.garage.CarCatalog;
 import com.davidpe.overdriverally.application.garage.CarSelectionStore;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
@@ -117,8 +117,8 @@ class CarSelectionFactoryTest {
     factory.restoreCarSelection();
     factory.saveCarSelection(CarCatalog.PORSCHE_ID);
 
-    Stage1Session session = new Stage1Session(TrackDefinition.FIRST_CIRCUIT);
-    // The exact freeze createStage1Screen performs at actual race session entry.
+    TrackSession session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
+    // The exact freeze createTrackScreen performs at actual race session entry.
     factory.noteRaceEntryCar(session, factory.selectedCar().id());
     session.reset();
     assertEquals(CarCatalog.PORSCHE_ID, factory.selectedCar().id(),
