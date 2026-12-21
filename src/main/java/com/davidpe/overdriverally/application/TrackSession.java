@@ -68,6 +68,8 @@ public final class TrackSession {
   private final Astra astra;
   private final SurfaceSampler sampler;
   private SecondaryVehicle secondaryVehicle;
+  private TrainingRivalPilot rivalPilot;
+  private com.davidpe.overdriverally.domain.race.CheckpointLapTracker rivalLaps;
   private final List<TrackObstacle> obstacles;
   private final CollisionSolver collisions = new CollisionSolver();
   private final List<ConeBody> cones;
@@ -171,6 +173,32 @@ public final class TrackSession {
 
   public boolean practiceGhostVisible() {
     return practiceGhost != null && practiceGhost.isVisible();
+  }
+
+  /** Enables or disables the optional Practice Track training rival. */
+  public void setTrainingRivalEnabled(boolean enabled) {
+    if (enabled && rivalPilot == null) {
+      var track = definition.track();
+      float progress = 1_500f;
+      var point = track.pointAt(progress);
+      var tangent = track.tangentAt(progress);
+      float heading = (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y()));
+      secondaryVehicle = addSecondaryVehicle(point.x(), point.y(), heading);
+      rivalPilot = new TrainingRivalPilot();
+      rivalLaps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
+    } else if (!enabled && rivalPilot != null) {
+      secondaryVehicle = null;
+      rivalPilot = null;
+      rivalLaps = null;
+    }
+  }
+
+  public boolean trainingRivalEnabled() { return rivalPilot != null; }
+  public Astra.Snapshot trainingRivalSnapshot() {
+    return secondaryVehicle == null ? null : secondaryVehicle.snapshot();
+  }
+  public com.davidpe.overdriverally.domain.race.LapTimer trainingRivalLapTimer() {
+    return rivalLaps == null ? null : rivalLaps.timer();
   }
 
   /** Session-only S1/S2/S3 timing; the HUD reads it, the domain tracker owns it. */
@@ -491,7 +519,16 @@ public final class TrackSession {
       currentEngineState = astra.engineSnapshot();
       // Secondary telemetry never feeds cones, timing, the ghost, or player interpolation.
       if (secondaryVehicle != null) {
+        if (rivalPilot != null) {
+          secondaryVehicle.setActions(rivalPilot.actions(secondaryVehicle.snapshot(), definition.track()));
+        }
+        float rivalX = secondaryVehicle.snapshot().x();
+        float rivalY = secondaryVehicle.snapshot().y();
         secondaryVehicle.advance(dt);
+        if (rivalLaps != null) {
+          var rival = secondaryVehicle.snapshot();
+          rivalLaps.step(rivalX, rivalY, rival.x(), rival.y(), STEP_SECONDS);
+        }
       }
       accumulator -= STEP_SECONDS;
       steps++;
@@ -517,6 +554,9 @@ public final class TrackSession {
     birds.reset();
     if (secondaryVehicle != null) {
       secondaryVehicle.reset();
+      if (rivalLaps != null) {
+        rivalLaps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
+      }
     }
     astra.resetReverseGear();
     astra.resetDynamics();

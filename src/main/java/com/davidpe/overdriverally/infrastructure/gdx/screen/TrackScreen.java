@@ -456,6 +456,10 @@ public final class TrackScreen extends ScreenBase {
           && input.justPressed(GameInput.KEY_PRACTICE_GHOST)) {
         session.togglePracticeGhost();
       }
+      if (!input.neutralRequired() && !sessionSuspended.getAsBoolean()
+          && input.justPressed(GameInput.KEY_TRAINING_RIVAL)) {
+        session.setTrainingRivalEnabled(!session.trainingRivalEnabled());
+      }
       driving.accept(delta); // physics steps (suspended-aware), once
     }
 
@@ -569,6 +573,13 @@ public final class TrackScreen extends ScreenBase {
       batch.setColor(0.65f, 0.9f, 1f, 0.42f);
       Astra.drawPose(batch, sprites, Astra.SteeringPose.STRAIGHT,
           ghost.x(), ghost.y(), new Heading(ghost.heading()).spriteRotationDegrees());
+      batch.setPackedColor(packedColor);
+    }
+    var rival = session.trainingRivalSnapshot();
+    if (rival != null) {
+      float packedColor = batch.getPackedColor();
+      batch.setColor(1f, 0.62f, 0.12f, 1f);
+      suspensionPose = rival.draw(batch, sprites, suspensionSprites, suspensionPose);
       batch.setPackedColor(packedColor);
     }
     suspensionPose = snapshot.draw(batch, sprites, suspensionSprites, suspensionPose);

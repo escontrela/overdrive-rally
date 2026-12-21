@@ -98,6 +98,8 @@ public final class GameInput {
   /** Stage 1 toggle for stability and traction assistance. */
   public static final int KEY_STABILITY_CONTROL_TOGGLE = Input.Keys.T;
   public static final int KEY_PRACTICE_GHOST = Input.Keys.G;
+  /** OVE-195: toggle the optional training rival in Practice Track. */
+  public static final int KEY_TRAINING_RIVAL = Input.Keys.R;
   public static final int KEY_UP = Input.Keys.UP;
   public static final int KEY_DOWN = Input.Keys.DOWN;
   public static final int KEY_LEFT = Input.Keys.LEFT;
