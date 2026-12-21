@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.davidpe.overdriverally.domain.player.Astra;
+import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackSurface;
 import org.junit.jupiter.api.Test;
 
 class TrainingRivalPilotTest {
@@ -23,20 +25,19 @@ class TrainingRivalPilotTest {
     assertTrue(Math.abs(actions.steering()) <= 1f);
     assertTrue(actions.stabilityControl());
 
-    // Exercise a dedicated tracker with a deterministic forward path on the authoritative route.
-    // The main session's tracker and timer are not involved in this validation.
+    // Simulate the rival with the same actions/physics contract as SecondaryVehicle and a
+    // dedicated tracker. The player's lap tracker and timer are not involved.
+    var surface = new SurfaceSampler(new TrackSurface(track, definition.runoff().sand(),
+        definition.pitLane()));
     var laps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
-    var before = track.pointAt(-2f);
-    var after = track.pointAt(2f);
-    laps.step(before.x(), before.y(), after.x(), after.y(), 0.01);
-    float length = track.centerlineLength();
-    float progress = 2f;
-    while (progress < length + 2f) {
-      float next = Math.min(length + 2f, progress + 12f);
-      var from = track.pointAt(progress);
-      var to = track.pointAt(next);
-      laps.step(from.x(), from.y(), to.x(), to.y(), (next - progress) / 100f);
-      progress = next;
+    double dt = 1.0 / 120.0;
+    for (int tick = 0; tick < 120_000 && laps.timer().completedLaps() == 0; tick++) {
+      var before = car.snapshot();
+      var input = pilot.actions(before, track);
+      surface.update(car.x(), car.y(), car.headingDegrees(), (float) dt);
+      car.advance(input, (float) dt, surface.lateralGrip(), surface.coastResistance(),
+          surface.engineSpeedLimit());
+      laps.step(before.x(), before.y(), car.x(), car.y(), dt);
     }
     assertEquals(1, laps.timer().completedLaps());
     assertTrue(laps.timer().lastSeconds() > 0d);
