@@ -14,6 +14,8 @@ import com.davidpe.overdriverally.domain.player.DrivingTuning;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.player.Heading;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
+import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
+import com.davidpe.overdriverally.domain.race.LapTimer;
 import com.davidpe.overdriverally.domain.race.SectorTiming;
 import com.davidpe.overdriverally.domain.track.ConeBody;
 import com.davidpe.overdriverally.domain.track.ConeSnapshot;
@@ -64,12 +66,12 @@ public final class TrackSession {
   private static final ObstacleMaterial ASTRA_CONE_MATERIAL = new ObstacleMaterial(0f, 0.1f);
 
   private final TrackDefinition definition;
-  private final com.davidpe.overdriverally.domain.race.CheckpointLapTracker laps;
+  private final CheckpointLapTracker laps;
   private final Astra astra;
   private final SurfaceSampler sampler;
   private SecondaryVehicle secondaryVehicle;
   private TrainingRivalPilot rivalPilot;
-  private com.davidpe.overdriverally.domain.race.CheckpointLapTracker rivalLaps;
+  private CheckpointLapTracker rivalLaps;
   private final List<TrackObstacle> obstacles;
   private final CollisionSolver collisions = new CollisionSolver();
   private final List<ConeBody> cones;
@@ -97,7 +99,7 @@ public final class TrackSession {
     Objects.requireNonNull(definition, "definition");
     Objects.requireNonNull(birdConfig, "birdConfig");
     this.definition = definition;
-    this.laps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
+    this.laps = new CheckpointLapTracker(definition);
     this.obstacles = List.copyOf(definition.obstacles());
     this.astra = new Astra(definition.spawn().position().x(), definition.spawn().position().y());
     this.astra.setHeadingDegrees(definition.spawn().orientationDegrees());
@@ -132,7 +134,7 @@ public final class TrackSession {
   public TrackSession(Astra astra, SurfaceSampler sampler, BirdConfig birdConfig) {
     Objects.requireNonNull(birdConfig, "birdConfig");
     this.definition = TrackDefinition.FIRST_CIRCUIT;
-    this.laps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
+    this.laps = new CheckpointLapTracker(definition);
     this.obstacles = List.copyOf(definition.obstacles());
     this.astra = Objects.requireNonNull(astra, "astra");
     this.sampler = Objects.requireNonNull(sampler, "sampler");
@@ -156,7 +158,7 @@ public final class TrackSession {
     this.currentEngineState = astra.engineSnapshot();
   }
 
-  public com.davidpe.overdriverally.domain.race.LapTimer lapTimer() { return laps.timer(); }
+  public LapTimer lapTimer() { return laps.timer(); }
 
   /** Installs the practice-only presentation for this entry's confirmed car and circuit. */
   public void attachPracticeGhost(PracticeGhost ghost) {
@@ -185,7 +187,7 @@ public final class TrackSession {
       float heading = (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y()));
       secondaryVehicle = addSecondaryVehicle(point.x(), point.y(), heading);
       rivalPilot = new TrainingRivalPilot();
-      rivalLaps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
+      rivalLaps = new CheckpointLapTracker(definition);
     } else if (!enabled && rivalPilot != null) {
       secondaryVehicle = null;
       rivalPilot = null;
@@ -197,9 +199,16 @@ public final class TrackSession {
   public Astra.Snapshot trainingRivalSnapshot() {
     return secondaryVehicle == null ? null : secondaryVehicle.snapshot();
   }
-  public com.davidpe.overdriverally.domain.race.LapTimer trainingRivalLapTimer() {
-    return rivalLaps == null ? null : rivalLaps.timer();
+  public TrainingRivalLapTelemetry trainingRivalLapTelemetry() {
+    if (rivalLaps == null) return null;
+    LapTimer timer = rivalLaps.timer();
+    return new TrainingRivalLapTelemetry(timer.completedLaps(), timer.currentSeconds(),
+        timer.lastSeconds(), timer.bestSeconds(), timer.running(), timer.lastLapInvalid());
   }
+
+  /** Immutable view of rival lap progress, independent of the player's timer. */
+  public record TrainingRivalLapTelemetry(int completedLaps, double currentSeconds,
+      double lastSeconds, double bestSeconds, boolean running, boolean lastLapInvalid) {}
 
   /** Session-only S1/S2/S3 timing; the HUD reads it, the domain tracker owns it. */
   public SectorTiming sectorTiming() { return laps.sectorTiming(); }
@@ -520,14 +529,13 @@ public final class TrackSession {
       // Secondary telemetry never feeds cones, timing, the ghost, or player interpolation.
       if (secondaryVehicle != null) {
         if (rivalPilot != null) {
-          secondaryVehicle.setActions(rivalPilot.actions(secondaryVehicle.snapshot(), definition.track()));
-        }
-        float rivalX = secondaryVehicle.snapshot().x();
-        float rivalY = secondaryVehicle.snapshot().y();
-        secondaryVehicle.advance(dt);
-        if (rivalLaps != null) {
-          var rival = secondaryVehicle.snapshot();
-          rivalLaps.step(rivalX, rivalY, rival.x(), rival.y(), STEP_SECONDS);
+          Astra.Snapshot rivalBefore = secondaryVehicle.snapshot();
+          secondaryVehicle.setActions(rivalPilot.actions(rivalBefore, definition.track()));
+          secondaryVehicle.advance(dt);
+          Astra.Snapshot rivalAfter = secondaryVehicle.snapshot();
+          rivalLaps.step(rivalBefore.x(), rivalBefore.y(), rivalAfter.x(), rivalAfter.y(), STEP_SECONDS);
+        } else {
+          secondaryVehicle.advance(dt);
         }
       }
       accumulator -= STEP_SECONDS;
@@ -555,7 +563,7 @@ public final class TrackSession {
     if (secondaryVehicle != null) {
       secondaryVehicle.reset();
       if (rivalLaps != null) {
-        rivalLaps = new com.davidpe.overdriverally.domain.race.CheckpointLapTracker(definition);
+        rivalLaps = new CheckpointLapTracker(definition);
       }
     }
     astra.resetReverseGear();

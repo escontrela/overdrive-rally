@@ -103,6 +103,8 @@ public final class TrackScreen extends ScreenBase {
   private final AstraSpriteSheet sprites;
   private final AstraSuspensionSheet suspensionSprites;
   private AstraSuspensionSheet.FrameSet suspensionPose;
+  /** Independent hysteresis state for the rival using the same selected car art. */
+  private AstraSuspensionSheet.FrameSet rivalSuspensionPose;
   private final PracticeTrackTerrainRenderer renderer;
   private final BrakingPanelRenderer brakingPanels;
   private final GrandstandRenderer grandstands;
@@ -458,7 +460,9 @@ public final class TrackScreen extends ScreenBase {
       }
       if (!input.neutralRequired() && !sessionSuspended.getAsBoolean()
           && input.justPressed(GameInput.KEY_TRAINING_RIVAL)) {
-        session.setTrainingRivalEnabled(!session.trainingRivalEnabled());
+        boolean enabled = !session.trainingRivalEnabled();
+        session.setTrainingRivalEnabled(enabled);
+        if (!enabled) rivalSuspensionPose = null;
       }
       driving.accept(delta); // physics steps (suspended-aware), once
     }
@@ -579,7 +583,8 @@ public final class TrackScreen extends ScreenBase {
     if (rival != null) {
       float packedColor = batch.getPackedColor();
       batch.setColor(1f, 0.62f, 0.12f, 1f);
-      suspensionPose = rival.draw(batch, sprites, suspensionSprites, suspensionPose);
+      // Deliberately reuse the confirmed car's art; only the hysteresis state is independent.
+      rivalSuspensionPose = rival.draw(batch, sprites, suspensionSprites, rivalSuspensionPose);
       batch.setPackedColor(packedColor);
     }
     suspensionPose = snapshot.draw(batch, sprites, suspensionSprites, suspensionPose);
