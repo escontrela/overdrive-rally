@@ -70,6 +70,33 @@ class GameInputTest {
   }
 
   @Test
+  void trainingRivalKeyFiresOncePerPressAndAcceptsQuickTaps() {
+    FakeKeys keys = new FakeKeys();
+    GameInput input = new GameInput(keys);
+
+    keys.hold(GameInput.KEY_TRAINING_RIVAL);
+    input.poll();
+    assertTrue(input.justPressed(GameInput.KEY_TRAINING_RIVAL));
+    input.poll();
+    assertFalse(input.justPressed(GameInput.KEY_TRAINING_RIVAL));
+
+    keys.release(GameInput.KEY_TRAINING_RIVAL);
+    input.poll();
+    keys.hold(GameInput.KEY_TRAINING_RIVAL);
+    input.poll();
+    assertTrue(input.justPressed(GameInput.KEY_TRAINING_RIVAL));
+
+    keys.release(GameInput.KEY_TRAINING_RIVAL);
+    input.poll();
+    keys.tapBetweenFrames(GameInput.KEY_TRAINING_RIVAL);
+    input.poll();
+    assertTrue(input.justPressed(GameInput.KEY_TRAINING_RIVAL));
+    keys.clearEdges();
+    input.poll();
+    assertFalse(input.justPressed(GameInput.KEY_TRAINING_RIVAL));
+  }
+
+  @Test
   void tracksStartAndExitKeysIndependently() {
     FakeKeys keys = new FakeKeys();
     GameInput input = new GameInput(keys);
