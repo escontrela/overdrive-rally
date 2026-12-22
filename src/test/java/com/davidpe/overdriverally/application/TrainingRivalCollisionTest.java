@@ -1,10 +1,13 @@
 package com.davidpe.overdriverally.application;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.davidpe.overdriverally.domain.ambient.BirdConfig;
 import com.davidpe.overdriverally.domain.collision.CollisionSolver;
+import com.davidpe.overdriverally.domain.collision.ObstacleMaterial;
+import com.davidpe.overdriverally.domain.collision.StaticObstacle;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
@@ -12,7 +15,9 @@ import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
+import com.davidpe.overdriverally.domain.track.ConeState;
 import java.util.SplittableRandom;
+import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
 
 class TrainingRivalCollisionTest {
@@ -20,6 +25,77 @@ class TrainingRivalCollisionTest {
   private static final TrackDefinition DEFINITION = TrackDefinition.FIRST_CIRCUIT;
   private static final TrackSurface SURFACE = new TrackSurface(DEFINITION.track(),
       DEFINITION.runoff().sand(), DEFINITION.pitLane());
+
+  @Test
+  void rivalHitsAndLaunchesTrackConeThroughTheSharedSessionPhysics() {
+    var player = new Astra(100_000f, 100_000f);
+    TrackSession session = new TrackSession(player, new SurfaceSampler(SURFACE),
+        BirdConfig.defaults(), new SplittableRandom(2));
+    session.setTrainingRivalEnabled(true);
+
+    long previousImpulses = 0;
+    boolean launched = false;
+    for (int tick = 0; tick < 24_000 && !launched; tick++) {
+      session.step(DrivingActions.neutral(), STEP);
+      Astra.Snapshot rival = session.trainingRivalSnapshot();
+      if (session.trainingRivalConeImpulseCount() > previousImpulses) {
+        ConeState affected = session.cones().stream().map(com.davidpe.overdriverally.domain.track.ConeBody::state)
+            .filter(state -> state != ConeState.UPRIGHT).findFirst().orElse(ConeState.UPRIGHT);
+        assertNotEquals(ConeState.UPRIGHT, affected,
+            "rival impact must use the same launch/roll state change as the player's cone impact");
+        assertTrue(session.cones().stream().anyMatch(cone -> cone.state() == ConeState.AIRBORNE
+            && cone.height() > 0f && cone.speed() > 100f),
+            "the actual cone must receive momentum and launch from the contact");
+        assertTrue(session.cones().stream().filter(cone -> cone.state() == ConeState.AIRBORNE)
+            .allMatch(cone -> cone.height() < 5f),
+            "a cone gets one fixed-step advance after both cars contact the world");
+        assertTrue(session.trainingRivalConeCarVelocityChange() > 0f,
+            "the same finite-mass impulse must also change the rival velocity");
+        assertTrue(Float.isFinite(rival.x()) && Float.isFinite(rival.y())
+            && Float.isFinite(rival.velocityX()) && Float.isFinite(rival.velocityY()),
+            "rival state remains finite after the shared finite-mass impulse");
+        launched = true;
+      }
+      previousImpulses = session.trainingRivalConeImpulseCount();
+    }
+    assertTrue(launched, () -> "the seeded rival route should physically contact the centerline cone row; progress="
+        + DEFINITION.track().progressAt(session.trainingRivalSnapshot().x(), session.trainingRivalSnapshot().y())
+        + " cone contacts=" + session.trainingRivalConeContactCount());
+    assertTrue(session.trainingRivalConeContactCount() >= session.trainingRivalConeImpulseCount());
+    assertFalse(session.trainingRivalSnapshot().reverseEngaged());
+  }
+
+  @Test
+  void rivalUsesTheSameStaticObstacleSolverAsThePlayer() {
+    TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(),
+        new SplittableRandom(2)).initialPosition();
+    TrackPoint tangent = DEFINITION.track().tangentAt(39_960f);
+    float heading = (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y()));
+    float wallX = start.x() + tangent.x() * 260f;
+    float wallY = start.y() + tangent.y() * 260f;
+    StaticObstacle wall = StaticObstacle.rectangle("test-rival-wall",
+        new ObstacleMaterial(0f, 0.1f), wallX, wallY, heading + 90f, 720f, 24f);
+    var obstacles = new ArrayList<com.davidpe.overdriverally.domain.collision.TrackObstacle>(
+        DEFINITION.obstacles());
+    obstacles.add(wall);
+    TrackDefinition blockedTrack = new TrackDefinition(DEFINITION.id(), DEFINITION.track(),
+        DEFINITION.spawn(), DEFINITION.finishLine(), DEFINITION.brakingZones(), obstacles,
+        DEFINITION.cones(), DEFINITION.runoff(), DEFINITION.pitLane());
+    TrackSession session = new TrackSession(blockedTrack, BirdConfig.defaults(),
+        new SplittableRandom(2));
+    session.setTrainingRivalEnabled(true);
+
+    for (int tick = 0; tick < 6_000 && session.trainingRivalStaticContactCount() == 0; tick++) {
+      session.step(DrivingActions.neutral(), STEP);
+    }
+    assertTrue(session.trainingRivalStaticContactCount() > 0,
+        "rival must resolve the same finite-step solid contact as Astra");
+    Astra.Snapshot rival = session.trainingRivalSnapshot();
+    float distancePastWall = (rival.x() - wallX) * tangent.x()
+        + (rival.y() - wallY) * tangent.y();
+    assertTrue(distancePastWall < -20f,
+        "rival cannot tunnel through the wall across the full vehicle footprint");
+  }
 
   @Test
   void sessionPairSolverHandlesHeadOnRearAndSideContactsWithoutTunneling() {
