@@ -139,6 +139,17 @@ public final class AstraSpriteSheet implements Disposable {
       },
       AstraSpriteLayout.measuredMini());
 
+  /** OVE-199 rival-only Subaru Impreza GC8/22B art; deliberately absent from the Garage catalog. */
+  public static final ArtSet SUBARU_IMPREZA_GC8_TRAINING_RIVAL = new ArtSet(
+      "assets/images/vehicles/subaru-impreza-gc8-training-rival-normal-v1.png",
+      "assets/images/vehicles/subaru-impreza-gc8-training-rival-braking-v1.png",
+      "assets/images/vehicles/subaru-impreza-gc8-training-rival-reverse-v1.png",
+      "assets/images/vehicles/subaru-impreza-gc8-training-rival-roll-left-v1.png",
+      "assets/images/vehicles/subaru-impreza-gc8-training-rival-roll-right-v1.png",
+      "assets/images/vehicles/subaru-impreza-gc8-training-rival-nose-dive-v1.png",
+      new int[][] {{225, 565, 309, 631}, {414, 565, 498, 631}},
+      AstraSpriteLayout.measuredSubaru());
+
   private final ArtSet art;
   private final Texture normalTexture;
   private final Texture brakingTexture;

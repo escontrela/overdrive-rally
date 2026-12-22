@@ -186,6 +186,21 @@ public final class AstraSpriteLayout {
     return new AstraSpriteLayout(cell, AstraSpriteSheet.CELL_HEIGHT, measured);
   }
 
+  /**
+   * OVE-199 rival-only Subaru Impreza GC8/22B, registered by
+   * {@code scripts/PrepareSubaruTrainingRivalAssets.java}. The reference pose is 621px tall and
+   * centred on the shared (362, 358.5) cell pivot; the slightly wider turned poses stay inside the
+   * existing Astra collision footprint.
+   */
+  public static AstraSpriteLayout measuredSubaru() {
+    int cell = AstraSpriteSheet.CELL_WIDTH;
+    Map<Astra.SteeringPose, VisibleBoundsPx> measured = new EnumMap<>(Astra.SteeringPose.class);
+    measured.put(Astra.SteeringPose.STRAIGHT, new VisibleBoundsPx(205, 48, 518, 668));
+    measured.put(Astra.SteeringPose.LEFT, new VisibleBoundsPx(199, 48, 524, 669));
+    measured.put(Astra.SteeringPose.RIGHT, new VisibleBoundsPx(198, 48, 525, 668));
+    return new AstraSpriteLayout(cell, AstraSpriteSheet.CELL_HEIGHT, measured);
+  }
+
   public int cellWidthPx() { return cellWidthPx; }
   public int cellHeightPx() { return cellHeightPx; }
 

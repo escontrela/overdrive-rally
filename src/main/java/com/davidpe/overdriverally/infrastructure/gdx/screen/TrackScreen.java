@@ -102,8 +102,11 @@ public final class TrackScreen extends ScreenBase {
   /** Resources created and owned by this screen (released in {@link #disposeExtra()}). */
   private final AstraSpriteSheet sprites;
   private final AstraSuspensionSheet suspensionSprites;
+  /** Dedicated rival-only Subaru art, loaded once only when the persisted option enables it. */
+  private final AstraSpriteSheet rivalSprites;
+  private final AstraSuspensionSheet rivalSuspensionSprites;
   private AstraSuspensionSheet.FrameSet suspensionPose;
-  /** Independent hysteresis state for the rival using the same selected car art. */
+  /** Independent hysteresis state for the rival's own Subaru art. */
   private AstraSuspensionSheet.FrameSet rivalSuspensionPose;
   private final PracticeTrackTerrainRenderer renderer;
   private final BrakingPanelRenderer brakingPanels;
@@ -230,6 +233,8 @@ public final class TrackScreen extends ScreenBase {
     // Astra is pure; the sprite sheet, renderer and smoke pass need a GL context. Build once, safely.
     AstraSpriteSheet createdSprites = null;
     AstraSuspensionSheet createdSuspension = null;
+    AstraSpriteSheet createdRivalSprites = null;
+    AstraSuspensionSheet createdRivalSuspension = null;
     PracticeTrackTerrainRenderer createdRenderer = null;
     BrakingPanelRenderer createdBrakingPanels = null;
     GrandstandRenderer createdGrandstands = null;
@@ -249,6 +254,11 @@ public final class TrackScreen extends ScreenBase {
     try {
       createdSprites = new AstraSpriteSheet(this.selectedCar.drivingArt());
       createdSuspension = AstraSuspensionSheet.tryLoad(this.selectedCar.drivingArt());
+      if (session.trainingRivalEnabled()) {
+        var rivalArt = AstraSpriteSheet.SUBARU_IMPREZA_GC8_TRAINING_RIVAL;
+        createdRivalSprites = new AstraSpriteSheet(rivalArt);
+        createdRivalSuspension = AstraSuspensionSheet.tryLoad(rivalArt);
+      }
       createdRenderer = new PracticeTrackTerrainRenderer(circuit, TerrainMaterial.RALLY_FINE);
       createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
@@ -316,6 +326,12 @@ public final class TrackScreen extends ScreenBase {
       if (createdSuspension != null) {
         try { createdSuspension.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
+      if (createdRivalSuspension != null) {
+        try { createdRivalSuspension.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
+      if (createdRivalSprites != null) {
+        try { createdRivalSprites.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
       if (createdSprites != null) {
         try { createdSprites.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
@@ -323,6 +339,8 @@ public final class TrackScreen extends ScreenBase {
     }
     this.sprites = createdSprites;
     this.suspensionSprites = createdSuspension;
+    this.rivalSprites = createdRivalSprites;
+    this.rivalSuspensionSprites = createdRivalSuspension;
     this.renderer = createdRenderer;
     this.brakingPanels = createdBrakingPanels;
     this.grandstands = createdGrandstands;
@@ -576,9 +594,9 @@ public final class TrackScreen extends ScreenBase {
     var rival = session.trainingRivalSnapshot();
     if (rival != null) {
       float packedColor = batch.getPackedColor();
-      batch.setColor(1f, 0.62f, 0.12f, 1f);
-      // Deliberately reuse the confirmed car's art; only the hysteresis state is independent.
-      rivalSuspensionPose = rival.draw(batch, sprites, suspensionSprites, rivalSuspensionPose);
+      batch.setColor(Color.WHITE);
+      rivalSuspensionPose = rival.draw(batch, rivalSprites, rivalSuspensionSprites,
+          rivalSuspensionPose);
       batch.setPackedColor(packedColor);
     }
     suspensionPose = snapshot.draw(batch, sprites, suspensionSprites, suspensionPose);
@@ -773,6 +791,20 @@ public final class TrackScreen extends ScreenBase {
         if (first == null) {
           first = e;
         }
+      }
+    }
+    if (rivalSuspensionSprites != null) {
+      try {
+        rivalSuspensionSprites.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) first = e;
+      }
+    }
+    if (rivalSprites != null) {
+      try {
+        rivalSprites.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) first = e;
       }
     }
     if (sprites != null) {
