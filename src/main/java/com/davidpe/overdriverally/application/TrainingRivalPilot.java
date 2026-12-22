@@ -7,13 +7,17 @@ import com.davidpe.overdriverally.domain.track.TrackPoint;
 
 /** Deterministic centerline follower. It produces ordinary driver inputs and never owns physics. */
 final class TrainingRivalPilot {
-  private static final float LOOK_AHEAD = 420f;
-  private static final float MAX_SPEED = 450f;
+  private static final float MIN_LOOK_AHEAD = 420f;
+  private static final float MAX_LOOK_AHEAD = 900f;
+  private static final float MAX_SPEED = 900f;
 
   DrivingActions actions(Astra.Snapshot car, PracticeTrack track) {
     float progress = track.progressAt(car.x(), car.y());
-    TrackPoint target = track.pointAt(progress + LOOK_AHEAD);
-    return actionsToward(car, target, targetSpeed(track, progress));
+    float speed = (float) Math.hypot(car.velocityX(), car.velocityY());
+    float lookAhead = Math.max(MIN_LOOK_AHEAD, Math.min(MAX_LOOK_AHEAD, 320f + speed * 0.8f));
+    TrackPoint target = track.pointAt(progress + lookAhead);
+    float preview = 1_050f + Math.min(900f, speed * 0.75f);
+    return actionsToward(car, target, targetSpeed(track, progress, preview));
   }
 
   DrivingActions actionsToward(Astra.Snapshot car, TrackPoint target, float targetSpeed) {
@@ -42,15 +46,15 @@ final class TrainingRivalPilot {
     return new DrivingActions(throttle, brake, steering, false, true);
   }
 
-  private static float targetSpeed(PracticeTrack track, float progress) {
+  private static float targetSpeed(PracticeTrack track, float progress, float preview) {
     TrackPoint here = track.tangentAt(progress);
-    TrackPoint ahead = track.tangentAt(progress + 1_050f);
-    float bend = Math.max(angle(here, ahead), angle(here, track.tangentAt(progress + 1_800f)));
-    float provenCurveLimit = 280f - Math.min(120f, bend * 160f);
+    TrackPoint ahead = track.tangentAt(progress + preview);
+    float bend = Math.max(angle(here, ahead), angle(here, track.tangentAt(progress + preview * 1.7f)));
+    float plannedCurveSpeed = 430f - Math.min(150f, bend * 180f);
     // Raise the minimum planned speed modestly, then keep the higher straight target out of
     // sharper bends by fading its bonus as the forward bend samples increase.
-    float straightFactor = Math.max(0f, Math.min(1f, (0.34f - bend) / 0.20f));
-    return provenCurveLimit + (MAX_SPEED - 280f) * straightFactor;
+    float straightFactor = Math.max(0f, Math.min(1f, (0.38f - bend) / 0.22f));
+    return plannedCurveSpeed + (MAX_SPEED - 430f) * straightFactor;
   }
 
   private static float angle(TrackPoint first, TrackPoint second) {
