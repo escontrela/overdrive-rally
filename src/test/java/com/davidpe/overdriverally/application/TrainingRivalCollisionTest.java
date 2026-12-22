@@ -15,9 +15,12 @@ import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
+import com.davidpe.overdriverally.domain.track.Spawn;
 import com.davidpe.overdriverally.domain.track.ConeState;
+import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
 import java.util.SplittableRandom;
 import java.util.ArrayList;
+import java.lang.reflect.Field;
 import org.junit.jupiter.api.Test;
 
 class TrainingRivalCollisionTest {
@@ -141,6 +144,223 @@ class TrainingRivalCollisionTest {
         lastX = rival.x();
         lastY = rival.y();
       }
+    }
+  }
+
+  @Test
+  void rivalPinnedAgainstWallStaysClearAfterSideImpactAndRecovery() {
+    TrackSession session = rivalAgainstSideWall();
+    session.setTrainingRivalEnabled(true);
+    session.astra().applyCollisionVelocity(0f, 820f);
+    assertResolvedPairAgainstWall(session, wallForRival(), "rival pinned");
+  }
+
+  @Test
+  void playerPinnedAgainstWallStaysClearAfterRivalSideImpactAndRecovery() {
+    TrackSession session = playerAgainstSideWall();
+    session.setTrainingRivalEnabled(true);
+    positionRivalForPlayerWallImpact(session);
+    assertResolvedPairAgainstWall(session, wallForRival(), "player pinned");
+  }
+
+  @Test
+  void resolvedPairEndpointPreventsFalseFinishCrossingInRivalLapTracker() {
+    TrackSession control = sessionNearFinishCheckpoint(false);
+    control.step(DrivingActions.neutral(), STEP);
+    assertTrue(control.trainingRivalLapTelemetry().completedLaps() == 1,
+        "the no-contact control crosses the armed finish after all ordered gates");
+
+    TrackSession impact = sessionNearFinishCheckpoint(true);
+    impact.step(DrivingActions.neutral(), STEP);
+    assertTrue(impact.trainingRivalImpulseCount() > 0,
+        "fixture must apply a real finite-mass car impact at the finish");
+    assertTrue(impact.trainingRivalLapTelemetry().completedLaps() == 0,
+        "a finish crossing on the pre-contact candidate is not valid when the resolved path backs out");
+    assertTrue(DEFINITION.track().progressAt(impact.trainingRivalSnapshot().x(),
+        impact.trainingRivalSnapshot().y()) > DEFINITION.track().centerlineLength() - 20f,
+        "the final resolved rival pose remains before the finish");
+  }
+
+  private static TrackSession sessionNearFinishCheckpoint(boolean impact) {
+    var track = DEFINITION.track();
+    float length = track.centerlineLength();
+    float progress = length - 2.2f;
+    TrackPoint rivalPoint = track.pointAt(progress);
+    TrackPoint tangent = track.tangentAt(progress);
+    float heading = (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y()));
+    TrackPoint playerPoint = impact ? track.pointAt(progress + 55f)
+        : new TrackPoint(100_000f, 100_000f);
+    TrackDefinition fixture = new TrackDefinition(DEFINITION.id(), track,
+        new Spawn(playerPoint, heading), DEFINITION.finishLine(), DEFINITION.brakingZones(),
+        DEFINITION.obstacles(), DEFINITION.cones(), DEFINITION.runoff(), DEFINITION.pitLane());
+    TrackSession session = new TrackSession(fixture, BirdConfig.defaults(),
+        new SplittableRandom(2));
+    session.setTrainingRivalEnabled(true);
+    primeRivalLap(session);
+    Astra rival = reflectedRivalAstra(session);
+    rival.setPosition(rivalPoint.x(), rivalPoint.y());
+    rival.setHeadingDegrees(heading);
+    rival.applyCollisionVelocity(tangent.x() * 900f, tangent.y() * 900f);
+    reflectedRivalSampler(session).update(rival.x(), rival.y(), heading, 0f);
+    setRivalStintOnTrack(session);
+    if (impact) {
+      session.astra().applyCollisionVelocity(-tangent.x() * 900f, -tangent.y() * 900f);
+    }
+    return session;
+  }
+
+  private static void primeRivalLap(TrackSession session) {
+    CheckpointLapTracker tracker = reflectedField(session, "rivalLaps", CheckpointLapTracker.class);
+    float length = DEFINITION.track().centerlineLength();
+    TrackPoint beforeFinish = DEFINITION.track().pointAt(length - 10f);
+    TrackPoint afterFinish = DEFINITION.track().pointAt(10f);
+    tracker.step(beforeFinish.x(), beforeFinish.y(), afterFinish.x(), afterFinish.y(), 0.02);
+    for (float progress = 10f; progress + 10f < length - 10f; progress += 10f) {
+      TrackPoint from = DEFINITION.track().pointAt(progress);
+      TrackPoint to = DEFINITION.track().pointAt(progress + 10f);
+      tracker.step(from.x(), from.y(), to.x(), to.y(), 0.01);
+    }
+    assertTrue(tracker.timer().running() && reflectedInt(tracker, "nextGate")
+        == DEFINITION.track().checkpoints().size(),
+        "fixture primes an armed lap after every ordered checkpoint gate");
+  }
+
+  private static Astra reflectedRivalAstra(TrackSession session) {
+    Object vehicle = reflectedField(session, "secondaryVehicle", Object.class);
+    return reflectedField(vehicle, "astra", Astra.class);
+  }
+
+  private static SurfaceSampler reflectedRivalSampler(TrackSession session) {
+    Object vehicle = reflectedField(session, "secondaryVehicle", Object.class);
+    return reflectedField(vehicle, "sampler", SurfaceSampler.class);
+  }
+
+  private static void setRivalStintOnTrack(TrackSession session) {
+    Object stint = reflectedField(session, "rivalStint", Object.class);
+    try {
+      Class<?> stateType = Class.forName(
+          "com.davidpe.overdriverally.application.TrainingRivalStint$State");
+      @SuppressWarnings({"rawtypes", "unchecked"})
+      Object onTrack = Enum.valueOf((Class) stateType, "ON_TRACK");
+      reflectedField(stint, "state", Object.class, onTrack);
+    } catch (ReflectiveOperationException error) {
+      throw new AssertionError("cannot set deterministic stint fixture", error);
+    }
+  }
+
+  private static int reflectedInt(Object target, String name) {
+    try {
+      Field field = target.getClass().getDeclaredField(name);
+      field.setAccessible(true);
+      return field.getInt(target);
+    } catch (ReflectiveOperationException error) {
+      throw new AssertionError("cannot read deterministic fixture field " + name, error);
+    }
+  }
+
+  private static <T> T reflectedField(Object target, String name, Class<T> type) {
+    return reflectedField(target, name, type, null);
+  }
+
+  private static <T> T reflectedField(Object target, String name, Class<T> type, Object value) {
+    try {
+      Field field = target.getClass().getDeclaredField(name);
+      field.setAccessible(true);
+      if (value != null) field.set(target, value);
+      return type.cast(field.get(target));
+    } catch (ReflectiveOperationException error) {
+      throw new AssertionError("cannot access deterministic fixture field " + name, error);
+    }
+  }
+
+  private static void assertResolvedPairAgainstWall(TrackSession session,
+      StaticObstacle wall, String description) {
+    CollisionSolver solver = new CollisionSolver();
+    var layout = AstraSpriteLayout.measured();
+    var shape = new CollisionSolver.BodyShape(
+        layout.visibleLengthWorld(Astra.SteeringPose.STRAIGHT) * 0.5f + 0.5f,
+        layout.visibleWidthWorld(Astra.SteeringPose.STRAIGHT) * 0.5f + 0.5f);
+    boolean impacted = false;
+    long previousImpulseCount = 0;
+    for (int tick = 0; tick < 500; tick++) {
+      session.step(DrivingActions.neutral(), STEP);
+      long impulseCount = session.trainingRivalImpulseCount();
+      assertTrue(impulseCount - previousImpulseCount <= 1,
+          description + " applies at most one car-pair impulse per fixed step");
+      previousImpulseCount = impulseCount;
+      impacted |= session.trainingRivalImpulseCount() > 0;
+      var player = session.astra().snapshot();
+      var rival = session.trainingRivalSnapshot();
+      var playerPose = new CollisionSolver.Pose(player.x(), player.y(), player.headingDegrees());
+      var rivalPose = new CollisionSolver.Pose(rival.x(), rival.y(), rival.headingDegrees());
+      var playerWall = solver.resolve(playerPose, playerPose, 0f, 0f, shape,
+          java.util.List.of(wall), STEP);
+      var rivalWall = solver.resolve(rivalPose, rivalPose, 0f, 0f, shape,
+          java.util.List.of(wall), STEP);
+      float playerPenetration = playerWall.contacts().stream()
+          .map(CollisionSolver.Contact::penetration).max(Float::compare).orElse(0f);
+      float rivalPenetration = rivalWall.contacts().stream()
+          .map(CollisionSolver.Contact::penetration).max(Float::compare).orElse(0f);
+      assertTrue(playerPenetration <= 0.05f,
+          description + " Astra wall penetration at tick " + tick + ": " + playerPenetration);
+      assertTrue(rivalPenetration <= 0.05f,
+          description + " Impreza wall penetration at tick " + tick + ": " + rivalPenetration);
+      assertFalse(solver.overlaps(playerPose, shape, rivalPose, shape),
+          description + " cars overlap after tick " + tick);
+    }
+    assertTrue(impacted, description + " must include a real finite-mass pair impact");
+  }
+
+  private static TrackSession rivalAgainstSideWall() {
+    TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(),
+        new SplittableRandom(2)).initialPosition();
+    StaticObstacle wall = wallForRival();
+    var obstacles = new ArrayList<com.davidpe.overdriverally.domain.collision.TrackObstacle>(
+        DEFINITION.obstacles());
+    obstacles.add(wall);
+    TrackDefinition fixture = new TrackDefinition(DEFINITION.id(), DEFINITION.track(),
+        new Spawn(new TrackPoint(start.x(), start.y() - 80f), 0f), DEFINITION.finishLine(),
+        DEFINITION.brakingZones(), obstacles, DEFINITION.cones(), DEFINITION.runoff(),
+        DEFINITION.pitLane());
+    return new TrackSession(fixture, BirdConfig.defaults(), new SplittableRandom(2));
+  }
+
+  private static TrackSession playerAgainstSideWall() {
+    TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(),
+        new SplittableRandom(2)).initialPosition();
+    StaticObstacle wall = wallForRival();
+    var obstacles = new ArrayList<com.davidpe.overdriverally.domain.collision.TrackObstacle>(
+        DEFINITION.obstacles());
+    obstacles.add(wall);
+    TrackDefinition fixture = new TrackDefinition(DEFINITION.id(), DEFINITION.track(),
+        new Spawn(new TrackPoint(start.x(), start.y() + 46f), 270f), DEFINITION.finishLine(),
+        DEFINITION.brakingZones(), obstacles, DEFINITION.cones(), DEFINITION.runoff(),
+        DEFINITION.pitLane());
+    return new TrackSession(fixture, BirdConfig.defaults(), new SplittableRandom(2));
+  }
+
+  private static StaticObstacle wallForRival() {
+    TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(),
+        new SplittableRandom(2)).initialPosition();
+    return StaticObstacle.rectangle("pair-wall", new ObstacleMaterial(0f, 0.1f),
+        start.x() - 250f, start.y() + 81f, 90f, 900f, 24f);
+  }
+
+  private static void positionRivalForPlayerWallImpact(TrackSession session) {
+    try {
+      Field vehicleField = TrackSession.class.getDeclaredField("secondaryVehicle");
+      vehicleField.setAccessible(true);
+      Object vehicle = vehicleField.get(session);
+      Field astraField = vehicle.getClass().getDeclaredField("astra");
+      astraField.setAccessible(true);
+      Astra rival = (Astra) astraField.get(vehicle);
+      TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(),
+          new SplittableRandom(2)).initialPosition();
+      rival.setPosition(start.x(), start.y() - 35f);
+      rival.setHeadingDegrees(270f);
+      rival.applyCollisionVelocity(0f, 820f);
+    } catch (ReflectiveOperationException error) {
+      throw new AssertionError("cannot set deterministic pair fixture", error);
     }
   }
 

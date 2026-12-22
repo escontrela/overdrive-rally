@@ -646,53 +646,14 @@ public final class TrackSession {
                 path = List.of(new CollisionSolver.PathPoint(before.x(), before.y(), 0f),
                     new CollisionSolver.PathPoint(contact.pose().x(), contact.pose().y(), fraction),
                     new CollisionSolver.PathPoint(currentState.x(), currentState.y(), 1f));
+                rivalPath = List.of(new CollisionSolver.PathPoint(rivalBefore.x(),
+                        rivalBefore.y(), 0f),
+                    new CollisionSolver.PathPoint(rivalContactX, rivalContactY, fraction),
+                    new CollisionSolver.PathPoint(rivalEndX, rivalEndY, 1f));
               }
             }
           }
           rivalAfter = secondaryVehicle.snapshot();
-          if (rivalPairContact && !obstacles.isEmpty()) {
-            CollisionSolver.Pose finalRivalPose = new CollisionSolver.Pose(rivalAfter.x(),
-                rivalAfter.y(), rivalAfter.headingDegrees());
-            CollisionSolver.Result postContactStatic = collisions.resolve(rivalStart,
-                finalRivalPose, rivalAfter.velocityX(), rivalAfter.velocityY(), ASTRA_FOOTPRINT,
-                obstacles, dt);
-            if (postContactStatic.collided()) {
-              trainingRivalStaticContactCount += postContactStatic.contacts().size();
-              secondaryVehicle.applyCollisionState(postContactStatic.pose().x(),
-                  postContactStatic.pose().y(), postContactStatic.pose().headingDegrees(),
-                  postContactStatic.velocityX(), postContactStatic.velocityY());
-              rivalAfter = secondaryVehicle.snapshot();
-              rivalPath = postContactStatic.path();
-            }
-          }
-          if (rivalCollisionBody != null) {
-            rivalCollisionBody.setPose(rivalAfter.x(), rivalAfter.y(), rivalAfter.headingDegrees());
-            rivalCollisionBody.setVelocity(rivalAfter.velocityX(), rivalAfter.velocityY());
-            // The swept broad phase can miss a tiny endpoint overlap caused by the separate
-            // vehicle integrators. Resolve only when the authoritative OBB endpoints overlap.
-            for (int correctionPass = 0; correctionPass < 4; correctionPass++) {
-              CollisionSolver.Pose playerPose = new CollisionSolver.Pose(currentState.x(),
-                  currentState.y(), currentState.headingDegrees());
-              if (!collisions.overlaps(playerPose, ASTRA_FOOTPRINT,
-                  rivalCollisionBody.pose(), rivalCollisionBody.shape())) break;
-              CollisionSolver.PairResult endpoint = collisions.resolvePair(playerPose, playerPose,
-                  astra.velocityX(), astra.velocityY(), ASTRA_FOOTPRINT, ASTRA_MASS,
-                  ASTRA_RIVAL_MATERIAL, rivalCollisionBody, dt);
-              if (!endpoint.collided()) break;
-              rivalPairContact = true;
-              trainingRivalContactCount++;
-              if (endpoint.impulseApplied()) trainingRivalImpulseCount++;
-              astra.setPosition(endpoint.pose().x(), endpoint.pose().y());
-              astra.applyCollisionVelocity(endpoint.velocityX(), endpoint.velocityY());
-              currentState = astra.snapshot();
-              previousState = currentState;
-              secondaryVehicle.applyCollisionState(rivalCollisionBody.x(),
-                  rivalCollisionBody.y(), rivalCollisionBody.headingDegrees(),
-                  rivalCollisionBody.velocityX(), rivalCollisionBody.velocityY());
-            }
-            sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
-            rivalAfter = secondaryVehicle.snapshot();
-          }
           CollisionSolver.Pose rivalEndPose = new CollisionSolver.Pose(rivalAfter.x(),
               rivalAfter.y(), rivalAfter.headingDegrees());
           for (ConeBody cone : cones) {
@@ -718,6 +679,10 @@ public final class TrackSession {
                     rivalBefore.y(), 0f),
                 new CollisionSolver.PathPoint(pair.pose().x(), pair.pose().y(), fraction),
                 new CollisionSolver.PathPoint(endX, endY, 1f));
+          }
+          if (rivalCollisionBody != null) {
+            rivalAfter = resolveFinalRivalContacts(rivalAfter, rivalPairContact);
+            rivalPath = replacePathEndpoint(rivalPath, rivalAfter.x(), rivalAfter.y());
           }
           for (int segment = 1; segment < rivalPath.size(); segment++) {
             CollisionSolver.PathPoint from = rivalPath.get(segment - 1);
@@ -826,6 +791,53 @@ public final class TrackSession {
     sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
     astra.advance(actions, dt, sampler.lateralGrip(), sampler.coastResistance(),
         sampler.engineSpeedLimit());
+  }
+
+  /** Resolves an endpoint pair impact once, then jointly projects the two cars out of all solids. */
+  private Astra.Snapshot resolveFinalRivalContacts(Astra.Snapshot rivalAfter,
+      boolean pairImpactAlreadyResolved) {
+    rivalCollisionBody.setPose(rivalAfter.x(), rivalAfter.y(), rivalAfter.headingDegrees());
+    rivalCollisionBody.setVelocity(rivalAfter.velocityX(), rivalAfter.velocityY());
+    CollisionSolver.Pose playerPose = new CollisionSolver.Pose(currentState.x(), currentState.y(),
+        currentState.headingDegrees());
+    boolean endpointImpact = false;
+    if (!pairImpactAlreadyResolved && collisions.overlaps(playerPose, ASTRA_FOOTPRINT,
+        rivalCollisionBody.pose(), rivalCollisionBody.shape())) {
+      CollisionSolver.PairResult endpoint = collisions.resolvePair(playerPose, playerPose,
+          astra.velocityX(), astra.velocityY(), ASTRA_FOOTPRINT, ASTRA_MASS,
+          ASTRA_RIVAL_MATERIAL, rivalCollisionBody, (float) STEP_SECONDS);
+      if (endpoint.collided()) {
+        endpointImpact = true;
+        trainingRivalContactCount++;
+        if (endpoint.impulseApplied()) trainingRivalImpulseCount++;
+        astra.setPosition(endpoint.pose().x(), endpoint.pose().y());
+        astra.applyCollisionVelocity(endpoint.velocityX(), endpoint.velocityY());
+        currentState = astra.snapshot();
+        previousState = currentState;
+      }
+    }
+    if (!pairImpactAlreadyResolved && !endpointImpact) return secondaryVehicle.snapshot();
+
+    CollisionSolver.JointPositionResult joint = collisions.resolvePairAndStaticOverlaps(
+        new CollisionSolver.Pose(currentState.x(), currentState.y(), currentState.headingDegrees()),
+        ASTRA_FOOTPRINT, ASTRA_MASS, rivalCollisionBody, obstacles);
+    astra.setPosition(joint.poseA().x(), joint.poseA().y());
+    currentState = astra.snapshot();
+    previousState = currentState;
+    sampler.update(astra.x(), astra.y(), astra.headingDegrees(), (float) STEP_SECONDS);
+    secondaryVehicle.applyCollisionState(joint.poseB().x(), joint.poseB().y(),
+        joint.poseB().headingDegrees(), rivalCollisionBody.velocityX(),
+        rivalCollisionBody.velocityY());
+    return secondaryVehicle.snapshot();
+  }
+
+  private static List<CollisionSolver.PathPoint> replacePathEndpoint(
+      List<CollisionSolver.PathPoint> path, float x, float y) {
+    if (path.size() < 2) return path;
+    List<CollisionSolver.PathPoint> resolved = new ArrayList<>(path);
+    CollisionSolver.PathPoint last = resolved.get(resolved.size() - 1);
+    resolved.set(resolved.size() - 1, new CollisionSolver.PathPoint(x, y, last.timeFraction()));
+    return resolved;
   }
 
   /** One shared car-to-cone path for Astra and the optional rival. */
