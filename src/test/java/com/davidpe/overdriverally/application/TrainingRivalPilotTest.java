@@ -109,6 +109,20 @@ class TrainingRivalPilotTest {
       stepAndAssertIsolation(baseline, withRival);
       var snapshot = withRival.trainingRivalSnapshot();
       assertNotNull(snapshot);
+      int stintLaps = withRival.trainingRivalStintLapsCompleted();
+      String stintState = withRival.trainingRivalStintState();
+      float progress = DEFINITION.track().progressAt(snapshot.x(), snapshot.y());
+      if (stintState.equals("ON_TRACK") && stintLaps >= 1
+          && progress > DEFINITION.pitLane().mergeProgress() + 400f
+          && progress < DEFINITION.pitLane().forkProgress() - 400f) {
+        assertFalse(DEFINITION.pitLane().isDrivable(snapshot.x(), snapshot.y()),
+            "after the first valid lap, the rival must use the main circuit between pit anchors");
+      }
+      if (stintState.equals("RETURNING_TO_BOXES")) {
+        assertTrue(stintLaps >= withRival.trainingRivalStintLapsTarget() - 1
+                && stintLaps <= withRival.trainingRivalStintLapsTarget(),
+            "the pit lane starts on the final objective lap and its finish counts that lap");
+      }
       assertFalse(snapshot.reverseEngaged(), "rival must never select reverse");
       assertTrue(SURFACE.isDrivableAsphalt(snapshot.x(), snapshot.y()),
           () -> "rival center must remain on the track or pit lane: state="

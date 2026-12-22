@@ -95,7 +95,11 @@ final class TrainingRivalStint {
       }
     } else if (state == State.ON_TRACK) {
       float progress = track.progressAt(car.x(), car.y());
-      if (progress >= lane.forkProgress() - 250f) {
+      // Commit to the pit route only on the last lap of the selected stint. The
+      // tracker validates that lap at the finish crossing inside the pit lane;
+      // diverting earlier would count a pit-lane lap between every main-track lap.
+      if (completedThisStint >= targetLaps - 1
+          && progress >= lane.forkProgress() - 250f) {
         state = State.RETURNING_TO_BOXES;
         lastLaneSample = 0;
         target = laneLookAhead(0, 420f);
