@@ -9,7 +9,7 @@ import com.davidpe.overdriverally.domain.track.TrackPoint;
 final class TrainingRivalPilot {
   private static final float MIN_LOOK_AHEAD = 420f;
   private static final float MAX_LOOK_AHEAD = 900f;
-  private static final float MAX_SPEED = 900f;
+  private static final float MAX_SPEED = 1_050f;
 
   DrivingActions actions(Astra.Snapshot car, PracticeTrack track) {
     float progress = track.progressAt(car.x(), car.y());
@@ -50,11 +50,11 @@ final class TrainingRivalPilot {
     TrackPoint here = track.tangentAt(progress);
     TrackPoint ahead = track.tangentAt(progress + preview);
     float bend = Math.max(angle(here, ahead), angle(here, track.tangentAt(progress + preview * 1.7f)));
-    float plannedCurveSpeed = 430f - Math.min(150f, bend * 180f);
+    float plannedCurveSpeed = 560f - Math.min(150f, bend * 180f);
     // Raise the minimum planned speed modestly, then keep the higher straight target out of
     // sharper bends by fading its bonus as the forward bend samples increase.
     float straightFactor = Math.max(0f, Math.min(1f, (0.38f - bend) / 0.22f));
-    return plannedCurveSpeed + (MAX_SPEED - 430f) * straightFactor;
+    return plannedCurveSpeed + (MAX_SPEED - 560f) * straightFactor;
   }
 
   private static float angle(TrackPoint first, TrackPoint second) {

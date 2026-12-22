@@ -20,6 +20,26 @@ class TrainingRivalPilotTest {
       DEFINITION.runoff().sand(), DEFINITION.pitLane());
 
   @Test
+  void seededNormalLapIsValidAndAtMostNinetySecondsWithoutLeavingAsphalt() {
+    var session = newIsolatedPlayerSession(new SplittableRandom(2));
+    session.setTrainingRivalEnabled(true);
+    for (int tick = 0; tick < 18_000
+        && session.trainingRivalLapTelemetry().completedLaps() == 0; tick++) {
+      session.step(DrivingActions.neutral(), STEP);
+      var rival = session.trainingRivalSnapshot();
+      assertFalse(rival.reverseEngaged());
+      assertTrue(SURFACE.isDrivableAsphalt(rival.x(), rival.y()),
+          "faster tuning must preserve a valid route on asphalt/pit lane");
+    }
+    var telemetry = session.trainingRivalLapTelemetry();
+    assertEquals(1, telemetry.completedLaps(), "the measured lap must pass the normal gate tracker");
+    assertFalse(telemetry.lastLapInvalid());
+    assertTrue(telemetry.lastSeconds() <= 90.0,
+        "the deterministic normal lap should meet the requested 90 second target: "
+            + telemetry.lastSeconds());
+  }
+
+  @Test
   void trackSessionRunsMultipleRandomizedStintsAndKeepsPlayerAndTrackIsolated() {
     var baseline = newIsolatedPlayerSession();
     var withRival = newIsolatedPlayerSession(new SplittableRandom(2));
