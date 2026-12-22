@@ -23,20 +23,67 @@ class TrainingRivalPilotTest {
   void seededNormalLapIsValidAndAtMostNinetySecondsWithoutLeavingAsphalt() {
     var session = newIsolatedPlayerSession(new SplittableRandom(2));
     session.setTrainingRivalEnabled(true);
+    float firstBrakeProgress = Float.NaN;
+    float firstBrakeSpeed = Float.NaN;
     for (int tick = 0; tick < 18_000
         && session.trainingRivalLapTelemetry().completedLaps() == 0; tick++) {
       session.step(DrivingActions.neutral(), STEP);
       var rival = session.trainingRivalSnapshot();
+      var observation = session.trainingRivalPilotObservation();
+      if (Float.isNaN(firstBrakeProgress) && observation.brake() > 0.05f) {
+        firstBrakeProgress = observation.progress();
+        firstBrakeSpeed = observation.actualSpeed();
+      }
       assertFalse(rival.reverseEngaged());
       assertTrue(SURFACE.isDrivableAsphalt(rival.x(), rival.y()),
-          "faster tuning must preserve a valid route on asphalt/pit lane");
+          () -> "rival left asphalt: progress="
+              + DEFINITION.track().progressAt(rival.x(), rival.y()) + " lateral="
+              + DEFINITION.track().lateralDistanceAt(rival.x(), rival.y()) + " speed="
+              + Math.hypot(rival.velocityX(), rival.velocityY()));
     }
     var telemetry = session.trainingRivalLapTelemetry();
     assertEquals(1, telemetry.completedLaps(), "the measured lap must pass the normal gate tracker");
     assertFalse(telemetry.lastLapInvalid());
+    System.out.printf("OVE201_RIVAL_LAP_SECONDS=%.3f%n", telemetry.lastSeconds());
+    System.out.printf("OVE201_FIRST_BRAKE_PROGRESS=%.1f_SPEED=%.1f%n",
+        firstBrakeProgress, firstBrakeSpeed);
     assertTrue(telemetry.lastSeconds() <= 90.0,
         "the deterministic normal lap should meet the requested 90 second target: "
             + telemetry.lastSeconds());
+  }
+
+  @Test
+  void trackSessionRequestsSafePassForSlowCarAhead() {
+    var session = newIsolatedPlayerSession(new SplittableRandom(2));
+    session.setTrainingRivalEnabled(true);
+    for (int tick = 0; tick < 40_000; tick++) {
+      var current = session.trainingRivalSnapshot();
+      float progress = DEFINITION.track().progressAt(current.x(), current.y());
+      if ("ON_TRACK".equals(session.trainingRivalStintState())
+          && progress >= 1_000f && progress <= 1_500f) break;
+      session.step(DrivingActions.neutral(), STEP);
+    }
+    assertEquals("ON_TRACK", session.trainingRivalStintState());
+    var rival = session.trainingRivalSnapshot();
+    float ahead = (DEFINITION.track().progressAt(rival.x(), rival.y()) + 650f)
+        % DEFINITION.track().centerlineLength();
+    var point = DEFINITION.track().pointAt(ahead);
+    var tangent = DEFINITION.track().tangentAt(ahead);
+    session.astra().setPosition(point.x(), point.y());
+    session.astra().setHeadingDegrees((float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y())));
+    session.astra().setVelocity(0f, 0f);
+    boolean sawPass = false;
+    for (int tick = 0; tick < 180; tick++) {
+      session.step(DrivingActions.neutral(), STEP);
+      sawPass |= "PASS".equals(session.trainingRivalTrafficMode());
+      assertEquals(0L, session.trainingRivalContactCount(),
+          "a planned pass must not create contact on the clear corridor");
+    }
+    assertTrue(sawPass, "the stopped player ahead should trigger a safe passing decision");
+    assertTrue(DEFINITION.track().isAsphalt(
+        session.trainingRivalSnapshot().x(), session.trainingRivalSnapshot().y()));
+    assertEquals(0L, session.trainingRivalContactCount(),
+        "the clear pass decision should not rely on collision response");
   }
 
   @Test
