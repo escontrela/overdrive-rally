@@ -69,6 +69,7 @@ public final class TrackMinimap implements Disposable {
   private static final Color TRACK_COLOR = new Color(1f, 1f, 1f, 0.96f);
   private static final Color SPUR_COLOR = new Color(1f, 1f, 1f, 0.55f);
   private static final Color MARKER_COLOR = new Color(1f, 0.66f, 0.2f, 1f);
+  private static final Color RIVAL_MARKER_COLOR = new Color(0.12f, 0.92f, 1f, 1f);
 
   private final IntBuffer blendFunctions = BufferUtils.newIntBuffer(4);
   private ShapeRenderer shapes;
@@ -84,6 +85,9 @@ public final class TrackMinimap implements Disposable {
   private float vehicleX;
   private float vehicleY;
   private float headingDegrees;
+  private float rivalX;
+  private float rivalY;
+  private boolean rivalVisible;
   private boolean disposed;
 
   public TrackMinimap(ClosedTrackPath path, float viewportWidth, float viewportHeight) {
@@ -183,6 +187,10 @@ public final class TrackMinimap implements Disposable {
       }
       shapes.setColor(MARKER_COLOR);
       drawVehicleMarker();
+      if (rivalVisible) {
+        shapes.setColor(RIVAL_MARKER_COLOR);
+        drawRivalMarker();
+      }
       shapes.end();
     } finally {
       if (shapes.isDrawing()) {
@@ -203,6 +211,23 @@ public final class TrackMinimap implements Disposable {
   public float vehicleX() { return vehicleX; }
   public float vehicleY() { return vehicleY; }
   public float headingDegrees() { return headingDegrees; }
+  /** Updates the always-visible rival marker independently of camera visibility. */
+  public void updateRival(float x, float y) {
+    ensureActive();
+    if (!Float.isFinite(x) || !Float.isFinite(y)) {
+      throw new IllegalArgumentException("Minimap rival state must be finite");
+    }
+    rivalX = x;
+    rivalY = y;
+    rivalVisible = true;
+  }
+
+  public void clearRival() { ensureActive(); rivalVisible = false; }
+  public boolean rivalVisible() { return rivalVisible; }
+  public float rivalX() { return rivalX; }
+  public float rivalY() { return rivalY; }
+  public float projectedRivalX() { return projection.projectX(rivalX); }
+  public float projectedRivalY() { return projection.projectY(rivalY); }
   public float projectedVehicleX() { return projection.projectX(vehicleX); }
   public float projectedVehicleY() { return projection.projectY(vehicleY); }
   public float projectedX(float worldX) { return projection.projectX(worldX); }
@@ -252,6 +277,16 @@ public final class TrackMinimap implements Disposable {
     shapes.triangle(tipX, tipY,
         baseX + rightX * MARKER_HALF_WIDTH, baseY + rightY * MARKER_HALF_WIDTH,
         baseX - rightX * MARKER_HALF_WIDTH, baseY - rightY * MARKER_HALF_WIDTH);
+  }
+
+  /** Cyan diamond distinguishes the rival from the player's heading triangle. */
+  private void drawRivalMarker() {
+    float x = projection.projectX(rivalX);
+    float y = projection.projectY(rivalY);
+    float radius = 5.5f;
+    shapes.triangle(x, y + radius, x + radius, y, x, y - radius);
+    shapes.triangle(x, y + radius, x - radius, y, x, y - radius);
+    shapes.circle(x, y, 1.15f, 8);
   }
 
   private void layoutProjection() {

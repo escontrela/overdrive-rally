@@ -42,6 +42,15 @@ public final class CollisionSolver {
     private static final int MAX_ITERATIONS = 64;
     private static final int MAX_PENETRATION_PASSES = 12;
     private static final int MAX_SUBSTEPS = 64;
+
+    /** Exact OBB overlap query for a pair's resolved fixed-step endpoints. */
+    public boolean overlaps(Pose poseA, BodyShape shapeA, Pose poseB, BodyShape shapeB) {
+        Objects.requireNonNull(poseA, "poseA");
+        Objects.requireNonNull(shapeA, "shapeA");
+        Objects.requireNonNull(poseB, "poseB");
+        Objects.requireNonNull(shapeB, "shapeB");
+        return obbOverlap(poseA, shapeA, poseB, shapeB) != null;
+    }
     private static final int BINARY_SEARCH_STEPS = 14;
     private static final float TIME_EPSILON = 1e-6f;
     private static final float MIN_SUBSTEP = 0.25f;
@@ -155,6 +164,15 @@ public final class CollisionSolver {
             if (!Float.isFinite(velocityX) || !Float.isFinite(velocityY)) {
                 throw new IllegalArgumentException("PairResult velocity must be finite");
             }
+        }
+    }
+
+    /** Endpoint poses after jointly removing pair and static-obstacle penetrations. */
+    public record JointPositionResult(Pose poseA, Pose poseB, boolean resolved, int passes) {
+        public JointPositionResult {
+            Objects.requireNonNull(poseA, "poseA");
+            Objects.requireNonNull(poseB, "poseB");
+            if (passes < 0) throw new IllegalArgumentException("passes must be non-negative");
         }
     }
 
@@ -446,9 +464,12 @@ public final class CollisionSolver {
                 Math.max(1, (int) Math.ceil(relativeTravel / substep)));
 
         float previousFraction = 0f;
-        ObbOverlap contact = null;
-        float impactFraction = 1f;
-        for (int i = 1; i <= steps; i++) {
+        // Resolve an overlap already present at the start before sampling later positions. A fast
+        // separating body can clear a shallow overlap within one substep; skipping this initial
+        // contact would leave both finite-mass bodies embedded even though broad phase found them.
+        ObbOverlap contact = obbOverlap(startA, shapeA, startB, bodyB.shape());
+        float impactFraction = contact == null ? 1f : 0f;
+        for (int i = 1; contact == null && i <= steps; i++) {
             float fraction = i / (float) steps;
             ObbOverlap sample = obbOverlap(interpolate(startA, candidateA, fraction), shapeA,
                     interpolate(startB, candidateB, fraction), bodyB.shape());
@@ -533,6 +554,87 @@ public final class CollisionSolver {
                 bodyB.headingDegrees());
         return new PairResult(poseA, vx, vy, true, nx, ny, contact.penetration(),
                 impactFraction, impulse, impulseApplied);
+    }
+
+    /**
+     * Removes endpoint overlaps for two finite-mass bodies against each other and static
+     * obstacles as one contact set. This is positional recovery only: impact impulses belong to
+     * {@link #resolvePair} and are never repeated here. Each projected contact is rechecked after
+     * all other contacts, so resolving a wall cannot silently leave the pair interpenetrating (or
+     * vice versa).
+     */
+    public JointPositionResult resolvePairAndStaticOverlaps(Pose poseA, BodyShape shapeA,
+            float massA, DynamicBody bodyB, List<? extends TrackObstacle> obstacles) {
+        Objects.requireNonNull(poseA, "poseA");
+        Objects.requireNonNull(shapeA, "shapeA");
+        Objects.requireNonNull(bodyB, "bodyB");
+        Objects.requireNonNull(obstacles, "obstacles");
+        if (!Float.isFinite(massA) || massA <= 0f) {
+            throw new IllegalArgumentException("massA must be positive finite");
+        }
+        List<TrackObstacle> ordered = new ArrayList<>(obstacles.size());
+        for (TrackObstacle obstacle : obstacles) {
+            ordered.add(Objects.requireNonNull(obstacle, "obstacle"));
+        }
+        ordered.sort(Comparator.comparing(TrackObstacle::id));
+
+        Pose resolvedA = poseA;
+        Pose resolvedB = bodyB.pose();
+        float inverseMassA = 1f / massA;
+        float inverseMassB = bodyB.inverseMass();
+        float inverseMassSum = inverseMassA + inverseMassB;
+        final int maximumPasses = MAX_PENETRATION_PASSES * 8;
+        int passes = 0;
+        for (; passes < maximumPasses; passes++) {
+            boolean corrected = false;
+            for (TrackObstacle obstacle : ordered) {
+                Overlap overlapA = deepestOverlap(resolvedA.x(), resolvedA.y(),
+                        resolvedA.headingDegrees(), shapeA, List.of(obstacle));
+                if (overlapA != null) {
+                    float push = overlapA.penetration() + SKIN;
+                    resolvedA = new Pose(resolvedA.x() + overlapA.normalX() * push,
+                            resolvedA.y() + overlapA.normalY() * push,
+                            resolvedA.headingDegrees());
+                    corrected = true;
+                }
+                Overlap overlapB = deepestOverlap(resolvedB.x(), resolvedB.y(),
+                        resolvedB.headingDegrees(), bodyB.shape(), List.of(obstacle));
+                if (overlapB != null) {
+                    float push = overlapB.penetration() + SKIN;
+                    resolvedB = new Pose(resolvedB.x() + overlapB.normalX() * push,
+                            resolvedB.y() + overlapB.normalY() * push,
+                            resolvedB.headingDegrees());
+                    corrected = true;
+                }
+            }
+            ObbOverlap pair = obbOverlap(resolvedA, shapeA, resolvedB, bodyB.shape());
+            if (pair != null) {
+                float push = pair.penetration() + SKIN;
+                float pushA = push * inverseMassA / inverseMassSum;
+                float pushB = push * inverseMassB / inverseMassSum;
+                resolvedA = new Pose(resolvedA.x() + pair.normalX() * pushA,
+                        resolvedA.y() + pair.normalY() * pushA, resolvedA.headingDegrees());
+                resolvedB = new Pose(resolvedB.x() - pair.normalX() * pushB,
+                        resolvedB.y() - pair.normalY() * pushB, resolvedB.headingDegrees());
+                corrected = true;
+            }
+            if (!corrected) {
+                bodyB.setPose(resolvedB.x(), resolvedB.y(), resolvedB.headingDegrees());
+                return new JointPositionResult(resolvedA, resolvedB, true, passes);
+            }
+        }
+
+        boolean resolved = !hasStaticOverlap(resolvedA, shapeA, ordered)
+                && !hasStaticOverlap(resolvedB, bodyB.shape(), ordered)
+                && !overlaps(resolvedA, shapeA, resolvedB, bodyB.shape());
+        bodyB.setPose(resolvedB.x(), resolvedB.y(), resolvedB.headingDegrees());
+        return new JointPositionResult(resolvedA, resolvedB, resolved, passes);
+    }
+
+    private static boolean hasStaticOverlap(Pose pose, BodyShape shape,
+            List<TrackObstacle> obstacles) {
+        List<TrackObstacle> candidates = staticCandidates(pose, pose, shape, obstacles, 0f);
+        return !candidates.isEmpty() && overlapsAny(pose, shape, candidates);
     }
 
     private static List<TrackObstacle> staticCandidates(Pose start, Pose candidate,

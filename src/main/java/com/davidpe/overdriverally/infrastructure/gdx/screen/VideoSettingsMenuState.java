@@ -19,7 +19,7 @@ import java.util.List;
 public final class VideoSettingsMenuState {
   public static final int PAGE_SIZE = 10;
 
-  public enum Action { SELECT_MODE, SELECT_CAMERA, CONTROLLER_SETTINGS, WINDOWED, FULLSCREEN, APPLY, REFRESH, BACK }
+  public enum Action { SELECT_MODE, SELECT_CAMERA, CONTROLLER_SETTINGS, WINDOWED, FULLSCREEN, APPLY, REFRESH, TOGGLE_TRAINING_RIVAL, BACK }
 
   private static final CameraDistance[] CAMERA_LEVELS = CameraDistance.values();
 
@@ -28,6 +28,7 @@ public final class VideoSettingsMenuState {
   private int selectedModeIndex = -1;
   private boolean targetFullscreen;
   private CameraDistance selectedCameraDistance = CameraDistance.DEFAULT;
+  private boolean trainingRivalEnabled;
   private Action activatedAction;
   private int rememberedLeftEntry = -1;
   private int rememberedRightEntry = -1;
@@ -78,7 +79,9 @@ public final class VideoSettingsMenuState {
     selectedCameraDistance = cameraDistance != null ? cameraDistance : CameraDistance.DEFAULT;
   }
   public boolean targetFullscreen() { return targetFullscreen; }
-  public int controlCount() { return 6; }
+  public boolean trainingRivalEnabled() { return trainingRivalEnabled; }
+  public void setTrainingRivalEnabled(boolean enabled) { trainingRivalEnabled = enabled; }
+  public int controlCount() { return 7; }
   public int cameraEntryCount() { return CAMERA_LEVELS.length; }
   public int entryCount() { return modes.size() + cameraEntryCount() + controlCount(); }
   public int pageStart() {
@@ -177,6 +180,7 @@ public final class VideoSettingsMenuState {
       case 2 -> { targetFullscreen = true; yield Action.FULLSCREEN; }
       case 3 -> Action.APPLY;
       case 4 -> Action.REFRESH;
+      case 5 -> { trainingRivalEnabled = !trainingRivalEnabled; yield Action.TOGGLE_TRAINING_RIVAL; }
       default -> Action.BACK;
     };
   }
@@ -201,6 +205,7 @@ public final class VideoSettingsMenuState {
       case 2 -> "Fullscreen";
       case 3 -> "Aplicar";
       case 4 -> "Refresh";
+      case 5 -> "Rival de entrenamiento: " + (trainingRivalEnabled ? "ON" : "OFF");
       default -> "Volver";
     };
   }
@@ -219,6 +224,8 @@ public final class VideoSettingsMenuState {
     entries.add(new MenuOption("fullscreen", "Fullscreen"));
     entries.add(new MenuOption("apply", "Aplicar"));
     entries.add(new MenuOption("refresh", "Refresh"));
+    entries.add(new MenuOption("training-rival", "Rival de entrenamiento: "
+        + (trainingRivalEnabled ? "ON" : "OFF")));
     entries.add(new MenuOption("back", "Volver"));
     return entries;
   }

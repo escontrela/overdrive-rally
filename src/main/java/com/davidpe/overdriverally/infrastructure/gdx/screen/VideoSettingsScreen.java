@@ -47,6 +47,7 @@ public final class VideoSettingsScreen extends ScreenBase {
   private final ApplyResult startupRestore;
   private final Consumer<CameraDistance> cameraDistanceSaver;
   private final Consumer<ControllerSettings> controllerSettingsSaver;
+  private Consumer<Boolean> trainingRivalSettingsSaver;
   private final VideoSettingsMenuState menu = new VideoSettingsMenuState();
   private final Texture background = loadTexture(WelcomeScreen.BACKGROUND_PATH);
   private final Texture logo = loadTexture(WelcomeScreen.LOGO_PATH);
@@ -84,6 +85,15 @@ public final class VideoSettingsScreen extends ScreenBase {
       VideoDisplaySettings videoSettings, ApplyResult startupRestore,
       CameraDistance selectedCameraDistance, Consumer<CameraDistance> cameraDistanceSaver,
       Consumer<ControllerSettings> controllerSettingsSaver) {
+    this(input, transitions, videoSettings, startupRestore, selectedCameraDistance,
+        cameraDistanceSaver, controllerSettingsSaver, enabled -> {});
+  }
+
+  public VideoSettingsScreen(GameInput input, ScreenTransitionHandler transitions,
+      VideoDisplaySettings videoSettings, ApplyResult startupRestore,
+      CameraDistance selectedCameraDistance, Consumer<CameraDistance> cameraDistanceSaver,
+      Consumer<ControllerSettings> controllerSettingsSaver,
+      Consumer<Boolean> trainingRivalSettingsSaver) {
     this.input = input;
     this.transitions = transitions;
     this.videoSettings = videoSettings;
@@ -93,6 +103,8 @@ public final class VideoSettingsScreen extends ScreenBase {
     this.cameraDistanceSaver = cameraDistanceSaver != null ? cameraDistanceSaver : distance -> {};
     this.controllerSettingsSaver = controllerSettingsSaver != null
         ? controllerSettingsSaver : settings -> {};
+    this.trainingRivalSettingsSaver = trainingRivalSettingsSaver != null
+        ? trainingRivalSettingsSaver : enabled -> {};
     hintFont.getData().setScale(0.86f);
     hintFont.setUseIntegerPositions(true);
     hintFont.getRegion().getTexture().setFilter(TextureFilter.Nearest, TextureFilter.Nearest);
@@ -142,6 +154,10 @@ public final class VideoSettingsScreen extends ScreenBase {
     controllerSettingsProvided = true;
   }
 
+  public void setTrainingRivalEnabled(boolean enabled) {
+    menu.setTrainingRivalEnabled(enabled);
+  }
+
   static String startupFeedback(ApplyResult result) {
     return result != null && !result.success() ? result.message() : "";
   }
@@ -175,6 +191,17 @@ public final class VideoSettingsScreen extends ScreenBase {
         controllerSettingsPage = true;
         controllerRow = 0;
         waitingForBinding = false;
+      }
+      case TOGGLE_TRAINING_RIVAL -> {
+        boolean requested = menu.trainingRivalEnabled();
+        try {
+          trainingRivalSettingsSaver.accept(requested);
+          feedback = "Rival de entrenamiento " + (requested ? "activado" : "desactivado")
+              + "; se aplica al iniciar Training.";
+        } catch (RuntimeException failure) {
+          menu.setTrainingRivalEnabled(!requested);
+          feedback = "No se pudo guardar la opción del rival.";
+        }
       }
       case SELECT_CAMERA -> {
         CameraDistance requestedDistance = menu.selectedCameraDistance();

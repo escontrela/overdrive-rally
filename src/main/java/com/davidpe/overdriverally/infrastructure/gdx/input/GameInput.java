@@ -98,8 +98,6 @@ public final class GameInput {
   /** Stage 1 toggle for stability and traction assistance. */
   public static final int KEY_STABILITY_CONTROL_TOGGLE = Input.Keys.T;
   public static final int KEY_PRACTICE_GHOST = Input.Keys.G;
-  /** OVE-195: toggle the optional training rival in Practice Track. */
-  public static final int KEY_TRAINING_RIVAL = Input.Keys.R;
   public static final int KEY_UP = Input.Keys.UP;
   public static final int KEY_DOWN = Input.Keys.DOWN;
   public static final int KEY_LEFT = Input.Keys.LEFT;
@@ -124,7 +122,7 @@ public final class GameInput {
   private static final int[] TRACKED_KEYS = {
       KEY_START, KEY_EXIT, KEY_CAMERA_ZOOM_OUT, KEY_CAMERA_ZOOM_IN,
       KEY_SETTINGS, KEY_HALL_OF_FAME, KEY_WORKSHOP, KEY_STABILITY_CONTROL_TOGGLE,
-      KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_CONFIRM, KEY_PRACTICE_GHOST, KEY_TRAINING_RIVAL
+      KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_CONFIRM, KEY_PRACTICE_GHOST
   };
 
   private static final int[] DRIVING_KEYS = {

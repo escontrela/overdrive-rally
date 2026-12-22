@@ -111,6 +111,27 @@ class TrackMinimapTest {
   }
 
   @Test
+  void rivalMarkerHasIndependentProjectedPositionAndCanBeRemoved() {
+    var path = rectangle(-100f, -50f, 100f, 50f);
+    TrackMinimap minimap = new TrackMinimap(path, 800f, 600f);
+    try {
+      minimap.updateVehicle(-100f, -50f, 0f);
+      minimap.updateRival(100f, 50f);
+      assertTrue(minimap.rivalVisible());
+      assertEquals(100f, minimap.rivalX(), 0f);
+      assertEquals(50f, minimap.rivalY(), 0f);
+      assertEquals(minimap.projectedX(100f), minimap.projectedRivalX(), EPS);
+      assertEquals(minimap.projectedY(50f), minimap.projectedRivalY(), EPS);
+      assertNotEquals(minimap.projectedVehicleX(), minimap.projectedRivalX(), EPS,
+          "rival and player occupy distinct map markers wherever their positions differ");
+      minimap.clearRival();
+      assertFalse(minimap.rivalVisible());
+    } finally {
+      minimap.dispose();
+    }
+  }
+
+  @Test
   void rejectsInvalidPoseViewportAndUseAfterDispose() {
     StaticClosedTrackPath path = rectangle(-100f, -50f, 100f, 50f);
     TrackMinimap minimap = new TrackMinimap(path, 800f, 600f);
