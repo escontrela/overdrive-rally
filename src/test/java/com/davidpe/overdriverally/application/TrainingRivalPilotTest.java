@@ -36,7 +36,10 @@ class TrainingRivalPilotTest {
       }
       assertFalse(rival.reverseEngaged());
       assertTrue(SURFACE.isDrivableAsphalt(rival.x(), rival.y()),
-          "faster tuning must preserve a valid route on asphalt/pit lane");
+          () -> "rival left asphalt: progress="
+              + DEFINITION.track().progressAt(rival.x(), rival.y()) + " lateral="
+              + DEFINITION.track().lateralDistanceAt(rival.x(), rival.y()) + " speed="
+              + Math.hypot(rival.velocityX(), rival.velocityY()));
     }
     var telemetry = session.trainingRivalLapTelemetry();
     assertEquals(1, telemetry.completedLaps(), "the measured lap must pass the normal gate tracker");
@@ -47,6 +50,31 @@ class TrainingRivalPilotTest {
     assertTrue(telemetry.lastSeconds() <= 90.0,
         "the deterministic normal lap should meet the requested 90 second target: "
             + telemetry.lastSeconds());
+  }
+
+  @Test
+  void trackSessionRequestsSafePassForSlowCarAhead() {
+    var session = newIsolatedPlayerSession(new SplittableRandom(2));
+    session.setTrainingRivalEnabled(true);
+    for (int tick = 0; tick < 15_000
+        && !"ON_TRACK".equals(session.trainingRivalStintState()); tick++) {
+      session.step(DrivingActions.neutral(), STEP);
+    }
+    assertEquals("ON_TRACK", session.trainingRivalStintState());
+    var rival = session.trainingRivalSnapshot();
+    float ahead = (DEFINITION.track().progressAt(rival.x(), rival.y()) + 350f)
+        % DEFINITION.track().centerlineLength();
+    var point = DEFINITION.track().pointAt(ahead);
+    var tangent = DEFINITION.track().tangentAt(ahead);
+    session.astra().setPosition(point.x(), point.y());
+    session.astra().setHeadingDegrees((float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y())));
+    session.astra().setVelocity(tangent.x() * 80f, tangent.y() * 80f);
+    session.step(DrivingActions.neutral(), STEP);
+    assertEquals("PASS", session.trainingRivalTrafficMode());
+    assertTrue(DEFINITION.track().isAsphalt(
+        session.trainingRivalSnapshot().x(), session.trainingRivalSnapshot().y()));
+    assertEquals(0L, session.trainingRivalContactCount(),
+        "the clear pass decision should not rely on collision response");
   }
 
   @Test

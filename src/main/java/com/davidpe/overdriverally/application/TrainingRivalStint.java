@@ -2,10 +2,12 @@ package com.davidpe.overdriverally.application;
 
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
+import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import com.davidpe.overdriverally.domain.track.PitLaneLayout;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import java.util.Objects;
+import java.util.List;
 import java.util.random.RandomGenerator;
 
 /** Application-owned Practice Track training cycles, driven only by ordinary car actions. */
@@ -55,6 +57,7 @@ final class TrainingRivalStint {
   TrackPoint initialPosition() { return pointAtLane(BOX_EXIT_PROGRESS, 75f); }
   State state() { return state; }
   int targetLaps() { return targetLaps; }
+  String trafficMode() { return pilot.lastTrafficMode().name(); }
   TrainingRivalPilot.Observation pilotObservation() { return pilot.observation(); }
   int completedLaps(int totalCompletedLaps) {
     return Math.max(0, Math.min(targetLaps, totalCompletedLaps - lapsAtStintStart));
@@ -67,7 +70,8 @@ final class TrainingRivalStint {
     chooseNextStint(0);
   }
 
-  DrivingActions actions(Astra.Snapshot car, int totalCompletedLaps, float dtSeconds) {
+  DrivingActions actions(Astra.Snapshot car, int totalCompletedLaps, float dtSeconds,
+      List<TrainingTrafficDecision.VehicleView> traffic, List<TrackObstacle> obstacles) {
     int completedThisStint = completedLaps(totalCompletedLaps);
     if (state == State.BOXED) {
       boxWaitSeconds = Math.max(0f, boxWaitSeconds - dtSeconds);
@@ -105,7 +109,7 @@ final class TrainingRivalStint {
         lastLaneSample = 0;
         target = laneLookAhead(0, 420f);
       } else {
-        return pilot.actions(car, track);
+        return pilot.actions(car, track, traffic, obstacles);
       }
     } else {
       int i = nearestLaneSample(car.x(), car.y());

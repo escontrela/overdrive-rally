@@ -1,0 +1,93 @@
+package com.davidpe.overdriverally.application;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.davidpe.overdriverally.domain.collision.ObstacleMaterial;
+import com.davidpe.overdriverally.domain.collision.StaticObstacle;
+import com.davidpe.overdriverally.domain.player.Astra;
+import com.davidpe.overdriverally.domain.track.PracticeTrack;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackPoint;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class TrainingTrafficDecisionTest {
+  private static final PracticeTrack TRACK = TrackDefinition.FIRST_CIRCUIT.track();
+  private final TrainingTrafficDecision decision = new TrainingTrafficDecision();
+
+  @Test
+  void freeTrackAndVehicleBehindDoNotChangeTheLineOrPace() {
+    Astra.Snapshot ego = carAt(0f, 650f).snapshot();
+    TrackPoint target = TRACK.pointAt(500f);
+    var noTraffic = decision.decide(ego, TRACK, target, 900f, List.of(), List.of());
+    float behind = TRACK.centerlineLength() - 250f;
+    var carBehind = decision.decide(ego, TRACK, target, 900f,
+        List.of(viewAt(behind, 0f)), List.of());
+    assertEquals(TrainingTrafficDecision.Mode.CLEAR, noTraffic.mode());
+    assertEquals(TrainingTrafficDecision.Mode.CLEAR, carBehind.mode());
+    assertEquals(900f, carBehind.targetSpeed());
+    assertEquals(target, carBehind.target());
+    var fasterLead = decision.decide(ego, TRACK, target, 900f,
+        List.of(viewAt(350f, 800f)), List.of());
+    assertEquals(TrainingTrafficDecision.Mode.CLEAR, fasterLead.mode(),
+        "a lead pulling away must not provoke a pass or braking");
+  }
+
+  @Test
+  void slowerCarAheadUsesAFreeAsphaltPassingCorridor() {
+    Astra.Snapshot ego = carAt(0f, 650f).snapshot();
+    var result = decision.decide(ego, TRACK, TRACK.pointAt(500f), 900f,
+        List.of(viewAt(350f, 0f)), List.of());
+    assertEquals(TrainingTrafficDecision.Mode.PASS, result.mode());
+    assertTrue(Math.abs(TRACK.lateralDistanceAt(result.target().x(), result.target().y())) > 40f,
+        "passing target should use a visibly separate corridor on asphalt");
+    assertEquals(900f, result.targetSpeed());
+  }
+
+  @Test
+  void passSideStaysCommittedWhileTheRivalMovesLaterally() {
+    Astra.Snapshot ego = carAt(0f, 650f).snapshot();
+    var lead = List.of(viewAt(350f, 0f));
+    var first = decision.decide(ego, TRACK, TRACK.pointAt(500f), 900f, lead, List.of());
+    float firstLateral = TRACK.lateralDistanceAt(first.target().x(), first.target().y());
+    TrackPoint centre = TRACK.pointAt(0f);
+    TrackPoint tangent = TRACK.tangentAt(0f);
+    Astra shifted = carAt(0f, 650f);
+    shifted.setPosition(centre.x() + tangent.y() * 12f, centre.y() - tangent.x() * 12f);
+    var next = decision.decide(shifted.snapshot(), TRACK, TRACK.pointAt(500f), 900f,
+        lead, List.of());
+    float nextLateral = TRACK.lateralDistanceAt(next.target().x(), next.target().y());
+    assertEquals(TrainingTrafficDecision.Mode.PASS, next.mode());
+    assertEquals(Math.signum(firstLateral), Math.signum(nextLateral),
+        "small relative pose changes must not flip the selected passing side");
+  }
+
+  @Test
+  void blockedPassPathMakesTheRivalFollowAndKeepAStoppingGap() {
+    Astra.Snapshot ego = carAt(0f, 650f).snapshot();
+    TrackPoint block = TRACK.pointAt(300f);
+    var wall = StaticObstacle.rectangle("test-pass-block", new ObstacleMaterial(0f, 0f),
+        block.x(), block.y(), 0f, 2_000f, 2_000f);
+    var result = decision.decide(ego, TRACK, TRACK.pointAt(500f), 900f,
+        List.of(viewAt(350f, 0f)), List.of(wall));
+    assertEquals(TrainingTrafficDecision.Mode.FOLLOW, result.mode());
+    assertTrue(result.targetSpeed() < 650f,
+        "a stationary lead with no safe corridor requires a speed that preserves the gap");
+    assertEquals(0f, TRACK.lateralDistanceAt(result.target().x(), result.target().y()), 2f);
+  }
+
+  private static Astra carAt(float progress, float speed) {
+    TrackPoint point = TRACK.pointAt(progress);
+    TrackPoint tangent = TRACK.tangentAt(progress);
+    Astra car = new Astra(point.x(), point.y());
+    car.setHeadingDegrees((float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y())));
+    car.setVelocity(tangent.x() * speed, tangent.y() * speed);
+    return car;
+  }
+
+  private static TrainingTrafficDecision.VehicleView viewAt(float progress, float speed) {
+    Astra car = carAt(progress, speed);
+    return TrainingTrafficDecision.VehicleView.from(car.snapshot());
+  }
+}

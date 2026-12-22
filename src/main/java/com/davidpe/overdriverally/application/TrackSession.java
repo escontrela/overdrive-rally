@@ -242,6 +242,10 @@ public final class TrackSession {
   public float trainingRivalBoxWaitSeconds() {
     return rivalStint == null ? 0f : rivalStint.boxWaitSeconds();
   }
+  /** Last read-only rival traffic choice, exposed for deterministic session diagnostics. */
+  public String trainingRivalTrafficMode() {
+    return rivalStint == null ? null : rivalStint.trafficMode();
+  }
   TrainingRivalPilot.Observation trainingRivalPilotObservation() {
     return rivalStint == null ? null : rivalStint.pilotObservation();
   }
@@ -577,7 +581,8 @@ public final class TrackSession {
         if (rivalStint != null) {
           Astra.Snapshot rivalBefore = secondaryVehicle.snapshot();
           secondaryVehicle.setActions(rivalStint.actions(rivalBefore,
-              rivalLaps.timer().completedLaps(), (float) STEP_SECONDS));
+              rivalLaps.timer().completedLaps(), (float) STEP_SECONDS,
+              List.of(TrainingTrafficDecision.VehicleView.from(astra.snapshot())), obstacles));
           secondaryVehicle.advance(dt);
           Astra.Snapshot rivalAfter = secondaryVehicle.snapshot();
           CollisionSolver.Pose rivalStart = new CollisionSolver.Pose(rivalBefore.x(),
