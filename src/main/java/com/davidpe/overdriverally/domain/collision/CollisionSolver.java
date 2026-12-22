@@ -42,6 +42,15 @@ public final class CollisionSolver {
     private static final int MAX_ITERATIONS = 64;
     private static final int MAX_PENETRATION_PASSES = 12;
     private static final int MAX_SUBSTEPS = 64;
+
+    /** Exact OBB overlap query for a pair's resolved fixed-step endpoints. */
+    public boolean overlaps(Pose poseA, BodyShape shapeA, Pose poseB, BodyShape shapeB) {
+        Objects.requireNonNull(poseA, "poseA");
+        Objects.requireNonNull(shapeA, "shapeA");
+        Objects.requireNonNull(poseB, "poseB");
+        Objects.requireNonNull(shapeB, "shapeB");
+        return obbOverlap(poseA, shapeA, poseB, shapeB) != null;
+    }
     private static final int BINARY_SEARCH_STEPS = 14;
     private static final float TIME_EPSILON = 1e-6f;
     private static final float MIN_SUBSTEP = 0.25f;
@@ -446,9 +455,12 @@ public final class CollisionSolver {
                 Math.max(1, (int) Math.ceil(relativeTravel / substep)));
 
         float previousFraction = 0f;
-        ObbOverlap contact = null;
-        float impactFraction = 1f;
-        for (int i = 1; i <= steps; i++) {
+        // Resolve an overlap already present at the start before sampling later positions. A fast
+        // separating body can clear a shallow overlap within one substep; skipping this initial
+        // contact would leave both finite-mass bodies embedded even though broad phase found them.
+        ObbOverlap contact = obbOverlap(startA, shapeA, startB, bodyB.shape());
+        float impactFraction = contact == null ? 1f : 0f;
+        for (int i = 1; contact == null && i <= steps; i++) {
             float fraction = i / (float) steps;
             ObbOverlap sample = obbOverlap(interpolate(startA, candidateA, fraction), shapeA,
                     interpolate(startB, candidateB, fraction), bodyB.shape());

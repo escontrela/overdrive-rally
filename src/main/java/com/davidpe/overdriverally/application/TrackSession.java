@@ -5,6 +5,7 @@ import com.davidpe.overdriverally.domain.ambient.AmbientBirdFlock;
 import com.davidpe.overdriverally.domain.ambient.BirdConfig;
 import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
 import com.davidpe.overdriverally.domain.collision.CollisionSolver;
+import com.davidpe.overdriverally.domain.collision.DynamicBody;
 import com.davidpe.overdriverally.domain.collision.ObstacleMaterial;
 import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import com.davidpe.overdriverally.domain.player.Astra;
@@ -66,6 +67,8 @@ public final class TrackSession {
   private static final float ASTRA_MASS = 1_150f;
   /** Low restitution, moderate tangential scrub for the car side of a cone contact. */
   private static final ObstacleMaterial ASTRA_CONE_MATERIAL = new ObstacleMaterial(0f, 0.1f);
+  /** Equal-mass, low-restitution car contact; both vehicles receive the solver impulse. */
+  private static final ObstacleMaterial ASTRA_RIVAL_MATERIAL = new ObstacleMaterial(0.04f, 0.28f);
 
   private final TrackDefinition definition;
   private final RandomGenerator trainingRivalRandom;
@@ -75,6 +78,9 @@ public final class TrackSession {
   private SecondaryVehicle secondaryVehicle;
   private TrainingRivalStint rivalStint;
   private CheckpointLapTracker rivalLaps;
+  private DynamicBody rivalCollisionBody;
+  private long trainingRivalContactCount;
+  private long trainingRivalImpulseCount;
   private final List<TrackObstacle> obstacles;
   private final CollisionSolver collisions = new CollisionSolver();
   private final List<ConeBody> cones;
@@ -203,11 +209,16 @@ public final class TrackSession {
       var tangent = track.tangentAt(39_960f);
       float heading = (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y()));
       secondaryVehicle = addSecondaryVehicle(point.x(), point.y(), heading);
+      rivalCollisionBody = new DynamicBody("training-rival", ASTRA_FOOTPRINT,
+          ASTRA_RIVAL_MATERIAL, ASTRA_MASS, 750_000f, point.x(), point.y(), heading);
       rivalLaps = new CheckpointLapTracker(definition);
     } else if (!enabled && rivalStint != null) {
       secondaryVehicle = null;
       rivalStint = null;
       rivalLaps = null;
+      rivalCollisionBody = null;
+      trainingRivalContactCount = 0;
+      trainingRivalImpulseCount = 0;
     }
   }
 
@@ -224,7 +235,7 @@ public final class TrackSession {
     return rivalStint == null ? 0f : rivalStint.boxWaitSeconds();
   }
   public String trainingRivalStatusText() {
-    if (rivalStint == null) return "RIVAL OFF - PRESS R";
+    if (rivalStint == null) return "RIVAL OFF - SETTINGS";
     if (rivalStint.state() == TrainingRivalStint.State.BOXED) {
       return "RIVAL BOXES " + (int) Math.ceil(rivalStint.boxWaitSeconds()) + "s";
     }
@@ -234,6 +245,9 @@ public final class TrackSession {
   public Astra.Snapshot trainingRivalSnapshot() {
     return secondaryVehicle == null ? null : secondaryVehicle.snapshot();
   }
+  /** Number of continuous dynamic contacts during the current rival session. */
+  public long trainingRivalContactCount() { return trainingRivalContactCount; }
+  public long trainingRivalImpulseCount() { return trainingRivalImpulseCount; }
   public TrainingRivalLapTelemetry trainingRivalLapTelemetry() {
     if (rivalLaps == null) return null;
     LapTimer timer = rivalLaps.timer();
@@ -325,6 +339,13 @@ public final class TrackSession {
     }
 
     public Astra.Snapshot snapshot() { return astra.snapshot(); }
+
+    private void applyCollisionState(float x, float y, float heading, float velocityX,
+        float velocityY) {
+      astra.setPosition(x, y);
+      astra.applyCollisionVelocity(velocityX, velocityY);
+      sampler.update(x, y, heading, 0f);
+    }
 
     public EngineTransmission.Snapshot engineSnapshot() { return astra.engineSnapshot(); }
 
@@ -569,6 +590,77 @@ public final class TrackSession {
               rivalLaps.timer().completedLaps(), (float) STEP_SECONDS));
           secondaryVehicle.advance(dt);
           Astra.Snapshot rivalAfter = secondaryVehicle.snapshot();
+          if (rivalCollisionBody != null) {
+            // Solve against the pair's actual fixed-step movement. With the rival disabled this
+            // path is never entered, preserving the player's existing simulation bit for bit.
+            rivalCollisionBody.setPose(rivalBefore.x(), rivalBefore.y(), rivalBefore.headingDegrees());
+            rivalCollisionBody.setVelocity(rivalAfter.velocityX(), rivalAfter.velocityY());
+            CollisionSolver.Pose playerStart = new CollisionSolver.Pose(
+                before.x(), before.y(), before.headingDegrees());
+            CollisionSolver.Pose playerCandidate = new CollisionSolver.Pose(
+                currentState.x(), currentState.y(), currentState.headingDegrees());
+            if (collisions.couldPairCollide(playerStart, playerCandidate, ASTRA_FOOTPRINT,
+                rivalCollisionBody, dt)) {
+              CollisionSolver.PairResult contact = collisions.resolvePair(playerStart,
+                  playerCandidate, astra.velocityX(), astra.velocityY(), ASTRA_FOOTPRINT,
+                  ASTRA_MASS, ASTRA_RIVAL_MATERIAL, rivalCollisionBody, dt);
+              if (contact.collided()) {
+                trainingRivalContactCount++;
+                if (contact.impulseApplied()) trainingRivalImpulseCount++;
+                float fraction = Math.max(0f, Math.min(1f, contact.timeFraction()));
+                float remaining = dt * (1f - fraction);
+                // resolvePair's body B is intentionally kept at its start pose plus the
+                // penetration correction. Advance it to impact, then integrate its remaining
+                // fixed-step travel with the post-contact velocity returned by the solver.
+                float rivalContactX = rivalCollisionBody.x() + rivalAfter.velocityX() * dt * fraction;
+                float rivalContactY = rivalCollisionBody.y() + rivalAfter.velocityY() * dt * fraction;
+                float rivalEndX = rivalContactX + rivalCollisionBody.velocityX() * remaining;
+                float rivalEndY = rivalContactY + rivalCollisionBody.velocityY() * remaining;
+                float playerEndX = contact.pose().x() + contact.velocityX() * remaining;
+                float playerEndY = contact.pose().y() + contact.velocityY() * remaining;
+                astra.setPosition(playerEndX, playerEndY);
+                astra.applyCollisionVelocity(contact.velocityX(), contact.velocityY());
+                sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
+                currentState = astra.snapshot();
+                previousState = currentState;
+                secondaryVehicle.applyCollisionState(rivalEndX, rivalEndY,
+                    rivalCollisionBody.headingDegrees(), rivalCollisionBody.velocityX(),
+                    rivalCollisionBody.velocityY());
+                sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
+                path = List.of(new CollisionSolver.PathPoint(before.x(), before.y(), 0f),
+                    new CollisionSolver.PathPoint(contact.pose().x(), contact.pose().y(), fraction),
+                    new CollisionSolver.PathPoint(currentState.x(), currentState.y(), 1f));
+              }
+            }
+          }
+          rivalAfter = secondaryVehicle.snapshot();
+          if (rivalCollisionBody != null) {
+            rivalCollisionBody.setPose(rivalAfter.x(), rivalAfter.y(), rivalAfter.headingDegrees());
+            rivalCollisionBody.setVelocity(rivalAfter.velocityX(), rivalAfter.velocityY());
+            // The swept broad phase can miss a tiny endpoint overlap caused by the separate
+            // vehicle integrators. Resolve only when the authoritative OBB endpoints overlap.
+            for (int correctionPass = 0; correctionPass < 4; correctionPass++) {
+              CollisionSolver.Pose playerPose = new CollisionSolver.Pose(currentState.x(),
+                  currentState.y(), currentState.headingDegrees());
+              if (!collisions.overlaps(playerPose, ASTRA_FOOTPRINT,
+                  rivalCollisionBody.pose(), rivalCollisionBody.shape())) break;
+              CollisionSolver.PairResult endpoint = collisions.resolvePair(playerPose, playerPose,
+                  astra.velocityX(), astra.velocityY(), ASTRA_FOOTPRINT, ASTRA_MASS,
+                  ASTRA_RIVAL_MATERIAL, rivalCollisionBody, dt);
+              if (!endpoint.collided()) break;
+              trainingRivalContactCount++;
+              if (endpoint.impulseApplied()) trainingRivalImpulseCount++;
+              astra.setPosition(endpoint.pose().x(), endpoint.pose().y());
+              astra.applyCollisionVelocity(endpoint.velocityX(), endpoint.velocityY());
+              currentState = astra.snapshot();
+              previousState = currentState;
+              secondaryVehicle.applyCollisionState(rivalCollisionBody.x(),
+                  rivalCollisionBody.y(), rivalCollisionBody.headingDegrees(),
+                  rivalCollisionBody.velocityX(), rivalCollisionBody.velocityY());
+            }
+            sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
+            rivalAfter = secondaryVehicle.snapshot();
+          }
           rivalLaps.step(rivalBefore.x(), rivalBefore.y(), rivalAfter.x(), rivalAfter.y(), STEP_SECONDS);
         } else {
           secondaryVehicle.advance(dt);

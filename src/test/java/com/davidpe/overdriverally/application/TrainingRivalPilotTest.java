@@ -21,8 +21,8 @@ class TrainingRivalPilotTest {
 
   @Test
   void trackSessionRunsMultipleRandomizedStintsAndKeepsPlayerAndTrackIsolated() {
-    var baseline = new TrackSession(DEFINITION);
-    var withRival = new TrackSession(DEFINITION, BirdConfig.defaults(), new SplittableRandom(2));
+    var baseline = newIsolatedPlayerSession();
+    var withRival = newIsolatedPlayerSession(new SplittableRandom(2));
     assertFalse(withRival.trainingRivalEnabled());
     assertNull(withRival.trainingRivalSnapshot());
     assertNull(withRival.trainingRivalLapTelemetry());
@@ -101,6 +101,18 @@ class TrainingRivalPilotTest {
     assertNull(withRival.trainingRivalSnapshot());
     assertNull(withRival.trainingRivalLapTelemetry());
     assertFalse(withRival.trainingRivalEnabled());
+  }
+
+  private static TrackSession newIsolatedPlayerSession() {
+    return newIsolatedPlayerSession(new SplittableRandom());
+  }
+
+  private static TrackSession newIsolatedPlayerSession(SplittableRandom rivalRandom) {
+    // Keep the player outside the rival's route: this verifies no-contact parity, while dedicated
+    // integration tests below cover the expected physical consequence when the cars do meet.
+    var player = new com.davidpe.overdriverally.domain.player.Astra(100_000f, 100_000f);
+    return new TrackSession(player, new com.davidpe.overdriverally.domain.player.SurfaceSampler(SURFACE),
+        BirdConfig.defaults(), rivalRandom);
   }
 
   private static boolean advanceUntilBoxed(TrackSession baseline, TrackSession withRival,
