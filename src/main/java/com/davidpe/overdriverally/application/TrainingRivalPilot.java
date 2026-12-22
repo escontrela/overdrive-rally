@@ -7,17 +7,29 @@ import com.davidpe.overdriverally.domain.track.TrackPoint;
 
 /** Deterministic centerline follower. It produces ordinary driver inputs and never owns physics. */
 final class TrainingRivalPilot {
+  record Observation(float progress, float actualSpeed, float targetSpeed, float brake) {}
+
   private static final float MIN_LOOK_AHEAD = 420f;
   private static final float MAX_LOOK_AHEAD = 900f;
   private static final float MAX_SPEED = 1_050f;
+  private static final float SPEED_SAMPLE_DISTANCE = 120f;
+  private static final float SPEED_LOOK_AHEAD = 2_400f;
+  // Below the 450 u/s² service-brake cap, leaving margin for cornering load and brake modulation.
+  private static final float PLANNED_BRAKING = 375f;
+  private static final float PLANNED_LATERAL_ACCELERATION = 250f;
+  private Observation observation = new Observation(0f, 0f, MAX_SPEED, 0f);
+
+  Observation observation() { return observation; }
 
   DrivingActions actions(Astra.Snapshot car, PracticeTrack track) {
     float progress = track.progressAt(car.x(), car.y());
     float speed = (float) Math.hypot(car.velocityX(), car.velocityY());
     float lookAhead = Math.max(MIN_LOOK_AHEAD, Math.min(MAX_LOOK_AHEAD, 320f + speed * 0.8f));
     TrackPoint target = track.pointAt(progress + lookAhead);
-    float preview = 1_050f + Math.min(900f, speed * 0.75f);
-    return actionsToward(car, target, targetSpeed(track, progress, preview));
+    float targetSpeed = plannedSpeed(track, progress);
+    DrivingActions result = actionsToward(car, target, targetSpeed);
+    observation = new Observation(progress, speed, targetSpeed, result.brake());
+    return result;
   }
 
   DrivingActions actionsToward(Astra.Snapshot car, TrackPoint target, float targetSpeed) {
@@ -46,15 +58,26 @@ final class TrainingRivalPilot {
     return new DrivingActions(throttle, brake, steering, false, true);
   }
 
-  private static float targetSpeed(PracticeTrack track, float progress, float preview) {
-    TrackPoint here = track.tangentAt(progress);
-    TrackPoint ahead = track.tangentAt(progress + preview);
-    float bend = Math.max(angle(here, ahead), angle(here, track.tangentAt(progress + preview * 1.7f)));
-    float plannedCurveSpeed = 560f - Math.min(150f, bend * 180f);
-    // Raise the minimum planned speed modestly, then keep the higher straight target out of
-    // sharper bends by fading its bonus as the forward bend samples increase.
-    float straightFactor = Math.max(0f, Math.min(1f, (0.38f - bend) / 0.22f));
-    return plannedCurveSpeed + (MAX_SPEED - 560f) * straightFactor;
+  float plannedSpeed(PracticeTrack track, float progress) {
+    float allowedSpeed = MAX_SPEED;
+    // Propagate each upcoming corner's entry speed backward by available braking distance.
+    for (float distance = SPEED_SAMPLE_DISTANCE; distance <= SPEED_LOOK_AHEAD;
+        distance += SPEED_SAMPLE_DISTANCE) {
+      float curveSpeed = curveSpeedAt(track, progress + distance);
+      float reachableSpeed = (float) Math.sqrt(curveSpeed * curveSpeed
+          + 2f * PLANNED_BRAKING * distance);
+      allowedSpeed = Math.min(allowedSpeed, reachableSpeed);
+    }
+    return allowedSpeed;
+  }
+
+  private static float curveSpeedAt(PracticeTrack track, float progress) {
+    float sample = 110f;
+    TrackPoint before = track.tangentAt(progress - sample);
+    TrackPoint after = track.tangentAt(progress + sample);
+    float curvature = angle(before, after) / (sample * 2f);
+    if (curvature < 0.00001f) return MAX_SPEED;
+    return Math.min(MAX_SPEED, (float) Math.sqrt(PLANNED_LATERAL_ACCELERATION / curvature));
   }
 
   private static float angle(TrackPoint first, TrackPoint second) {

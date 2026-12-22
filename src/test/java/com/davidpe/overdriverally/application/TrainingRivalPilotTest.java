@@ -23,10 +23,17 @@ class TrainingRivalPilotTest {
   void seededNormalLapIsValidAndAtMostNinetySecondsWithoutLeavingAsphalt() {
     var session = newIsolatedPlayerSession(new SplittableRandom(2));
     session.setTrainingRivalEnabled(true);
+    float firstBrakeProgress = Float.NaN;
+    float firstBrakeSpeed = Float.NaN;
     for (int tick = 0; tick < 18_000
         && session.trainingRivalLapTelemetry().completedLaps() == 0; tick++) {
       session.step(DrivingActions.neutral(), STEP);
       var rival = session.trainingRivalSnapshot();
+      var observation = session.trainingRivalPilotObservation();
+      if (Float.isNaN(firstBrakeProgress) && observation.brake() > 0.05f) {
+        firstBrakeProgress = observation.progress();
+        firstBrakeSpeed = observation.actualSpeed();
+      }
       assertFalse(rival.reverseEngaged());
       assertTrue(SURFACE.isDrivableAsphalt(rival.x(), rival.y()),
           "faster tuning must preserve a valid route on asphalt/pit lane");
@@ -34,6 +41,9 @@ class TrainingRivalPilotTest {
     var telemetry = session.trainingRivalLapTelemetry();
     assertEquals(1, telemetry.completedLaps(), "the measured lap must pass the normal gate tracker");
     assertFalse(telemetry.lastLapInvalid());
+    System.out.printf("OVE201_RIVAL_LAP_SECONDS=%.3f%n", telemetry.lastSeconds());
+    System.out.printf("OVE201_FIRST_BRAKE_PROGRESS=%.1f_SPEED=%.1f%n",
+        firstBrakeProgress, firstBrakeSpeed);
     assertTrue(telemetry.lastSeconds() <= 90.0,
         "the deterministic normal lap should meet the requested 90 second target: "
             + telemetry.lastSeconds());

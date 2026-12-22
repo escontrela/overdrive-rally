@@ -242,6 +242,9 @@ public final class TrackSession {
   public float trainingRivalBoxWaitSeconds() {
     return rivalStint == null ? 0f : rivalStint.boxWaitSeconds();
   }
+  TrainingRivalPilot.Observation trainingRivalPilotObservation() {
+    return rivalStint == null ? null : rivalStint.pilotObservation();
+  }
   public Astra.Snapshot trainingRivalSnapshot() {
     return secondaryVehicle == null ? null : secondaryVehicle.snapshot();
   }

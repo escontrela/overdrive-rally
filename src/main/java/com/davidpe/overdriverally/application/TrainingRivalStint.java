@@ -55,6 +55,7 @@ final class TrainingRivalStint {
   TrackPoint initialPosition() { return pointAtLane(BOX_EXIT_PROGRESS, 75f); }
   State state() { return state; }
   int targetLaps() { return targetLaps; }
+  TrainingRivalPilot.Observation pilotObservation() { return pilot.observation(); }
   int completedLaps(int totalCompletedLaps) {
     return Math.max(0, Math.min(targetLaps, totalCompletedLaps - lapsAtStintStart));
   }
