@@ -53,6 +53,34 @@ class TrainingRivalPilotTest {
     assertTrue(exited, "rival must leave the pit access");
     assertTrue(returned, "rival must take the pit access back");
     assertEquals("BOXED", withRival.trainingRivalStintState());
+
+    var parked = withRival.trainingRivalSnapshot();
+    float parkedX = parked.x();
+    float parkedY = parked.y();
+    float maxParkedDrift = 0f;
+    int stoppedTicks = 0;
+    for (int tick = 0; tick < 1_200; tick++) {
+      baseline.step(DrivingActions.neutral(), STEP);
+      withRival.step(DrivingActions.neutral(), STEP);
+      var snapshot = withRival.trainingRivalSnapshot();
+      float speed = (float) Math.hypot(snapshot.velocityX(), snapshot.velocityY());
+      maxParkedDrift = Math.max(maxParkedDrift,
+          (float) Math.hypot(snapshot.x() - parkedX, snapshot.y() - parkedY));
+      assertFalse(snapshot.reverseEngaged(), "parked rival must never select reverse");
+      assertTrue(TrackDefinition.FIRST_CIRCUIT.pitLane().isDrivable(snapshot.x(), snapshot.y()),
+          "parked rival must remain inside the pit lane");
+      if (speed <= 0.5f) stoppedTicks++;
+      assertEquals(baseline.astra().snapshot(), withRival.astra().snapshot(),
+          "parked rival must not move the player's car");
+      assertEquals(baseline.lapTimer().currentSeconds(), withRival.lapTimer().currentSeconds(),
+          "rival parking must not change the player's clock");
+    }
+    assertTrue(stoppedTicks >= 1_080,
+        "rival must stay stopped for at least 9 of the 10 parking seconds");
+    // BOXED starts below 18 world units/s; 20 units allows the short handbrake settling roll
+    // while staying below one car width, so it cannot hide a reverse drift down the pit lane.
+    assertTrue(maxParkedDrift <= 20f,
+        "parking may settle residual speed but must not drift more than 20 world units");
     assertNull(baseline.trainingRivalSnapshot());
     assertNull(baseline.trainingRivalLapTelemetry());
 

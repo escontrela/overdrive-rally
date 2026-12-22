@@ -47,7 +47,8 @@ final class TrainingRivalStint {
   }
 
   DrivingActions actions(Astra.Snapshot car) {
-    if (state == State.BOXED) return new DrivingActions(0f, 0.8f, 0f, false, true);
+    // Keep the car parked with the handbrake. Service brake at rest is also the reverse input.
+    if (state == State.BOXED) return new DrivingActions(0f, 0f, 0f, true, true);
     TrackPoint target;
     float targetSpeed = 245f;
     if (state == State.EXITING_BOXES) {
@@ -75,7 +76,7 @@ final class TrainingRivalStint {
         if (distance(car.x(), car.y(), stall.x(), stall.y()) < 75f
             && Math.hypot(car.velocityX(), car.velocityY()) < 18f) {
           state = State.BOXED;
-          return new DrivingActions(0f, 0.8f, 0f, false, true);
+          return new DrivingActions(0f, 0f, 0f, true, true);
         }
       }
     }
