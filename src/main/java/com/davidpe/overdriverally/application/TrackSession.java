@@ -242,14 +242,6 @@ public final class TrackSession {
   public float trainingRivalBoxWaitSeconds() {
     return rivalStint == null ? 0f : rivalStint.boxWaitSeconds();
   }
-  public String trainingRivalStatusText() {
-    if (rivalStint == null) return "RIVAL OFF - SETTINGS";
-    if (rivalStint.state() == TrainingRivalStint.State.BOXED) {
-      return "RIVAL BOXES " + (int) Math.ceil(rivalStint.boxWaitSeconds()) + "s";
-    }
-    return "RIVAL TRAINING " + trainingRivalStintLapsCompleted() + "/"
-        + trainingRivalStintLapsTarget();
-  }
   public Astra.Snapshot trainingRivalSnapshot() {
     return secondaryVehicle == null ? null : secondaryVehicle.snapshot();
   }

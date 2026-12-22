@@ -66,7 +66,9 @@ class TrainingRivalPilotTest {
       assertEquals("BOXED", withRival.trainingRivalStintState());
       assertTrue(withRival.trainingRivalBoxWaitSeconds() >= 8f);
       assertTrue(withRival.trainingRivalBoxWaitSeconds() <= 20f);
-      assertTrue(withRival.trainingRivalStatusText().startsWith("RIVAL BOXES "));
+      // Lap progress and box phases remain available to the simulation/tests, while TrackScreen
+      // no longer renders rival training progress in the player's HUD.
+      assertTrue(withRival.trainingRivalLapTelemetry().completedLaps() >= target);
 
       var parked = withRival.trainingRivalSnapshot();
       float parkedX = parked.x();

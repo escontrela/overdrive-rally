@@ -616,11 +616,6 @@ public final class TrackScreen extends ScreenBase {
     titleFont.getData().setScale(1.28f);
     lapTimerHud.draw(session.lapTimer(), session.sectorTiming(), Math.max(0f, delta),
         batch, smokeShapes, hintFont, 20f, WORLD_HEIGHT - 20f);
-    batch.begin();
-    hintFont.draw(batch, session.trainingRivalStatusText(), TrainingRivalHudLayout.LEFT,
-        TrainingRivalHudLayout.statusBaseline(viewport.getWorldWidth(), viewport.getWorldHeight()));
-    batch.end();
-
     // OVE-75: the same interpolated visual snapshot drives the car, camera and minimap marker.
     minimap.updateVehicle(snapshot.x(), snapshot.y(), snapshot.headingDegrees());
     var rivalForMap = session.trainingRivalSnapshot();
