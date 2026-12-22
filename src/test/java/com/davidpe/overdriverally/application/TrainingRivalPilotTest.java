@@ -6,87 +6,135 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.davidpe.overdriverally.domain.ambient.BirdConfig;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.TrackSurface;
+import java.util.SplittableRandom;
 import org.junit.jupiter.api.Test;
 
 class TrainingRivalPilotTest {
   private static final double STEP = 1.0 / 120.0;
+  private static final TrackDefinition DEFINITION = TrackDefinition.FIRST_CIRCUIT;
+  private static final TrackSurface SURFACE = new TrackSurface(DEFINITION.track(),
+      DEFINITION.runoff().sand(), DEFINITION.pitLane());
 
   @Test
-  void trackSessionRivalLeavesPitCompletesLapAndReturnsWithoutChangingPlayer() {
-    var baseline = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
-    var withRival = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
+  void trackSessionRunsMultipleRandomizedStintsAndKeepsPlayerAndTrackIsolated() {
+    var baseline = new TrackSession(DEFINITION);
+    var withRival = new TrackSession(DEFINITION, BirdConfig.defaults(), new SplittableRandom(2));
     assertFalse(withRival.trainingRivalEnabled());
     assertNull(withRival.trainingRivalSnapshot());
     assertNull(withRival.trainingRivalLapTelemetry());
 
     withRival.setTrainingRivalEnabled(true);
-    var rivalSpawn = withRival.trainingRivalSnapshot();
-    var initialRivalTelemetry = withRival.trainingRivalLapTelemetry();
-    assertNotNull(rivalSpawn);
-    assertNotNull(initialRivalTelemetry);
-    assertEquals(0, initialRivalTelemetry.completedLaps());
-    assertTrue(withRival.trainingRivalEnabled());
+    assertNotNull(withRival.trainingRivalSnapshot());
+    assertEquals(2, withRival.trainingRivalStintLapsTarget());
+    assertEquals(0, withRival.trainingRivalStintLapsCompleted());
 
-    assertEquals("EXITING_BOXES", withRival.trainingRivalStintState());
-    boolean exited = false;
-    boolean returned = false;
-    for (int tick = 0; tick < 90_000
-        && !"BOXED".equals(withRival.trainingRivalStintState()); tick++) {
-      baseline.step(DrivingActions.neutral(), STEP);
-      withRival.step(DrivingActions.neutral(), STEP);
-      String phase = withRival.trainingRivalStintState();
-      exited |= "ON_TRACK".equals(phase) || "RETURNING_TO_BOXES".equals(phase)
-          || "BOXED".equals(phase);
-      returned |= "RETURNING_TO_BOXES".equals(phase) || "BOXED".equals(phase);
-      assertEquals(baseline.astra().snapshot(), withRival.astra().snapshot(),
-          "rival must not drive or move the player's car");
-      assertEquals(baseline.lapTimer().currentSeconds(), withRival.lapTimer().currentSeconds(),
-          "rival timing must not advance the player's clock");
-      assertEquals(baseline.lapTimer().completedLaps(), withRival.lapTimer().completedLaps());
+    int firstTarget = withRival.trainingRivalStintLapsTarget();
+    for (int stint = 0; stint < 2; stint++) {
+      int target = withRival.trainingRivalStintLapsTarget();
+      assertTrue(target >= 2 && target <= 5);
+      int lapsBefore = withRival.trainingRivalLapTelemetry().completedLaps();
+      assertTrue(advanceUntilBoxed(baseline, withRival, 180_000),
+          "the rival must finish its selected stint and return to boxes");
+      assertEquals(target, withRival.trainingRivalStintLapsCompleted());
+      assertEquals(lapsBefore + target, withRival.trainingRivalLapTelemetry().completedLaps(),
+          "the pit-lane finish crossing must count toward the selected objective");
+      assertTrue(withRival.trainingRivalLapTelemetry().lastSeconds() > 0d);
+      assertEquals("BOXED", withRival.trainingRivalStintState());
+      assertTrue(withRival.trainingRivalBoxWaitSeconds() >= 8f);
+      assertTrue(withRival.trainingRivalBoxWaitSeconds() <= 20f);
+      assertTrue(withRival.trainingRivalStatusText().startsWith("RIVAL BOXES "));
+
+      var parked = withRival.trainingRivalSnapshot();
+      float parkedX = parked.x();
+      float parkedY = parked.y();
+      float maxParkedDrift = 0f;
+      int stoppedTicks = 0;
+      int stableWindowTicks = stint == 0 ? 1_200 : 120;
+      for (int tick = 0; tick < stableWindowTicks; tick++) {
+        stepAndAssertIsolation(baseline, withRival);
+        assertEquals("BOXED", withRival.trainingRivalStintState(),
+            "chosen first box wait exceeds the 10 second stability window");
+        var snapshot = withRival.trainingRivalSnapshot();
+        float speed = (float) Math.hypot(snapshot.velocityX(), snapshot.velocityY());
+        maxParkedDrift = Math.max(maxParkedDrift,
+            (float) Math.hypot(snapshot.x() - parkedX, snapshot.y() - parkedY));
+        assertFalse(snapshot.reverseEngaged(), "parked rival must never select reverse");
+        assertTrue(DEFINITION.pitLane().isDrivable(snapshot.x(), snapshot.y()),
+            "parked rival must remain inside the pit lane");
+        if (speed <= 0.5f) stoppedTicks++;
+      }
+      assertTrue(stoppedTicks >= stableWindowTicks - 120,
+          "after settling, the rival must remain stopped for the box wait");
+      // The car enters BOXED below 18 units/s; 20 units allows settling within half a car width.
+      assertTrue(maxParkedDrift <= 20f,
+          "parking may settle residual speed but must not drift along the pit lane");
+
+      if (stint == 0) {
+        float lastParkedX = withRival.trainingRivalSnapshot().x();
+        float lastParkedY = withRival.trainingRivalSnapshot().y();
+        int waitTicks = 0;
+        while ("BOXED".equals(withRival.trainingRivalStintState()) && waitTicks < 2_500) {
+          stepAndAssertIsolation(baseline, withRival);
+          waitTicks++;
+        }
+        assertTrue(waitTicks >= 360 && waitTicks <= 2_401,
+            "box wait must use 8–20 seconds of simulation time");
+        assertEquals("EXITING_BOXES", withRival.trainingRivalStintState());
+        var exited = withRival.trainingRivalSnapshot();
+        assertTrue(Math.hypot(exited.x() - lastParkedX, exited.y() - lastParkedY) <= 5f,
+            "the rival must begin exiting from its parked pose without teleporting");
+        int secondTarget = withRival.trainingRivalStintLapsTarget();
+        assertTrue(secondTarget >= 2 && secondTarget <= 5);
+        assertTrue(secondTarget != firstTarget,
+            "known seed 2 selects 2 then 3 valid laps for consecutive stints");
+      }
     }
 
-    var telemetry = withRival.trainingRivalLapTelemetry();
-    assertEquals(1, telemetry.completedLaps(), "rival must pass the ordered gates and finish");
-    assertTrue(telemetry.lastSeconds() > 0d);
-    assertTrue(exited, "rival must leave the pit access");
-    assertTrue(returned, "rival must take the pit access back");
-    assertEquals("BOXED", withRival.trainingRivalStintState());
-
-    var parked = withRival.trainingRivalSnapshot();
-    float parkedX = parked.x();
-    float parkedY = parked.y();
-    float maxParkedDrift = 0f;
-    int stoppedTicks = 0;
-    for (int tick = 0; tick < 1_200; tick++) {
-      baseline.step(DrivingActions.neutral(), STEP);
-      withRival.step(DrivingActions.neutral(), STEP);
-      var snapshot = withRival.trainingRivalSnapshot();
-      float speed = (float) Math.hypot(snapshot.velocityX(), snapshot.velocityY());
-      maxParkedDrift = Math.max(maxParkedDrift,
-          (float) Math.hypot(snapshot.x() - parkedX, snapshot.y() - parkedY));
-      assertFalse(snapshot.reverseEngaged(), "parked rival must never select reverse");
-      assertTrue(TrackDefinition.FIRST_CIRCUIT.pitLane().isDrivable(snapshot.x(), snapshot.y()),
-          "parked rival must remain inside the pit lane");
-      if (speed <= 0.5f) stoppedTicks++;
-      assertEquals(baseline.astra().snapshot(), withRival.astra().snapshot(),
-          "parked rival must not move the player's car");
-      assertEquals(baseline.lapTimer().currentSeconds(), withRival.lapTimer().currentSeconds(),
-          "rival parking must not change the player's clock");
-    }
-    assertTrue(stoppedTicks >= 1_080,
-        "rival must stay stopped for at least 9 of the 10 parking seconds");
-    // BOXED starts below 18 world units/s; 20 units allows the short handbrake settling roll
-    // while staying below one car width, so it cannot hide a reverse drift down the pit lane.
-    assertTrue(maxParkedDrift <= 20f,
-        "parking may settle residual speed but must not drift more than 20 world units");
+    assertEquals(5, withRival.trainingRivalLapTelemetry().completedLaps());
     assertNull(baseline.trainingRivalSnapshot());
     assertNull(baseline.trainingRivalLapTelemetry());
-
     withRival.setTrainingRivalEnabled(false);
     assertNull(withRival.trainingRivalSnapshot());
     assertNull(withRival.trainingRivalLapTelemetry());
     assertFalse(withRival.trainingRivalEnabled());
+  }
+
+  private static boolean advanceUntilBoxed(TrackSession baseline, TrackSession withRival,
+      int maxTicks) {
+    for (int tick = 0; tick < maxTicks; tick++) {
+      stepAndAssertIsolation(baseline, withRival);
+      var snapshot = withRival.trainingRivalSnapshot();
+      assertNotNull(snapshot);
+      assertFalse(snapshot.reverseEngaged(), "rival must never select reverse");
+      assertTrue(SURFACE.isDrivableAsphalt(snapshot.x(), snapshot.y()),
+          () -> "rival center must remain on the track or pit lane: state="
+              + withRival.trainingRivalStintState() + " laps="
+              + withRival.trainingRivalLapTelemetry().completedLaps() + " x=" + snapshot.x()
+              + " y=" + snapshot.y() + " lane="
+              + DEFINITION.pitLane().isDrivable(snapshot.x(), snapshot.y()) + " progress="
+              + DEFINITION.track().progressAt(snapshot.x(), snapshot.y()));
+      for (var building : DEFINITION.pitLane().buildings()) {
+        for (var piece : building.pieces()) {
+          assertFalse(piece.contains(snapshot.x(), snapshot.y()),
+              "rival must not cross pit building geometry");
+        }
+      }
+      if ("BOXED".equals(withRival.trainingRivalStintState())) return true;
+    }
+    return false;
+  }
+
+  private static void stepAndAssertIsolation(TrackSession baseline, TrackSession withRival) {
+    baseline.step(DrivingActions.neutral(), STEP);
+    withRival.step(DrivingActions.neutral(), STEP);
+    assertEquals(baseline.astra().snapshot(), withRival.astra().snapshot(),
+        "rival must not drive or move the player's car");
+    assertEquals(baseline.lapTimer().currentSeconds(), withRival.lapTimer().currentSeconds(),
+        "rival timing must not advance the player's clock");
+    assertEquals(baseline.lapTimer().completedLaps(), withRival.lapTimer().completedLaps());
   }
 }

@@ -25,6 +25,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.SplittableRandom;
+import java.util.random.RandomGenerator;
 
 /**
  * Application-layer Stage 1 driving controller. Owns the authoritative {@link Astra} and a {@link
@@ -66,6 +68,7 @@ public final class TrackSession {
   private static final ObstacleMaterial ASTRA_CONE_MATERIAL = new ObstacleMaterial(0f, 0.1f);
 
   private final TrackDefinition definition;
+  private final RandomGenerator trainingRivalRandom;
   private final CheckpointLapTracker laps;
   private final Astra astra;
   private final SurfaceSampler sampler;
@@ -91,13 +94,20 @@ public final class TrackSession {
 
   /** Builds a session at the {@link TrackDefinition} spawn on its authoritative surface. */
   public TrackSession(TrackDefinition definition) {
-    this(definition, BirdConfig.defaults());
+    this(definition, BirdConfig.defaults(), new SplittableRandom());
   }
 
   /** Builds a session with an explicit ambient-bird policy; gameplay is identical. */
   public TrackSession(TrackDefinition definition, BirdConfig birdConfig) {
+    this(definition, birdConfig, new SplittableRandom());
+  }
+
+  /** Builds a session with an independent injectable RNG for deterministic rival stint tests. */
+  public TrackSession(TrackDefinition definition, BirdConfig birdConfig,
+      RandomGenerator trainingRivalRandom) {
     Objects.requireNonNull(definition, "definition");
     Objects.requireNonNull(birdConfig, "birdConfig");
+    this.trainingRivalRandom = Objects.requireNonNull(trainingRivalRandom, "trainingRivalRandom");
     this.definition = definition;
     this.laps = new CheckpointLapTracker(definition);
     this.obstacles = List.copyOf(definition.obstacles());
@@ -127,12 +137,19 @@ public final class TrackSession {
 
   /** Test/integration seam with explicit {@code astra} and {@code sampler}. */
   public TrackSession(Astra astra, SurfaceSampler sampler) {
-    this(astra, sampler, BirdConfig.defaults());
+    this(astra, sampler, BirdConfig.defaults(), new SplittableRandom());
   }
 
   /** Test/integration seam with explicit {@code astra}, {@code sampler} and bird policy. */
   public TrackSession(Astra astra, SurfaceSampler sampler, BirdConfig birdConfig) {
+    this(astra, sampler, birdConfig, new SplittableRandom());
+  }
+
+  /** Test/integration seam with explicit player, surface, ambient policy and rival RNG. */
+  public TrackSession(Astra astra, SurfaceSampler sampler, BirdConfig birdConfig,
+      RandomGenerator trainingRivalRandom) {
     Objects.requireNonNull(birdConfig, "birdConfig");
+    this.trainingRivalRandom = Objects.requireNonNull(trainingRivalRandom, "trainingRivalRandom");
     this.definition = TrackDefinition.FIRST_CIRCUIT;
     this.laps = new CheckpointLapTracker(definition);
     this.obstacles = List.copyOf(definition.obstacles());
@@ -181,7 +198,7 @@ public final class TrackSession {
   public void setTrainingRivalEnabled(boolean enabled) {
     if (enabled && rivalStint == null) {
       var track = definition.track();
-      rivalStint = new TrainingRivalStint(track, definition.pitLane());
+      rivalStint = new TrainingRivalStint(track, definition.pitLane(), trainingRivalRandom);
       var point = rivalStint.initialPosition();
       var tangent = track.tangentAt(39_960f);
       float heading = (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y()));
@@ -198,6 +215,21 @@ public final class TrackSession {
   /** Current Training stint phase, or {@code null} while the optional rival is disabled. */
   public String trainingRivalStintState() {
     return rivalStint == null ? null : rivalStint.state().name();
+  }
+  public int trainingRivalStintLapsCompleted() {
+    return rivalStint == null ? 0 : rivalStint.completedLaps(rivalLaps.timer().completedLaps());
+  }
+  public int trainingRivalStintLapsTarget() { return rivalStint == null ? 0 : rivalStint.targetLaps(); }
+  public float trainingRivalBoxWaitSeconds() {
+    return rivalStint == null ? 0f : rivalStint.boxWaitSeconds();
+  }
+  public String trainingRivalStatusText() {
+    if (rivalStint == null) return "RIVAL OFF - PRESS R";
+    if (rivalStint.state() == TrainingRivalStint.State.BOXED) {
+      return "RIVAL BOXES " + (int) Math.ceil(rivalStint.boxWaitSeconds()) + "s";
+    }
+    return "RIVAL TRAINING " + trainingRivalStintLapsCompleted() + "/"
+        + trainingRivalStintLapsTarget();
   }
   public Astra.Snapshot trainingRivalSnapshot() {
     return secondaryVehicle == null ? null : secondaryVehicle.snapshot();
@@ -533,7 +565,8 @@ public final class TrackSession {
       if (secondaryVehicle != null) {
         if (rivalStint != null) {
           Astra.Snapshot rivalBefore = secondaryVehicle.snapshot();
-          secondaryVehicle.setActions(rivalStint.actions(rivalBefore));
+          secondaryVehicle.setActions(rivalStint.actions(rivalBefore,
+              rivalLaps.timer().completedLaps(), (float) STEP_SECONDS));
           secondaryVehicle.advance(dt);
           Astra.Snapshot rivalAfter = secondaryVehicle.snapshot();
           rivalLaps.step(rivalBefore.x(), rivalBefore.y(), rivalAfter.x(), rivalAfter.y(), STEP_SECONDS);
