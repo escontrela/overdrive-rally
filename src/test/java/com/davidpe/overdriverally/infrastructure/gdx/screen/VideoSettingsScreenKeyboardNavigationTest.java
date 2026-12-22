@@ -104,8 +104,8 @@ class VideoSettingsScreenKeyboardNavigationTest {
           "ENTER still selects the focused resolution");
 
       // Flat traversal across the whole list still works, column jumps notwithstanding.
-      for (int i = 0; i < 13; i++) tap(input, keys, screen, GameInput.KEY_DOWN);
-      assertEquals(13, screen.menuState().selectedEntry(), "DOWN wraps through every entry");
+      for (int i = 0; i < 14; i++) tap(input, keys, screen, GameInput.KEY_DOWN);
+      assertEquals(14, screen.menuState().selectedEntry(), "DOWN reaches the final Volver row");
 
       tap(input, keys, screen, GameInput.KEY_CONFIRM);
       assertEquals(List.of(ScreenTransitionRequest.EXIT_SETTINGS), requests,
@@ -149,6 +149,30 @@ class VideoSettingsScreenKeyboardNavigationTest {
         "the help line documents UP/DOWN");
     assertTrue(VideoSettingsScreen.HELP.contains("ENTER"));
     assertTrue(VideoSettingsScreen.HELP.contains("ESC"));
+  }
+
+  @Test
+  void trainingRivalToggleSavesASettingForTheNextTrainingEntry() {
+    ScriptedKeys keys = new ScriptedKeys();
+    GameInput input = new GameInput(keys);
+    List<Boolean> saves = new ArrayList<>();
+    VideoSettingsScreen screen = new VideoSettingsScreen(input, request -> {},
+        new VideoDisplaySettings(new FakeBackend(List.of(),
+            new VideoDisplaySettings.VideoMode(800, 600, 60))), null,
+        com.davidpe.overdriverally.infrastructure.gdx.CameraDistance.DEFAULT, distance -> {},
+        settings -> {}, saves::add);
+    try {
+      screen.show();
+      screen.resize(800, 600);
+      screen.menuState().move(Math.floorMod(10 - screen.menuState().selectedEntry(),
+          screen.menuState().entryCount()));
+      tap(input, keys, screen, GameInput.KEY_CONFIRM);
+      assertEquals(List.of(true), saves);
+      assertEquals("Rival de entrenamiento: ON", screen.menuState().entryLabel(10));
+      assertTrue(screen.feedback().contains("se aplica al iniciar Training"));
+    } finally {
+      screen.dispose();
+    }
   }
 
   private static VideoSettingsScreen newScreen(GameInput input,

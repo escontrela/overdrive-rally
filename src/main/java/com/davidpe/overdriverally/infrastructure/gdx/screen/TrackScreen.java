@@ -458,12 +458,6 @@ public final class TrackScreen extends ScreenBase {
           && input.justPressed(GameInput.KEY_PRACTICE_GHOST)) {
         session.togglePracticeGhost();
       }
-      if (!input.neutralRequired() && !sessionSuspended.getAsBoolean()
-          && input.justPressed(GameInput.KEY_TRAINING_RIVAL)) {
-        boolean enabled = !session.trainingRivalEnabled();
-        session.setTrainingRivalEnabled(enabled);
-        if (!enabled) rivalSuspensionPose = null;
-      }
       driving.accept(delta); // physics steps (suspended-aware), once
     }
 
@@ -611,6 +605,9 @@ public final class TrackScreen extends ScreenBase {
 
     // OVE-75: the same interpolated visual snapshot drives the car, camera and minimap marker.
     minimap.updateVehicle(snapshot.x(), snapshot.y(), snapshot.headingDegrees());
+    var rivalForMap = session.trainingRivalSnapshot();
+    if (rivalForMap == null) minimap.clearRival();
+    else minimap.updateRival(rivalForMap.x(), rivalForMap.y());
     minimap.render(camera);
 
     // Trainer card anchors independently at lower-left; the circular dashboard is lower-right.

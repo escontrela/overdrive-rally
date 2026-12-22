@@ -44,6 +44,8 @@ public class ScreenFactory {
   private final VideoDisplaySettings videoSettings;
   private final CameraDistanceSettingsStore cameraDistanceSettings;
   private final ControllerSettingsStore controllerSettingsStore;
+  private final TrainingRivalSettingsStore trainingRivalSettingsStore =
+      new LibGdxTrainingRivalSettingsStore();
   private final BooleanSupplier sessionSuspended;
   private final CircuitCatalog circuitCatalog;
   private final HallOfFameQuery hallOfFame;
@@ -71,6 +73,7 @@ public class ScreenFactory {
   private boolean trainerMessagePreservedForInitials;
   private CameraDistance defaultCameraDistance = CameraDistance.DEFAULT;
   private ControllerSettings controllerSettings = ControllerSettings.DEFAULTS;
+  private boolean trainingRivalEnabled;
   private VideoDisplaySettings.ApplyResult pendingStartupRestore;
 
   /** Two-arg constructor: fresh {@link CameraDistanceState}, no driving step. */
@@ -239,6 +242,7 @@ public class ScreenFactory {
 
   /** Stage 1; injects the per-entry session plus the shared camera state and driving step. */
   public Screen createTrackScreen(TrackSession session) {
+    prepareTrainingRival(session);
     // OVE-177: actual race session entry. Freeze the confirmed car now, together with the
     // descriptor passed to the screen below, before any later Workshop change can occur.
     noteRaceEntryCar(session, activeCar != null ? activeCar.id() : null);
@@ -260,6 +264,11 @@ public class ScreenFactory {
         this::saveCameraDistanceDefault, trainerNotifications, lapNotifications, activeCar);
   }
 
+  void prepareTrainingRival(TrackSession session) {
+    restoreTrainingRivalSettings();
+    session.setTrainingRivalEnabled(trainingRivalEnabled);
+  }
+
   /** Shared generic trainer-card state (pure animation; owned here so it can survive a screen). */
   public NotificationCardState trainerNotifications() {
     return trainerNotifications;
@@ -271,11 +280,29 @@ public class ScreenFactory {
   }
 
   public Screen createVideoSettingsScreen() {
+    restoreTrainingRivalSettings();
     VideoDisplaySettings.ApplyResult startupRestore = consumeStartupRestore();
     VideoSettingsScreen screen = new VideoSettingsScreen(input, transitions, videoSettings, startupRestore,
-        defaultCameraDistance, this::saveCameraDistanceDefault, this::saveControllerSettings);
+        defaultCameraDistance, this::saveCameraDistanceDefault, this::saveControllerSettings,
+        this::saveTrainingRivalEnabled);
     screen.setControllerSettings(controllerSettings);
+    screen.setTrainingRivalEnabled(trainingRivalEnabled);
     return screen;
+  }
+
+  /** Loads the persisted optional rival preference; missing/corrupt values keep it off. */
+  public boolean restoreTrainingRivalSettings() {
+    try {
+      trainingRivalEnabled = trainingRivalSettingsStore.loadEnabled().orElse(false);
+    } catch (RuntimeException unavailableOrCorrupt) {
+      trainingRivalEnabled = false;
+    }
+    return trainingRivalEnabled;
+  }
+
+  public void saveTrainingRivalEnabled(boolean enabled) {
+    trainingRivalSettingsStore.saveEnabled(enabled);
+    trainingRivalEnabled = enabled;
   }
 
   /** Restores saved video state after LibGDX has created the desktop backend. */
