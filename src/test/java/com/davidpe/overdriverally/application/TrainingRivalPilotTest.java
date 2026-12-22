@@ -56,21 +56,30 @@ class TrainingRivalPilotTest {
   void trackSessionRequestsSafePassForSlowCarAhead() {
     var session = newIsolatedPlayerSession(new SplittableRandom(2));
     session.setTrainingRivalEnabled(true);
-    for (int tick = 0; tick < 15_000
-        && !"ON_TRACK".equals(session.trainingRivalStintState()); tick++) {
+    for (int tick = 0; tick < 40_000; tick++) {
+      var current = session.trainingRivalSnapshot();
+      float progress = DEFINITION.track().progressAt(current.x(), current.y());
+      if ("ON_TRACK".equals(session.trainingRivalStintState())
+          && progress >= 1_000f && progress <= 1_500f) break;
       session.step(DrivingActions.neutral(), STEP);
     }
     assertEquals("ON_TRACK", session.trainingRivalStintState());
     var rival = session.trainingRivalSnapshot();
-    float ahead = (DEFINITION.track().progressAt(rival.x(), rival.y()) + 350f)
+    float ahead = (DEFINITION.track().progressAt(rival.x(), rival.y()) + 650f)
         % DEFINITION.track().centerlineLength();
     var point = DEFINITION.track().pointAt(ahead);
     var tangent = DEFINITION.track().tangentAt(ahead);
     session.astra().setPosition(point.x(), point.y());
     session.astra().setHeadingDegrees((float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y())));
-    session.astra().setVelocity(tangent.x() * 80f, tangent.y() * 80f);
-    session.step(DrivingActions.neutral(), STEP);
-    assertEquals("PASS", session.trainingRivalTrafficMode());
+    session.astra().setVelocity(0f, 0f);
+    boolean sawPass = false;
+    for (int tick = 0; tick < 180; tick++) {
+      session.step(DrivingActions.neutral(), STEP);
+      sawPass |= "PASS".equals(session.trainingRivalTrafficMode());
+      assertEquals(0L, session.trainingRivalContactCount(),
+          "a planned pass must not create contact on the clear corridor");
+    }
+    assertTrue(sawPass, "the stopped player ahead should trigger a safe passing decision");
     assertTrue(DEFINITION.track().isAsphalt(
         session.trainingRivalSnapshot().x(), session.trainingRivalSnapshot().y()));
     assertEquals(0L, session.trainingRivalContactCount(),

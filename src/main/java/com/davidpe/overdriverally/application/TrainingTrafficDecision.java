@@ -82,7 +82,9 @@ final class TrainingTrafficDecision {
   private static boolean passPathClear(PracticeTrack track, float progress, float lateral,
       List<VehicleView> traffic, List<TrackObstacle> obstacles) {
     for (float distance = 120f; distance <= PASS_LOOK_AHEAD; distance += 60f) {
-      TrackPoint point = offsetPoint(track, progress + distance, lateral);
+      float transition = Math.min(1f, distance / 360f);
+      float pathLateral = lateral * transition;
+      TrackPoint point = offsetPoint(track, progress + distance, pathLateral);
       if (!track.isAsphalt(point.x(), point.y())) return false;
       for (TrackObstacle obstacle : obstacles) {
         if (pointNearObstacle(point, obstacle, 34f)) return false;
@@ -90,7 +92,8 @@ final class TrainingTrafficDecision {
       for (VehicleView vehicle : traffic) {
         float vehicleProgress = track.progressAt(vehicle.x(), vehicle.y());
         float along = wrapAhead(vehicleProgress - (progress + distance), track.centerlineLength());
-        float lateralGap = Math.abs(track.lateralDistanceAt(vehicle.x(), vehicle.y()) - lateral);
+        float lateralGap = Math.abs(track.lateralDistanceAt(vehicle.x(), vehicle.y())
+            - pathLateral);
         if (along < 115f || along > track.centerlineLength() - 115f) {
           if (lateralGap < CAR_CLEARANCE) return false;
         }

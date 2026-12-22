@@ -38,7 +38,7 @@ class TrainingTrafficDecisionTest {
   void slowerCarAheadUsesAFreeAsphaltPassingCorridor() {
     Astra.Snapshot ego = carAt(0f, 650f).snapshot();
     var result = decision.decide(ego, TRACK, TRACK.pointAt(500f), 900f,
-        List.of(viewAt(350f, 0f)), List.of());
+        List.of(viewAt(650f, 0f)), List.of());
     assertEquals(TrainingTrafficDecision.Mode.PASS, result.mode());
     assertTrue(Math.abs(TRACK.lateralDistanceAt(result.target().x(), result.target().y())) > 40f,
         "passing target should use a visibly separate corridor on asphalt");
@@ -48,7 +48,7 @@ class TrainingTrafficDecisionTest {
   @Test
   void passSideStaysCommittedWhileTheRivalMovesLaterally() {
     Astra.Snapshot ego = carAt(0f, 650f).snapshot();
-    var lead = List.of(viewAt(350f, 0f));
+    var lead = List.of(viewAt(650f, 0f));
     var first = decision.decide(ego, TRACK, TRACK.pointAt(500f), 900f, lead, List.of());
     float firstLateral = TRACK.lateralDistanceAt(first.target().x(), first.target().y());
     TrackPoint centre = TRACK.pointAt(0f);
