@@ -8,7 +8,7 @@ import com.davidpe.overdriverally.domain.track.TrackPoint;
 /** Deterministic centerline follower. It produces ordinary driver inputs and never owns physics. */
 final class TrainingRivalPilot {
   private static final float LOOK_AHEAD = 420f;
-  private static final float MAX_SPEED = 360f;
+  private static final float MAX_SPEED = 450f;
 
   DrivingActions actions(Astra.Snapshot car, PracticeTrack track) {
     float progress = track.progressAt(car.x(), car.y());
@@ -38,7 +38,7 @@ final class TrainingRivalPilot {
       return new DrivingActions(0.24f, 0f, steering, false, true);
     }
     float brake = speed > targetSpeed + 12f ? Math.min(0.75f, (speed - targetSpeed) / 100f) : 0f;
-    float throttle = brake > 0f ? 0f : Math.min(0.82f, 0.28f + (targetSpeed - speed) / 150f);
+    float throttle = brake > 0f ? 0f : Math.min(1f, 0.34f + (targetSpeed - speed) / 110f);
     return new DrivingActions(throttle, brake, steering, false, true);
   }
 
@@ -46,11 +46,11 @@ final class TrainingRivalPilot {
     TrackPoint here = track.tangentAt(progress);
     TrackPoint ahead = track.tangentAt(progress + 1_050f);
     float bend = Math.max(angle(here, ahead), angle(here, track.tangentAt(progress + 1_800f)));
-    float provenCurveLimit = 245f - Math.min(115f, bend * 175f);
-    // Preserve the previously validated target speed in curves. Add speed only on straights,
-    // fading the bonus to zero before the old curve-braking range begins.
-    float straightFactor = Math.max(0f, Math.min(1f, (0.30f - bend) / 0.18f));
-    return provenCurveLimit + (MAX_SPEED - 245f) * straightFactor;
+    float provenCurveLimit = 280f - Math.min(120f, bend * 160f);
+    // Raise the minimum planned speed modestly, then keep the higher straight target out of
+    // sharper bends by fading its bonus as the forward bend samples increase.
+    float straightFactor = Math.max(0f, Math.min(1f, (0.34f - bend) / 0.20f));
+    return provenCurveLimit + (MAX_SPEED - 280f) * straightFactor;
   }
 
   private static float angle(TrackPoint first, TrackPoint second) {
