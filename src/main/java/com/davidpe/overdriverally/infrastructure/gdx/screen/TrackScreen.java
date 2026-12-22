@@ -604,6 +604,11 @@ public final class TrackScreen extends ScreenBase {
     titleFont.getData().setScale(1.28f);
     lapTimerHud.draw(session.lapTimer(), session.sectorTiming(), Math.max(0f, delta),
         batch, smokeShapes, hintFont, 20f, WORLD_HEIGHT - 20f);
+    String rivalState = session.trainingRivalStintState();
+    batch.begin();
+    hintFont.draw(batch, rivalState == null ? "RIVAL OFF - PRESS R"
+        : "RIVAL " + rivalState.replace('_', ' '), 20f, 28f);
+    batch.end();
 
     // OVE-75: the same interpolated visual snapshot drives the car, camera and minimap marker.
     minimap.updateVehicle(snapshot.x(), snapshot.y(), snapshot.headingDegrees());

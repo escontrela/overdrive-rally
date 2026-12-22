@@ -70,7 +70,7 @@ public final class TrackSession {
   private final Astra astra;
   private final SurfaceSampler sampler;
   private SecondaryVehicle secondaryVehicle;
-  private TrainingRivalPilot rivalPilot;
+  private TrainingRivalStint rivalStint;
   private CheckpointLapTracker rivalLaps;
   private final List<TrackObstacle> obstacles;
   private final CollisionSolver collisions = new CollisionSolver();
@@ -179,23 +179,26 @@ public final class TrackSession {
 
   /** Enables or disables the optional Practice Track training rival. */
   public void setTrainingRivalEnabled(boolean enabled) {
-    if (enabled && rivalPilot == null) {
+    if (enabled && rivalStint == null) {
       var track = definition.track();
-      float progress = 1_500f;
-      var point = track.pointAt(progress);
-      var tangent = track.tangentAt(progress);
+      rivalStint = new TrainingRivalStint(track, definition.pitLane());
+      var point = rivalStint.initialPosition();
+      var tangent = track.tangentAt(39_960f);
       float heading = (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y()));
       secondaryVehicle = addSecondaryVehicle(point.x(), point.y(), heading);
-      rivalPilot = new TrainingRivalPilot();
       rivalLaps = new CheckpointLapTracker(definition);
-    } else if (!enabled && rivalPilot != null) {
+    } else if (!enabled && rivalStint != null) {
       secondaryVehicle = null;
-      rivalPilot = null;
+      rivalStint = null;
       rivalLaps = null;
     }
   }
 
-  public boolean trainingRivalEnabled() { return rivalPilot != null; }
+  public boolean trainingRivalEnabled() { return rivalStint != null; }
+  /** Current Training stint phase, or {@code null} while the optional rival is disabled. */
+  public String trainingRivalStintState() {
+    return rivalStint == null ? null : rivalStint.state().name();
+  }
   public Astra.Snapshot trainingRivalSnapshot() {
     return secondaryVehicle == null ? null : secondaryVehicle.snapshot();
   }
@@ -528,9 +531,9 @@ public final class TrackSession {
       currentEngineState = astra.engineSnapshot();
       // Secondary telemetry never feeds cones, timing, the ghost, or player interpolation.
       if (secondaryVehicle != null) {
-        if (rivalPilot != null) {
+        if (rivalStint != null) {
           Astra.Snapshot rivalBefore = secondaryVehicle.snapshot();
-          secondaryVehicle.setActions(rivalPilot.actions(rivalBefore, definition.track()));
+          secondaryVehicle.setActions(rivalStint.actions(rivalBefore));
           secondaryVehicle.advance(dt);
           Astra.Snapshot rivalAfter = secondaryVehicle.snapshot();
           rivalLaps.step(rivalBefore.x(), rivalBefore.y(), rivalAfter.x(), rivalAfter.y(), STEP_SECONDS);
@@ -564,6 +567,7 @@ public final class TrackSession {
       secondaryVehicle.reset();
       if (rivalLaps != null) {
         rivalLaps = new CheckpointLapTracker(definition);
+        rivalStint.reset();
       }
     }
     astra.resetReverseGear();

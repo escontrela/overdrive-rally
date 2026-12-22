@@ -14,7 +14,7 @@ class TrainingRivalPilotTest {
   private static final double STEP = 1.0 / 120.0;
 
   @Test
-  void trackSessionRivalCompletesLapWithoutChangingPlayerOrPlayerClock() {
+  void trackSessionRivalLeavesPitCompletesLapAndReturnsWithoutChangingPlayer() {
     var baseline = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     var withRival = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     assertFalse(withRival.trainingRivalEnabled());
@@ -29,10 +29,17 @@ class TrainingRivalPilotTest {
     assertEquals(0, initialRivalTelemetry.completedLaps());
     assertTrue(withRival.trainingRivalEnabled());
 
-    for (int tick = 0; tick < 60_000
-        && withRival.trainingRivalLapTelemetry().completedLaps() == 0; tick++) {
+    assertEquals("EXITING_BOXES", withRival.trainingRivalStintState());
+    boolean exited = false;
+    boolean returned = false;
+    for (int tick = 0; tick < 90_000
+        && !"BOXED".equals(withRival.trainingRivalStintState()); tick++) {
       baseline.step(DrivingActions.neutral(), STEP);
       withRival.step(DrivingActions.neutral(), STEP);
+      String phase = withRival.trainingRivalStintState();
+      exited |= "ON_TRACK".equals(phase) || "RETURNING_TO_BOXES".equals(phase)
+          || "BOXED".equals(phase);
+      returned |= "RETURNING_TO_BOXES".equals(phase) || "BOXED".equals(phase);
       assertEquals(baseline.astra().snapshot(), withRival.astra().snapshot(),
           "rival must not drive or move the player's car");
       assertEquals(baseline.lapTimer().currentSeconds(), withRival.lapTimer().currentSeconds(),
@@ -43,6 +50,9 @@ class TrainingRivalPilotTest {
     var telemetry = withRival.trainingRivalLapTelemetry();
     assertEquals(1, telemetry.completedLaps(), "rival must pass the ordered gates and finish");
     assertTrue(telemetry.lastSeconds() > 0d);
+    assertTrue(exited, "rival must leave the pit access");
+    assertTrue(returned, "rival must take the pit access back");
+    assertEquals("BOXED", withRival.trainingRivalStintState());
     assertNull(baseline.trainingRivalSnapshot());
     assertNull(baseline.trainingRivalLapTelemetry());
 
