@@ -89,6 +89,15 @@ public class HeadlessFuelEvidence {
       var infinite=new TrackSession(definition);
       infinite.configureFuel(FuelTank.TRAINING,FuelTank.TRAINING,true);
       capture(infinite, CarCatalog.astra(), "hud-infinite", infinite.visualSnapshot());
+      // Show the advisory markings before the car parks. The centre is camera focus only.
+      for (var stall : PracticeTrackPitStalls.create(definition.track(), definition.pitLane())) {
+        var car = new Astra(stall.position().x() - 85f * (float)Math.sin(Math.toRadians(stall.headingDegrees())),
+                            stall.position().y() - 85f * (float)Math.cos(Math.toRadians(stall.headingDegrees())));
+        car.setHeadingDegrees(stall.headingDegrees());
+        var waiting = new TrackSession(car, new SurfaceSampler(trackSurface));
+        var centre = new Astra(stall.position().x(), stall.position().y());
+        capture(waiting, CarCatalog.astra(), "guide-" + stall.marking().name().toLowerCase(Locale.ROOT), centre.snapshot());
+      }
       for(var car:CarCatalog.production().cars()){
         var astra=new Astra(playerStall.position().x(),playerStall.position().y());
         astra.setHeadingDegrees(playerStall.headingDegrees());

@@ -5,7 +5,7 @@ import java.util.Objects;
 /** Independent vehicle fuel inventory. All durations are simulated seconds, never wall time. */
 public final class FuelTank {
   /** Game-balanced common powertrain until the garage has separate physics per model. */
-  public static final Spec TRAINING = new Spec(32.0, 6.0, 0.006, 0.100);
+  public static final Spec TRAINING = new Spec(32.0, 6.0, 0.004, 0.060);
 
   public record Spec(double capacity, double reserve, double idleLitresPerSecond,
       double fullLoadLitresPerSecond) {

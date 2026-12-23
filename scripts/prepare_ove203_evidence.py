@@ -44,6 +44,8 @@ for w,h in [(800,600),(1280,720)]:
     size=f"{w}x{h}"
     sheet(hud_states,w,h,(658,458,782,582),4,2,f"hud-detail-{size}.jpg")
     sheet(boxes,w,h,(222,112,578,466),3,1,f"boxes-{size}.jpg")
+    sheet([("guide-player", "PLAYER"), ("guide-rival", "RIVAL")],w,h,
+          (222,112,578,466),2,1,f"parking-guide-{size}.jpg")
     for name in ("hud-normal","settings-infinite"):
         with Image.open(raw / f"{name}-{size}.png") as im:
             im.convert("RGB").save(out / f"{name}-{size}.jpg",quality=91,optimize=True)

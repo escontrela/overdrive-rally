@@ -55,6 +55,7 @@ public final class PitLaneRenderer implements Disposable {
     private static final float DOOR = Color.toFloatBits(0.22f, 0.26f, 0.32f, 1f);
     private static final float APRON = Color.toFloatBits(0.62f, 0.63f, 0.62f, 1f);
     private static final float LINE_WHITE = Color.toFloatBits(0.95f, 0.95f, 0.94f, 1f);
+    static final float PARKING_GUIDE = Color.toFloatBits(0.99f, 0.85f, 0.17f, 1f);
     private static final float STALL_MARK_BORDER = Color.toFloatBits(0.13f, 0.15f, 0.18f, 1f);
     private static final float BLOCK_TOP = Color.toFloatBits(0.74f, 0.75f, 0.74f, 1f);
     private static final float BLOCK_FACE = Color.toFloatBits(0.44f, 0.45f, 0.46f, 1f);
@@ -456,7 +457,71 @@ public final class PitLaneRenderer implements Disposable {
             addLocalQuad(out, stall.position().x(), stall.position().y(), frame, accentAlong + w,
                     accentDepth + w * 0.5f, accentAlong + accentLength - w,
                     accentDepth + 2.5f * w, accent);
+            appendParkingGuide(out, layout, stall, frame);
         }
+    }
+
+    /** Four painted corners frame a nominal car pose, without changing service acceptance. */
+    private static void appendParkingGuide(MeshChunks out, PitLaneLayout layout, PitStall stall, float[] frame) {
+        TrackPoint centre = parkingGuideCentre(layout, stall, frame);
+        if (centre == null) return;
+        float cx = centre.x(), cy = centre.y();
+        // The 84 x 52 guide leaves a visible margin around the 64 x 34 car.
+        for (int alongSign : new int[]{-1, 1}) {
+            for (int depthSign : new int[]{-1, 1}) {
+                float a = alongSign * 42f, d = depthSign * 26f;
+                // Underpaint both legs before either yellow fill so the joint stays continuous.
+                appendGuideRect(out, cx, cy, frame, a, d, a - alongSign * 15f, d - depthSign * 5f,
+                        1f, STALL_MARK_BORDER);
+                appendGuideRect(out, cx, cy, frame, a, d, a - alongSign * 5f, d - depthSign * 15f,
+                        1f, STALL_MARK_BORDER);
+                appendGuideRect(out, cx, cy, frame, a, d, a - alongSign * 15f, d - depthSign * 5f,
+                        0f, PARKING_GUIDE);
+                appendGuideRect(out, cx, cy, frame, a, d, a - alongSign * 5f, d - depthSign * 15f,
+                        0f, PARKING_GUIDE);
+            }
+        }
+    }
+
+    /** Centre the guide on the closest fully paved pose, including at a tapered box apron. */
+    private static TrackPoint parkingGuideCentre(PitLaneLayout layout, PitStall stall, float[] frame) {
+        if (stall.halfLength() < 58f || stall.halfWidth() < 42f) return null;
+        if (guideEnvelopeIsPaved(layout, stall.position().x(), stall.position().y(), frame))
+            return stall.position();
+        TrackPoint best = null;
+        float bestDistance = Float.POSITIVE_INFINITY;
+        // Leave sixteen extra world units around the painted corners. Search only inside the
+        // existing acceptance rectangle; this is static paint placement, never a parking rule.
+        float alongLimit = stall.halfLength() - 58f;
+        float depthLimit = stall.halfWidth() - 42f;
+        for (int a = -(int)(alongLimit / 4f) * 4; a <= alongLimit; a += 4) {
+            for (int d = -(int)(depthLimit / 4f) * 4; d <= depthLimit; d += 4) {
+                float distance = a * a + d * d;
+                if (distance >= bestDistance) continue;
+                float cx = stall.position().x() + frame[0] * a + frame[2] * d;
+                float cy = stall.position().y() + frame[1] * a + frame[3] * d;
+                if (!guideEnvelopeIsPaved(layout, cx, cy, frame)) continue;
+                best = new TrackPoint(cx, cy);
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    private static boolean guideEnvelopeIsPaved(PitLaneLayout layout, float cx, float cy, float[] frame) {
+        for (float a : new float[]{-58f, 0f, 58f}) {
+            for (float d : new float[]{-42f, 0f, 42f}) {
+                if (!layout.isDrivable(cx + frame[0] * a + frame[2] * d,
+                                      cy + frame[1] * a + frame[3] * d)) return false;
+            }
+        }
+        return true;
+    }
+
+    private static void appendGuideRect(MeshChunks out, float cx, float cy, float[] frame,
+            float a0, float d0, float a1, float d1, float border, float color) {
+        addLocalQuad(out, cx, cy, frame, Math.min(a0, a1) - border, Math.min(d0, d1) - border,
+                Math.max(a0, a1) + border, Math.max(d0, d1) + border, color);
     }
 
     static float packedLivery(TeamLivery livery) {

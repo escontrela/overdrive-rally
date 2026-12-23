@@ -53,7 +53,7 @@ class PitServiceSessionTest {
     }
 
     @Test
-    void twoCarsGetIndependentThirtySecondServiceAndCannotLeaveBeforeRetirement() {
+    void twoCarsGetIndependentTenSecondServiceAndCannotLeaveBeforeRetirement() {
         var stalls = PracticeTrackPitStalls.create(TrackDefinition.FIRST_CIRCUIT.track(),
                 TrackDefinition.FIRST_CIRCUIT.pitLane());
         var rival = new PitServiceSession(stalls.get(0));
@@ -95,11 +95,11 @@ class PitServiceSessionTest {
         assertEquals(PitServiceSession.State.SERVICE, player.state());
         assertEquals(0f, rival.serviceElapsedSeconds());
 
-        advance(rival, rivalPose.x(), rivalPose.y(), 0f, true, 3_600);
-        advance(player, playerPose.x(), playerPose.y(), 0f, true, 1_800);
-        assertEquals(30f, rival.serviceElapsedSeconds(), 0f);
+        advance(rival, rivalPose.x(), rivalPose.y(), 0f, true, 1_200);
+        advance(player, playerPose.x(), playerPose.y(), 0f, true, 600);
+        assertEquals(10f, rival.serviceElapsedSeconds(), 0f);
         assertEquals(PitServiceSession.State.RETIRING, rival.state());
-        assertEquals(15f, player.serviceElapsedSeconds(), 0.02f,
+        assertEquals(5f, player.serviceElapsedSeconds(), 0.02f,
                 "separate plazas advance independently");
         assertTrue(rival.blocksDeparture());
 
@@ -147,7 +147,7 @@ class PitServiceSessionTest {
 
         session.step(com.davidpe.overdriverally.domain.player.DrivingActions.neutral(), DT);
         assertEquals(PitServiceSession.State.APPROACHING, session.playerPitServiceState());
-        for (int i = 0; i < 32 * 120; i++) {
+        for (int i = 0; i < 12 * 120; i++) {
             session.step(new com.davidpe.overdriverally.domain.player.DrivingActions(1f, 0f, 0f, false, true), DT);
         }
         assertEquals(PitServiceSession.State.RELEASED, session.playerPitServiceState());

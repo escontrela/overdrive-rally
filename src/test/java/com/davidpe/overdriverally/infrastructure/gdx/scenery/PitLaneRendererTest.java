@@ -69,6 +69,37 @@ final class PitLaneRendererTest {
     }
   }
 
+  @Test
+  void paintsFourAdvisoryParkingCornersInEachServiceableStall() {
+    var definition = TrackDefinition.FIRST_CIRCUIT;
+    var renderer = new PitLaneRenderer(definition.pitLane(), TerrainMaterial.RALLY_FINE);
+    try {
+      assertEquals(64, vertexCount(renderer.cachedMarkingMeshes(), PitLaneRenderer.PARKING_GUIDE),
+          "two stalls, four corners each, two quads per corner");
+      var stalls = com.davidpe.overdriverally.domain.track.PracticeTrackPitStalls
+          .create(definition.track(), definition.pitLane());
+      int[] counts = new int[stalls.size()];
+      for (TrackMesh mesh : renderer.cachedMarkingMeshes()) {
+        float[] vertices = mesh.rawVertices();
+        for (int i = 0; i < vertices.length; i += TrackMesh.FLOATS_PER_VERTEX) {
+          if (Float.floatToRawIntBits(vertices[i + 2])
+              != Float.floatToRawIntBits(PitLaneRenderer.PARKING_GUIDE)) continue;
+          assertTrue(definition.pitLane().isDrivable(vertices[i], vertices[i + 1]),
+              "guidance paint never extends into the grass at a tapered bay");
+          for (int j = 0; j < stalls.size(); j++) {
+            var stall = stalls.get(j);
+            double angle = Math.toRadians(stall.headingDegrees());
+            float dx = vertices[i] - stall.position().x(), dy = vertices[i + 1] - stall.position().y();
+            double along = Math.abs(dx * Math.sin(angle) + dy * Math.cos(angle));
+            double across = Math.abs(dx * Math.cos(angle) - dy * Math.sin(angle));
+            if (along <= stall.halfLength() && across <= stall.halfWidth()) counts[j]++;
+          }
+        }
+      }
+      for (int count : counts) assertEquals(32, count, "guide stays inside its own stall");
+    } finally { renderer.dispose(); }
+  }
+
   private static int vertexCount(List<TrackMesh> meshes, float packedColor) {
     int count = 0;
     int colorOffset = 2;

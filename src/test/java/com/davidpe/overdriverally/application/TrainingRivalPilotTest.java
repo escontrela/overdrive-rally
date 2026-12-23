@@ -45,7 +45,9 @@ class TrainingRivalPilotTest {
     var telemetry = session.trainingRivalLapTelemetry();
     assertEquals(1, telemetry.completedLaps(), "the measured lap must pass the normal gate tracker");
     assertFalse(telemetry.lastLapInvalid());
-    System.out.printf("OVE203_RIVAL_LAP_FUEL_USED=%.3f%n", FuelTank.TRAINING.capacity() - session.trainingRivalFuel().litres());
+    double used = FuelTank.TRAINING.capacity() - session.trainingRivalFuel().litres();
+    System.out.printf("OVE203_RIVAL_LAP_FUEL_USED=%.3f%n", used);
+    assertTrue(used > 0 && used < 3.5, "increased autonomy on the real seeded lap: " + used);
     System.out.printf("OVE201_RIVAL_LAP_SECONDS=%.3f%n", telemetry.lastSeconds());
     System.out.printf("OVE201_FIRST_BRAKE_PROGRESS=%.1f_SPEED=%.1f%n",
         firstBrakeProgress, firstBrakeSpeed);
@@ -74,7 +76,7 @@ class TrainingRivalPilotTest {
         && session.trainingRivalPitServiceState() == PitServiceSession.State.APPROACHING; i++)
       session.step(DrivingActions.neutral(), STEP);
     assertEquals(PitServiceSession.State.SERVICE, session.trainingRivalPitServiceState());
-    for (int i = 0; i < 3599; i++) session.step(DrivingActions.neutral(), STEP);
+    for (int i = 0; i < 1199; i++) session.step(DrivingActions.neutral(), STEP);
     assertEquals(PitServiceSession.State.SERVICE, session.trainingRivalPitServiceState());
     assertTrue(session.trainingRivalFuel().litres() < compact.capacity());
     var parked = session.trainingRivalSnapshot();
@@ -173,11 +175,11 @@ class TrainingRivalPilotTest {
       float parkedY = parked.y();
       float maxParkedDrift = 0f;
       int stoppedTicks = 0;
-      int stableWindowTicks = stint == 0 ? 1_200 : 120;
+      int stableWindowTicks = stint == 0 ? 600 : 120;
       for (int tick = 0; tick < stableWindowTicks; tick++) {
         stepAndAssertIsolation(baseline, withRival);
         assertEquals("BOXED", withRival.trainingRivalStintState(),
-            "chosen first box wait exceeds the 10 second stability window");
+            "service exceeds the 5 second stability window");
         var snapshot = withRival.trainingRivalSnapshot();
         float speed = (float) Math.hypot(snapshot.velocityX(), snapshot.velocityY());
         maxParkedDrift = Math.max(maxParkedDrift,
@@ -197,8 +199,8 @@ class TrainingRivalPilotTest {
       }
       assertEquals(PitServiceSession.State.SERVICE, withRival.trainingRivalPitServiceState(),
           "once stopped in the marked stall the rival must enter generic service");
-      assertTrue(withRival.trainingRivalBoxWaitSeconds() >= 18f);
-      assertTrue(withRival.trainingRivalBoxWaitSeconds() <= 30f);
+      assertTrue(withRival.trainingRivalBoxWaitSeconds() >= 5f);
+      assertTrue(withRival.trainingRivalBoxWaitSeconds() <= 10f);
 
       if (stint == 0) {
         float lastParkedX = withRival.trainingRivalSnapshot().x();
@@ -208,8 +210,8 @@ class TrainingRivalPilotTest {
           stepAndAssertIsolation(baseline, withRival);
           waitTicks++;
         }
-        assertTrue(waitTicks >= 2_400 && waitTicks <= 3_600,
-            "the 30-second service and crew approach/retirement use simulation time; ticks="
+        assertTrue(waitTicks >= 838 && waitTicks <= 843,
+            "the 10-second service and crew approach/retirement use simulation time; ticks="
                 + waitTicks + " stint=" + withRival.trainingRivalStintState()
                 + " service=" + withRival.trainingRivalPitServiceState());
         assertEquals("EXITING_BOXES", withRival.trainingRivalStintState());

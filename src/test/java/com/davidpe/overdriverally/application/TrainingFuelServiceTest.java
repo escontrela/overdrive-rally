@@ -29,7 +29,7 @@ class TrainingFuelServiceTest {
     double beforePause = session.playerFuel().litres();
     session.pause();
     assertEquals(beforePause, session.playerFuel().litres());
-    for (int i = 0; i < 3599; i++) session.step(DrivingActions.neutral(), STEP);
+    for (int i = 0; i < 1199; i++) session.step(DrivingActions.neutral(), STEP);
     assertEquals(PitServiceSession.State.SERVICE, session.playerPitServiceState());
     assertTrue(session.playerFuel().litres() < 10);
     session.step(DrivingActions.neutral(), STEP);

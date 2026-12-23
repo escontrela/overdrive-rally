@@ -96,7 +96,7 @@ El flujo actual conecta las pantallas de bienvenida, Settings, Taller, Stage 1 y
 
 `TrackSession` es el coordinador de aplicación para una entrada a Stage 1. Posee el `Astra`, el `SurfaceSampler`, los snapshots anterior/actual de coche y motor, y los `ConeBody` de sesión con sus vistas anterior/actual. Consume un valor `DrivingActions` por paso; no lee teclado, dibuja, mueve la cámara ni accede a audio.
 
-**OVE-194/195/199/200 — coche de práctica, rival y servicio genérico de boxes.** `TrackSession` avanza un segundo `Astra` con las mismas `DrivingActions` y el mismo paso que al jugador. En Practice Track, el rival opcional se configura y persiste desde Settings (off por defecto), y el ajuste se aplica al entrar en Training. Un único rival sigue la pista principal entre vueltas y toma el acceso a boxes solo para la última vuelta de una tanda de 2–5 vueltas válidas. `PitServiceSession` es una operación por vehículo/plaza independiente del piloto: al detenerse dentro de su plaza marcada, avanza ESPERA → ACERCAMIENTO → SERVICIO (30 s exactos de simulación fija) → RETIRADA → SALIDA LIBRE; durante aproximación, servicio y retirada el coche queda retenido por acciones normales de freno de mano. El rival inicia su siguiente tanda desde la pose estacionada cuando termina la retirada; el humano puede decidir cuándo salir. Pausa no llama al paso fijo y congela el servicio, el reset rearma las plazas, y una plaza no vuelve a activarse hasta que el vehículo la abandona. `PitServiceRenderer` lee estados de solo lectura con el `ShapeRenderer` existente, dibuja mecánicos y carro de herramientas a escala cenital y no crea recursos por frame. El generador de tandas es inyectable e independiente. El piloto ajusta anticipadamente su velocidad de curva y emite solo `DrivingActions`. El minimapa muestra al jugador como triángulo ámbar y al rival como rombo cian, incluidos rivales fuera de cámara y en boxes. El rival y el jugador usan contacto OBB continuo con `CollisionSolver` a masas finitas iguales; el fantasma personal permanece no colisionable. Con el rival desactivado, no se ejecuta el solver de pareja y la física existente del jugador conserva su ruta original. El rival mantiene su tracker y cronómetro independientes.
+**OVE-194/195/199/200 — coche de práctica, rival y servicio genérico de boxes.** `TrackSession` avanza un segundo `Astra` con las mismas `DrivingActions` y el mismo paso que al jugador. En Practice Track, el rival opcional se configura y persiste desde Settings (off por defecto), y el ajuste se aplica al entrar en Training. Un único rival sigue la pista principal entre vueltas y toma el acceso a boxes solo para la última vuelta de una tanda de 2–5 vueltas válidas. `PitServiceSession` es una operación por vehículo/plaza independiente del piloto: al detenerse dentro de su plaza marcada, avanza ESPERA → ACERCAMIENTO → SERVICIO (10 s exactos de simulación fija desde OVE-203) → RETIRADA → SALIDA LIBRE; durante aproximación, servicio y retirada el coche queda retenido por acciones normales de freno de mano. El rival inicia su siguiente tanda desde la pose estacionada cuando termina la retirada; el humano puede decidir cuándo salir. Pausa no llama al paso fijo y congela el servicio, el reset rearma las plazas, y una plaza no vuelve a activarse hasta que el vehículo la abandona. `PitServiceRenderer` lee estados de solo lectura con el `ShapeRenderer` existente, dibuja mecánicos y carro de herramientas a escala cenital y no crea recursos por frame. El generador de tandas es inyectable e independiente. El piloto ajusta anticipadamente su velocidad de curva y emite solo `DrivingActions`. El minimapa muestra al jugador como triángulo ámbar y al rival como rombo cian, incluidos rivales fuera de cámara y en boxes. El rival y el jugador usan contacto OBB continuo con `CollisionSolver` a masas finitas iguales; el fantasma personal permanece no colisionable. Con el rival desactivado, no se ejecuta el solver de pareja y la física existente del jugador conserva su ruta original. El rival mantiene su tracker y cronómetro independientes.
 
 La simulación avanza con paso fijo de 1/120 segundo y un acumulador de doble precisión. Los deltas largos se acotan; como máximo se ejecutan los pasos permitidos por frame y el exceso se descarta, sin recuperarlo en frames siguientes. Deltas no positivos o no finitos no avanzan la sesión. Pausar o reiniciar limpia el acumulador.
 
@@ -544,7 +544,7 @@ Las flechas cambian la página de seis vueltas; todas usan la misma escala de ti
 simulado y carga de motor. Cada `Astra` usa uno independiente. El catálogo
 `CarDescriptor` proporciona especificación de fuel y `TeamLivery`; mientras
 los coches comparten el mismo powertrain se usa una configuración lúdica común
-(32 L, reserva 6 L, 0,006 L/s ralentí, 0,100 L/s carga máxima). A cero se bloquea
+(32 L, reserva 6 L, 0,004 L/s ralentí, 0,060 L/s carga máxima). A cero se bloquea
 la fuerza motriz tanto en D como en R, manteniendo freno y dirección. El sport
 model limita la energía cinética no motorizada por el presupuesto de arrastre
 para evitar creep numérico al detenerse; con fuel conserva la física anterior.
@@ -552,10 +552,12 @@ El piloto rival compara fuel disponible con presupuesto conservador de otra
 vuelta y margen de boxes antes de la bifurcación y conserva ese motivo hasta
 aparcar; su contador de vueltas sigue usando los checkpoints existentes.
 `TrackSession` rellena el coche una sola vez cuando el servicio avanza de
-SERVICE a RETIRING (30 s de trabajo); no altera cronómetro ni física de boxes.
+SERVICE a RETIRING (10 s de trabajo); no altera cronómetro ni física de boxes.
 La opción `fuel.infinite` se persiste en Settings y se aplica a ambos depósitos
 al entrar en Training. `DrivingHud` recibe exclusivamente el snapshot del
 jugador. `PitLaneRenderer` y `PitServiceRenderer` toman la misma librea de los
 descriptores: franja del garaje, marca de la plaza y todas las celdas del atlas
-de la cuadrilla. El Subaru está en el catálogo como descriptor de rival, no
+de la cuadrilla. Las cuatro esquinas amarillas del objetivo de aparcamiento son solo pintura orientativa,
+situada sobre pavimento; la aceptación de la plaza conserva su geometría.
+El Subaru está en el catálogo como descriptor de rival, no
 como nueva selección del garaje.

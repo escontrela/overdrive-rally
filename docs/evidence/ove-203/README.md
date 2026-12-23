@@ -14,6 +14,7 @@ or Mac validation. Audio is unavailable in this headless context.
   shares the same livery. The fifth panel is the **actual training rival**
   after its deterministic early fuel stop, parked and serviced by the normal
   pilot and session; its fuel remains absent from the HUD.
+- `parking-guide-*.jpg` shows the yellow four-corner parking target in each box before parking, placed fully on the paved apron even near the taper. These are only visual guides; the service acceptance area has not changed.
 - `hud-normal-*.jpg` and `settings-infinite-*.jpg` preserve an entire
   rendered screen at the stated resolution.
 
@@ -25,8 +26,9 @@ PNG captures and encodes the evidence JPGs; it does not draw game elements.
 ## Calibration
 
 The common lúdica powertrain has a 32 L tank, 6 L reserve,
-0.006 L/s idle and 0.100 L/s at full load. Seed 2's
+0.004 L/s idle and 0.060 L/s at full load. Seed 2's
 first measured Impreza valid lap remains 71.156 s; fuel used from session
-entry through the lap crossing, including pit egress, is 5.343 L.
+entry through the lap crossing, including pit egress, is 3.217 L (previously 5.343 L).
+The pit service work phase is now 10 s (plus 1 s each for crew approach and withdrawal).
 The AI uses a conservative one-lap-and-pit route budget at a reachable
 fork, not the HUD reserve threshold alone.
