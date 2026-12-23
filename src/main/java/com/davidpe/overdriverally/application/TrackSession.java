@@ -20,6 +20,8 @@ import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
 import com.davidpe.overdriverally.domain.race.CompletedLap;
 import com.davidpe.overdriverally.domain.race.LapTimer;
 import com.davidpe.overdriverally.domain.race.SectorTiming;
+import com.davidpe.overdriverally.domain.race.StartLightSignal;
+import com.davidpe.overdriverally.domain.race.TrainingStartLights;
 import com.davidpe.overdriverally.domain.track.ConeBody;
 import com.davidpe.overdriverally.domain.track.ConeSnapshot;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
@@ -51,6 +53,7 @@ import java.util.random.RandomGenerator;
  */
 public final class TrackSession {
   private PracticeGhost practiceGhost;
+  private final TrainingStartLights startLights = new TrainingStartLights();
 
   /** Exact fixed step in double ({@code 1/120}s); the accumulator runs in double precision. */
   private static final double STEP_SECONDS = 1.0 / 120.0;
@@ -354,6 +357,8 @@ public final class TrackSession {
   /** The single active track configuration this session was created from. */
   public TrackDefinition definition() { return definition; }
 
+  public StartLightSignal startLightSignal() { return startLights.signal(); }
+
   /** Authoritative mutable cone states for tests and diagnostics; never for rendering. */
   public List<ConeBody> cones() { return cones; }
 
@@ -642,6 +647,7 @@ public final class TrackSession {
       // It reads the current car position only to choose the crossing focus; no gameplay state is
       // read back from the bird.
       birds.step(dt, astra.x(), astra.y());
+      startLights.step(STEP_SECONDS);
 
       // Feed the actual resolved polyline, split by its own time fractions, so a bounce inside one
       // step cannot manufacture a false chord across the finish line or a checkpoint gate.
@@ -837,6 +843,7 @@ public final class TrackSession {
       cone.reset();
     }
     birds.reset();
+    startLights.reset();
     if (playerPitService != null) playerPitService.reset();
     if (rivalPitService != null) rivalPitService.reset();
     if (secondaryVehicle != null) {

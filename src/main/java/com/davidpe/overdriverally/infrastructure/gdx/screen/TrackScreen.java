@@ -43,6 +43,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.PitLaneRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PitServiceRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.StartGridRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCard;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCardState;
@@ -115,6 +116,7 @@ public final class TrackScreen extends ScreenBase {
   private final GrandstandRenderer grandstands;
   private final GuardBarrierRenderer guardBarrier;
   private final PitLaneRenderer pitLane;
+  private final StartGridRenderer startGrid;
   private final PitServiceRenderer pitServiceRenderer;
   private final ConeRenderer cones;
   private final ProjectedShadowRenderer carShadow;
@@ -229,6 +231,7 @@ public final class TrackScreen extends ScreenBase {
     this.worldCamera.zoom = this.cameraDistance.current().zoomFactor();
     this.worldViewport = new FitViewport(WORLD_WIDTH, WORLD_HEIGHT, worldCamera);
     TrackDefinition circuit = session.definition();
+    this.startGrid = new StartGridRenderer(circuit.startGrid());
     Spawn spawn = circuit.spawn();
     this.followCamera = new FollowCamera(worldCamera, spawn.position().x(), spawn.position().y(),
         FollowCamera.spriteHalfExtent(this.selectedCar.drivingArt().layout()));
@@ -572,6 +575,7 @@ public final class TrackScreen extends ScreenBase {
     // OVE-139: pit lane band, apron, markings, separation blocks and buildings share the
     // authoritative sampled layout with sampling and lap validation; drawn over the terrain.
     pitLane.render(worldCamera);
+    startGrid.drawGround(smokeShapes, worldCamera);
     // OVE-91: cached world-space braking signs, under the car and effects, on the grass only.
     brakingPanels.render(worldCamera);
     // OVE-93: empty grandstands derive meshes from the same geometry as their collision pieces.
@@ -617,6 +621,7 @@ public final class TrackScreen extends ScreenBase {
     }
     suspensionPose = snapshot.draw(batch, sprites, suspensionSprites, suspensionPose);
     batch.end();
+    startGrid.drawOverhead(smokeShapes, worldCamera, session.startLightSignal());
     // OVE-138: canopies draw over the car so foliage occludes it when passing under a tree;
     // placements sit only in deep grass clearings, far from the driving surface.
     trees.render(worldCamera, treePlacements);
