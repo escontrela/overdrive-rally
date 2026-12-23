@@ -109,9 +109,9 @@ public final class Ove200EvidenceCapture extends ApplicationAdapter {
         capture(session, "service", "SERVICE", "deterministic parked service fixture", width, height);
         capture(session, "service-subaru", "SERVICE", "same production renderer with Subaru art identity",
                 width, height, subaruDescriptor());
-        advance(session, 30 * 120);
+        advance(session, 10 * 120);
         if (session.playerPitServiceState() != PitServiceSession.State.RETIRING) {
-            throw new IllegalStateException("30-second service did not enter retirement");
+            throw new IllegalStateException("10-second service did not enter retirement");
         }
         capture(session, "retirement", "RETIRING", "deterministic parked service fixture", width, height);
     }

@@ -51,19 +51,53 @@ final class PitLaneRendererTest {
   }
 
   @Test
-  void onlyTheTwoServiceableStallsHaveDistinctRoleAccents() {
-    PitLaneRenderer renderer = new PitLaneRenderer(TrackDefinition.FIRST_CIRCUIT.pitLane(),
-        TerrainMaterial.RALLY_FINE);
-    try {
-      assertEquals(4, vertexCount(renderer.cachedMeshes(),
-          Color.toFloatBits(0.96f, 0.68f, 0.12f, 1f)),
-          "exactly one amber accent marks the player's active service stall");
-      assertEquals(4, vertexCount(renderer.cachedMeshes(),
-          Color.toFloatBits(0.10f, 0.72f, 0.88f, 1f)),
-          "exactly one cyan accent marks the rival's active service stall");
-    } finally {
-      renderer.dispose();
+  void onlyTheTwoServiceableStallsHaveTheActualSelectedCarLiveries() {
+    var rival = com.davidpe.overdriverally.application.garage.CarCatalog.trainingRival();
+    for (var player : com.davidpe.overdriverally.application.garage.CarCatalog.production().cars()) {
+      PitLaneRenderer renderer = new PitLaneRenderer(TrackDefinition.FIRST_CIRCUIT.pitLane(),
+          TerrainMaterial.RALLY_FINE, player.livery(), rival.livery());
+      try {
+        assertEquals(4, vertexCount(renderer.cachedMarkingMeshes(),
+            PitLaneRenderer.packedLivery(player.livery())), "one player stripe for " + player.id());
+        assertEquals(4, vertexCount(renderer.cachedMarkingMeshes(),
+            PitLaneRenderer.packedLivery(rival.livery())), "one distinct Subaru stripe");
+        assertTrue(vertexCount(renderer.cachedMeshes(), PitLaneRenderer.packedLivery(player.livery())) > 4,
+            "assigned player garage trim uses the same livery");
+        assertTrue(vertexCount(renderer.cachedMeshes(), PitLaneRenderer.packedLivery(rival.livery())) > 4,
+            "assigned rival garage trim uses the same livery");
+      } finally { renderer.dispose(); }
     }
+  }
+
+  @Test
+  void paintsFourAdvisoryParkingCornersInEachServiceableStall() {
+    var definition = TrackDefinition.FIRST_CIRCUIT;
+    var renderer = new PitLaneRenderer(definition.pitLane(), TerrainMaterial.RALLY_FINE);
+    try {
+      assertEquals(64, vertexCount(renderer.cachedMarkingMeshes(), PitLaneRenderer.PARKING_GUIDE),
+          "two stalls, four corners each, two quads per corner");
+      var stalls = com.davidpe.overdriverally.domain.track.PracticeTrackPitStalls
+          .create(definition.track(), definition.pitLane());
+      int[] counts = new int[stalls.size()];
+      for (TrackMesh mesh : renderer.cachedMarkingMeshes()) {
+        float[] vertices = mesh.rawVertices();
+        for (int i = 0; i < vertices.length; i += TrackMesh.FLOATS_PER_VERTEX) {
+          if (Float.floatToRawIntBits(vertices[i + 2])
+              != Float.floatToRawIntBits(PitLaneRenderer.PARKING_GUIDE)) continue;
+          assertTrue(definition.pitLane().isDrivable(vertices[i], vertices[i + 1]),
+              "guidance paint never extends into the grass at a tapered bay");
+          for (int j = 0; j < stalls.size(); j++) {
+            var stall = stalls.get(j);
+            double angle = Math.toRadians(stall.headingDegrees());
+            float dx = vertices[i] - stall.position().x(), dy = vertices[i + 1] - stall.position().y();
+            double along = Math.abs(dx * Math.sin(angle) + dy * Math.cos(angle));
+            double across = Math.abs(dx * Math.cos(angle) - dy * Math.sin(angle));
+            if (along <= stall.halfLength() && across <= stall.halfWidth()) counts[j]++;
+          }
+        }
+      }
+      for (int count : counts) assertEquals(32, count, "guide stays inside its own stall");
+    } finally { renderer.dispose(); }
   }
 
   private static int vertexCount(List<TrackMesh> meshes, float packedColor) {

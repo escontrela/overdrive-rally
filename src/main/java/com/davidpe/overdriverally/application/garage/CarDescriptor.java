@@ -1,6 +1,7 @@
 package com.davidpe.overdriverally.application.garage;
 
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
+import com.davidpe.overdriverally.domain.player.FuelTank;
 import java.util.Objects;
 
 /**
@@ -20,7 +21,14 @@ import java.util.Objects;
 public record CarDescriptor(String id, String label, String variantNote,
     String frontPath, String sidePath, AstraSpriteSheet.ArtSet drivingArt,
     Integer lengthMm, Integer widthMm, Integer heightMm,
-    Integer wheelbaseMm, Integer weightKg) {
+    Integer wheelbaseMm, Integer weightKg, TeamLivery livery, FuelTank.Spec fuelSpec) {
+
+  public CarDescriptor(String id, String label, String variantNote, String frontPath,
+      String sidePath, AstraSpriteSheet.ArtSet drivingArt, Integer lengthMm, Integer widthMm,
+      Integer heightMm, Integer wheelbaseMm, Integer weightKg) {
+    this(id, label, variantNote, frontPath, sidePath, drivingArt, lengthMm, widthMm, heightMm,
+        wheelbaseMm, weightKg, TeamLivery.forArt(drivingArt), FuelTank.TRAINING);
+  }
 
   /** Display text for a mandatory model datum that has no verified value for the variant. */
   public static final String UNCONFIRMED = "To be confirmed";
@@ -32,6 +40,8 @@ public record CarDescriptor(String id, String label, String variantNote,
     requireText(frontPath, "Front view path");
     requireText(sidePath, "Side view path");
     Objects.requireNonNull(drivingArt, "drivingArt");
+    Objects.requireNonNull(livery, "livery");
+    Objects.requireNonNull(fuelSpec, "fuelSpec");
     requirePositiveOrNull(lengthMm, "lengthMm");
     requirePositiveOrNull(widthMm, "widthMm");
     requirePositiveOrNull(heightMm, "heightMm");

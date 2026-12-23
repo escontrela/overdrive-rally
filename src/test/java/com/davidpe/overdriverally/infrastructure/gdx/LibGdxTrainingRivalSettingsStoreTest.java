@@ -50,4 +50,16 @@ class LibGdxTrainingRivalSettingsStoreTest {
     store.saveEnabled(false);
     assertEquals(Boolean.FALSE, store.loadEnabled().orElseThrow());
   }
+
+  @Test
+  void infiniteFuelUsesSeparatePersistentKey() {
+    var store = new LibGdxFuelSettingsStore();
+    assertTrue(store.loadInfinite().isEmpty());
+    store.saveInfinite(true);
+    assertTrue(flushed);
+    assertEquals(Boolean.TRUE, store.loadInfinite().orElseThrow());
+    assertTrue(new LibGdxTrainingRivalSettingsStore().loadEnabled().isEmpty());
+    store.saveInfinite(false);
+    assertEquals(Boolean.FALSE, store.loadInfinite().orElseThrow());
+  }
 }

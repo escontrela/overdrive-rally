@@ -59,4 +59,24 @@ class ScreenFactoryTrainingRivalSettingsTest {
     factory.prepareTrainingRival(enabled);
     assertTrue(enabled.trainingRivalEnabled());
   }
+
+  @Test
+  void infiniteModeIsRestoredAtEntryAndAppliesToBothVehicles() {
+    var factory = new ScreenFactory(new GameInput(), request -> {});
+    factory.saveTrainingRivalEnabled(true);
+    TrackSession finite = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
+    factory.prepareTrainingRival(finite);
+    factory.prepareTrainingFuel(finite);
+    assertFalse(finite.playerFuel().infinite());
+    assertFalse(finite.trainingRivalFuel().infinite());
+
+    factory.saveInfiniteFuel(true);
+    var restored = new ScreenFactory(new GameInput(), request -> {});
+    TrackSession both = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
+    restored.prepareTrainingRival(both);
+    restored.prepareTrainingFuel(both);
+    assertTrue(both.playerFuel().infinite());
+    assertTrue(both.trainingRivalFuel().infinite());
+    assertFalse(finite.playerFuel().infinite(), "prior session is unchanged");
+  }
 }

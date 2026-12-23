@@ -104,8 +104,8 @@ class VideoSettingsScreenKeyboardNavigationTest {
           "ENTER still selects the focused resolution");
 
       // Flat traversal across the whole list still works, column jumps notwithstanding.
-      for (int i = 0; i < 14; i++) tap(input, keys, screen, GameInput.KEY_DOWN);
-      assertEquals(14, screen.menuState().selectedEntry(), "DOWN reaches the final Volver row");
+      for (int i = 0; i < 15; i++) tap(input, keys, screen, GameInput.KEY_DOWN);
+      assertEquals(15, screen.menuState().selectedEntry(), "DOWN reaches the final Volver row");
 
       tap(input, keys, screen, GameInput.KEY_CONFIRM);
       assertEquals(List.of(ScreenTransitionRequest.EXIT_SETTINGS), requests,

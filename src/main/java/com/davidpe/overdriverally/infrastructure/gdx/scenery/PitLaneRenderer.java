@@ -11,6 +11,7 @@ import com.badlogic.gdx.utils.Disposable;
 import com.davidpe.overdriverally.domain.collision.Aabb;
 import com.davidpe.overdriverally.domain.track.PitBuilding;
 import com.davidpe.overdriverally.domain.track.PitStall;
+import com.davidpe.overdriverally.application.garage.TeamLivery;
 import com.davidpe.overdriverally.domain.track.PracticeTrackPitStalls;
 import com.davidpe.overdriverally.domain.track.PitLaneLayout;
 import com.davidpe.overdriverally.domain.track.PitSeparationBlock;
@@ -54,8 +55,8 @@ public final class PitLaneRenderer implements Disposable {
     private static final float DOOR = Color.toFloatBits(0.22f, 0.26f, 0.32f, 1f);
     private static final float APRON = Color.toFloatBits(0.62f, 0.63f, 0.62f, 1f);
     private static final float LINE_WHITE = Color.toFloatBits(0.95f, 0.95f, 0.94f, 1f);
-    private static final float PLAYER_STALL_MARK = Color.toFloatBits(0.96f, 0.68f, 0.12f, 1f);
-    private static final float RIVAL_STALL_MARK = Color.toFloatBits(0.10f, 0.72f, 0.88f, 1f);
+    static final float PARKING_GUIDE = Color.toFloatBits(0.99f, 0.85f, 0.17f, 1f);
+    private static final float STALL_MARK_BORDER = Color.toFloatBits(0.13f, 0.15f, 0.18f, 1f);
     private static final float BLOCK_TOP = Color.toFloatBits(0.74f, 0.75f, 0.74f, 1f);
     private static final float BLOCK_FACE = Color.toFloatBits(0.44f, 0.45f, 0.46f, 1f);
     private static final float CHECK_DARK = Color.toFloatBits(0.08f, 0.08f, 0.09f, 1f);
@@ -91,6 +92,11 @@ public final class PitLaneRenderer implements Disposable {
     }
 
     public PitLaneRenderer(PitLaneLayout layout, TerrainMaterial material) {
+        this(layout, material, TeamLivery.ASTRA, TeamLivery.SUBARU);
+    }
+
+    public PitLaneRenderer(PitLaneLayout layout, TerrainMaterial material,
+            TeamLivery playerLivery, TeamLivery rivalLivery) {
         Objects.requireNonNull(layout, "layout");
         Objects.requireNonNull(material, "material");
         boolean empty = layout.isEmpty();
@@ -98,7 +104,7 @@ public final class PitLaneRenderer implements Disposable {
         MeshChunks markingBuilder = new MeshChunks();
         if (!empty) {
             appendApronAndLines(markingBuilder, layout);
-            appendStalls(markingBuilder, layout);
+            appendStalls(markingBuilder, layout, playerLivery, rivalLivery);
             appendFinishStripes(markingBuilder, layout);
             for (PitSeparationBlock block : layout.separationBlocks()) {
                 appendBlock(markingBuilder, layout, block);
@@ -108,7 +114,12 @@ public final class PitLaneRenderer implements Disposable {
         this.markings = markingBuilder.chunks();
         List<BuildingMesh> built = new ArrayList<>();
         for (PitBuilding building : layout.buildings()) {
-            built.add(buildBuilding(layout, building));
+            float trim = PALETTE[Math.floorMod(building.colourSlot(), PALETTE.length)];
+            if (building.equals(PracticeTrackPitStalls.buildingFor(layout, PitStall.Marking.PLAYER)))
+                trim = packedLivery(playerLivery);
+            else if (building.equals(PracticeTrackPitStalls.buildingFor(layout, PitStall.Marking.RIVAL)))
+                trim = packedLivery(rivalLivery);
+            built.add(buildBuilding(layout, building, trim));
         }
         this.buildings = List.copyOf(built);
         this.solidBounds = solidBoundsOf(layout);
@@ -183,6 +194,8 @@ public final class PitLaneRenderer implements Disposable {
         }
         return List.copyOf(result);
     }
+
+    List<TrackMesh> cachedMarkingMeshes() { return markings; }
 
     List<TrackMesh> cachedMeshes() {
         List<TrackMesh> result = new ArrayList<>();
@@ -413,7 +426,8 @@ public final class PitLaneRenderer implements Disposable {
     }
 
     /** Paint only the two serviceable bays, from the same geometry the service logic accepts. */
-    private static void appendStalls(MeshChunks out, PitLaneLayout layout) {
+    private static void appendStalls(MeshChunks out, PitLaneLayout layout,
+            TeamLivery playerLivery, TeamLivery rivalLivery) {
         for (PitStall stall : PracticeTrackPitStalls.create(layout.track(), layout)) {
             float[] frame = frameOf(stall.position().x(), stall.position().y(),
                     stall.headingDegrees());
@@ -422,8 +436,8 @@ public final class PitLaneRenderer implements Disposable {
             float depth0 = -stall.halfWidth();
             float depth1 = stall.halfWidth();
             float w = STALL_LINE_WIDTH;
-            float accent = stall.marking() == PitStall.Marking.PLAYER ? PLAYER_STALL_MARK
-                    : RIVAL_STALL_MARK;
+            float accent = packedLivery(stall.marking() == PitStall.Marking.PLAYER
+                    ? playerLivery : rivalLivery);
             // Four exact boundary strips plus a short role accent on the circulation-side edge.
             addLocalQuad(out, stall.position().x(), stall.position().y(), frame, along0, depth0,
                     along1, depth0 + w, LINE_WHITE);
@@ -433,16 +447,86 @@ public final class PitLaneRenderer implements Disposable {
                     along0 + w, depth1, LINE_WHITE);
             addLocalQuad(out, stall.position().x(), stall.position().y(), frame, along1 - w,
                     depth0, along1, depth1, LINE_WHITE);
-            float accentLength = 34f;
+            // A contrasting inset behind the team stripe keeps even white/black cars legible
+            // against the apron without changing the white physical acceptance boundary.
+            float accentLength = 70f;
             float accentAlong = (along0 + along1) / 2f - accentLength / 2f;
-            if (stall.apronSideSign() > 0f) {
-                addLocalQuad(out, stall.position().x(), stall.position().y(), frame, accentAlong,
-                        depth0, accentAlong + accentLength, depth0 + w, accent);
-            } else {
-                addLocalQuad(out, stall.position().x(), stall.position().y(), frame, accentAlong,
-                        depth1 - w, accentAlong + accentLength, depth1, accent);
+            float accentDepth = stall.apronSideSign() > 0f ? depth0 + w : depth1 - 4f * w;
+            addLocalQuad(out, stall.position().x(), stall.position().y(), frame, accentAlong,
+                    accentDepth, accentAlong + accentLength, accentDepth + 3f * w, STALL_MARK_BORDER);
+            addLocalQuad(out, stall.position().x(), stall.position().y(), frame, accentAlong + w,
+                    accentDepth + w * 0.5f, accentAlong + accentLength - w,
+                    accentDepth + 2.5f * w, accent);
+            appendParkingGuide(out, layout, stall, frame);
+        }
+    }
+
+    /** Four painted corners frame a nominal car pose, without changing service acceptance. */
+    private static void appendParkingGuide(MeshChunks out, PitLaneLayout layout, PitStall stall, float[] frame) {
+        TrackPoint centre = parkingGuideCentre(layout, stall, frame);
+        if (centre == null) return;
+        float cx = centre.x(), cy = centre.y();
+        // The 84 x 52 guide leaves a visible margin around the 64 x 34 car.
+        for (int alongSign : new int[]{-1, 1}) {
+            for (int depthSign : new int[]{-1, 1}) {
+                float a = alongSign * 42f, d = depthSign * 26f;
+                // Underpaint both legs before either yellow fill so the joint stays continuous.
+                appendGuideRect(out, cx, cy, frame, a, d, a - alongSign * 15f, d - depthSign * 5f,
+                        1f, STALL_MARK_BORDER);
+                appendGuideRect(out, cx, cy, frame, a, d, a - alongSign * 5f, d - depthSign * 15f,
+                        1f, STALL_MARK_BORDER);
+                appendGuideRect(out, cx, cy, frame, a, d, a - alongSign * 15f, d - depthSign * 5f,
+                        0f, PARKING_GUIDE);
+                appendGuideRect(out, cx, cy, frame, a, d, a - alongSign * 5f, d - depthSign * 15f,
+                        0f, PARKING_GUIDE);
             }
         }
+    }
+
+    /** Centre the guide on the closest fully paved pose, including at a tapered box apron. */
+    private static TrackPoint parkingGuideCentre(PitLaneLayout layout, PitStall stall, float[] frame) {
+        if (stall.halfLength() < 58f || stall.halfWidth() < 42f) return null;
+        if (guideEnvelopeIsPaved(layout, stall.position().x(), stall.position().y(), frame))
+            return stall.position();
+        TrackPoint best = null;
+        float bestDistance = Float.POSITIVE_INFINITY;
+        // Leave sixteen extra world units around the painted corners. Search only inside the
+        // existing acceptance rectangle; this is static paint placement, never a parking rule.
+        float alongLimit = stall.halfLength() - 58f;
+        float depthLimit = stall.halfWidth() - 42f;
+        for (int a = -(int)(alongLimit / 4f) * 4; a <= alongLimit; a += 4) {
+            for (int d = -(int)(depthLimit / 4f) * 4; d <= depthLimit; d += 4) {
+                float distance = a * a + d * d;
+                if (distance >= bestDistance) continue;
+                float cx = stall.position().x() + frame[0] * a + frame[2] * d;
+                float cy = stall.position().y() + frame[1] * a + frame[3] * d;
+                if (!guideEnvelopeIsPaved(layout, cx, cy, frame)) continue;
+                best = new TrackPoint(cx, cy);
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    private static boolean guideEnvelopeIsPaved(PitLaneLayout layout, float cx, float cy, float[] frame) {
+        for (float a : new float[]{-58f, 0f, 58f}) {
+            for (float d : new float[]{-42f, 0f, 42f}) {
+                if (!layout.isDrivable(cx + frame[0] * a + frame[2] * d,
+                                      cy + frame[1] * a + frame[3] * d)) return false;
+            }
+        }
+        return true;
+    }
+
+    private static void appendGuideRect(MeshChunks out, float cx, float cy, float[] frame,
+            float a0, float d0, float a1, float d1, float border, float color) {
+        addLocalQuad(out, cx, cy, frame, Math.min(a0, a1) - border, Math.min(d0, d1) - border,
+                Math.max(a0, a1) + border, Math.max(d0, d1) + border, color);
+    }
+
+    static float packedLivery(TeamLivery livery) {
+        int rgb = livery.rgb();
+        return Color.toFloatBits((rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255, 255);
     }
 
     /** Checkered finish strip across the pit band at canonical progress 0. */
@@ -511,7 +595,7 @@ public final class PitLaneRenderer implements Disposable {
                 BLOCK_FACE);
     }
 
-    private static BuildingMesh buildBuilding(PitLaneLayout layout, PitBuilding building) {
+    private static BuildingMesh buildBuilding(PitLaneLayout layout, PitBuilding building, float trim) {
         MeshChunks mesh = new MeshChunks();
         float[] frame = frameOf(building.centerX(), building.centerY(),
                 building.headingDegrees());
@@ -539,7 +623,7 @@ public final class PitLaneRenderer implements Disposable {
         float bandBack = front - frontSign * 26f;
         addLocalQuad(mesh, cx, cy, frame, -halfWidth + 5f, Math.min(front, bandBack),
                 halfWidth - 5f, Math.max(front, bandBack),
-                PALETTE[Math.floorMod(building.colourSlot(), PALETTE.length)]);
+                trim);
         float facadeBack = bandBack - frontSign * 14f;
         addLocalQuad(mesh, cx, cy, frame, -halfWidth + 5f, Math.min(bandBack, facadeBack),
                 halfWidth - 5f, Math.max(bandBack, facadeBack), WALL);

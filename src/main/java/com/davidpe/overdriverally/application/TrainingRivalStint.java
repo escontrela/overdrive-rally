@@ -2,6 +2,7 @@ package com.davidpe.overdriverally.application;
 
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
+import com.davidpe.overdriverally.domain.player.FuelTank;
 import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import com.davidpe.overdriverally.domain.track.PitLaneLayout;
 import com.davidpe.overdriverally.domain.track.PitStall;
@@ -29,6 +30,7 @@ final class TrainingRivalStint {
   private int lastLaneSample;
   private int lapsAtStintStart;
   private int targetLaps;
+  private boolean fuelStopCommitted;
 
   TrainingRivalStint(PracticeTrack track, PitLaneLayout lane, PitStall serviceStall,
       RandomGenerator random) {
@@ -68,7 +70,7 @@ final class TrainingRivalStint {
   }
 
   DrivingActions actions(Astra.Snapshot car, int totalCompletedLaps, boolean serviceReleased,
-      boolean stoppedInMarkedStall,
+      boolean stoppedInMarkedStall, FuelTank.Snapshot fuel,
       List<TrainingTrafficDecision.VehicleView> traffic, List<TrackObstacle> obstacles) {
     int completedThisStint = completedLaps(totalCompletedLaps);
     if (state == State.BOXED) {
@@ -100,8 +102,15 @@ final class TrainingRivalStint {
       // Commit to the pit route only on the last lap of the selected stint. The
       // tracker validates that lap at the finish crossing inside the pit lane;
       // diverting earlier would count a pit-lane lap between every main-track lap.
-      if (completedThisStint >= targetLaps - 1
-          && progress >= lane.forkProgress() - 250f) {
+      // Decide before the fork. Budget a full extra lap conservatively at 400 world units/s,
+      // plus the low-speed pit route and margin; carry the reason until actual parking.
+      boolean fuelNeedsStop = !fuel.infinite()
+          && fuel.litres() <= Math.max(fuel.spec().reserve(),
+              fuel.budget(track.centerlineLength() / 400.0 + 30.0));
+      boolean atReachableFork = progress >= lane.forkProgress() - 250f
+          && progress <= lane.forkProgress() + 100f;
+      if ((completedThisStint >= targetLaps - 1 || fuelNeedsStop) && atReachableFork) {
+        fuelStopCommitted = fuelNeedsStop;
         state = State.RETURNING_TO_BOXES;
         lastLaneSample = 0;
         target = laneLookAhead(0, 420f);
@@ -110,7 +119,7 @@ final class TrainingRivalStint {
       }
     } else {
       int i = nearestLaneSample(car.x(), car.y());
-      boolean objectiveComplete = completedThisStint >= targetLaps;
+      boolean objectiveComplete = completedThisStint >= targetLaps || fuelStopCommitted;
       if (objectiveComplete && i >= stallSample - 2) {
         target = stall;
         float stallDistance = distance(car.x(), car.y(), stall.x(), stall.y());
@@ -133,6 +142,7 @@ final class TrainingRivalStint {
   }
 
   private void chooseNextStint(int totalCompletedLaps) {
+    fuelStopCommitted = false;
     lapsAtStintStart = totalCompletedLaps;
     targetLaps = MIN_LAPS_PER_STINT + random.nextInt(MAX_LAPS_PER_STINT - MIN_LAPS_PER_STINT + 1);
   }

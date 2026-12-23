@@ -48,6 +48,7 @@ public final class VideoSettingsScreen extends ScreenBase {
   private final Consumer<CameraDistance> cameraDistanceSaver;
   private final Consumer<ControllerSettings> controllerSettingsSaver;
   private Consumer<Boolean> trainingRivalSettingsSaver;
+  private Consumer<Boolean> fuelSettingsSaver = ignored -> {};
   private final VideoSettingsMenuState menu = new VideoSettingsMenuState();
   private final Texture background = loadTexture(WelcomeScreen.BACKGROUND_PATH);
   private final Texture logo = loadTexture(WelcomeScreen.LOGO_PATH);
@@ -154,6 +155,11 @@ public final class VideoSettingsScreen extends ScreenBase {
     controllerSettingsProvided = true;
   }
 
+  public void setFuelSettings(boolean infinite, Consumer<Boolean> saver) {
+    menu.setInfiniteFuel(infinite);
+    fuelSettingsSaver = saver != null ? saver : ignored -> {};
+  }
+
   public void setTrainingRivalEnabled(boolean enabled) {
     menu.setTrainingRivalEnabled(enabled);
   }
@@ -201,6 +207,17 @@ public final class VideoSettingsScreen extends ScreenBase {
         } catch (RuntimeException failure) {
           menu.setTrainingRivalEnabled(!requested);
           feedback = "No se pudo guardar la opción del rival.";
+        }
+      }
+      case TOGGLE_INFINITE_FUEL -> {
+        boolean requested = menu.infiniteFuel();
+        try {
+          fuelSettingsSaver.accept(requested);
+          feedback = "Combustible infinito " + (requested ? "activado" : "desactivado")
+              + "; se aplica al iniciar Training.";
+        } catch (RuntimeException failure) {
+          menu.setInfiniteFuel(!requested);
+          feedback = "No se pudo guardar la opcion de combustible.";
         }
       }
       case SELECT_CAMERA -> {

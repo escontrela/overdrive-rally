@@ -6,7 +6,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Disposable;
-import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
+import com.davidpe.overdriverally.application.garage.TeamLivery;
 import com.davidpe.overdriverally.application.PitServiceSession;
 import com.davidpe.overdriverally.application.TrackSession;
 import java.util.EnumMap;
@@ -18,7 +18,7 @@ public final class PitServiceRenderer implements Disposable {
     private static final float WORKER_SIZE = 24f;
     private static final float TROLLEY_WIDTH = 22f;
     private static final float TROLLEY_HEIGHT = 20f;
-    private final EnumMap<TeamPalette, CrewSprites> atlases = new EnumMap<>(TeamPalette.class);
+    private final EnumMap<TeamLivery, CrewSprites> atlases = new EnumMap<>(TeamLivery.class);
     private boolean disposed;
 
     public PitServiceRenderer() {
@@ -29,7 +29,7 @@ public final class PitServiceRenderer implements Disposable {
                 0, 0, CELL * 2, CELL * 2);
         original.dispose();
         try {
-            for (TeamPalette palette : TeamPalette.values()) {
+            for (TeamLivery palette : TeamLivery.values()) {
                 Pixmap pixels = recolor(source, palette);
                 try {
                     Texture texture = new Texture(pixels);
@@ -41,7 +41,7 @@ public final class PitServiceRenderer implements Disposable {
     }
 
     public void render(SpriteBatch batch, OrthographicCamera camera,
-            TrackSession.PitServiceRenderState[] states, String selectedCarArtIdentity) {
+            TrackSession.PitServiceRenderState[] states, TeamLivery playerLivery, TeamLivery rivalLivery) {
         if (disposed) throw new IllegalStateException("PitServiceRenderer already disposed");
         if (states == null || states.length == 0) return;
         batch.setProjectionMatrix(camera.combined);
@@ -52,9 +52,9 @@ public final class PitServiceRenderer implements Disposable {
             for (TrackSession.PitServiceRenderState state : states) {
                 if (state.state() == PitServiceSession.State.WAITING
                         || state.state() == PitServiceSession.State.RELEASED) continue;
-                String carArtIdentity = state.owner() == TrackSession.PitServiceRenderState.Owner.PLAYER
-                        ? selectedCarArtIdentity : AstraSpriteSheet.SUBARU_IMPREZA_GC8_TRAINING_RIVAL.normalPath();
-                drawCrew(batch, state, TeamPalette.forArtIdentity(carArtIdentity));
+                TeamLivery livery = state.owner() == TrackSession.PitServiceRenderState.Owner.PLAYER
+                        ? playerLivery : rivalLivery;
+                drawCrew(batch, state, livery);
             }
         } finally {
             batch.end();
@@ -63,7 +63,7 @@ public final class PitServiceRenderer implements Disposable {
     }
 
     private void drawCrew(SpriteBatch batch, TrackSession.PitServiceRenderState state,
-            TeamPalette palette) {
+            TeamLivery palette) {
         CrewSprites sprites = atlases.get(palette);
         float heading = (float) Math.toRadians(state.stallHeadingDegrees());
         float fx = (float) Math.sin(heading), fy = (float) Math.cos(heading);
@@ -144,19 +144,18 @@ public final class PitServiceRenderer implements Disposable {
         return new TextureRegion(texture, cell.column() * CELL, cell.row() * CELL, CELL, CELL);
     }
 
-    private static Pixmap recolor(Pixmap source, TeamPalette palette) {
+    static Pixmap recolor(Pixmap source, TeamLivery palette) {
         Pixmap result = new Pixmap(source.getWidth(), source.getHeight(), Pixmap.Format.RGBA8888);
         result.drawPixmap(source, 0, 0);
-        if (palette.red == 0xD83C2B) return result;
         for (int y = 0; y < source.getHeight(); y++) for (int x = 0; x < source.getWidth(); x++) {
             int pixel = source.getPixel(x, y);
             int r = (pixel >>> 24) & 255, g = (pixel >>> 16) & 255;
             int b = (pixel >>> 8) & 255, a = pixel & 255;
             if (a == 0 || r <= g * 1.18f || r <= b * 1.18f || g > 195) continue;
             float shade = Math.min(1.2f, Math.max(0.25f, (r * .30f + g * .59f + b * .11f) / 155f));
-            int nr = Math.min(255, (int)(((palette.red >>> 16) & 255) * shade));
-            int ng = Math.min(255, (int)(((palette.red >>> 8) & 255) * shade));
-            int nb = Math.min(255, (int)((palette.red & 255) * shade));
+            int nr = Math.min(255, (int)(((palette.rgb() >>> 16) & 255) * shade));
+            int ng = Math.min(255, (int)(((palette.rgb() >>> 8) & 255) * shade));
+            int nb = Math.min(255, (int)((palette.rgb() & 255) * shade));
             result.drawPixel(x, y, (nr << 24) | (ng << 16) | (nb << 8) | a);
         }
         return result;
@@ -165,17 +164,4 @@ public final class PitServiceRenderer implements Disposable {
     private record CrewSprites(Texture texture, TextureRegion ready, TextureRegion walking,
             TextureRegion working, TextureRegion trolley) {}
 
-    private enum TeamPalette {
-        ASTRA(0xD83C2B), PORSCHE(0x515A6B), AUDI(0x178DA9), MINI(0x286F43), SUBARU(0x256BD0);
-        final int red;
-        TeamPalette(int color) { this.red = color; }
-        static TeamPalette forArtIdentity(String identity) {
-            if (identity == null) return ASTRA;
-            if (identity.contains("subaru-impreza")) return SUBARU;
-            if (identity.contains("porsche-911")) return PORSCHE;
-            if (identity.contains("audi-q3")) return AUDI;
-            if (identity.contains("mini-john-cooper")) return MINI;
-            return ASTRA;
-        }
-    }
 }

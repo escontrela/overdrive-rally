@@ -16,8 +16,8 @@ public final class PracticeTrackPitStalls {
         // Reuse the first and last existing garage aprons. The renderer and service session call
         // this same factory, so every painted active box is exactly its accepted footprint.
         List<PitStall> stalls = List.of(at(track, lane,
-                        lane.buildings().get(lane.buildings().size() - 1), PitStall.Marking.RIVAL),
-                at(track, lane, lane.buildings().get(0), PitStall.Marking.PLAYER));
+                        buildingFor(lane, PitStall.Marking.RIVAL), PitStall.Marking.RIVAL),
+                at(track, lane, buildingFor(lane, PitStall.Marking.PLAYER), PitStall.Marking.PLAYER));
         for (PitStall stall : stalls) {
             if (!lane.isDrivable(stall.position().x(), stall.position().y())) {
                 throw new IllegalStateException("Pit stall leaves the drivable apron: " + stall.id());
@@ -34,6 +34,13 @@ public final class PracticeTrackPitStalls {
             throw new IllegalStateException("Pit stalls leave insufficient crew clearance");
         }
         return stalls;
+    }
+
+    /** The actual garage owning the corresponding service stall (same source for paint and logic). */
+    public static PitBuilding buildingFor(PitLaneLayout lane, PitStall.Marking marking) {
+        if (lane.isEmpty()) throw new IllegalArgumentException("No service garages");
+        return marking == PitStall.Marking.PLAYER ? lane.buildings().getFirst()
+                : lane.buildings().getLast();
     }
 
     private static PitStall at(PracticeTrack track, PitLaneLayout lane, PitBuilding building,

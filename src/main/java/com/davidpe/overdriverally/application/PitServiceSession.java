@@ -6,7 +6,7 @@ import java.util.Objects;
 /** Fixed-step pit crew process for one vehicle in one physical service stall. */
 public final class PitServiceSession {
     public enum State { WAITING, APPROACHING, SERVICE, RETIRING, RELEASED }
-    public static final float SERVICE_SECONDS = 30f;
+    public static final float SERVICE_SECONDS = 10f;
     private static final float APPROACH_SECONDS = 1f;
     private static final float RETIRE_SECONDS = 1f;
     private static final float STOP_SPEED = 2f;

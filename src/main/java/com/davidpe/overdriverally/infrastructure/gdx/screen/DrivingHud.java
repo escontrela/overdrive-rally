@@ -10,6 +10,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
+import com.davidpe.overdriverally.domain.player.FuelTank;
 
 /**
  * Presentation-only circular driving HUD. TrackScreen owns the supplied resources and supplies
@@ -32,15 +33,16 @@ final class DrivingHud {
   private final StringBuilder speedText = new StringBuilder(16);
   private final StringBuilder gearText = new StringBuilder(8);
   private final StringBuilder rpmText = new StringBuilder(16);
+  private final StringBuilder fuelText = new StringBuilder(16);
   private int displayedSpeed = Integer.MIN_VALUE;
   private int displayedGear = Integer.MIN_VALUE;
   private int displayedRpm = Integer.MIN_VALUE;
 
   void draw(ShapeRenderer shapes, SpriteBatch batch, Matrix4 projection, BitmapFont font,
-      float worldSpeed, EngineTransmission.Snapshot engineSnapshot,
+      float worldSpeed, EngineTransmission.Snapshot engineSnapshot, FuelTank.Snapshot fuel,
       boolean stabilityEnabled, boolean slipWarningLit, boolean ghostVisible,
       boolean handbrakeHeld) {
-    float rpm = engineSnapshot.rpm();
+    float rpm = fuel.empty() ? 0f : engineSnapshot.rpm();
     Gdx.gl.glEnable(GL20.GL_BLEND);
     Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
     shapes.setProjectionMatrix(projection);
@@ -49,6 +51,7 @@ final class DrivingHud {
     shapes.circle(Stage1HudLayout.CENTER_X, Stage1HudLayout.CENTER_Y,
         Stage1HudLayout.DIAMETER / 2f, 64);
     drawEngineMeter(shapes, rpm);
+    drawFuelMeter(shapes, fuel);
     shapes.end();
     shapes.begin(ShapeRenderer.ShapeType.Line);
     shapes.setColor(OUTLINE);
@@ -59,7 +62,7 @@ final class DrivingHud {
 
     CharSequence speed = speedLabel(worldSpeed);
     CharSequence gear = gearLabel(engineSnapshot);
-    CharSequence rpmText = rpmLabel(engineSnapshot);
+    CharSequence rpmText = rpmLabel(rpm);
     batch.begin();
     font.getData().setScale(0.42f);
     centered(batch, font, speed, Stage1HudLayout.CENTER_X, Stage1HudLayout.SPEED_BASELINE, TEXT);
@@ -80,7 +83,39 @@ final class DrivingHud {
     font.getData().setScale(0.12f);
     centered(batch, font, rpmText, Stage1HudLayout.CENTER_X, Stage1HudLayout.RPM_BASELINE,
         rpm >= EngineTransmission.REDLINE_RPM ? RPM_RED : TEXT);
+    font.getData().setScale(0.12f);
+    centered(batch, font, fuelLabel(fuel), Stage1HudLayout.CENTER_X - 2f,
+        Stage1HudLayout.FUEL_BASELINE, fuelColor(fuel));
     batch.end();
+  }
+
+  /** A separate right-hand arc in the existing dial, leaving the RPM arc and main readout intact. */
+  private void drawFuelMeter(ShapeRenderer shapes, FuelTank.Snapshot fuel) {
+    double fraction = fuel.fraction();
+    for (int i = 0; i < 10; i++) {
+      float a = -62f + i * 8.5f;
+      float b = a + 5.5f;
+      shapes.setColor(fraction >= (i + 1) / 10.0 ? fuelColor(fuel) : STABILITY_OFF);
+      float radius = Stage1HudLayout.ARC_RADIUS;
+      shapes.rectLine(Stage1HudLayout.CENTER_X + radius * MathUtils.cosDeg(a),
+          Stage1HudLayout.CENTER_Y + radius * MathUtils.sinDeg(a),
+          Stage1HudLayout.CENTER_X + radius * MathUtils.cosDeg(b),
+          Stage1HudLayout.CENTER_Y + radius * MathUtils.sinDeg(b), 3.4f);
+    }
+  }
+
+  private Color fuelColor(FuelTank.Snapshot fuel) {
+    if (fuel.empty()) return RPM_RED;
+    if (fuel.inReserve()) return RPM_AMBER;
+    return RPM_LOW;
+  }
+
+  private CharSequence fuelLabel(FuelTank.Snapshot fuel) {
+    fuelText.setLength(0);
+    if (fuel.infinite()) return fuelText.append("FUEL INF");
+    if (fuel.empty()) return fuelText.append("FUEL EMPTY");
+    if (fuel.inReserve()) return fuelText.append("RES ").append((int) Math.ceil(fuel.fraction() * 100)).append('%');
+    return fuelText.append("FUEL ").append((int) Math.ceil(fuel.fraction() * 100)).append('%');
   }
 
   /** Speed value only; the smaller unit is drawn beneath it. */
@@ -116,8 +151,8 @@ final class DrivingHud {
     return gearText;
   }
 
-  private CharSequence rpmLabel(EngineTransmission.Snapshot snapshot) {
-    int rpm = Math.round(snapshot.rpm());
+  private CharSequence rpmLabel(float currentRpm) {
+    int rpm = Math.round(currentRpm);
     if (rpm != displayedRpm) {
       displayedRpm = rpm;
       rpmText.setLength(0);
