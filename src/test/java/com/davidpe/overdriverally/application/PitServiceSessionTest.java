@@ -10,19 +10,63 @@ class PitServiceSessionTest {
     private static final float DT = 1f / 120f;
 
     @Test
+    void serviceStallsAreCentredInThePaintedApronAwayFromCirculationAndEachOther() {
+        var definition = TrackDefinition.FIRST_CIRCUIT;
+        var stalls = PracticeTrackPitStalls.create(definition.track(), definition.pitLane());
+        assertEquals(2, stalls.size());
+        var first = stalls.get(0).position();
+        var second = stalls.get(1).position();
+        assertTrue(Math.hypot(first.x() - second.x(), first.y() - second.y()) >= 220f,
+                "each bay reserves a full crew and trolley clearance from the other bay");
+        for (var stall : stalls) {
+            int nearest = 0;
+            float best = Float.MAX_VALUE;
+            for (int i = 0; i < definition.pitLane().sampleCount(); i++) {
+                float error = Math.abs(definition.pitLane().canonicalAtSample(i)
+                        - definition.track().progressAt(stall.position().x(), stall.position().y()));
+                error = Math.min(error, definition.track().centerlineLength() - error);
+                if (error < best) { best = error; nearest = i; }
+            }
+            float lateral = definition.track().lateralDistanceAt(stall.position().x(), stall.position().y());
+            float circulation = definition.pitLane().circulationLateralAtSample(nearest);
+            float apronEdge = definition.pitLane().edgeLateralAtSample(nearest, false);
+            assertTrue(lateral > Math.min(circulation, apronEdge)
+                    && lateral < Math.max(circulation, apronEdge),
+                    "service centre must be inside the apron interval, not the circulation lane");
+        }
+    }
+
+    @Test
     void twoCarsGetIndependentThirtySecondServiceAndCannotLeaveBeforeRetirement() {
         var stalls = PracticeTrackPitStalls.create(TrackDefinition.FIRST_CIRCUIT.track(),
                 TrackDefinition.FIRST_CIRCUIT.pitLane());
-        var rival = new PitServiceSession("training-rival", stalls.get(0));
-        var player = new PitServiceSession("player", stalls.get(1));
+        var rival = new PitServiceSession(stalls.get(0));
+        var player = new PitServiceSession(stalls.get(1));
         var rivalPose = stalls.get(0).position();
         var playerPose = stalls.get(1).position();
 
-        rival.step(DT, rivalPose.x(), rivalPose.y(), 20f, true);
+        float rivalHeading = stalls.get(0).headingDegrees();
+        rival.step(DT, rivalPose.x(), rivalPose.y(), rivalHeading, 20f, true);
         assertEquals(PitServiceSession.State.WAITING, rival.state(),
                 "moving through a marked plaza must not summon a service crew");
-        rival.step(DT, rivalPose.x(), rivalPose.y(), 0f, true);
-        player.step(DT, playerPose.x(), playerPose.y(), 0f, true);
+        var at110 = along(stalls.get(0), 110f);
+        rival.step(DT, at110.x(), at110.y(), rivalHeading, 0f, true);
+        assertEquals(PitServiceSession.State.WAITING, rival.state(),
+                "stopping 110 units from the service pose is outside the marked bay");
+        var playerLane = stalls.get(1);
+        float ph = (float) Math.toRadians(playerLane.headingDegrees());
+        float laneX = playerPose.x() - (float) Math.cos(ph) * 100f * playerLane.apronSideSign();
+        float laneY = playerPose.y() + (float) Math.sin(ph) * 100f * playerLane.apronSideSign();
+        assertTrue(TrackDefinition.FIRST_CIRCUIT.pitLane().isDrivable(laneX, laneY));
+        player.step(DT, laneX, laneY, playerLane.headingDegrees(), 0f, true);
+        assertEquals(PitServiceSession.State.WAITING, player.state(),
+                "a stopped car in the circulation lane must not trigger service");
+        var outsideByFootprint = across(stalls.get(0), 35f);
+        rival.step(DT, outsideByFootprint.x(), outsideByFootprint.y(), rivalHeading + 90f, 0f, true);
+        assertEquals(PitServiceSession.State.WAITING, rival.state(),
+                "a crosswise car is not parked in its bay");
+        rival.step(DT, rivalPose.x(), rivalPose.y(), rivalHeading, 0f, true);
+        player.step(DT, playerPose.x(), playerPose.y(), playerLane.headingDegrees(), 0f, true);
         assertEquals(PitServiceSession.State.APPROACHING, rival.state());
         assertEquals(PitServiceSession.State.APPROACHING, player.state());
         assertTrue(rival.blocksDeparture());
@@ -55,9 +99,15 @@ class PitServiceSessionTest {
         // Completion is latched until the real car leaves the plaza; a parked car does not restart.
         advance(rival, rivalPose.x(), rivalPose.y(), 0f, true, 600);
         assertEquals(PitServiceSession.State.RELEASED, rival.state());
-        rival.step(DT, rivalPose.x() + 130f, rivalPose.y(), 0f, true);
+        var justOutsideInner = along(stalls.get(0), 75f);
+        rival.step(DT, justOutsideInner.x(), justOutsideInner.y(),
+                stalls.get(0).headingDegrees(), 0f, true);
+        assertEquals(PitServiceSession.State.RELEASED, rival.state(),
+                "a car that has not abandoned the stall keeps the completed-service latch");
+        var outsideStall = along(stalls.get(0), 110f);
+        rival.step(DT, outsideStall.x(), outsideStall.y(), stalls.get(0).headingDegrees(), 0f, true);
         assertEquals(PitServiceSession.State.WAITING, rival.state());
-        rival.step(DT, rivalPose.x(), rivalPose.y(), 0f, true);
+        rival.step(DT, rivalPose.x(), rivalPose.y(), stalls.get(0).headingDegrees(), 0f, true);
         assertEquals(PitServiceSession.State.APPROACHING, rival.state(),
                 "a later visit should run the service again");
     }
@@ -92,8 +142,53 @@ class PitServiceSessionTest {
                 "after crew retirement the human car leaves under its own physics");
     }
 
+    @Test
+    void activeCrewSnapshotFollowsResolvedVehiclePoseAndHeadingNotTheStallAnchor() {
+        var definition = TrackDefinition.FIRST_CIRCUIT;
+        var stall = PracticeTrackPitStalls.create(definition.track(), definition.pitLane()).get(1);
+        var centre = stall.position();
+        float heading = (float) Math.toRadians(stall.headingDegrees());
+        float fx = (float) Math.sin(heading), fy = (float) Math.cos(heading);
+        float rx = fy, ry = -fx;
+        var astra = new com.davidpe.overdriverally.domain.player.Astra(
+                centre.x() + fx * 24f + rx * 10f, centre.y() + fy * 24f + ry * 10f);
+        astra.setHeadingDegrees(stall.headingDegrees());
+        astra.setVelocity(0f, 0f);
+        var surface = new com.davidpe.overdriverally.domain.player.SurfaceSampler(
+                new com.davidpe.overdriverally.domain.track.TrackSurface(definition.track(),
+                        definition.runoff().sand(), definition.pitLane()));
+        var session = new TrackSession(astra, surface);
+        session.step(com.davidpe.overdriverally.domain.player.DrivingActions.neutral(), DT);
+        assertEquals(PitServiceSession.State.APPROACHING, session.playerPitServiceState());
+        var car = session.visualSnapshot();
+        var renderStates = session.pitServiceRenderStates();
+        assertEquals(1, renderStates.length);
+        assertEquals(car.x(), renderStates[0].x(), 0.001f);
+        assertEquals(car.y(), renderStates[0].y(), 0.001f);
+        assertEquals(car.headingDegrees(), renderStates[0].headingDegrees(), 0.001f);
+        assertTrue(Math.hypot(renderStates[0].x() - centre.x(), renderStates[0].y() - centre.y()) > 10f,
+                "the active crew is anchored to the resolved car, not the plaza's nominal centre");
+    }
+
     private static void advance(PitServiceSession service, float x, float y, float speed,
             boolean mayStart, int ticks) {
-        for (int i = 0; i < ticks; i++) service.step(DT, x, y, speed, mayStart);
+        for (int i = 0; i < ticks; i++) service.step(DT, x, y,
+                service.stall().headingDegrees(), speed, mayStart);
+    }
+
+    private static com.davidpe.overdriverally.domain.track.TrackPoint along(
+            com.davidpe.overdriverally.domain.track.PitStall stall, float amount) {
+        float heading = (float) Math.toRadians(stall.headingDegrees());
+        return new com.davidpe.overdriverally.domain.track.TrackPoint(
+                stall.position().x() + (float) Math.sin(heading) * amount,
+                stall.position().y() + (float) Math.cos(heading) * amount);
+    }
+
+    private static com.davidpe.overdriverally.domain.track.TrackPoint across(
+            com.davidpe.overdriverally.domain.track.PitStall stall, float amount) {
+        float heading = (float) Math.toRadians(stall.headingDegrees());
+        return new com.davidpe.overdriverally.domain.track.TrackPoint(
+                stall.position().x() + (float) Math.cos(heading) * amount,
+                stall.position().y() - (float) Math.sin(heading) * amount);
     }
 }

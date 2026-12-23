@@ -105,14 +105,23 @@ class TrainingRivalPilotTest {
       assertTrue(target >= 2 && target <= 5);
       int lapsBefore = withRival.trainingRivalLapTelemetry().completedLaps();
       assertTrue(advanceUntilBoxed(baseline, withRival, 180_000),
-          "the rival must finish its selected stint and return to boxes");
+          () -> {
+            var rival = withRival.trainingRivalSnapshot();
+            return "the rival must finish its selected stint and return to boxes; state="
+                + withRival.trainingRivalStintState() + " lap="
+                + withRival.trainingRivalLapTelemetry().completedLaps() + " distance="
+                + withRival.trainingRivalPitServiceDistance() + " speed="
+                + Math.hypot(rival.velocityX(), rival.velocityY()) + " pose=("
+                + rival.x() + "," + rival.y() + ") heading=" + rival.headingDegrees()
+                + " bayReady=" + withRival.trainingRivalParkedInMarkedStall();
+          });
       assertEquals(target, withRival.trainingRivalStintLapsCompleted());
       assertEquals(lapsBefore + target, withRival.trainingRivalLapTelemetry().completedLaps(),
           "the pit-lane finish crossing must count toward the selected objective");
       assertTrue(withRival.trainingRivalLapTelemetry().lastSeconds() > 0d);
       assertEquals("BOXED", withRival.trainingRivalStintState());
-      assertEquals(PitServiceSession.State.WAITING, withRival.trainingRivalPitServiceState(),
-          "the crew must wait until the rival has actually stopped after arriving");
+      assertEquals(PitServiceSession.State.APPROACHING, withRival.trainingRivalPitServiceState(),
+          "the crew may approach only once the rival is stopped inside the marked bay");
       // Lap progress and box phases remain available to the simulation/tests, while TrackScreen
       // no longer renders rival training progress in the player's HUD.
       assertTrue(withRival.trainingRivalLapTelemetry().completedLaps() >= target);

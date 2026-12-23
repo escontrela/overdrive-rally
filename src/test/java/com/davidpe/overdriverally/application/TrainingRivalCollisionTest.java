@@ -13,6 +13,7 @@ import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.PracticeTrackPitStalls;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import com.davidpe.overdriverally.domain.track.Spawn;
@@ -70,7 +71,7 @@ class TrainingRivalCollisionTest {
 
   @Test
   void rivalUsesTheSameStaticObstacleSolverAsThePlayer() {
-    TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(),
+    TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(), rivalStall(DEFINITION.pitLane()),
         new SplittableRandom(2)).initialPosition();
     TrackPoint tangent = DEFINITION.track().tangentAt(39_960f);
     float heading = (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y()));
@@ -312,7 +313,7 @@ class TrainingRivalCollisionTest {
   }
 
   private static TrackSession rivalAgainstSideWall() {
-    TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(),
+    TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(), rivalStall(DEFINITION.pitLane()),
         new SplittableRandom(2)).initialPosition();
     StaticObstacle wall = wallForRival();
     var obstacles = new ArrayList<com.davidpe.overdriverally.domain.collision.TrackObstacle>(
@@ -326,7 +327,7 @@ class TrainingRivalCollisionTest {
   }
 
   private static TrackSession playerAgainstSideWall() {
-    TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(),
+    TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(), rivalStall(DEFINITION.pitLane()),
         new SplittableRandom(2)).initialPosition();
     StaticObstacle wall = wallForRival();
     var obstacles = new ArrayList<com.davidpe.overdriverally.domain.collision.TrackObstacle>(
@@ -340,7 +341,7 @@ class TrainingRivalCollisionTest {
   }
 
   private static StaticObstacle wallForRival() {
-    TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(),
+    TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(), rivalStall(DEFINITION.pitLane()),
         new SplittableRandom(2)).initialPosition();
     return StaticObstacle.rectangle("pair-wall", new ObstacleMaterial(0f, 0.1f),
         start.x() - 250f, start.y() + 81f, 90f, 900f, 24f);
@@ -354,7 +355,7 @@ class TrainingRivalCollisionTest {
       Field astraField = vehicle.getClass().getDeclaredField("astra");
       astraField.setAccessible(true);
       Astra rival = (Astra) astraField.get(vehicle);
-      TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(),
+      TrackPoint start = new TrainingRivalStint(DEFINITION.track(), DEFINITION.pitLane(), rivalStall(DEFINITION.pitLane()),
           new SplittableRandom(2)).initialPosition();
       rival.setPosition(start.x(), start.y() - 35f);
       rival.setHeadingDegrees(270f);
@@ -366,7 +367,7 @@ class TrainingRivalCollisionTest {
 
   private static TrackSession sessionAtContactCourse(Impact impact) {
     var lane = DEFINITION.pitLane();
-    TrackPoint rivalStart = new TrainingRivalStint(DEFINITION.track(), lane,
+    TrackPoint rivalStart = new TrainingRivalStint(DEFINITION.track(), lane, rivalStall(lane),
         new SplittableRandom(2)).initialPosition();
     TrackPoint tangent = DEFINITION.track().tangentAt(39_960f);
     float tx = tangent.x();
@@ -401,6 +402,11 @@ class TrainingRivalCollisionTest {
   private static float velocityDelta(Astra.Snapshot before, Astra.Snapshot after) {
     return (float) Math.hypot(after.velocityX() - before.velocityX(),
         after.velocityY() - before.velocityY());
+  }
+
+  private static com.davidpe.overdriverally.domain.track.PitStall rivalStall(
+      com.davidpe.overdriverally.domain.track.PitLaneLayout lane) {
+    return PracticeTrackPitStalls.create(DEFINITION.track(), lane).get(0);
   }
 
   private static boolean overlaps(Astra.Snapshot a, Astra.Snapshot b) {

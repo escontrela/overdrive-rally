@@ -54,6 +54,21 @@ final class TrainingRivalPilot {
     return actionsForSpeed(car, targetSpeed, steering);
   }
 
+  /** Low-speed, brake-first approach for a marked service stall; never uses reverse. */
+  DrivingActions parkingActionsToward(Astra.Snapshot car, TrackPoint target, float distance) {
+    float desiredHeading = (float) Math.toDegrees(Math.atan2(target.x() - car.x(),
+        target.y() - car.y()));
+    float error = (float) Math.IEEEremainder(desiredHeading - car.headingDegrees(), 360.0);
+    float steering = Math.max(-1f, Math.min(1f, error / 28f));
+    float speed = (float) Math.hypot(car.velocityX(), car.velocityY());
+    float targetSpeed = Math.min(42f, Math.max(0f, (distance - 18f) * 0.30f));
+    float brake = speed > targetSpeed + 0.35f
+        ? Math.min(0.82f, (speed - targetSpeed) / 28f) : 0f;
+    float throttle = brake > 0f ? 0f
+        : Math.max(0.02f, Math.min(0.30f, 0.06f + (targetSpeed - speed) / 90f));
+    return new DrivingActions(throttle, brake, steering, false, true);
+  }
+
   private static DrivingActions actionsForSpeed(Astra.Snapshot car, float targetSpeed,
       float steering) {
     float speed = (float) Math.hypot(car.velocityX(), car.velocityY());
