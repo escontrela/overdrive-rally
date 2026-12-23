@@ -1,6 +1,6 @@
-FIXTURE production TrackScreen; phase=approach size=800x600 car=(2300.1,-3826.0) heading=270.0 snapshot=resolved vehicle pose
-FIXTURE production TrackScreen; phase=service size=800x600 car=(2300.1,-3826.0) heading=270.0 snapshot=resolved vehicle pose
-FIXTURE production TrackScreen; phase=retirement size=800x600 car=(2300.1,-3826.0) heading=270.0 snapshot=resolved vehicle pose
-FIXTURE production TrackScreen; phase=approach size=1280x720 car=(2300.1,-3826.0) heading=270.0 snapshot=resolved vehicle pose
-FIXTURE production TrackScreen; phase=service size=1280x720 car=(2300.1,-3826.0) heading=270.0 snapshot=resolved vehicle pose
-FIXTURE production TrackScreen; phase=retirement size=1280x720 car=(2300.1,-3826.0) heading=270.0 snapshot=resolved vehicle pose
+FIXTURE production TrackScreen; phase=approach serviceState=WAITING size=800x600 car=(4122.1,-3656.0) heading=270.0 snapshot=resolved vehicle pose; setup=car in circulation outside marked bay
+FIXTURE production TrackScreen; phase=service serviceState=SERVICE size=800x600 car=(4122.1,-3546.0) heading=270.0 snapshot=resolved vehicle pose; setup=deterministic parked service fixture
+FIXTURE production TrackScreen; phase=retirement serviceState=RETIRING size=800x600 car=(4122.1,-3546.0) heading=270.0 snapshot=resolved vehicle pose; setup=deterministic parked service fixture
+FIXTURE production TrackScreen; phase=approach serviceState=WAITING size=1280x720 car=(4122.1,-3656.0) heading=270.0 snapshot=resolved vehicle pose; setup=car in circulation outside marked bay
+FIXTURE production TrackScreen; phase=service serviceState=SERVICE size=1280x720 car=(4122.1,-3546.0) heading=270.0 snapshot=resolved vehicle pose; setup=deterministic parked service fixture
+FIXTURE production TrackScreen; phase=retirement serviceState=RETIRING size=1280x720 car=(4122.1,-3546.0) heading=270.0 snapshot=resolved vehicle pose; setup=deterministic parked service fixture

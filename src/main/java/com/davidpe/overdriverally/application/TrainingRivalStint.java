@@ -17,7 +17,6 @@ final class TrainingRivalStint {
 
   private static final int MIN_LAPS_PER_STINT = 2;
   private static final int MAX_LAPS_PER_STINT = 5;
-  private static final float BOX_ENTRY_PROGRESS = 100f;
   private static final float BOX_EXIT_PROGRESS = 39_960f;
 
   private final PracticeTrack track;
@@ -36,8 +35,8 @@ final class TrainingRivalStint {
     this.track = Objects.requireNonNull(track, "track");
     this.lane = Objects.requireNonNull(lane, "lane");
     this.random = Objects.requireNonNull(random, "random");
-    this.stallSample = sampleForProgress(BOX_ENTRY_PROGRESS);
     this.stall = Objects.requireNonNull(serviceStall, "serviceStall").position();
+    this.stallSample = sampleForPoint(stall);
     this.lastLaneSample = sampleForProgress(BOX_EXIT_PROGRESS);
     chooseNextStint(0);
     TrackPoint exit = initialPosition();
@@ -152,6 +151,16 @@ final class TrainingRivalStint {
       float error = Math.abs(lane.canonicalAtSample(i) - canonicalProgress);
       error = Math.min(error, track.centerlineLength() - error);
       if (error < best) { best = error; nearest = i; }
+    }
+    return nearest;
+  }
+
+  private int sampleForPoint(TrackPoint point) {
+    int nearest = 0;
+    float best = Float.MAX_VALUE;
+    for (int i = 0; i < lane.sampleCount(); i++) {
+      float candidate = distance(point.x(), point.y(), lane.centreXAt(i), lane.centreYAt(i));
+      if (candidate < best) { best = candidate; nearest = i; }
     }
     return nearest;
   }

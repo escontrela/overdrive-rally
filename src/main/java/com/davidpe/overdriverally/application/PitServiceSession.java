@@ -14,10 +14,8 @@ public final class PitServiceSession {
     // its centre, to fit inside a compact service rectangle cut from the larger painted apron.
     private static final float VEHICLE_HALF_LENGTH = 32f;
     private static final float VEHICLE_HALF_WIDTH = 17f;
-    private static final float PARK_HALF_LENGTH = 70f;
-    private static final float PARK_HALF_WIDTH = 55f;
-    private static final float ABANDON_HALF_LENGTH = 95f;
-    private static final float ABANDON_HALF_WIDTH = 74f;
+    private static final float ABANDON_MARGIN_LENGTH = 25f;
+    private static final float ABANDON_MARGIN_WIDTH = 19f;
 
     private final PitStall stall;
     private final float forwardX, forwardY, rightX, rightY;
@@ -96,14 +94,15 @@ public final class PitServiceSession {
                 + VEHICLE_HALF_WIDTH * Math.abs((float) Math.sin(angle));
         float halfAcross = VEHICLE_HALF_LENGTH * Math.abs((float) Math.sin(angle))
                 + VEHICLE_HALF_WIDTH * Math.abs((float) Math.cos(angle));
-        return Math.abs(along) + halfAlong <= PARK_HALF_LENGTH
-                && Math.abs(across) + halfAcross <= PARK_HALF_WIDTH;
+        return Math.abs(along) + halfAlong <= stall.halfLength()
+                && Math.abs(across) + halfAcross <= stall.halfWidth();
     }
     public boolean hasAbandonedBay(float x, float y) {
         float dx = x - stall.position().x(), dy = y - stall.position().y();
         float along = dx * forwardX + dy * forwardY;
         float across = dx * rightX + dy * rightY;
-        return Math.abs(along) > ABANDON_HALF_LENGTH || Math.abs(across) > ABANDON_HALF_WIDTH;
+        return Math.abs(along) > stall.halfLength() + ABANDON_MARGIN_LENGTH
+                || Math.abs(across) > stall.halfWidth() + ABANDON_MARGIN_WIDTH;
     }
     public State state() { return state; }
     public float serviceElapsedSeconds() { return (float) serviceElapsed; }

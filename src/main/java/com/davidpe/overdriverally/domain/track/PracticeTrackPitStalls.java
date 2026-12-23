@@ -13,13 +13,11 @@ public final class PracticeTrackPitStalls {
         Objects.requireNonNull(lane, "lane");
         if (lane.track() != track) throw new IllegalArgumentException("lane must belong to track");
         if (lane.isEmpty()) return List.of();
-        // Both service points sit in the centre of the painted apron, outside the circulation
-        // lane. The second is 400 units farther along so two full crew/tool footprints stay apart.
-        float apronDepth = lane.config().laneOuterHalfWidth() - lane.config().laneInnerHalfWidth();
-        float apronLateral = Math.copySign(lane.config().laneInnerHalfWidth() + apronDepth / 2f,
-                lane.config().laneCentreLateral());
-        List<PitStall> stalls = List.of(at(track, lane, "rival", 100f, apronLateral),
-                at(track, lane, "player", 500f, apronLateral));
+        // Reuse the first and last existing garage aprons. The renderer and service session call
+        // this same factory, so every painted active box is exactly its accepted footprint.
+        List<PitStall> stalls = List.of(at(track, lane,
+                        lane.buildings().get(lane.buildings().size() - 1), PitStall.Marking.RIVAL),
+                at(track, lane, lane.buildings().get(0), PitStall.Marking.PLAYER));
         for (PitStall stall : stalls) {
             if (!lane.isDrivable(stall.position().x(), stall.position().y())) {
                 throw new IllegalStateException("Pit stall leaves the drivable apron: " + stall.id());
@@ -38,18 +36,20 @@ public final class PracticeTrackPitStalls {
         return stalls;
     }
 
-    private static PitStall at(PracticeTrack track, PitLaneLayout lane, String id,
-            float canonical, float lateralFromCentre) {
-        int nearest = 0;
-        float best = Float.MAX_VALUE;
-        for (int i = 0; i < lane.sampleCount(); i++) {
-            float error = Math.abs(lane.canonicalAtSample(i) - canonical);
-            error = Math.min(error, track.centerlineLength() - error);
-            if (error < best) { best = error; nearest = i; }
-        }
-        float tx = lane.tangentXAt(nearest), ty = lane.tangentYAt(nearest);
-        return new PitStall(id, new TrackPoint(lane.centreXAt(nearest) - ty * lateralFromCentre,
-                lane.centreYAt(nearest) + tx * lateralFromCentre),
-                (float) Math.toDegrees(Math.atan2(tx, ty)), -Math.signum(lateralFromCentre));
+    private static PitStall at(PracticeTrack track, PitLaneLayout lane, PitBuilding building,
+            PitStall.Marking marking) {
+        float heading = building.headingDegrees();
+        float radians = (float) Math.toRadians(heading);
+        float rightX = (float) Math.cos(radians), rightY = -(float) Math.sin(radians);
+        TrackPoint mainCentre = track.pointAt(building.progress());
+        float toMainX = mainCentre.x() - building.centerX();
+        float toMainY = mainCentre.y() - building.centerY();
+        float frontSign = toMainX * rightX + toMainY * rightY >= 0f ? 1f : -1f;
+        float apronDepth = lane.config().laneOuterHalfWidth() - lane.config().laneInnerHalfWidth();
+        float centreDepth = frontSign * (building.depthAcross() / 2f + apronDepth / 2f);
+        TrackPoint centre = new TrackPoint(building.centerX() + rightX * centreDepth,
+                building.centerY() + rightY * centreDepth);
+        return new PitStall("PIT-STALL-" + marking, centre, heading, -frontSign,
+                building.widthAlong() / 2f - 6f, apronDepth / 2f, marking);
     }
 }

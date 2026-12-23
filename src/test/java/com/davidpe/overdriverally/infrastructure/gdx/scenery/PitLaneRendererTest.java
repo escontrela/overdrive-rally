@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Color;
 import com.davidpe.overdriverally.domain.collision.Aabb;
 import com.davidpe.overdriverally.domain.track.PitLaneLayout;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.HeadlessGdx;
+import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -46,6 +48,36 @@ final class PitLaneRendererTest {
     } finally {
       renderer.dispose();
     }
+  }
+
+  @Test
+  void onlyTheTwoServiceableStallsHaveDistinctRoleAccents() {
+    PitLaneRenderer renderer = new PitLaneRenderer(TrackDefinition.FIRST_CIRCUIT.pitLane(),
+        TerrainMaterial.RALLY_FINE);
+    try {
+      assertEquals(4, vertexCount(renderer.cachedMeshes(),
+          Color.toFloatBits(0.96f, 0.68f, 0.12f, 1f)),
+          "exactly one amber accent marks the player's active service stall");
+      assertEquals(4, vertexCount(renderer.cachedMeshes(),
+          Color.toFloatBits(0.10f, 0.72f, 0.88f, 1f)),
+          "exactly one cyan accent marks the rival's active service stall");
+    } finally {
+      renderer.dispose();
+    }
+  }
+
+  private static int vertexCount(List<TrackMesh> meshes, float packedColor) {
+    int count = 0;
+    int colorOffset = 2;
+    int bits = Float.floatToRawIntBits(packedColor);
+    for (TrackMesh mesh : meshes) {
+      float[] vertices = mesh.rawVertices();
+      for (int vertex = 0; vertex < mesh.vertexCount(); vertex++) {
+        if (Float.floatToRawIntBits(vertices[vertex * TrackMesh.FLOATS_PER_VERTEX + colorOffset])
+            == bits) count++;
+      }
+    }
+    return count;
   }
 
   @Test
