@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.utils.GdxNativesLoader;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.Heading;
@@ -121,6 +122,7 @@ class FollowCameraStateTest {
 
   @Test
   void adapterAppliesPositionNorthUp() {
+    GdxNativesLoader.load(); // This test must not depend on execution order.
     OrthographicCamera camera = new OrthographicCamera(800f, 600f);
     camera.zoom = CameraDistance.CERCANA.zoomFactor();
     FollowCamera follow = new FollowCamera(camera, 450f, -80f, SPRITE);

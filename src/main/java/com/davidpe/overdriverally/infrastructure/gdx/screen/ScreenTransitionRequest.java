@@ -30,6 +30,9 @@ public enum ScreenTransitionRequest {
   /** Initials were saved; reopen the table and re-arm the attract interval. */
   HALL_OF_FAME_ENTRY_SAVED,
 
-  /** Exit key on Stage 1: capture an eligible completed lap and return to Hall of Fame. */
-  EXIT_STAGE_ONE
+  /** Exit key on Stage 1: capture an eligible completed lap and show the Training summary. */
+  EXIT_STAGE_ONE,
+
+  /** Continue from the frozen training report to the existing records flow. */
+  EXIT_TRAINING_SUMMARY
 }

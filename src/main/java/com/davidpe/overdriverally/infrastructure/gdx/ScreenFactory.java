@@ -10,6 +10,8 @@ import com.davidpe.overdriverally.application.garage.CarCatalog;
 import com.davidpe.overdriverally.application.garage.CarDescriptor;
 import com.davidpe.overdriverally.application.garage.CarSelectionStore;
 import com.davidpe.overdriverally.application.race.TrainingNotificationCoordinator;
+import com.davidpe.overdriverally.application.race.TrainingSessionSummary;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.TrainingSummaryScreen;
 import com.davidpe.overdriverally.application.track.CircuitCatalog;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.input.ControllerSettings;
@@ -384,6 +386,18 @@ public class ScreenFactory {
     if (session == null) return false;
     return hallOfFame.captureBestCompletedLap(session.definition().id(),
         session.lapTimer().completedLaps(), session.lapTimer().bestSeconds(), entryCarId);
+  }
+
+  /** Freeze only the player history before the active driving screen is disposed. */
+  public Screen createTrainingSummaryScreen(TrackSession session) {
+    String entryId = session == raceEntrySession ? raceEntryCarId : null;
+    CarDescriptor car = entryId == null ? activeCar : carCatalog.find(entryId).orElse(activeCar);
+    String carLabel = car == null ? carCatalog.defaultCar().label() : car.label();
+    String circuit = circuitCatalog.circuits().stream()
+        .filter(c -> c.trackId().equals(session.definition().id()))
+        .map(c -> c.displayName()).findFirst().orElse(session.definition().id());
+    return new TrainingSummaryScreen(input, transitions,
+        new TrainingSessionSummary(circuit, carLabel, session.completedPlayerLaps()));
   }
 
   public boolean isEnteringTrainingInitials() {

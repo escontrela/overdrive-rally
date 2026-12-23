@@ -73,6 +73,36 @@ class CheckpointLapTrackerTest {
         return drive(tracker, gate1 - 50f, LENGTH - (gate1 - 50f) - 100f);
     }
 
+    @Test
+    void completedHistoryUsesOnlyValidFinishCrossingsAndPreservesSectorTimes() {
+        CheckpointLapTracker tracker = tracker();
+        float progress = drive(tracker, LENGTH - 240f, 280f);
+        assertTrue(tracker.completedLaps().isEmpty());
+        progress = drive(tracker, progress, LENGTH);
+        var history = tracker.completedLaps();
+        assertEquals(1, history.size());
+        CompletedLap lap = history.getFirst();
+        assertEquals(tracker.timer().lastSeconds(), lap.seconds(), 1e-8);
+        assertEquals(lap.seconds(), lap.sector1() + lap.sector2() + lap.sector3(), 1e-8);
+        progress = drive(tracker, progress, LENGTH, STEP, 500f);
+        assertEquals(2, tracker.completedLaps().size());
+        assertEquals(1, history.size(), "a captured snapshot is immutable");
+        assertThrows(UnsupportedOperationException.class, () -> history.clear());
+        drive(tracker, progress, 200f);
+        assertEquals(2, tracker.completedLaps().size(), "incomplete lap is excluded");
+        CheckpointLapTracker otherVehicle = tracker();
+        assertTrue(otherVehicle.completedLaps().isEmpty(), "independent car/session");
+    }
+
+    @Test
+    void invalidShortcutDoesNotEnterHistory() {
+        CheckpointLapTracker tracker = tracker();
+        float nearFinish = driveShortcutLapToNearFinish(tracker);
+        drive(tracker, nearFinish, 150f);
+        assertEquals(0, tracker.timer().completedLaps());
+        assertTrue(tracker.completedLaps().isEmpty());
+    }
+
     // ------------------------------------------------------------------ arming
 
     @Test

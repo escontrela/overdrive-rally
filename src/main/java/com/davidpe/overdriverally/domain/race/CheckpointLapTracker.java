@@ -76,6 +76,7 @@ public final class CheckpointLapTracker {
     private final TrackSurface surface;
     private final LapTimer timer = new LapTimer();
     private final SectorTiming sectors = new SectorTiming();
+    private final List<CompletedLap> completedLaps = new ArrayList<>();
     private final boolean[] coverage = new boolean[COVERAGE_CELLS];
     private final int sector1EndGate;
     private final int sector2EndGate;
@@ -102,6 +103,9 @@ public final class CheckpointLapTracker {
     public LapTimer timer() {
         return timer;
     }
+
+    /** Immutable chronological snapshot; only validated, fully completed laps are retained. */
+    public List<CompletedLap> completedLaps() { return List.copyOf(completedLaps); }
 
     /** Session-only sector times and bests, updated from the same crossings as the lap timer. */
     public SectorTiming sectorTiming() {
@@ -164,7 +168,13 @@ public final class CheckpointLapTracker {
             } else {
                 boolean valid = nextGate == gates.size() && coveredCells >= MINIMUM_COVERED_CELLS;
                 if (valid) {
+                    int before = timer.completedLaps();
                     timer.crossStartFinish(); // ordered gates + enough coverage -> valid lap
+                    if (timer.completedLaps() > before) {
+                        completedLaps.add(new CompletedLap(timer.completedLaps(), timer.lastSeconds(),
+                                sectors.completedSeconds(0), sectors.completedSeconds(1),
+                                sectors.activeSector() == 2 ? sectors.currentSeconds() : Double.NaN));
+                    }
                 } else {
                     timer.invalidateLap(); // keep LAST/BEST, show ERROR and restart CURRENT
                 }
