@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
 import com.davidpe.overdriverally.domain.race.SectorTiming;
+import com.davidpe.overdriverally.domain.race.LapProgress;
 import com.davidpe.overdriverally.domain.track.FinishLine;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.Spawn;
@@ -100,6 +101,7 @@ class Stage1PracticeTrackIntegrationTest {
     TrackSession session = new TrackSession(DEFINITION);
     assertFalse(session.lapTimer().running());
     assertEquals(0, session.lapTimer().completedLaps());
+    assertEquals(LapProgress.training(0), session.playerLapProgress());
     assertEquals(0.0, session.lapTimer().currentSeconds());
     assertTrue(Double.isNaN(session.lapTimer().lastSeconds()));
     assertTrue(Double.isNaN(session.lapTimer().bestSeconds()));
@@ -124,6 +126,7 @@ class Stage1PracticeTrackIntegrationTest {
     }
 
     assertTrue(session.lapTimer().running(), "the finish crossing armed the lap");
+    assertEquals(LapProgress.training(0), session.playerLapProgress(), "arming is not completing a lap");
     SectorTiming sectors = session.sectorTiming();
     assertTrue(sectors.lapActive());
     assertEquals(0, sectors.activeSector(), "S1 is the active sector after the start line");
@@ -137,9 +140,13 @@ class Stage1PracticeTrackIntegrationTest {
     TrackSession session = new TrackSession(DEFINITION);
     // OVE-149: the slower, barrier-safe autopilot pace needs a larger frame budget; the
     // two-valid-laps and sector assertions below are unchanged.
+    EvidenceAutopilot.driveLaps(session, 1, 24_000);
+    assertEquals(LapProgress.training(1), session.playerLapProgress());
     EvidenceAutopilot.driveLaps(session, 2, 24_000);
 
     assertEquals(2, session.lapTimer().completedLaps());
+    assertEquals(LapProgress.training(2), session.playerLapProgress());
+    assertEquals(2, session.completedPlayerLaps().size(), "ESC history agrees with the HUD");
     assertFalse(session.lapTimer().lastLapInvalid());
     assertTrue(session.lapTimer().lastSeconds() > 0.0);
     assertTrue(session.lapTimer().bestSeconds() > 0.0);
@@ -157,6 +164,12 @@ class Stage1PracticeTrackIntegrationTest {
     EvidenceAutopilot.drive(session, 120);
     assertEquals(0, sectors.activeSector(), "S1 continues on the next lap");
     assertTrue(sectors.currentSeconds() > 0.0);
+    assertEquals(LapProgress.training(2), session.playerLapProgress(), "partial lap does not increment");
+    session.pause();
+    assertEquals(LapProgress.training(2), session.playerLapProgress());
+    session.lapTimer().invalidateLap();
+    assertEquals(LapProgress.training(2), session.playerLapProgress(), "invalid attempt keeps valid count");
+    assertEquals(LapProgress.training(0), new TrackSession(DEFINITION).playerLapProgress());
   }
 
   @Test
@@ -197,6 +210,7 @@ class Stage1PracticeTrackIntegrationTest {
 
     assertTrue(session.lapTimer().lastLapInvalid());
     assertEquals(0, session.lapTimer().completedLaps());
+    assertEquals(LapProgress.training(0), session.playerLapProgress());
     assertTrue(Double.isNaN(session.lapTimer().bestSeconds()));
     assertFalse(factory.captureTrainingResult(session), "ERROR is not a record candidate");
     assertFalse(factory.isEnteringTrainingInitials());

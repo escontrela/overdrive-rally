@@ -44,6 +44,8 @@ class TrainingRivalPilotTest {
     }
     var telemetry = session.trainingRivalLapTelemetry();
     assertEquals(1, telemetry.completedLaps(), "the measured lap must pass the normal gate tracker");
+    assertEquals(com.davidpe.overdriverally.domain.race.LapProgress.training(0), session.playerLapProgress(),
+        "the player's HUD must not count the rival's laps");
     assertFalse(telemetry.lastLapInvalid());
     double used = FuelTank.TRAINING.capacity() - session.trainingRivalFuel().litres();
     System.out.printf("OVE203_RIVAL_LAP_FUEL_USED=%.3f%n", used);

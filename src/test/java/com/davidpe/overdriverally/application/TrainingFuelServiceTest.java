@@ -5,6 +5,7 @@ import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.FuelTank;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
+import com.davidpe.overdriverally.domain.race.LapProgress;
 import com.davidpe.overdriverally.domain.track.PracticeTrackPitStalls;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
@@ -22,6 +23,11 @@ class TrainingFuelServiceTest {
     player.advance(DrivingActions.neutral(), 5f); // stationary fixture with a partly used tank
     var session = new TrackSession(player, new SurfaceSampler(new TrackSurface(definition.track(),
         definition.runoff().sand(), definition.pitLane())));
+    // Clock seam: the car already has a valid lap when it enters its box.
+    session.lapTimer().crossStartFinish();
+    session.lapTimer().advance(70);
+    session.lapTimer().crossStartFinish();
+    assertEquals(LapProgress.training(1), session.playerLapProgress());
     session.step(DrivingActions.neutral(), STEP);
     assertEquals(PitServiceSession.State.APPROACHING, session.playerPitServiceState());
     for (int i = 0; i < 120; i++) session.step(DrivingActions.neutral(), STEP);
@@ -40,6 +46,7 @@ class TrainingFuelServiceTest {
     assertTrue(session.playerFuel().litres() < 10);
     session.step(DrivingActions.neutral(), STEP);
     assertTrue(session.playerFuel().litres() < 10, "no continuous refill while latched");
+    assertEquals(LapProgress.training(1), session.playerLapProgress(), "pit service/pause preserves lap count");
   }
 
   @Test void infinitePreferenceAppliesToPlayerAndRivalIndependently() {

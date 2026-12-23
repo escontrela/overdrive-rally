@@ -9,12 +9,14 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.davidpe.overdriverally.domain.race.LapTimer;
+import com.davidpe.overdriverally.domain.race.LapProgress;
 import com.davidpe.overdriverally.domain.race.SectorTiming;
 
 /** Reusable, resource-free timing panel. Borrows renderer/font and restores the font state. */
 final class LapTimerHud {
   private static final Color PANEL = new Color(0.025f, 0.035f, 0.05f, 0.48f);
   private static final Color BORDER = new Color(0.96f, 0.98f, 1f, 0.72f);
+  private static final Color LAPS_ACCENT = new Color(0.35f, 0.88f, 1f, 1f);
   private static final Color CURRENT_ACCENT = new Color(0.94f, 0.97f, 1f, 0.95f);
   private static final Color LAST_ACCENT = new Color(0.22f, 0.72f, 1f, 0.95f);
   private static final Color BEST_ACCENT = new Color(1f, 0.68f, 0.18f, 0.95f);
@@ -22,12 +24,13 @@ final class LapTimerHud {
   static final Color SECTOR_IMPROVEMENT = new Color(0.35f, 1f, 0.50f, 0.98f);
   private static final float BLINK_SECONDS = 1.5f;
   private static final float PANEL_WIDTH = 170f;
-  private static final float PANEL_HEIGHT = 128f;
+  private static final float PANEL_HEIGHT = 148f;
   private static final float PANEL_RADIUS = 7f;
-  private static final float SECTOR_FIRST_ROW_OFFSET = 74f;
+  private static final float SECTOR_FIRST_ROW_OFFSET = 94f;
   private static final float SECTOR_ROW_SPACING = 19f;
 
   private final GlyphLayout layout = new GlyphLayout();
+  private final StringBuilder lapProgress = new StringBuilder(24);
   private final StringBuilder current = new StringBuilder(20);
   private final StringBuilder last = new StringBuilder(20);
   private final StringBuilder best = new StringBuilder(20);
@@ -42,7 +45,7 @@ final class LapTimerHud {
   private float lastPulse;
   private float bestPulse;
 
-  void draw(LapTimer timer, SectorTiming sectors, float delta, SpriteBatch batch,
+  void draw(LapProgress progress, LapTimer timer, SectorTiming sectors, float delta, SpriteBatch batch,
       ShapeRenderer shapes, BitmapFont font, float x, float top) {
     lastPulse = Math.max(0f, lastPulse - delta);
     bestPulse = Math.max(0f, bestPulse - delta);
@@ -68,12 +71,14 @@ final class LapTimerHud {
     shapes.arc(x + w - r, y + r, r, 270, 90, 10);
     shapes.arc(x + w - r, top - r, r, 0, 90, 10);
     shapes.arc(x + r, top - r, r, 90, 90, 10);
-    shapes.setColor(CURRENT_ACCENT);
+    shapes.setColor(LAPS_ACCENT);
     shapes.rect(x + 10f, top - 23f, 2f, 12f);
-    shapes.setColor(LAST_ACCENT);
+    shapes.setColor(CURRENT_ACCENT);
     shapes.rect(x + 10f, top - 43f, 2f, 12f);
-    shapes.setColor(BEST_ACCENT);
+    shapes.setColor(LAST_ACCENT);
     shapes.rect(x + 10f, top - 63f, 2f, 12f);
+    shapes.setColor(BEST_ACCENT);
+    shapes.rect(x + 10f, top - 83f, 2f, 12f);
     shapes.end();
     shapes.begin(ShapeRenderer.ShapeType.Line);
     shapes.setColor(BORDER);
@@ -96,8 +101,11 @@ final class LapTimerHud {
     savedColor.set(font.getColor());
     LapTimeFormat.append(current, timer.currentSeconds());
     batch.begin();
-    text(batch, font, "CURRENT", x + 19, top - 11, 0.65f, Color.WHITE);
-    text(batch, font, current, x + 73, top - 11, 0.88f, Color.WHITE);
+    appendLapProgress(lapProgress, progress);
+    text(batch, font, "LAPS", x + 19, top - 11, 0.65f, Color.WHITE);
+    text(batch, font, lapProgress, x + 73, top - 11, 0.88f, LAPS_ACCENT);
+    text(batch, font, "CURRENT", x + 19, top - 31, 0.65f, Color.WHITE);
+    text(batch, font, current, x + 73, top - 31, 0.88f, Color.WHITE);
     boolean hasValidLap = completed > 0;
     if (hasValidLap && !invalid) {
       LapTimeFormat.append(last, timer.lastSeconds());
@@ -114,13 +122,13 @@ final class LapTimerHud {
       }
       difference.setLength(0);
     }
-    text(batch, font, "LAST", x + 19, top - 32, 0.65f, Color.WHITE);
-    text(batch, font, last, x + 73, top - 32, 0.77f, blinkColor(lastPulse));
+    text(batch, font, "LAST", x + 19, top - 52, 0.65f, Color.WHITE);
+    text(batch, font, last, x + 73, top - 52, 0.77f, blinkColor(lastPulse));
     if (hasValidLap && !invalid) {
-      text(batch, font, difference, x + 123, top - 32, 0.62f, blinkColor(lastPulse));
+      text(batch, font, difference, x + 123, top - 52, 0.62f, blinkColor(lastPulse));
     }
-    text(batch, font, "BEST", x + 19, top - 52, 0.65f, Color.WHITE);
-    text(batch, font, best, x + 73, top - 52, 0.77f, blinkColor(bestPulse));
+    text(batch, font, "BEST", x + 19, top - 72, 0.65f, Color.WHITE);
+    text(batch, font, best, x + 73, top - 72, 0.77f, blinkColor(bestPulse));
 
     appendSectorValue(sector1, sectors, 0);
     appendSectorValue(sector2, sectors, 1);
@@ -134,6 +142,12 @@ final class LapTimerHud {
     batch.end();
     font.getData().setScale(sx, sy);
     font.setColor(savedColor);
+  }
+
+  /** Formatting only; the session supplies the numerator and denominator. */
+  static void appendLapProgress(StringBuilder target, LapProgress progress) {
+    target.setLength(0);
+    target.append(progress.completed()).append('/').append(progress.total());
   }
 
   /** Fills the reusable buffer with the completed, current or unavailable sector value. */

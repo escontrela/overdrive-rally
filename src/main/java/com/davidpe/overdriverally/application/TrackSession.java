@@ -19,6 +19,7 @@ import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
 import com.davidpe.overdriverally.domain.race.CompletedLap;
 import com.davidpe.overdriverally.domain.race.LapTimer;
+import com.davidpe.overdriverally.domain.race.LapProgress;
 import com.davidpe.overdriverally.domain.race.SectorTiming;
 import com.davidpe.overdriverally.domain.race.StartLightSignal;
 import com.davidpe.overdriverally.domain.race.TrainingStartLights;
@@ -206,6 +207,11 @@ public final class TrackSession {
   }
 
   public LapTimer lapTimer() { return laps.timer(); }
+
+  /** Open-ended player Training; no HUD state or rival lap count participates. */
+  public LapProgress playerLapProgress() {
+    return LapProgress.training(laps.timer().completedLaps());
+  }
 
   /** Completed player laps only; rival timing uses its own tracker. */
   public List<CompletedLap> completedPlayerLaps() {
