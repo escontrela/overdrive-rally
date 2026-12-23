@@ -30,6 +30,7 @@ class AttractFlowTest {
   private static final String WELCOME = "Welcome";
   private static final String HALL_OF_FAME = "HallOfFame";
   private static final String STAGE_1 = "Stage1";
+  private static final String SUMMARY = "TrainingSummary";
 
   private Graphics previousGraphics;
 
@@ -105,6 +106,10 @@ class AttractFlowTest {
 
     // Time spent in Stage 1 does not count towards any later interval.
     h.player(ScreenTransitionRequest.EXIT_STAGE_ONE);
+    assertEquals(SUMMARY, h.current());
+    h.frame(INTERVAL * 10);
+    assertEquals(SUMMARY, h.current(), "the report does not auto-rotate");
+    h.player(ScreenTransitionRequest.EXIT_TRAINING_SUMMARY);
     assertEquals(HALL_OF_FAME, h.current());
     h.frame(INTERVAL - 0.001f);
     assertEquals(HALL_OF_FAME, h.current(), "fresh ten seconds start on entering Hall of Fame");
@@ -118,6 +123,8 @@ class AttractFlowTest {
     h.player(ScreenTransitionRequest.START_STAGE_ONE);
     h.frame(INTERVAL * 10); // idle inside Stage 1 far beyond ten seconds
     h.player(ScreenTransitionRequest.EXIT_STAGE_ONE);
+    assertEquals(SUMMARY, h.current());
+    h.player(ScreenTransitionRequest.EXIT_TRAINING_SUMMARY);
 
     assertEquals(HALL_OF_FAME, h.current());
     h.frame(INTERVAL - 0.001f);
@@ -131,7 +138,9 @@ class AttractFlowTest {
     Harness h = new Harness();
     h.player(ScreenTransitionRequest.START_STAGE_ONE);
     h.player(ScreenTransitionRequest.EXIT_STAGE_ONE);
-    assertEquals(List.of("capture", "hall"), h.factory.lastExitEvents,
+    assertEquals(List.of("capture", "summary"), h.factory.lastExitEvents);
+    h.player(ScreenTransitionRequest.EXIT_TRAINING_SUMMARY);
+    assertEquals(List.of("capture", "summary", "hall"), h.factory.lastExitEvents,
         "the composition root captures the session before it creates the Hall of Fame view");
   }
 
@@ -259,6 +268,8 @@ class AttractFlowTest {
       h.player(ScreenTransitionRequest.START_STAGE_ONE);
       assertEquals(STAGE_1, h.current());
       h.player(ScreenTransitionRequest.EXIT_STAGE_ONE);
+      assertEquals(SUMMARY, h.current());
+      h.player(ScreenTransitionRequest.EXIT_TRAINING_SUMMARY);
       assertEquals(HALL_OF_FAME, h.current());
     }
 
@@ -343,6 +354,10 @@ class AttractFlowTest {
     @Override public boolean captureTrainingResult(TrackSession session) {
       lastExitEvents.add("capture");
       return false;
+    }
+    @Override public Screen createTrainingSummaryScreen(TrackSession session) {
+      lastExitEvents.add("summary");
+      return track(new FakeScreen(SUMMARY));
     }
     @Override public boolean isEnteringTrainingInitials() { return false; }
     @Override public Screen createHallOfFameScreen() {

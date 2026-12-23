@@ -16,6 +16,7 @@ import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.player.Heading;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
+import com.davidpe.overdriverally.domain.race.CompletedLap;
 import com.davidpe.overdriverally.domain.race.LapTimer;
 import com.davidpe.overdriverally.domain.race.SectorTiming;
 import com.davidpe.overdriverally.domain.track.ConeBody;
@@ -199,6 +200,11 @@ public final class TrackSession {
   }
 
   public LapTimer lapTimer() { return laps.timer(); }
+
+  /** Completed player laps only; rival timing uses its own tracker. */
+  public List<CompletedLap> completedPlayerLaps() {
+    return laps.completedLaps();
+  }
 
   /** Installs the practice-only presentation for this entry's confirmed car and circuit. */
   public void attachPracticeGhost(PracticeGhost ghost) {

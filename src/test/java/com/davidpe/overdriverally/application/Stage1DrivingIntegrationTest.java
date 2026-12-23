@@ -109,6 +109,8 @@ class Stage1DrivingIntegrationTest {
     void exitStage1() {
       game.requestTransition(ScreenTransitionRequest.EXIT_STAGE_ONE);
       game.endFrame(0f);
+      game.requestTransition(ScreenTransitionRequest.EXIT_TRAINING_SUMMARY);
+      game.endFrame(0f);
     }
   }
 
@@ -119,6 +121,7 @@ class Stage1DrivingIntegrationTest {
     @Override public Screen createWelcomeScreen() { return new FakeScreen(); }
     @Override public Screen createTrackScreen(TrackSession session) { return new FakeScreen(); }
     @Override public Screen createHallOfFameScreen() { return new FakeScreen(); }
+    @Override public Screen createTrainingSummaryScreen(TrackSession session) { return new FakeScreen(); }
   }
 
   private static final class FakeScreen implements Screen {

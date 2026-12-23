@@ -523,3 +523,16 @@ OVE-179: HUD circular de 116 unidades en la esquina inferior derecha. La tarjeta
 `TrackSession` alimenta `PracticeGhost` con los mismos tramos de simulación y las fronteras de vuelta del cronómetro existente. El grabador solo conserva la vuelta válida más rápida de la pareja versión de circuito/coche, con muestras de posición y orientación acotadas y reproducción interpolada. `LocalPracticeGhostStore` guarda una copia versionada por pareja en `~/.overdrive-rally/practice-ghosts`, independiente del Hall of Fame. El render de Stage 1 es optativo (`G`) y no interviene en la simulación.
 
 La neutralización compartida de GameInput solo incluye al Joy-Con mientras está seleccionado y conectado. Un backend sin selección o un mando desconectado no bloquean T, G ni los efectos del teclado; ControllerInput conserva su protección de reconexión. Settings permite saltar entre columnas con izquierda/derecha y conserva el foco de cada una.
+
+
+### OVE-202 — Resumen de Training
+
+`CheckpointLapTracker` registra `CompletedLap` al confirmar una vuelta válida con el
+mismo cruce de meta y los sectores de `SectorTiming`, antes de limpiar los parciales.
+`TrackSession.completedPlayerLaps()` expone una copia inmutable del historial del jugador;
+el tracker del rival es independiente. `TrainingSessionSummary` calcula mejor vuelta,
+media y mejora respecto a la primera sin depender de GDX. Al salir con ESC,
+`OverdriveRallyGame` captura el candidato al Hall of Fame exactamente una vez y presenta
+`TrainingSummaryScreen` mediante la fábrica. El informe no avanza la simulación ni
+activa el ciclo attract; Enter/Esc continúa al flujo de ranking/iniciales existente.
+Las flechas cambian la página de seis vueltas; todas usan la misma escala de tiempos.
