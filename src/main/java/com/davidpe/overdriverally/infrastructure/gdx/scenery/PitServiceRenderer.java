@@ -13,16 +13,21 @@ import java.util.EnumMap;
 
 /** Top-down pixel-art pit crew and trolley, positioned from read-only resolved car snapshots. */
 public final class PitServiceRenderer implements Disposable {
-    private static final int CELL = 627;
+    private static final int CELL = 128;
     private static final String ATLAS = "assets/images/scenery/pit/pit-crew-atlas-v1.png";
-    private static final float WORKER_SIZE = 68f;
-    private static final float TROLLEY_WIDTH = 48f;
-    private static final float TROLLEY_HEIGHT = 42f;
+    private static final float WORKER_SIZE = 24f;
+    private static final float TROLLEY_WIDTH = 22f;
+    private static final float TROLLEY_HEIGHT = 20f;
     private final EnumMap<TeamPalette, CrewSprites> atlases = new EnumMap<>(TeamPalette.class);
     private boolean disposed;
 
     public PitServiceRenderer() {
-        Pixmap source = new Pixmap(com.badlogic.gdx.Gdx.files.internal(ATLAS));
+        Pixmap original = new Pixmap(com.badlogic.gdx.Gdx.files.internal(ATLAS));
+        Pixmap source = new Pixmap(CELL * 2, CELL * 2, Pixmap.Format.RGBA8888);
+        source.setFilter(Pixmap.Filter.NearestNeighbour);
+        source.drawPixmap(original, 0, 0, original.getWidth(), original.getHeight(),
+                0, 0, CELL * 2, CELL * 2);
+        original.dispose();
         try {
             for (TeamPalette palette : TeamPalette.values()) {
                 Pixmap pixels = recolor(source, palette);
@@ -76,7 +81,7 @@ public final class PitServiceRenderer implements Disposable {
             case RETIRING -> state.phaseProgress();
             default -> 0f;
         };
-        float spread = retreat * 38f;
+        float spread = retreat * 20f;
         float faceX = -rx * side, faceY = -ry * side;
         float faceRotation = (float) Math.toDegrees(Math.atan2(faceY, faceX)) + 90f;
 
@@ -89,16 +94,16 @@ public final class PitServiceRenderer implements Disposable {
                 ? sprites.ready() : sprites.walking();
         TextureRegion frontPose = state.state() == PitServiceSession.State.SERVICE
                 ? sprites.working() : sprites.walking();
-        drawWorker(batch, rearPose, state, fx, fy, rx, ry, carAlong - 40f - spread,
+        drawWorker(batch, rearPose, state, fx, fy, rx, ry, carAlong - 22f - spread,
                 serviceSide, faceRotation, WORKER_SIZE);
         drawWorker(batch, centrePose, state, fx, fy, rx, ry, carAlong - spread * 0.35f,
-                serviceSide + side * 42f, faceRotation, WORKER_SIZE * 0.94f);
-        drawWorker(batch, frontPose, state, fx, fy, rx, ry, carAlong + 40f + spread,
-                serviceSide + side * 5f, faceRotation, WORKER_SIZE);
+                serviceSide + side * 18f, faceRotation, WORKER_SIZE * 0.94f);
+        drawWorker(batch, frontPose, state, fx, fy, rx, ry, carAlong + 22f + spread,
+                serviceSide, faceRotation, WORKER_SIZE);
 
         if (state.state() == PitServiceSession.State.SERVICE) {
-            float trolleyAlong = carAlong - 58f;
-            float trolleyAcross = carAcross + side * 48f;
+            float trolleyAlong = carAlong - 40f;
+            float trolleyAcross = carAcross + side * 40f;
             float x = state.stallX() + fx * trolleyAlong + rx * trolleyAcross;
             float y = state.stallY() + fy * trolleyAlong + ry * trolleyAcross;
             draw(batch, sprites.trolley(), x, y, TROLLEY_WIDTH, TROLLEY_HEIGHT,
@@ -127,13 +132,16 @@ public final class PitServiceRenderer implements Disposable {
     }
 
     private static CrewSprites regions(Texture texture) {
-        TextureRegion working = new TextureRegion(texture, 0, 0, CELL, CELL);
-        TextureRegion trolley = new TextureRegion(texture, CELL, 0, CELL, CELL);
-        TextureRegion ready = new TextureRegion(texture, 0, CELL, CELL, CELL);
-        TextureRegion walking = new TextureRegion(texture, CELL, CELL, CELL, CELL);
-        ready.flip(false, true); walking.flip(false, true);
-        working.flip(false, true); trolley.flip(false, true);
+        TextureRegion working = cell(texture, PitCrewAtlasLayout.Pose.WORKING);
+        TextureRegion trolley = cell(texture, PitCrewAtlasLayout.Pose.TROLLEY);
+        TextureRegion ready = cell(texture, PitCrewAtlasLayout.Pose.READY);
+        TextureRegion walking = cell(texture, PitCrewAtlasLayout.Pose.WALKING);
         return new CrewSprites(texture, ready, walking, working, trolley);
+    }
+
+    private static TextureRegion cell(Texture texture, PitCrewAtlasLayout.Pose pose) {
+        PitCrewAtlasLayout.Cell cell = PitCrewAtlasLayout.cell(pose);
+        return new TextureRegion(texture, cell.column() * CELL, cell.row() * CELL, CELL, CELL);
     }
 
     private static Pixmap recolor(Pixmap source, TeamPalette palette) {

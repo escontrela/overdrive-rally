@@ -148,9 +148,12 @@ public final class Ove200EvidenceCapture extends ApplicationAdapter {
         // this close-up. Hide it for unobstructed art evidence only.
         if (session.practiceGhostVisible()) session.togglePracticeGhost();
         var car = session.visualSnapshot();
+        boolean[] freezeSessionForCameraWarmup = {true};
         TrackScreen screen = new TrackScreen(new GameInput(), request -> {},
-                new CameraDistanceState(CameraDistance.EXTREMA_LEJANA), session,
-                delta -> session.step(DrivingActions.neutral(), delta), () -> false,
+                new CameraDistanceState(CameraDistance.CERCANA), session,
+                delta -> { if (!freezeSessionForCameraWarmup[0]) {
+                    session.step(DrivingActions.neutral(), delta);
+                } }, () -> true,
                 ignored -> {}, null, null, carArt);
         FrameBuffer frameBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
         try {
@@ -158,7 +161,8 @@ public final class Ove200EvidenceCapture extends ApplicationAdapter {
             screen.resize(width, height);
             HdpiUtils.setMode(HdpiMode.Pixels);
             frameBuffer.begin();
-            screen.render(FRAME);
+            for (int i = 0; i < 120; i++) screen.render(FRAME);
+            freezeSessionForCameraWarmup[0] = false;
             write(phase + "-" + width + "x" + height, width, height);
             frameBuffer.end();
             HdpiUtils.setMode(HdpiMode.Logical);
