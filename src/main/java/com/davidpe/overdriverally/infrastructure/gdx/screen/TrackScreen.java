@@ -40,6 +40,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.ProjectedShadowStyl
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GrandstandRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GuardBarrierRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PitLaneRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.PitServiceRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
@@ -571,6 +572,9 @@ public final class TrackScreen extends ScreenBase {
     controlTowers.render(worldCamera, controlTowerPlacements);
     // OVE-104: cones read only the session's interpolated views; shadows stay at ground level.
     cones.render(worldCamera, session.coneRenderStates());
+    // OVE-200: pit crew states are advanced by TrackSession fixed steps and rendered as read-only
+    // silhouettes around their assigned stall, including when the stall is outside the viewport.
+    PitServiceRenderer.render(smokeShapes, worldCamera, session.pitServiceRenderStates());
     // OVE-110: the ambient bird's projected shadow is ground furniture, so it goes under effects
     // and the car; the elevated sprite is drawn after the car further down this method.
     BirdSnapshot bird = session.birdRenderState();

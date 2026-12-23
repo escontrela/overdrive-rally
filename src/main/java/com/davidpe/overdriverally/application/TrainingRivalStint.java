@@ -16,8 +16,6 @@ final class TrainingRivalStint {
 
   private static final int MIN_LAPS_PER_STINT = 2;
   private static final int MAX_LAPS_PER_STINT = 5;
-  private static final float MIN_BOX_WAIT_SECONDS = 8f;
-  private static final float MAX_BOX_WAIT_SECONDS = 20f;
   private static final float BOX_ENTRY_PROGRESS = 100f;
   private static final float BOX_EXIT_PROGRESS = 39_960f;
   private static final float STALL_LATERAL_FROM_CENTRE = -100f;
@@ -32,7 +30,6 @@ final class TrainingRivalStint {
   private int lastLaneSample;
   private int lapsAtStintStart;
   private int targetLaps;
-  private float boxWaitSeconds;
 
   TrainingRivalStint(PracticeTrack track, PitLaneLayout lane, RandomGenerator random) {
     this.track = Objects.requireNonNull(track, "track");
@@ -62,7 +59,7 @@ final class TrainingRivalStint {
   int completedLaps(int totalCompletedLaps) {
     return Math.max(0, Math.min(targetLaps, totalCompletedLaps - lapsAtStintStart));
   }
-  float boxWaitSeconds() { return state == State.BOXED ? boxWaitSeconds : 0f; }
+  float boxWaitSeconds() { return 0f; }
 
   void reset() {
     state = State.EXITING_BOXES;
@@ -70,12 +67,11 @@ final class TrainingRivalStint {
     chooseNextStint(0);
   }
 
-  DrivingActions actions(Astra.Snapshot car, int totalCompletedLaps, float dtSeconds,
+  DrivingActions actions(Astra.Snapshot car, int totalCompletedLaps, boolean serviceReleased,
       List<TrainingTrafficDecision.VehicleView> traffic, List<TrackObstacle> obstacles) {
     int completedThisStint = completedLaps(totalCompletedLaps);
     if (state == State.BOXED) {
-      boxWaitSeconds = Math.max(0f, boxWaitSeconds - dtSeconds);
-      if (boxWaitSeconds == 0f) {
+      if (serviceReleased) {
         lastLaneSample = nearestLaneSample(car.x(), car.y());
         chooseNextStint(totalCompletedLaps);
         state = State.EXITING_BOXES;
@@ -120,8 +116,6 @@ final class TrainingRivalStint {
         if (distance(car.x(), car.y(), stall.x(), stall.y()) < 75f
             && Math.hypot(car.velocityX(), car.velocityY()) < 18f) {
           state = State.BOXED;
-          boxWaitSeconds = MIN_BOX_WAIT_SECONDS
-              + random.nextFloat() * (MAX_BOX_WAIT_SECONDS - MIN_BOX_WAIT_SECONDS);
           return new DrivingActions(0f, 0f, 0f, true, true);
         }
       } else {

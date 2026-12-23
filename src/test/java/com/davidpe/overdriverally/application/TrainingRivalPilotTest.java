@@ -111,8 +111,8 @@ class TrainingRivalPilotTest {
           "the pit-lane finish crossing must count toward the selected objective");
       assertTrue(withRival.trainingRivalLapTelemetry().lastSeconds() > 0d);
       assertEquals("BOXED", withRival.trainingRivalStintState());
-      assertTrue(withRival.trainingRivalBoxWaitSeconds() >= 8f);
-      assertTrue(withRival.trainingRivalBoxWaitSeconds() <= 20f);
+      assertEquals(PitServiceSession.State.WAITING, withRival.trainingRivalPitServiceState(),
+          "the crew must wait until the rival has actually stopped after arriving");
       // Lap progress and box phases remain available to the simulation/tests, while TrackScreen
       // no longer renders rival training progress in the player's HUD.
       assertTrue(withRival.trainingRivalLapTelemetry().completedLaps() >= target);
@@ -141,17 +141,26 @@ class TrainingRivalPilotTest {
       // The car enters BOXED below 18 units/s; 20 units allows settling within half a car width.
       assertTrue(maxParkedDrift <= 20f,
           "parking may settle residual speed but must not drift along the pit lane");
+      if (withRival.trainingRivalPitServiceState() == PitServiceSession.State.APPROACHING) {
+        for (int tick = 0; tick < 120; tick++) stepAndAssertIsolation(baseline, withRival);
+      }
+      assertEquals(PitServiceSession.State.SERVICE, withRival.trainingRivalPitServiceState(),
+          "once stopped in the marked stall the rival must enter generic service");
+      assertTrue(withRival.trainingRivalBoxWaitSeconds() >= 18f);
+      assertTrue(withRival.trainingRivalBoxWaitSeconds() <= 30f);
 
       if (stint == 0) {
         float lastParkedX = withRival.trainingRivalSnapshot().x();
         float lastParkedY = withRival.trainingRivalSnapshot().y();
         int waitTicks = 0;
-        while ("BOXED".equals(withRival.trainingRivalStintState()) && waitTicks < 2_500) {
+        while ("BOXED".equals(withRival.trainingRivalStintState()) && waitTicks < 4_000) {
           stepAndAssertIsolation(baseline, withRival);
           waitTicks++;
         }
-        assertTrue(waitTicks >= 360 && waitTicks <= 2_401,
-            "box wait must use 8–20 seconds of simulation time");
+        assertTrue(waitTicks >= 2_400 && waitTicks <= 3_600,
+            "the 30-second service and crew approach/retirement use simulation time; ticks="
+                + waitTicks + " stint=" + withRival.trainingRivalStintState()
+                + " service=" + withRival.trainingRivalPitServiceState());
         assertEquals("EXITING_BOXES", withRival.trainingRivalStintState());
         var exited = withRival.trainingRivalSnapshot();
         assertTrue(Math.hypot(exited.x() - lastParkedX, exited.y() - lastParkedY) <= 5f,
