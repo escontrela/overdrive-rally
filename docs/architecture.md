@@ -574,3 +574,15 @@ fijo y alterna ámbar/oscuro cada 0,5 s de simulación; pausa no altera fase.
 El renderer lee el estado inmutable `StartLightSignal` (aspecto y número de
 lámparas), que también admite rojo y verde para un futuro controlador de Race.
 No se implementa todavía la secuencia de salida competitiva.
+
+### OVE-205 — Vueltas del jugador en el HUD
+
+`TrackSession.playerLapProgress()` toma el numerador exclusivamente del
+`LapTimer` del jugador, actualizado por los cruces válidos del tracker. No
+mantiene un segundo contador; entradas a boxes, pausa, parciales y vueltas
+inválidas no incrementan ni limpian la cuenta. Una nueva sesión empieza en
+0/0. `LapProgress` representa el par completadas/total: Training devuelve n/n
+sin límite; el futuro Race proporcionará un objetivo fijo n/total.
+`LapTimerHud` únicamente formatea y dibuja LAPS en su propio panel (una fila
+más alta), sin conocer el modo ni el tracker del rival. Hall of Fame y resumen
+de ESC siguen utilizando sus fuentes existentes.

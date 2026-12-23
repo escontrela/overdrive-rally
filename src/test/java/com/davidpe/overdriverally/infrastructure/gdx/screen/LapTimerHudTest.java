@@ -6,12 +6,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.badlogic.gdx.graphics.Color;
 import com.davidpe.overdriverally.domain.race.SectorTiming;
+import com.davidpe.overdriverally.domain.race.LapProgress;
 import com.davidpe.overdriverally.infrastructure.gdx.VirtualScreenSize;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimap;
 import org.junit.jupiter.api.Test;
 
 /** OVE-82: sector rows, formatting, improvement color and non-overlapping HUD layout. */
 class LapTimerHudTest {
+
+  @Test
+  void formatsTrainingAndRaceWithoutRetainingAnyPreviousValue() {
+    StringBuilder value = new StringBuilder();
+    for (int laps = 0; laps <= 3; laps++) {
+      LapTimerHud.appendLapProgress(value, LapProgress.training(laps));
+      assertEquals(laps + "/" + laps, value.toString());
+    }
+    LapTimerHud.appendLapProgress(value, LapProgress.training(123));
+    assertEquals("123/123", value.toString());
+    LapTimerHud.appendLapProgress(value, LapProgress.race(0, 5));
+    assertEquals("0/5", value.toString());
+    LapTimerHud.appendLapProgress(value, LapProgress.race(3, 5));
+    assertEquals("3/5", value.toString());
+    LapTimerHud.appendLapProgress(value, LapProgress.race(5, 5));
+    assertEquals("5/5", value.toString());
+  }
 
   @Test
   void unavailableCurrentAndCompletedSectorRowsUseTheExpectedText() {
@@ -105,7 +123,7 @@ class LapTimerHudTest {
         "timing panel clears the lower dashboard");
     assertTrue(panelRight < minimapLeft, "timing panel does not overlap the minimap");
     assertEquals(3, LapTimerHud.sectorRowCount());
-    assertTrue(LapTimerHud.sectorBaseline(top, 0) < top - 52f,
+    assertTrue(LapTimerHud.sectorBaseline(top, 0) < top - 72f,
         "S1 starts below the BEST row");
     for (int sector = 0; sector < LapTimerHud.sectorRowCount(); sector++) {
       float baseline = LapTimerHud.sectorBaseline(top, sector);
