@@ -561,3 +561,16 @@ de la cuadrilla. Las cuatro esquinas amarillas del objetivo de aparcamiento son 
 situada sobre pavimento; la aceptación de la plaza conserva su geometría.
 El Subaru está en el catálogo como descriptor de rival, no
 como nueva selección del garaje.
+
+### OVE-204 — Parrilla y semáforo de salida
+
+`StartGridLayout` deriva el pórtico y seis plazas escalonadas de la meta y
+el eje del circuito. Rechaza trazados que no admitan la parrilla sobre asfalto.
+Es decoración permanente, sin colisiones ni cambios de spawn, cronómetro o
+identidad del trazado. `StartGridRenderer` construye geometría estática una vez:
+pintura y sombra bajo los coches, pórtico estrecho encima; no posee recursos GL
+ni conoce reglas de Training o Race. `TrainingStartLights` avanza en el paso
+fijo y alterna ámbar/oscuro cada 0,5 s de simulación; pausa no altera fase.
+El renderer lee el estado inmutable `StartLightSignal` (aspecto y número de
+lámparas), que también admite rojo y verde para un futuro controlador de Race.
+No se implementa todavía la secuencia de salida competitiva.

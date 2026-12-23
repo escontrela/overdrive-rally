@@ -164,6 +164,11 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
                 List.of(), runoffOrEmpty(track), pitLaneOrEmpty(track));
     }
 
+    /** Visual grid and gantry derived from this circuit's authoritative finish geometry. */
+    public java.util.Optional<StartGridLayout> startGrid() {
+        return StartGridLayout.plan(track, finishLine);
+    }
+
     private static TrackDefinition firstCircuit() {
         PracticeTrack track = PracticeTrack.FIRST_CIRCUIT;
         // The OVE-64 contract puts arc length 0 at the finish line.
