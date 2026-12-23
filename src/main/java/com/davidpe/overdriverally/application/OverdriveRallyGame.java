@@ -257,7 +257,8 @@ public final class OverdriveRallyGame extends Game {
   /** Shows Stage 1 with a fresh session; the rest timer neither counts nor rotates until Esc. */
   private void showStage1Screen() {
     restPage = null;
-    session = new TrackSession(TrackDefinition.FIRST_CIRCUIT);
+    session = new TrackSession(TrackDefinition.FIRST_CIRCUIT,
+        screenFactory.restoreLapCoverageRequirement());
     showScreen(screenFactory.createTrackScreen(session));
   }
 

@@ -23,6 +23,7 @@ import com.davidpe.overdriverally.application.menu.MenuAction;
 import com.davidpe.overdriverally.application.menu.MenuResult;
 import java.util.List;
 import java.util.function.Consumer;
+import com.davidpe.overdriverally.domain.race.LapCoverageRequirement;
 
 /** Video-only Settings screen; all screen replacement is requested through the composition root. */
 public final class VideoSettingsScreen extends ScreenBase {
@@ -49,6 +50,7 @@ public final class VideoSettingsScreen extends ScreenBase {
   private final Consumer<ControllerSettings> controllerSettingsSaver;
   private Consumer<Boolean> trainingRivalSettingsSaver;
   private Consumer<Boolean> fuelSettingsSaver = ignored -> {};
+  private Consumer<LapCoverageRequirement> lapCoverageSaver = ignored -> {};
   private final VideoSettingsMenuState menu = new VideoSettingsMenuState();
   private final Texture background = loadTexture(WelcomeScreen.BACKGROUND_PATH);
   private final Texture logo = loadTexture(WelcomeScreen.LOGO_PATH);
@@ -160,6 +162,12 @@ public final class VideoSettingsScreen extends ScreenBase {
     fuelSettingsSaver = saver != null ? saver : ignored -> {};
   }
 
+  public void setLapCoverageSettings(LapCoverageRequirement requirement,
+      Consumer<LapCoverageRequirement> saver) {
+    menu.setLapCoverage(requirement);
+    lapCoverageSaver = saver != null ? saver : ignored -> {};
+  }
+
   public void setTrainingRivalEnabled(boolean enabled) {
     menu.setTrainingRivalEnabled(enabled);
   }
@@ -218,6 +226,18 @@ public final class VideoSettingsScreen extends ScreenBase {
         } catch (RuntimeException failure) {
           menu.setInfiniteFuel(!requested);
           feedback = "No se pudo guardar la opcion de combustible.";
+        }
+      }
+      case SELECT_LAP_COVERAGE -> {
+        int current = menu.lapCoverage().minimumPercent();
+        int next = current >= 100 ? 70 : Math.max(70, (current / 5 + 1) * 5);
+        LapCoverageRequirement requested = new LapCoverageRequirement(next);
+        try {
+          lapCoverageSaver.accept(requested);
+          menu.setLapCoverage(requested);
+          feedback = "Pista valida minima: " + next + "%; se aplica al iniciar Training.";
+        } catch (RuntimeException failure) {
+          feedback = "No se pudo guardar el porcentaje de pista valida.";
         }
       }
       case SELECT_CAMERA -> {

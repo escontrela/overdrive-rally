@@ -27,7 +27,8 @@ class LibGdxTrainingRivalSettingsStoreTest {
           return switch (method.getName()) {
             case "contains" -> values.containsKey(key);
             case "getBoolean" -> values.getOrDefault(key, args.length > 1 ? args[1] : false);
-            case "putBoolean" -> { values.put(key, args[1]); yield proxy; }
+            case "getInteger" -> values.getOrDefault(key, args.length > 1 ? args[1] : 0);
+            case "putBoolean", "putInteger" -> { values.put(key, args[1]); yield proxy; }
             case "flush" -> { flushed = true; yield null; }
             default -> method.getReturnType() == boolean.class ? false : null;
           };
@@ -61,5 +62,18 @@ class LibGdxTrainingRivalSettingsStoreTest {
     assertTrue(new LibGdxTrainingRivalSettingsStore().loadEnabled().isEmpty());
     store.saveInfinite(false);
     assertEquals(Boolean.FALSE, store.loadInfinite().orElseThrow());
+  }
+  @Test
+  void lapCoveragePersistsAndFallsBackForCorruptValues() {
+    var store = new LapCoverageSettingsStore();
+    assertEquals(85, store.load().minimumPercent());
+    store.save(new com.davidpe.overdriverally.domain.race.LapCoverageRequirement(95));
+    assertTrue(flushed);
+    assertEquals(95, new LapCoverageSettingsStore().load().minimumPercent());
+    assertTrue(new LibGdxFuelSettingsStore().loadInfinite().isEmpty());
+    values.put(LapCoverageSettingsStore.KEY, 101);
+    assertEquals(85, store.load().minimumPercent());
+    values.put(LapCoverageSettingsStore.KEY, "invalid");
+    assertEquals(85, store.load().minimumPercent());
   }
 }

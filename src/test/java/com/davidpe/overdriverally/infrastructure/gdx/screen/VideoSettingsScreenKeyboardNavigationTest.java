@@ -104,8 +104,8 @@ class VideoSettingsScreenKeyboardNavigationTest {
           "ENTER still selects the focused resolution");
 
       // Flat traversal across the whole list still works, column jumps notwithstanding.
-      for (int i = 0; i < 15; i++) tap(input, keys, screen, GameInput.KEY_DOWN);
-      assertEquals(15, screen.menuState().selectedEntry(), "DOWN reaches the final Volver row");
+      for (int i = 0; i < 16; i++) tap(input, keys, screen, GameInput.KEY_DOWN);
+      assertEquals(16, screen.menuState().selectedEntry(), "DOWN reaches the final Volver row");
 
       tap(input, keys, screen, GameInput.KEY_CONFIRM);
       assertEquals(List.of(ScreenTransitionRequest.EXIT_SETTINGS), requests,
@@ -170,6 +170,34 @@ class VideoSettingsScreenKeyboardNavigationTest {
       assertEquals(List.of(true), saves);
       assertEquals("Rival de entrenamiento: ON", screen.menuState().entryLabel(10));
       assertTrue(screen.feedback().contains("se aplica al iniciar Training"));
+    } finally {
+      screen.dispose();
+    }
+  }
+
+  @Test
+  void lapCoverageSelectionCyclesAndSavesWithoutChangingOtherSettings() {
+    ScriptedKeys keys = new ScriptedKeys();
+    GameInput input = new GameInput(keys);
+    List<ScreenTransitionRequest> requests = new ArrayList<>();
+    List<Integer> saves = new ArrayList<>();
+    VideoSettingsScreen screen = newScreen(input, requests, List.of(),
+        new VideoDisplaySettings.VideoMode(800, 600, 60));
+    try {
+      screen.setLapCoverageSettings(
+          com.davidpe.overdriverally.domain.race.LapCoverageRequirement.TRAINING_DEFAULT,
+          value -> saves.add(value.minimumPercent()));
+      screen.menuState().move(12 - screen.menuState().selectedEntry());
+      assertEquals("Pista valida minima: 85%", screen.menuState().entryLabel(12));
+      for (int i = 0; i < 7; i++) tap(input, keys, screen, GameInput.KEY_CONFIRM);
+      assertEquals(List.of(90, 95, 100, 70, 75, 80, 85), saves);
+      assertEquals("Pista valida minima: 85%", screen.menuState().entryLabel(12));
+      assertTrue(requests.isEmpty());
+      screen.setLapCoverageSettings(new com.davidpe.overdriverally.domain.race.LapCoverageRequirement(90),
+          value -> { throw new IllegalStateException("store unavailable"); });
+      tap(input, keys, screen, GameInput.KEY_CONFIRM);
+      assertEquals(90, screen.menuState().lapCoverage().minimumPercent());
+      assertTrue(screen.feedback().contains("No se pudo guardar"));
     } finally {
       screen.dispose();
     }
