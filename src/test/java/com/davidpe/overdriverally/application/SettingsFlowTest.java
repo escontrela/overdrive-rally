@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.Screen;
+import com.davidpe.overdriverally.domain.race.LapCoverageRequirement;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionRequest;
@@ -52,9 +53,14 @@ class SettingsFlowTest {
     assertEquals("Welcome", factory.current().name);
     game.endFrame(0.01f);
     assertEquals("HallOfFame", factory.current().name);
+    factory.coverage = new LapCoverageRequirement(95);
     game.requestTransition(ScreenTransitionRequest.START_STAGE_ONE);
     game.endFrame(0f);
     assertEquals("Stage1", factory.current().name, "return flow can enter Stage 1 only after Settings closes");
+    assertEquals(95, factory.entrySession.lapCoverageRequirement().minimumPercent());
+    factory.coverage = new LapCoverageRequirement(70);
+    assertEquals(95, factory.entrySession.lapCoverageRequirement().minimumPercent(),
+        "new settings do not mutate a running session");
     assertTrue(factory.created.size() >= 4);
     game.dispose();
   }
@@ -74,12 +80,15 @@ class SettingsFlowTest {
 
   private static final class FakeFactory extends ScreenFactory {
     final List<FakeScreen> created = new ArrayList<>();
+    LapCoverageRequirement coverage = LapCoverageRequirement.TRAINING_DEFAULT;
+    TrackSession entrySession;
     FakeFactory(GameInput input) { super(input, request -> {}); }
     FakeScreen current() { return created.get(created.size() - 1); }
     private FakeScreen add(String name) { FakeScreen screen = new FakeScreen(name); created.add(screen); return screen; }
     public Screen createWelcomeScreen() { return add("Welcome"); }
     public Screen createHallOfFameScreen() { return add("HallOfFame"); }
-    public Screen createTrackScreen(TrackSession session) { return add("Stage1"); }
+    public LapCoverageRequirement restoreLapCoverageRequirement() { return coverage; }
+    public Screen createTrackScreen(TrackSession session) { entrySession = session; return add("Stage1"); }
     public Screen createVideoSettingsScreen() { return add("Settings"); }
   }
 

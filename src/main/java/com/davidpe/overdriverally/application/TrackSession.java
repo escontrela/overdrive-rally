@@ -17,6 +17,7 @@ import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.player.Heading;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
+import com.davidpe.overdriverally.domain.race.LapCoverageRequirement;
 import com.davidpe.overdriverally.domain.race.CompletedLap;
 import com.davidpe.overdriverally.domain.race.LapTimer;
 import com.davidpe.overdriverally.domain.race.LapProgress;
@@ -118,6 +119,11 @@ public final class TrackSession {
     this(definition, BirdConfig.defaults(), new SplittableRandom());
   }
 
+  /** Builds a fresh session with the selected lap-coverage policy. */
+  public TrackSession(TrackDefinition definition, LapCoverageRequirement coverageRequirement) {
+    this(definition, BirdConfig.defaults(), new SplittableRandom(), coverageRequirement);
+  }
+
   /** Builds a session with an explicit ambient-bird policy; gameplay is identical. */
   public TrackSession(TrackDefinition definition, BirdConfig birdConfig) {
     this(definition, birdConfig, new SplittableRandom());
@@ -126,6 +132,11 @@ public final class TrackSession {
   /** Builds a session with an independent injectable RNG for deterministic rival stint tests. */
   public TrackSession(TrackDefinition definition, BirdConfig birdConfig,
       RandomGenerator trainingRivalRandom) {
+    this(definition, birdConfig, trainingRivalRandom, LapCoverageRequirement.TRAINING_DEFAULT);
+  }
+
+  public TrackSession(TrackDefinition definition, BirdConfig birdConfig,
+      RandomGenerator trainingRivalRandom, LapCoverageRequirement coverageRequirement) {
     Objects.requireNonNull(definition, "definition");
     Objects.requireNonNull(birdConfig, "birdConfig");
     this.trainingRivalRandom = Objects.requireNonNull(trainingRivalRandom, "trainingRivalRandom");
@@ -135,7 +146,7 @@ public final class TrackSession {
       this.rivalPitService = new PitServiceSession(pitStalls.get(0));
       this.playerPitService = new PitServiceSession(pitStalls.get(1));
     }
-    this.laps = new CheckpointLapTracker(definition);
+    this.laps = new CheckpointLapTracker(definition, coverageRequirement);
     this.obstacles = List.copyOf(definition.obstacles());
     this.astra = new Astra(definition.spawn().position().x(), definition.spawn().position().y());
     this.astra.setHeadingDegrees(definition.spawn().orientationDegrees());
@@ -206,6 +217,8 @@ public final class TrackSession {
     this.currentEngineState = astra.engineSnapshot();
   }
 
+  public LapCoverageRequirement lapCoverageRequirement() { return laps.coverageRequirement(); }
+
   public LapTimer lapTimer() { return laps.timer(); }
 
   /** Open-ended player Training; no HUD state or rival lap count participates. */
@@ -265,7 +278,7 @@ public final class TrackSession {
       secondaryVehicle = addSecondaryVehicle(point.x(), point.y(), heading);
       rivalCollisionBody = new DynamicBody("training-rival", ASTRA_FOOTPRINT,
           ASTRA_RIVAL_MATERIAL, ASTRA_MASS, 750_000f, point.x(), point.y(), heading);
-      rivalLaps = new CheckpointLapTracker(definition);
+      rivalLaps = new CheckpointLapTracker(definition, laps.coverageRequirement());
     } else if (!enabled && rivalStint != null) {
       secondaryVehicle = null;
       rivalStint = null;
@@ -855,7 +868,7 @@ public final class TrackSession {
     if (secondaryVehicle != null) {
       secondaryVehicle.reset();
       if (rivalLaps != null) {
-        rivalLaps = new CheckpointLapTracker(definition);
+        rivalLaps = new CheckpointLapTracker(definition, laps.coverageRequirement());
         rivalStint.reset();
       }
     }

@@ -20,7 +20,7 @@ import java.util.Objects;
  * <p><b>Semantics.</b> A first valid start/finish crossing (movement in {@link
  * FinishLine#crossingDirection()}) only arms CURRENT. A lap completes exactly once after every
  * checkpoint gate has been crossed in order and the next forward finish crossing happens, provided
- * the car also covered at least {@link #MINIMUM_LAP_COVERAGE} of the circuit on track. Checkpoint
+ * the car also covered at least {@link LapCoverageRequirement} of the circuit on track. Checkpoint
  * gates must be crossed in the published order; an out-of-order gate is ignored and never advances
  * the sequence, so an omitted gate makes the lap invalid.
  *
@@ -56,16 +56,12 @@ import java.util.Objects;
  */
 public final class CheckpointLapTracker {
 
-    /** Minimum share of the circuit that must be covered on track in the forward direction. */
-    public static final float MINIMUM_LAP_COVERAGE = 0.90f;
-
     private static final String SECTOR_1_END_GATE_ID = "CP-S03-EXIT";
     private static final String SECTOR_2_END_GATE_ID = "CP-S07-EXIT";
     private static final int COVERAGE_CELLS = 1000;
-    private static final int MINIMUM_COVERED_CELLS =
-            (int) Math.ceil(COVERAGE_CELLS * MINIMUM_LAP_COVERAGE);
     private static final int FINISH = -1;
 
+    private final LapCoverageRequirement coverageRequirement;
     private final FinishLine finishLine;
     /** Effective finish segment for crossings: extended across the pit band when a lane exists. */
     private final TrackPoint finishStart;
@@ -84,7 +80,12 @@ public final class CheckpointLapTracker {
     private int nextGate;
 
     public CheckpointLapTracker(TrackDefinition definition) {
+        this(definition, LapCoverageRequirement.TRAINING_DEFAULT);
+    }
+
+    public CheckpointLapTracker(TrackDefinition definition, LapCoverageRequirement coverageRequirement) {
         Objects.requireNonNull(definition, "definition");
+        this.coverageRequirement = Objects.requireNonNull(coverageRequirement, "coverageRequirement");
         this.finishLine = definition.finishLine();
         this.pitLane = definition.pitLane();
         TrackPoint[] effectiveFinish = effectiveFinishSegment(definition);
@@ -99,6 +100,8 @@ public final class CheckpointLapTracker {
             throw new IllegalArgumentException("Sector boundaries must follow the driving order");
         }
     }
+
+    public LapCoverageRequirement coverageRequirement() { return coverageRequirement; }
 
     public LapTimer timer() {
         return timer;
@@ -166,7 +169,7 @@ public final class CheckpointLapTracker {
                 sectors.startLap();
                 timer.crossStartFinish(); // first valid crossing only arms CURRENT
             } else {
-                boolean valid = nextGate == gates.size() && coveredCells >= MINIMUM_COVERED_CELLS;
+                boolean valid = nextGate == gates.size() && coverageRequirement.accepts(coveredCells, COVERAGE_CELLS);
                 if (valid) {
                     int before = timer.completedLaps();
                     timer.crossStartFinish(); // ordered gates + enough coverage -> valid lap

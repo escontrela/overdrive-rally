@@ -19,7 +19,7 @@ class VideoSettingsMenuStateTest {
     int cameras = state.cameraEntryCount();
     assertEquals(5, cameras, "five camera levels including Extrema lejana (OVE-148)");
 
-    assertEquals(cameras + 8, state.entryCount());
+    assertEquals(cameras + 9, state.entryCount());
     state.move(cameras);
     assertEquals(VideoSettingsMenuState.Action.CONTROLLER_SETTINGS, state.activate());
     state.move(1);
@@ -29,7 +29,7 @@ class VideoSettingsMenuStateTest {
     assertEquals(VideoSettingsMenuState.Action.SELECT_CAMERA, state.activate());
     state.move(cameras + 3);
     assertEquals(VideoSettingsMenuState.Action.REFRESH, state.activate());
-    state.move(3);
+    state.move(4);
     assertEquals(VideoSettingsMenuState.Action.BACK, state.back());
     assertEquals(VideoSettingsMenuState.Action.BACK, state.activate());
   }
@@ -170,7 +170,7 @@ class VideoSettingsMenuStateTest {
         new VideoMode(1920, 1080, 144), new VideoMode(1280, 720, 60));
     state.replaceCatalog(modes, false, modes.get(1));
 
-    assertEquals(3 + 5 + 8, state.entryCount());
+    assertEquals(3 + 5 + 9, state.entryCount());
     var confirmed = state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.CONFIRM);
     assertEquals("resolution:1920x1080@144", confirmed.selectedId());
 

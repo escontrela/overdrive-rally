@@ -74,6 +74,79 @@ class CheckpointLapTrackerTest {
     }
 
     @Test
+    void sameLapWithModerateMissingCoveragePassesAt85ButFailsAt90() {
+        for (int minimum : new int[] {85, 90}) {
+            CheckpointLapTracker tracker = new CheckpointLapTracker(DEFINITION,
+                    new LapCoverageRequirement(minimum));
+            drive(tracker, LENGTH - 240f, 240f); // arm
+            float start = gateProgress(0) + 60f;
+            float end = start + LENGTH * 0.125f;
+            assertTrue(end < gateProgress(1) - 60f, "skip stays between checkpoints");
+            drive(tracker, 0f, start);
+            TrackPoint a = TRACK.pointAt(start);
+            TrackPoint b = TRACK.pointAt(end);
+            tracker.step(a.x(), a.y(), b.x(), b.y(), 1.0); // infield, no coverage
+            drive(tracker, end, LENGTH - end - 100f);
+            assertEquals(TRACK.checkpoints().size(), tracker.nextGateIndex());
+            assertTrue(tracker.coverageFraction() > 0.85f && tracker.coverageFraction() < 0.90f,
+                    "measured coverage: " + tracker.coverageFraction());
+            drive(tracker, LENGTH - 100f, 100f);
+            assertEquals(minimum == 85 ? 1 : 0, tracker.timer().completedLaps());
+            assertEquals(minimum == 90, tracker.timer().lastLapInvalid());
+            assertEquals(minimum == 85 ? 1 : 0, tracker.completedLaps().size());
+            assertEquals(0f, tracker.coverageFraction());
+        }
+    }
+
+    @Test
+    void substantialMissingCoverageStillInvalidatesAtDefault() {
+        CheckpointLapTracker tracker = tracker();
+        drive(tracker, LENGTH - 240f, 240f); // arm
+        float start = gateProgress(0) + 60f;
+        float end = gateProgress(1) - 60f;
+        drive(tracker, 0f, start);
+        jumpWithoutCoverage(tracker, start, end);
+        float start2 = gateProgress(6) + 60f;
+        float end2 = start2 + LENGTH * 0.06f;
+        assertTrue(end2 < gateProgress(7) - 60f, "second skip stays between checkpoints");
+        drive(tracker, end, start2 - end);
+        jumpWithoutCoverage(tracker, start2, end2);
+        drive(tracker, end2, LENGTH - end2 - 100f);
+        assertEquals(TRACK.checkpoints().size(), tracker.nextGateIndex());
+        assertTrue(tracker.coverageFraction() < 0.85f, "coverage: " + tracker.coverageFraction());
+        drive(tracker, LENGTH - 100f, 100f);
+        assertEquals(0, tracker.timer().completedLaps());
+        assertTrue(tracker.timer().lastLapInvalid());
+        assertTrue(tracker.completedLaps().isEmpty());
+    }
+
+    private static void jumpWithoutCoverage(CheckpointLapTracker tracker, float start, float end) {
+        TrackPoint p = TRACK.pointAt(start);
+        TrackPoint t = TRACK.tangentAt(start);
+        TrackPoint q = TRACK.pointAt(end);
+        TrackPoint u = TRACK.tangentAt(end);
+        // Lateral excursion and return: travel outside the track, not through its cells.
+        float x = p.x() + t.y() * 240f, y = p.y() - t.x() * 240f;
+        float x2 = q.x() + u.y() * 240f, y2 = q.y() - u.x() * 240f;
+        tracker.step(p.x(), p.y(), x, y, 0.1);
+        tracker.step(x, y, x2, y2, 1.0);
+        tracker.step(x2, y2, q.x(), q.y(), 0.1);
+    }
+
+    @Test
+    void defaultCoverageIsEightyFiveAndBoundaryIsInclusive() {
+        var requirement = tracker().coverageRequirement();
+        assertEquals(85, requirement.minimumPercent());
+        assertFalse(requirement.accepts(849, 1000));
+        assertTrue(requirement.accepts(850, 1000));
+        assertTrue(requirement.accepts(851, 1000));
+        assertFalse(new LapCoverageRequirement(100).accepts(999, 1000));
+        assertTrue(new LapCoverageRequirement(100).accepts(1000, 1000));
+        assertThrows(IllegalArgumentException.class, () -> new LapCoverageRequirement(0));
+        assertThrows(IllegalArgumentException.class, () -> new LapCoverageRequirement(101));
+    }
+
+    @Test
     void completedHistoryUsesOnlyValidFinishCrossingsAndPreservesSectorTimes() {
         CheckpointLapTracker tracker = tracker();
         float progress = drive(tracker, LENGTH - 240f, 280f);
@@ -96,7 +169,7 @@ class CheckpointLapTrackerTest {
 
     @Test
     void invalidShortcutDoesNotEnterHistory() {
-        CheckpointLapTracker tracker = tracker();
+        CheckpointLapTracker tracker = new CheckpointLapTracker(DEFINITION, new LapCoverageRequirement(90));
         float nearFinish = driveShortcutLapToNearFinish(tracker);
         drive(tracker, nearFinish, 150f);
         assertEquals(0, tracker.timer().completedLaps());
@@ -169,7 +242,7 @@ class CheckpointLapTrackerTest {
         float progress = drive(tracker, LENGTH - 240f, 240f); // arm
         progress = drive(tracker, progress, LENGTH - 50f);
 
-        assertTrue(tracker.coverageFraction() >= CheckpointLapTracker.MINIMUM_LAP_COVERAGE,
+        assertTrue(tracker.coverageFraction() >= tracker.coverageRequirement().minimumPercent() / 100f,
                 "on-track forward driving covers the circuit");
         drive(tracker, progress, 50f);
 
@@ -454,10 +527,10 @@ class CheckpointLapTrackerTest {
 
     @Test
     void offTrackShortcutCoversLessThanNinetyPercentAndInvalidatesTheLap() {
-        CheckpointLapTracker tracker = tracker();
+        CheckpointLapTracker tracker = new CheckpointLapTracker(DEFINITION, new LapCoverageRequirement(90));
         float progress = driveShortcutLapToNearFinish(tracker);
 
-        assertTrue(tracker.coverageFraction() < CheckpointLapTracker.MINIMUM_LAP_COVERAGE,
+        assertTrue(tracker.coverageFraction() < tracker.coverageRequirement().minimumPercent() / 100f,
                 "the infield shortcut leaves more than ten percent uncovered");
         drive(tracker, progress, 100f); // forward across the finish
 
@@ -470,7 +543,7 @@ class CheckpointLapTrackerTest {
 
     @Test
     void validLapAfterErrorClearsItAndContinuesNormally() {
-        CheckpointLapTracker tracker = tracker();
+        CheckpointLapTracker tracker = new CheckpointLapTracker(DEFINITION, new LapCoverageRequirement(90));
         float progress = driveShortcutLapToNearFinish(tracker);
         drive(tracker, progress, 100f); // invalid finish crossing
         assertTrue(tracker.timer().lastLapInvalid());

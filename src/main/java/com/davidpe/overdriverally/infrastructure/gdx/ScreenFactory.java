@@ -1,6 +1,7 @@
 package com.davidpe.overdriverally.infrastructure.gdx;
 
 import com.badlogic.gdx.Screen;
+import com.davidpe.overdriverally.domain.race.LapCoverageRequirement;
 import com.davidpe.overdriverally.application.race.PracticeGhost;
 import com.davidpe.overdriverally.infrastructure.persistence.LocalPracticeGhostStore;
 import com.davidpe.overdriverally.application.TrackSession;
@@ -78,6 +79,7 @@ public class ScreenFactory {
   private boolean trainingRivalEnabled;
   private final FuelSettingsStore fuelSettingsStore = new LibGdxFuelSettingsStore();
   private boolean infiniteFuel;
+  private final LapCoverageSettingsStore lapCoverageStore = new LapCoverageSettingsStore();
   private VideoDisplaySettings.ApplyResult pendingStartupRestore;
 
   /** Two-arg constructor: fresh {@link CameraDistanceState}, no driving step. */
@@ -294,6 +296,14 @@ public class ScreenFactory {
     infiniteFuel = infinite;
   }
 
+  public LapCoverageRequirement restoreLapCoverageRequirement() {
+    return lapCoverageStore.load();
+  }
+
+  public void saveLapCoverageRequirement(LapCoverageRequirement requirement) {
+    lapCoverageStore.save(requirement);
+  }
+
   /** Shared generic trainer-card state (pure animation; owned here so it can survive a screen). */
   public NotificationCardState trainerNotifications() {
     return trainerNotifications;
@@ -313,6 +323,7 @@ public class ScreenFactory {
     screen.setControllerSettings(controllerSettings);
     screen.setTrainingRivalEnabled(trainingRivalEnabled);
     screen.setFuelSettings(restoreFuelSettings(), this::saveInfiniteFuel);
+    screen.setLapCoverageSettings(restoreLapCoverageRequirement(), this::saveLapCoverageRequirement);
     return screen;
   }
 
