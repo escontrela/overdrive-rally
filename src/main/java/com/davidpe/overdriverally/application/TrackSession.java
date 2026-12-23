@@ -21,6 +21,7 @@ import com.davidpe.overdriverally.domain.race.SectorTiming;
 import com.davidpe.overdriverally.domain.track.ConeBody;
 import com.davidpe.overdriverally.domain.track.ConeSnapshot;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.domain.track.PracticeTrackPitStalls;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -77,6 +78,8 @@ public final class TrackSession {
   private final SurfaceSampler sampler;
   private SecondaryVehicle secondaryVehicle;
   private TrainingRivalStint rivalStint;
+  private PitServiceSession playerPitService;
+  private PitServiceSession rivalPitService;
   private CheckpointLapTracker rivalLaps;
   private DynamicBody rivalCollisionBody;
   private long trainingRivalContactCount;
@@ -119,6 +122,11 @@ public final class TrackSession {
     Objects.requireNonNull(birdConfig, "birdConfig");
     this.trainingRivalRandom = Objects.requireNonNull(trainingRivalRandom, "trainingRivalRandom");
     this.definition = definition;
+    var pitStalls = PracticeTrackPitStalls.create(definition.track(), definition.pitLane());
+    if (!pitStalls.isEmpty()) {
+      this.rivalPitService = new PitServiceSession(pitStalls.get(0));
+      this.playerPitService = new PitServiceSession(pitStalls.get(1));
+    }
     this.laps = new CheckpointLapTracker(definition);
     this.obstacles = List.copyOf(definition.obstacles());
     this.astra = new Astra(definition.spawn().position().x(), definition.spawn().position().y());
@@ -161,6 +169,11 @@ public final class TrackSession {
     Objects.requireNonNull(birdConfig, "birdConfig");
     this.trainingRivalRandom = Objects.requireNonNull(trainingRivalRandom, "trainingRivalRandom");
     this.definition = TrackDefinition.FIRST_CIRCUIT;
+    var pitStalls = PracticeTrackPitStalls.create(definition.track(), definition.pitLane());
+    if (!pitStalls.isEmpty()) {
+      this.rivalPitService = new PitServiceSession(pitStalls.get(0));
+      this.playerPitService = new PitServiceSession(pitStalls.get(1));
+    }
     this.laps = new CheckpointLapTracker(definition);
     this.obstacles = List.copyOf(definition.obstacles());
     this.astra = Objects.requireNonNull(astra, "astra");
@@ -208,7 +221,10 @@ public final class TrackSession {
   public void setTrainingRivalEnabled(boolean enabled) {
     if (enabled && rivalStint == null) {
       var track = definition.track();
-      rivalStint = new TrainingRivalStint(track, definition.pitLane(), trainingRivalRandom);
+      if (rivalPitService == null) throw new IllegalStateException("training rival requires pit stalls");
+      rivalPitService.reset();
+      rivalStint = new TrainingRivalStint(track, definition.pitLane(),
+          rivalPitService.stall(), trainingRivalRandom);
       var point = rivalStint.initialPosition();
       var tangent = track.tangentAt(39_960f);
       float heading = (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y()));
@@ -240,7 +256,44 @@ public final class TrackSession {
   }
   public int trainingRivalStintLapsTarget() { return rivalStint == null ? 0 : rivalStint.targetLaps(); }
   public float trainingRivalBoxWaitSeconds() {
-    return rivalStint == null ? 0f : rivalStint.boxWaitSeconds();
+    return rivalStint == null || rivalPitService == null ? 0f : rivalPitService.state() == PitServiceSession.State.SERVICE
+        ? Math.max(0f, PitServiceSession.SERVICE_SECONDS - rivalPitService.serviceElapsedSeconds()) : 0f;
+  }
+  public PitServiceSession.State playerPitServiceState() { return playerPitService == null ? null : playerPitService.state(); }
+  public PitServiceSession.State trainingRivalPitServiceState() { return rivalPitService == null ? null : rivalPitService.state(); }
+  public float trainingRivalPitServiceDistance() {
+    if (rivalPitService == null || secondaryVehicle == null) return Float.NaN;
+    var car = secondaryVehicle.snapshot();
+    return rivalPitService.distanceToStall(car.x(), car.y());
+  }
+  public boolean trainingRivalParkedInMarkedStall() {
+    if (rivalPitService == null || secondaryVehicle == null) return false;
+    var car = secondaryVehicle.snapshot();
+    return car.speed() <= 2f && rivalPitService.isParkedInBay(
+        car.x(), car.y(), car.headingDegrees());
+  }
+  public PitServiceRenderState[] pitServiceRenderStates() {
+    PitServiceRenderState player = playerPitService == null || !playerPitService.blocksDeparture()
+        ? null : snapshot(playerPitService, astra.snapshot(), PitServiceRenderState.Owner.PLAYER);
+    PitServiceRenderState rival = rivalPitService == null || secondaryVehicle == null
+        || !rivalPitService.blocksDeparture() ? null : snapshot(rivalPitService,
+            secondaryVehicle.snapshot(), PitServiceRenderState.Owner.RIVAL);
+    if (player == null && rival == null) return new PitServiceRenderState[0];
+    return player == null ? new PitServiceRenderState[] {rival}
+        : rival == null ? new PitServiceRenderState[] {player}
+        : new PitServiceRenderState[] {player, rival};
+  }
+  private static PitServiceRenderState snapshot(PitServiceSession service, Astra.Snapshot car,
+      PitServiceRenderState.Owner owner) {
+    var stall = service.stall();
+    return new PitServiceRenderState(service.state(), car.x(), car.y(), car.headingDegrees(),
+        stall.position().x(), stall.position().y(), stall.headingDegrees(), stall.apronSideSign(),
+        service.phaseProgress(), owner);
+  }
+  public record PitServiceRenderState(PitServiceSession.State state,
+      float x, float y, float headingDegrees, float stallX, float stallY,
+      float stallHeadingDegrees, float apronSideSign, float phaseProgress, Owner owner) {
+    public enum Owner { PLAYER, RIVAL }
   }
   /** Last read-only rival traffic choice, exposed for deterministic session diagnostics. */
   public String trainingRivalTrafficMode() {
@@ -497,7 +550,9 @@ public final class TrackSession {
       currentConeSnapshots = previousConeSnapshots;
       previousConeSnapshots = oldCurrentCones;
 
-      advanceVehicle(astra, sampler, actions, dt);
+      DrivingActions playerActions = playerPitService != null && playerPitService.blocksDeparture()
+          ? new DrivingActions(0f, 0f, 0f, true, true) : actions;
+      advanceVehicle(astra, sampler, playerActions, dt);
       Astra.Snapshot candidate = astra.snapshot();
       List<CollisionSolver.PathPoint> path;
       if (obstacles.isEmpty()) {
@@ -580,8 +635,14 @@ public final class TrackSession {
       if (secondaryVehicle != null) {
         if (rivalStint != null) {
           Astra.Snapshot rivalBefore = secondaryVehicle.snapshot();
+          boolean rivalParkedInMarkedStall = rivalPitService != null
+              && rivalBefore.speed() <= 2f
+              && rivalPitService.isParkedInBay(rivalBefore.x(), rivalBefore.y(),
+                  rivalBefore.headingDegrees());
           secondaryVehicle.setActions(rivalStint.actions(rivalBefore,
-              rivalLaps.timer().completedLaps(), (float) STEP_SECONDS,
+              rivalLaps.timer().completedLaps(),
+              rivalPitService.state() == PitServiceSession.State.RELEASED,
+              rivalParkedInMarkedStall,
               List.of(TrainingTrafficDecision.VehicleView.from(astra.snapshot())), obstacles));
           secondaryVehicle.advance(dt);
           Astra.Snapshot rivalAfter = secondaryVehicle.snapshot();
@@ -699,6 +760,15 @@ public final class TrackSession {
       for (ConeBody cone : cones) {
         cone.advance(dt, collisions, obstacles);
       }
+      Astra.Snapshot playerServiceCar = astra.snapshot();
+      if (playerPitService != null) playerPitService.step(dt, playerServiceCar.x(), playerServiceCar.y(),
+          playerServiceCar.headingDegrees(), playerServiceCar.speed(), playerActions.throttle() <= 0.02f);
+      if (rivalPitService != null && secondaryVehicle != null && rivalStint != null) {
+        Astra.Snapshot rivalServiceCar = secondaryVehicle.snapshot();
+        rivalPitService.step(dt, rivalServiceCar.x(), rivalServiceCar.y(), rivalServiceCar.headingDegrees(),
+            rivalServiceCar.speed(),
+            rivalStint.state() == TrainingRivalStint.State.BOXED);
+      }
       for (int index = 0; index < cones.size(); index++) {
         currentConeSnapshots[index].capture(cones.get(index));
       }
@@ -724,6 +794,8 @@ public final class TrackSession {
       cone.reset();
     }
     birds.reset();
+    if (playerPitService != null) playerPitService.reset();
+    if (rivalPitService != null) rivalPitService.reset();
     if (secondaryVehicle != null) {
       secondaryVehicle.reset();
       if (rivalLaps != null) {

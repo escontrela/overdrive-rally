@@ -4,6 +4,7 @@ import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import com.davidpe.overdriverally.domain.track.PitLaneLayout;
+import com.davidpe.overdriverally.domain.track.PitStall;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import java.util.Objects;
@@ -16,11 +17,7 @@ final class TrainingRivalStint {
 
   private static final int MIN_LAPS_PER_STINT = 2;
   private static final int MAX_LAPS_PER_STINT = 5;
-  private static final float MIN_BOX_WAIT_SECONDS = 8f;
-  private static final float MAX_BOX_WAIT_SECONDS = 20f;
-  private static final float BOX_ENTRY_PROGRESS = 100f;
   private static final float BOX_EXIT_PROGRESS = 39_960f;
-  private static final float STALL_LATERAL_FROM_CENTRE = -100f;
 
   private final PracticeTrack track;
   private final PitLaneLayout lane;
@@ -32,14 +29,14 @@ final class TrainingRivalStint {
   private int lastLaneSample;
   private int lapsAtStintStart;
   private int targetLaps;
-  private float boxWaitSeconds;
 
-  TrainingRivalStint(PracticeTrack track, PitLaneLayout lane, RandomGenerator random) {
+  TrainingRivalStint(PracticeTrack track, PitLaneLayout lane, PitStall serviceStall,
+      RandomGenerator random) {
     this.track = Objects.requireNonNull(track, "track");
     this.lane = Objects.requireNonNull(lane, "lane");
     this.random = Objects.requireNonNull(random, "random");
-    this.stallSample = sampleForProgress(BOX_ENTRY_PROGRESS);
-    this.stall = pointAtLane(BOX_ENTRY_PROGRESS, STALL_LATERAL_FROM_CENTRE);
+    this.stall = Objects.requireNonNull(serviceStall, "serviceStall").position();
+    this.stallSample = sampleForPoint(stall);
     this.lastLaneSample = sampleForProgress(BOX_EXIT_PROGRESS);
     chooseNextStint(0);
     TrackPoint exit = initialPosition();
@@ -62,7 +59,7 @@ final class TrainingRivalStint {
   int completedLaps(int totalCompletedLaps) {
     return Math.max(0, Math.min(targetLaps, totalCompletedLaps - lapsAtStintStart));
   }
-  float boxWaitSeconds() { return state == State.BOXED ? boxWaitSeconds : 0f; }
+  float boxWaitSeconds() { return 0f; }
 
   void reset() {
     state = State.EXITING_BOXES;
@@ -70,12 +67,12 @@ final class TrainingRivalStint {
     chooseNextStint(0);
   }
 
-  DrivingActions actions(Astra.Snapshot car, int totalCompletedLaps, float dtSeconds,
+  DrivingActions actions(Astra.Snapshot car, int totalCompletedLaps, boolean serviceReleased,
+      boolean stoppedInMarkedStall,
       List<TrainingTrafficDecision.VehicleView> traffic, List<TrackObstacle> obstacles) {
     int completedThisStint = completedLaps(totalCompletedLaps);
     if (state == State.BOXED) {
-      boxWaitSeconds = Math.max(0f, boxWaitSeconds - dtSeconds);
-      if (boxWaitSeconds == 0f) {
+      if (serviceReleased) {
         lastLaneSample = nearestLaneSample(car.x(), car.y());
         chooseNextStint(totalCompletedLaps);
         state = State.EXITING_BOXES;
@@ -116,14 +113,12 @@ final class TrainingRivalStint {
       boolean objectiveComplete = completedThisStint >= targetLaps;
       if (objectiveComplete && i >= stallSample - 2) {
         target = stall;
-        targetSpeed = Math.min(70f, distance(car.x(), car.y(), stall.x(), stall.y()) * 0.8f);
-        if (distance(car.x(), car.y(), stall.x(), stall.y()) < 75f
-            && Math.hypot(car.velocityX(), car.velocityY()) < 18f) {
+        float stallDistance = distance(car.x(), car.y(), stall.x(), stall.y());
+        if (stoppedInMarkedStall) {
           state = State.BOXED;
-          boxWaitSeconds = MIN_BOX_WAIT_SECONDS
-              + random.nextFloat() * (MAX_BOX_WAIT_SECONDS - MIN_BOX_WAIT_SECONDS);
           return new DrivingActions(0f, 0f, 0f, true, true);
         }
+        return pilot.parkingActionsToward(car, target, stallDistance);
       } else {
         // For interim laps, pass the pit lane and rejoin at its real merge point.
         target = laneLookAhead(i, 260f);
@@ -156,6 +151,16 @@ final class TrainingRivalStint {
       float error = Math.abs(lane.canonicalAtSample(i) - canonicalProgress);
       error = Math.min(error, track.centerlineLength() - error);
       if (error < best) { best = error; nearest = i; }
+    }
+    return nearest;
+  }
+
+  private int sampleForPoint(TrackPoint point) {
+    int nearest = 0;
+    float best = Float.MAX_VALUE;
+    for (int i = 0; i < lane.sampleCount(); i++) {
+      float candidate = distance(point.x(), point.y(), lane.centreXAt(i), lane.centreYAt(i));
+      if (candidate < best) { best = candidate; nearest = i; }
     }
     return nearest;
   }

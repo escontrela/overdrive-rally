@@ -40,6 +40,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.ProjectedShadowStyl
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GrandstandRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.GuardBarrierRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PitLaneRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.PitServiceRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
@@ -113,6 +114,7 @@ public final class TrackScreen extends ScreenBase {
   private final GrandstandRenderer grandstands;
   private final GuardBarrierRenderer guardBarrier;
   private final PitLaneRenderer pitLane;
+  private final PitServiceRenderer pitServiceRenderer;
   private final ConeRenderer cones;
   private final ProjectedShadowRenderer carShadow;
   private final BirdRenderer birds;
@@ -240,6 +242,7 @@ public final class TrackScreen extends ScreenBase {
     GrandstandRenderer createdGrandstands = null;
     GuardBarrierRenderer createdGuardBarrier = null;
     PitLaneRenderer createdPitLane = null;
+    PitServiceRenderer createdPitServiceRenderer = null;
     ConeRenderer createdCones = null;
     ProjectedShadowRenderer createdCarShadow = null;
     BirdRenderer createdBirds = null;
@@ -264,6 +267,7 @@ public final class TrackScreen extends ScreenBase {
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
       createdGuardBarrier = new GuardBarrierRenderer(circuit.runoff().barrier());
       createdPitLane = new PitLaneRenderer(circuit.pitLane(), TerrainMaterial.RALLY_FINE);
+      createdPitServiceRenderer = new PitServiceRenderer();
       createdCones = new ConeRenderer();
       createdCarShadow = new ProjectedShadowRenderer(new ProjectedShadowStyle(
           1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f));
@@ -314,6 +318,9 @@ public final class TrackScreen extends ScreenBase {
       if (createdPitLane != null) {
         try { createdPitLane.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
+      if (createdPitServiceRenderer != null) {
+        try { createdPitServiceRenderer.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
       if (createdGrandstands != null) {
         try { createdGrandstands.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
@@ -346,6 +353,7 @@ public final class TrackScreen extends ScreenBase {
     this.grandstands = createdGrandstands;
     this.guardBarrier = createdGuardBarrier;
     this.pitLane = createdPitLane;
+    this.pitServiceRenderer = createdPitServiceRenderer;
     this.cones = createdCones;
     this.carShadow = createdCarShadow;
     this.birds = createdBirds;
@@ -571,6 +579,10 @@ public final class TrackScreen extends ScreenBase {
     controlTowers.render(worldCamera, controlTowerPlacements);
     // OVE-104: cones read only the session's interpolated views; shadows stay at ground level.
     cones.render(worldCamera, session.coneRenderStates());
+    // OVE-200: pit crew states are advanced by TrackSession fixed steps and rendered as read-only
+    // silhouettes around their assigned stall, including when the stall is outside the viewport.
+    pitServiceRenderer.render(batch, worldCamera, session.pitServiceRenderStates(),
+        selectedCar.drivingArt().normalPath());
     // OVE-110: the ambient bird's projected shadow is ground furniture, so it goes under effects
     // and the car; the elevated sprite is drawn after the car further down this method.
     BirdSnapshot bird = session.birdRenderState();
@@ -750,6 +762,13 @@ public final class TrackScreen extends ScreenBase {
         if (first == null) {
           first = e;
         }
+      }
+    }
+    if (pitServiceRenderer != null) {
+      try {
+        pitServiceRenderer.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) first = e;
       }
     }
     if (grandstands != null) {

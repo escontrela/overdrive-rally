@@ -10,6 +10,8 @@ import com.badlogic.gdx.utils.BufferUtils;
 import com.badlogic.gdx.utils.Disposable;
 import com.davidpe.overdriverally.domain.collision.Aabb;
 import com.davidpe.overdriverally.domain.track.PitBuilding;
+import com.davidpe.overdriverally.domain.track.PitStall;
+import com.davidpe.overdriverally.domain.track.PracticeTrackPitStalls;
 import com.davidpe.overdriverally.domain.track.PitLaneLayout;
 import com.davidpe.overdriverally.domain.track.PitSeparationBlock;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
@@ -52,6 +54,8 @@ public final class PitLaneRenderer implements Disposable {
     private static final float DOOR = Color.toFloatBits(0.22f, 0.26f, 0.32f, 1f);
     private static final float APRON = Color.toFloatBits(0.62f, 0.63f, 0.62f, 1f);
     private static final float LINE_WHITE = Color.toFloatBits(0.95f, 0.95f, 0.94f, 1f);
+    private static final float PLAYER_STALL_MARK = Color.toFloatBits(0.96f, 0.68f, 0.12f, 1f);
+    private static final float RIVAL_STALL_MARK = Color.toFloatBits(0.10f, 0.72f, 0.88f, 1f);
     private static final float BLOCK_TOP = Color.toFloatBits(0.74f, 0.75f, 0.74f, 1f);
     private static final float BLOCK_FACE = Color.toFloatBits(0.44f, 0.45f, 0.46f, 1f);
     private static final float CHECK_DARK = Color.toFloatBits(0.08f, 0.08f, 0.09f, 1f);
@@ -408,30 +412,36 @@ public final class PitLaneRenderer implements Disposable {
                 samplePointY(layout, index + 1, lateral1), LINE_WHITE);
     }
 
-    /** Painted white stall outlines on the apron, one per building module. */
+    /** Paint only the two serviceable bays, from the same geometry the service logic accepts. */
     private static void appendStalls(MeshChunks out, PitLaneLayout layout) {
-        float apronDepth = layout.config().laneOuterHalfWidth()
-                - layout.config().laneInnerHalfWidth();
-        for (PitBuilding building : layout.buildings()) {
-            float[] frame = frameOf(building.centerX(), building.centerY(),
-                    building.headingDegrees());
-            float frontSign = frontSignTowardsMain(layout, building.centerX(), building.centerY(),
-                    building.progress(), frame);
-            float halfWidth = building.widthAlong() / 2f - 6f;
-            float front = frontSign * building.depthAcross() / 2f;
-            float back = front + frontSign * apronDepth;
-            float along0 = -halfWidth;
-            float along1 = halfWidth;
-            float depth0 = Math.min(front, back);
-            float depth1 = Math.max(front, back);
+        for (PitStall stall : PracticeTrackPitStalls.create(layout.track(), layout)) {
+            float[] frame = frameOf(stall.position().x(), stall.position().y(),
+                    stall.headingDegrees());
+            float along0 = -stall.halfLength();
+            float along1 = stall.halfLength();
+            float depth0 = -stall.halfWidth();
+            float depth1 = stall.halfWidth();
             float w = STALL_LINE_WIDTH;
-            // Four outline strips (front, back, both ends).
-            addLocalQuad(out, building, frame, along0, front, along1,
-                    front + frontSign * w, LINE_WHITE);
-            addLocalQuad(out, building, frame, along0, back - frontSign * w, along1, back,
-                    LINE_WHITE);
-            addLocalQuad(out, building, frame, along0, depth0, along0 + w, depth1, LINE_WHITE);
-            addLocalQuad(out, building, frame, along1 - w, depth0, along1, depth1, LINE_WHITE);
+            float accent = stall.marking() == PitStall.Marking.PLAYER ? PLAYER_STALL_MARK
+                    : RIVAL_STALL_MARK;
+            // Four exact boundary strips plus a short role accent on the circulation-side edge.
+            addLocalQuad(out, stall.position().x(), stall.position().y(), frame, along0, depth0,
+                    along1, depth0 + w, LINE_WHITE);
+            addLocalQuad(out, stall.position().x(), stall.position().y(), frame, along0,
+                    depth1 - w, along1, depth1, LINE_WHITE);
+            addLocalQuad(out, stall.position().x(), stall.position().y(), frame, along0, depth0,
+                    along0 + w, depth1, LINE_WHITE);
+            addLocalQuad(out, stall.position().x(), stall.position().y(), frame, along1 - w,
+                    depth0, along1, depth1, LINE_WHITE);
+            float accentLength = 34f;
+            float accentAlong = (along0 + along1) / 2f - accentLength / 2f;
+            if (stall.apronSideSign() > 0f) {
+                addLocalQuad(out, stall.position().x(), stall.position().y(), frame, accentAlong,
+                        depth0, accentAlong + accentLength, depth0 + w, accent);
+            } else {
+                addLocalQuad(out, stall.position().x(), stall.position().y(), frame, accentAlong,
+                        depth1 - w, accentAlong + accentLength, depth1, accent);
+            }
         }
     }
 
