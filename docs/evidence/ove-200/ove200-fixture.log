@@ -1,6 +1,8 @@
 FIXTURE production TrackScreen; phase=approach serviceState=WAITING size=800x600 car=(4122.1,-3656.0) heading=270.0 snapshot=resolved vehicle pose; setup=car in circulation outside marked bay
 FIXTURE production TrackScreen; phase=service serviceState=SERVICE size=800x600 car=(4122.1,-3546.0) heading=270.0 snapshot=resolved vehicle pose; setup=deterministic parked service fixture
+FIXTURE production TrackScreen; phase=service-subaru serviceState=SERVICE size=800x600 car=(4122.1,-3546.0) heading=270.0 snapshot=resolved vehicle pose; setup=same production renderer with Subaru art identity
 FIXTURE production TrackScreen; phase=retirement serviceState=RETIRING size=800x600 car=(4122.1,-3546.0) heading=270.0 snapshot=resolved vehicle pose; setup=deterministic parked service fixture
 FIXTURE production TrackScreen; phase=approach serviceState=WAITING size=1280x720 car=(4122.1,-3656.0) heading=270.0 snapshot=resolved vehicle pose; setup=car in circulation outside marked bay
 FIXTURE production TrackScreen; phase=service serviceState=SERVICE size=1280x720 car=(4122.1,-3546.0) heading=270.0 snapshot=resolved vehicle pose; setup=deterministic parked service fixture
+FIXTURE production TrackScreen; phase=service-subaru serviceState=SERVICE size=1280x720 car=(4122.1,-3546.0) heading=270.0 snapshot=resolved vehicle pose; setup=same production renderer with Subaru art identity
 FIXTURE production TrackScreen; phase=retirement serviceState=RETIRING size=1280x720 car=(4122.1,-3546.0) heading=270.0 snapshot=resolved vehicle pose; setup=deterministic parked service fixture

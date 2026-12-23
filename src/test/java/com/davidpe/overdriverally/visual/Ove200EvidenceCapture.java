@@ -14,6 +14,9 @@ import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.davidpe.overdriverally.application.PitServiceSession;
 import com.davidpe.overdriverally.application.TrackSession;
+import com.davidpe.overdriverally.application.garage.CarCatalog;
+import com.davidpe.overdriverally.application.garage.CarDescriptor;
+import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
@@ -104,6 +107,8 @@ public final class Ove200EvidenceCapture extends ApplicationAdapter {
             throw new IllegalStateException("service phase did not start after crew approach");
         }
         capture(session, "service", "SERVICE", "deterministic parked service fixture", width, height);
+        capture(session, "service-subaru", "SERVICE", "same production renderer with Subaru art identity",
+                width, height, subaruDescriptor());
         advance(session, 30 * 120);
         if (session.playerPitServiceState() != PitServiceSession.State.RETIRING) {
             throw new IllegalStateException("30-second service did not enter retirement");
@@ -133,10 +138,20 @@ public final class Ove200EvidenceCapture extends ApplicationAdapter {
 
     private void capture(TrackSession session, String phase, String serviceState, String setup,
             int width, int height) {
+        capture(session, phase, serviceState, setup, width, height,
+                CarCatalog.production().defaultCar());
+    }
+
+    private void capture(TrackSession session, String phase, String serviceState, String setup,
+            int width, int height, CarDescriptor carArt) {
+        // The persistent training ghost's route is unrelated to pit service and passes through
+        // this close-up. Hide it for unobstructed art evidence only.
+        if (session.practiceGhostVisible()) session.togglePracticeGhost();
         var car = session.visualSnapshot();
         TrackScreen screen = new TrackScreen(new GameInput(), request -> {},
                 new CameraDistanceState(CameraDistance.EXTREMA_LEJANA), session,
-                delta -> session.step(DrivingActions.neutral(), delta));
+                delta -> session.step(DrivingActions.neutral(), delta), () -> false,
+                ignored -> {}, null, null, carArt);
         FrameBuffer frameBuffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
         try {
             screen.show();
@@ -156,6 +171,15 @@ public final class Ove200EvidenceCapture extends ApplicationAdapter {
             frameBuffer.dispose();
             screen.dispose();
         }
+    }
+
+    private static CarDescriptor subaruDescriptor() {
+        return new CarDescriptor("subaru-impreza-gc8-training-rival", "Subaru Impreza GC8/22B",
+                "OVE-199 rival-only Subaru artwork used for crew palette evidence",
+                "assets/images/vehicles/subaru-impreza-gc8-training-rival-normal-v1.png",
+                "assets/images/vehicles/subaru-impreza-gc8-training-rival-normal-v1.png",
+                AstraSpriteSheet.SUBARU_IMPREZA_GC8_TRAINING_RIVAL,
+                null, null, null, null, null);
     }
 
     private void write(String name, int width, int height) {

@@ -274,23 +274,27 @@ public final class TrackSession {
   }
   public PitServiceRenderState[] pitServiceRenderStates() {
     PitServiceRenderState player = playerPitService == null || !playerPitService.blocksDeparture()
-        ? null : snapshot(playerPitService, astra.snapshot());
+        ? null : snapshot(playerPitService, astra.snapshot(), PitServiceRenderState.Owner.PLAYER);
     PitServiceRenderState rival = rivalPitService == null || secondaryVehicle == null
-        || !rivalPitService.blocksDeparture() ? null : snapshot(rivalPitService, secondaryVehicle.snapshot());
+        || !rivalPitService.blocksDeparture() ? null : snapshot(rivalPitService,
+            secondaryVehicle.snapshot(), PitServiceRenderState.Owner.RIVAL);
     if (player == null && rival == null) return new PitServiceRenderState[0];
     return player == null ? new PitServiceRenderState[] {rival}
         : rival == null ? new PitServiceRenderState[] {player}
         : new PitServiceRenderState[] {player, rival};
   }
-  private static PitServiceRenderState snapshot(PitServiceSession service, Astra.Snapshot car) {
+  private static PitServiceRenderState snapshot(PitServiceSession service, Astra.Snapshot car,
+      PitServiceRenderState.Owner owner) {
     var stall = service.stall();
     return new PitServiceRenderState(service.state(), car.x(), car.y(), car.headingDegrees(),
         stall.position().x(), stall.position().y(), stall.headingDegrees(), stall.apronSideSign(),
-        service.phaseProgress());
+        service.phaseProgress(), owner);
   }
   public record PitServiceRenderState(PitServiceSession.State state,
       float x, float y, float headingDegrees, float stallX, float stallY,
-      float stallHeadingDegrees, float apronSideSign, float phaseProgress) {}
+      float stallHeadingDegrees, float apronSideSign, float phaseProgress, Owner owner) {
+    public enum Owner { PLAYER, RIVAL }
+  }
   /** Last read-only rival traffic choice, exposed for deterministic session diagnostics. */
   public String trainingRivalTrafficMode() {
     return rivalStint == null ? null : rivalStint.trafficMode();
