@@ -19,7 +19,7 @@ import java.util.List;
 public final class VideoSettingsMenuState {
   public static final int PAGE_SIZE = 10;
 
-  public enum Action { SELECT_MODE, SELECT_CAMERA, CONTROLLER_SETTINGS, WINDOWED, FULLSCREEN, APPLY, REFRESH, TOGGLE_TRAINING_RIVAL, BACK }
+  public enum Action { SELECT_MODE, SELECT_CAMERA, CONTROLLER_SETTINGS, WINDOWED, FULLSCREEN, APPLY, REFRESH, TOGGLE_TRAINING_RIVAL, TOGGLE_INFINITE_FUEL, BACK }
 
   private static final CameraDistance[] CAMERA_LEVELS = CameraDistance.values();
 
@@ -29,6 +29,7 @@ public final class VideoSettingsMenuState {
   private boolean targetFullscreen;
   private CameraDistance selectedCameraDistance = CameraDistance.DEFAULT;
   private boolean trainingRivalEnabled;
+  private boolean infiniteFuel;
   private Action activatedAction;
   private int rememberedLeftEntry = -1;
   private int rememberedRightEntry = -1;
@@ -81,7 +82,9 @@ public final class VideoSettingsMenuState {
   public boolean targetFullscreen() { return targetFullscreen; }
   public boolean trainingRivalEnabled() { return trainingRivalEnabled; }
   public void setTrainingRivalEnabled(boolean enabled) { trainingRivalEnabled = enabled; }
-  public int controlCount() { return 7; }
+  public boolean infiniteFuel() { return infiniteFuel; }
+  public void setInfiniteFuel(boolean infinite) { infiniteFuel = infinite; }
+  public int controlCount() { return 8; }
   public int cameraEntryCount() { return CAMERA_LEVELS.length; }
   public int entryCount() { return modes.size() + cameraEntryCount() + controlCount(); }
   public int pageStart() {
@@ -181,6 +184,7 @@ public final class VideoSettingsMenuState {
       case 3 -> Action.APPLY;
       case 4 -> Action.REFRESH;
       case 5 -> { trainingRivalEnabled = !trainingRivalEnabled; yield Action.TOGGLE_TRAINING_RIVAL; }
+      case 6 -> { infiniteFuel = !infiniteFuel; yield Action.TOGGLE_INFINITE_FUEL; }
       default -> Action.BACK;
     };
   }
@@ -206,6 +210,7 @@ public final class VideoSettingsMenuState {
       case 3 -> "Aplicar";
       case 4 -> "Refresh";
       case 5 -> "Rival de entrenamiento: " + (trainingRivalEnabled ? "ON" : "OFF");
+      case 6 -> "Combustible infinito: " + (infiniteFuel ? "ON" : "OFF");
       default -> "Volver";
     };
   }
@@ -226,6 +231,7 @@ public final class VideoSettingsMenuState {
     entries.add(new MenuOption("refresh", "Refresh"));
     entries.add(new MenuOption("training-rival", "Rival de entrenamiento: "
         + (trainingRivalEnabled ? "ON" : "OFF")));
+    entries.add(new MenuOption("infinite-fuel", "Combustible infinito: " + (infiniteFuel ? "ON" : "OFF")));
     entries.add(new MenuOption("back", "Volver"));
     return entries;
   }

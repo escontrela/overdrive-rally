@@ -536,3 +536,26 @@ media y mejora respecto a la primera sin depender de GDX. Al salir con ESC,
 `TrainingSummaryScreen` mediante la fábrica. El informe no avanza la simulación ni
 activa el ciclo attract; Enter/Esc continúa al flujo de ranking/iniciales existente.
 Las flechas cambian la página de seis vueltas; todas usan la misma escala de tiempos.
+
+
+### OVE-203 — Fuel y boxes de equipo
+
+`FuelTank` posee inventario, capacidad, umbral de reserva y consumo por tiempo
+simulado y carga de motor. Cada `Astra` usa uno independiente. El catálogo
+`CarDescriptor` proporciona especificación de fuel y `TeamLivery`; mientras
+los coches comparten el mismo powertrain se usa una configuración lúdica común
+(32 L, reserva 6 L, 0,006 L/s ralentí, 0,100 L/s carga máxima). A cero se bloquea
+la fuerza motriz tanto en D como en R, manteniendo freno y dirección. El sport
+model limita la energía cinética no motorizada por el presupuesto de arrastre
+para evitar creep numérico al detenerse; con fuel conserva la física anterior.
+El piloto rival compara fuel disponible con presupuesto conservador de otra
+vuelta y margen de boxes antes de la bifurcación y conserva ese motivo hasta
+aparcar; su contador de vueltas sigue usando los checkpoints existentes.
+`TrackSession` rellena el coche una sola vez cuando el servicio avanza de
+SERVICE a RETIRING (30 s de trabajo); no altera cronómetro ni física de boxes.
+La opción `fuel.infinite` se persiste en Settings y se aplica a ambos depósitos
+al entrar en Training. `DrivingHud` recibe exclusivamente el snapshot del
+jugador. `PitLaneRenderer` y `PitServiceRenderer` toman la misma librea de los
+descriptores: franja del garaje, marca de la plaza y todas las celdas del atlas
+de la cuadrilla. El Subaru está en el catálogo como descriptor de rival, no
+como nueva selección del garaje.

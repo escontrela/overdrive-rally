@@ -51,18 +51,21 @@ final class PitLaneRendererTest {
   }
 
   @Test
-  void onlyTheTwoServiceableStallsHaveDistinctRoleAccents() {
-    PitLaneRenderer renderer = new PitLaneRenderer(TrackDefinition.FIRST_CIRCUIT.pitLane(),
-        TerrainMaterial.RALLY_FINE);
-    try {
-      assertEquals(4, vertexCount(renderer.cachedMeshes(),
-          Color.toFloatBits(0.96f, 0.68f, 0.12f, 1f)),
-          "exactly one amber accent marks the player's active service stall");
-      assertEquals(4, vertexCount(renderer.cachedMeshes(),
-          Color.toFloatBits(0.10f, 0.72f, 0.88f, 1f)),
-          "exactly one cyan accent marks the rival's active service stall");
-    } finally {
-      renderer.dispose();
+  void onlyTheTwoServiceableStallsHaveTheActualSelectedCarLiveries() {
+    var rival = com.davidpe.overdriverally.application.garage.CarCatalog.trainingRival();
+    for (var player : com.davidpe.overdriverally.application.garage.CarCatalog.production().cars()) {
+      PitLaneRenderer renderer = new PitLaneRenderer(TrackDefinition.FIRST_CIRCUIT.pitLane(),
+          TerrainMaterial.RALLY_FINE, player.livery(), rival.livery());
+      try {
+        assertEquals(4, vertexCount(renderer.cachedMarkingMeshes(),
+            PitLaneRenderer.packedLivery(player.livery())), "one player stripe for " + player.id());
+        assertEquals(4, vertexCount(renderer.cachedMarkingMeshes(),
+            PitLaneRenderer.packedLivery(rival.livery())), "one distinct Subaru stripe");
+        assertTrue(vertexCount(renderer.cachedMeshes(), PitLaneRenderer.packedLivery(player.livery())) > 4,
+            "assigned player garage trim uses the same livery");
+        assertTrue(vertexCount(renderer.cachedMeshes(), PitLaneRenderer.packedLivery(rival.livery())) > 4,
+            "assigned rival garage trim uses the same livery");
+      } finally { renderer.dispose(); }
     }
   }
 

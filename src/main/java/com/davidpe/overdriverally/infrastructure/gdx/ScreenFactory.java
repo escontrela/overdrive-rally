@@ -76,6 +76,8 @@ public class ScreenFactory {
   private CameraDistance defaultCameraDistance = CameraDistance.DEFAULT;
   private ControllerSettings controllerSettings = ControllerSettings.DEFAULTS;
   private boolean trainingRivalEnabled;
+  private final FuelSettingsStore fuelSettingsStore = new LibGdxFuelSettingsStore();
+  private boolean infiniteFuel;
   private VideoDisplaySettings.ApplyResult pendingStartupRestore;
 
   /** Two-arg constructor: fresh {@link CameraDistanceState}, no driving step. */
@@ -245,6 +247,7 @@ public class ScreenFactory {
   /** Stage 1; injects the per-entry session plus the shared camera state and driving step. */
   public Screen createTrackScreen(TrackSession session) {
     prepareTrainingRival(session);
+    prepareTrainingFuel(session);
     // OVE-177: actual race session entry. Freeze the confirmed car now, together with the
     // descriptor passed to the screen below, before any later Workshop change can occur.
     noteRaceEntryCar(session, activeCar != null ? activeCar.id() : null);
@@ -271,6 +274,26 @@ public class ScreenFactory {
     session.setTrainingRivalEnabled(trainingRivalEnabled);
   }
 
+  void prepareTrainingFuel(TrackSession session) {
+    restoreFuelSettings();
+    CarDescriptor car = activeCar != null ? activeCar : carCatalog.defaultCar();
+    session.configureFuel(car.fuelSpec(), CarCatalog.trainingRival().fuelSpec(), infiniteFuel);
+  }
+
+  public boolean restoreFuelSettings() {
+    try {
+      infiniteFuel = fuelSettingsStore.loadInfinite().orElse(false);
+    } catch (RuntimeException unavailableOrCorrupt) {
+      infiniteFuel = false;
+    }
+    return infiniteFuel;
+  }
+
+  public void saveInfiniteFuel(boolean infinite) {
+    fuelSettingsStore.saveInfinite(infinite);
+    infiniteFuel = infinite;
+  }
+
   /** Shared generic trainer-card state (pure animation; owned here so it can survive a screen). */
   public NotificationCardState trainerNotifications() {
     return trainerNotifications;
@@ -289,6 +312,7 @@ public class ScreenFactory {
         this::saveTrainingRivalEnabled);
     screen.setControllerSettings(controllerSettings);
     screen.setTrainingRivalEnabled(trainingRivalEnabled);
+    screen.setFuelSettings(restoreFuelSettings(), this::saveInfiniteFuel);
     return screen;
   }
 

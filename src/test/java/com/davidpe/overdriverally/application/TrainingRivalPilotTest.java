@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.davidpe.overdriverally.domain.ambient.BirdConfig;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
+import com.davidpe.overdriverally.domain.player.FuelTank;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackSurface;
 import java.util.SplittableRandom;
@@ -44,12 +45,53 @@ class TrainingRivalPilotTest {
     var telemetry = session.trainingRivalLapTelemetry();
     assertEquals(1, telemetry.completedLaps(), "the measured lap must pass the normal gate tracker");
     assertFalse(telemetry.lastLapInvalid());
+    System.out.printf("OVE203_RIVAL_LAP_FUEL_USED=%.3f%n", FuelTank.TRAINING.capacity() - session.trainingRivalFuel().litres());
     System.out.printf("OVE201_RIVAL_LAP_SECONDS=%.3f%n", telemetry.lastSeconds());
     System.out.printf("OVE201_FIRST_BRAKE_PROGRESS=%.1f_SPEED=%.1f%n",
         firstBrakeProgress, firstBrakeSpeed);
     assertTrue(telemetry.lastSeconds() <= 90.0,
         "the deterministic normal lap should meet the requested 90 second target: "
             + telemetry.lastSeconds());
+  }
+
+  @Test
+  void lowFuelCommitsToAPitStopBeforeTheStintTargetAndRefuelsExactlyOnce() {
+    var session = newIsolatedPlayerSession(new SplittableRandom(2));
+    var compact = new FuelTank.Spec(12, 2, .006, .100);
+    session.configureFuel(FuelTank.TRAINING, compact, false);
+    session.setTrainingRivalEnabled(true);
+    int target = session.trainingRivalStintLapsTarget();
+    assertEquals(2, target);
+    for (int tick = 0; tick < 40_000 && !"BOXED".equals(session.trainingRivalStintState()); tick++) {
+      session.step(DrivingActions.neutral(), STEP);
+      assertFalse(session.trainingRivalFuel().empty(), "rival must reach the pumps before fuel runs out");
+    }
+    assertEquals("BOXED", session.trainingRivalStintState());
+    assertTrue(session.trainingRivalStintLapsCompleted() < target,
+        "fuel stop must not depend on the selected stint lap target");
+    assertTrue(session.trainingRivalParkedInMarkedStall());
+    for (int i = 0; i < 130
+        && session.trainingRivalPitServiceState() == PitServiceSession.State.APPROACHING; i++)
+      session.step(DrivingActions.neutral(), STEP);
+    assertEquals(PitServiceSession.State.SERVICE, session.trainingRivalPitServiceState());
+    for (int i = 0; i < 3599; i++) session.step(DrivingActions.neutral(), STEP);
+    assertEquals(PitServiceSession.State.SERVICE, session.trainingRivalPitServiceState());
+    assertTrue(session.trainingRivalFuel().litres() < compact.capacity());
+    var parked = session.trainingRivalSnapshot();
+    session.step(DrivingActions.neutral(), STEP);
+    assertEquals(PitServiceSession.State.RETIRING, session.trainingRivalPitServiceState());
+    assertEquals(compact.capacity(), session.trainingRivalFuel().litres(), 1e-9);
+    for (int i = 0; i < 120; i++) session.step(DrivingActions.neutral(), STEP);
+    assertTrue(session.trainingRivalFuel().litres() < compact.capacity(),
+        "refill is a transition, not continuous topping up");
+    assertEquals(parked.x(), session.trainingRivalSnapshot().x(), 1f);
+    assertEquals(parked.y(), session.trainingRivalSnapshot().y(), 1f);
+    for (int i = 0; i < 15_000 && !"ON_TRACK".equals(session.trainingRivalStintState()); i++) {
+      session.step(DrivingActions.neutral(), STEP);
+      assertFalse(session.trainingRivalFuel().empty());
+    }
+    assertEquals("ON_TRACK", session.trainingRivalStintState(), () -> "new stint after service release: "
+        + session.trainingRivalSnapshot() + " fuel=" + session.trainingRivalFuel());
   }
 
   @Test

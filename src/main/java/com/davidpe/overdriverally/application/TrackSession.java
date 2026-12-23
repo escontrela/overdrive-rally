@@ -11,6 +11,7 @@ import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
+import com.davidpe.overdriverally.domain.player.FuelTank;
 import com.davidpe.overdriverally.domain.player.DrivingTuning;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.player.Heading;
@@ -79,6 +80,8 @@ public final class TrackSession {
   private final SurfaceSampler sampler;
   private SecondaryVehicle secondaryVehicle;
   private TrainingRivalStint rivalStint;
+  private FuelTank.Spec rivalFuelSpec = FuelTank.TRAINING;
+  private boolean infiniteFuel;
   private PitServiceSession playerPitService;
   private PitServiceSession rivalPitService;
   private CheckpointLapTracker rivalLaps;
@@ -221,6 +224,22 @@ public final class TrackSession {
 
   public boolean practiceGhostVisible() {
     return practiceGhost != null && practiceGhost.isVisible();
+  }
+
+  /** Configures fresh session tanks independently, with the shared infinite-fuel preference. */
+  public void configureFuel(FuelTank.Spec player, FuelTank.Spec rival, boolean infinite) {
+    Objects.requireNonNull(player);
+    rivalFuelSpec = Objects.requireNonNull(rival);
+    infiniteFuel = infinite;
+    astra.configureFuel(player, infinite);
+    if (secondaryVehicle != null) secondaryVehicle.configureFuel(rivalFuelSpec, infinite);
+  }
+
+  public FuelTank.Snapshot playerFuel() { return astra.fuelSnapshot(); }
+
+  /** Internal telemetry only; never supplied to the driver's HUD. */
+  public FuelTank.Snapshot trainingRivalFuel() {
+    return secondaryVehicle == null || rivalStint == null ? null : secondaryVehicle.fuelSnapshot();
   }
 
   /** Enables or disables the optional Practice Track training rival. */
@@ -374,6 +393,7 @@ public final class TrackSession {
       throw new IllegalStateException("session already has a secondary vehicle");
     }
     secondaryVehicle = new SecondaryVehicle(sampler.trackSurface(), x, y, headingDegrees);
+    secondaryVehicle.configureFuel(rivalFuelSpec, infiniteFuel);
     return secondaryVehicle;
   }
 
@@ -395,6 +415,8 @@ public final class TrackSession {
     private Astra astra;
     private SurfaceSampler sampler;
     private DrivingActions actions;
+    private FuelTank.Spec fuelSpec = FuelTank.TRAINING;
+    private boolean infiniteFuel;
 
     private SecondaryVehicle(TrackSurface surface, float x, float y, float headingDegrees) {
       this.surface = surface;
@@ -419,11 +441,19 @@ public final class TrackSession {
 
     public EngineTransmission.Snapshot engineSnapshot() { return astra.engineSnapshot(); }
 
+    public FuelTank.Snapshot fuelSnapshot() { return astra.fuelSnapshot(); }
+    private void configureFuel(FuelTank.Spec spec, boolean infinite) {
+      fuelSpec = Objects.requireNonNull(spec);
+      infiniteFuel = infinite;
+      astra.configureFuel(spec, infinite);
+    }
+
     public SurfaceState surfaceState() { return TrackSession.surfaceState(sampler); }
 
     /** Restores only this car and discards its held actions and sampled surface history. */
     public void reset() {
       astra = new Astra(spawnX, spawnY);
+      astra.configureFuel(fuelSpec, infiniteFuel);
       astra.setHeadingDegrees(spawnHeading);
       sampler = new SurfaceSampler(surface);
       sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
@@ -648,7 +678,7 @@ public final class TrackSession {
           secondaryVehicle.setActions(rivalStint.actions(rivalBefore,
               rivalLaps.timer().completedLaps(),
               rivalPitService.state() == PitServiceSession.State.RELEASED,
-              rivalParkedInMarkedStall,
+              rivalParkedInMarkedStall, secondaryVehicle.fuelSnapshot(),
               List.of(TrainingTrafficDecision.VehicleView.from(astra.snapshot())), obstacles));
           secondaryVehicle.advance(dt);
           Astra.Snapshot rivalAfter = secondaryVehicle.snapshot();
@@ -766,13 +796,9 @@ public final class TrackSession {
       for (ConeBody cone : cones) {
         cone.advance(dt, collisions, obstacles);
       }
-      Astra.Snapshot playerServiceCar = astra.snapshot();
-      if (playerPitService != null) playerPitService.step(dt, playerServiceCar.x(), playerServiceCar.y(),
-          playerServiceCar.headingDegrees(), playerServiceCar.speed(), playerActions.throttle() <= 0.02f);
+      stepPitService(playerPitService, astra, dt, playerActions.throttle() <= 0.02f);
       if (rivalPitService != null && secondaryVehicle != null && rivalStint != null) {
-        Astra.Snapshot rivalServiceCar = secondaryVehicle.snapshot();
-        rivalPitService.step(dt, rivalServiceCar.x(), rivalServiceCar.y(), rivalServiceCar.headingDegrees(),
-            rivalServiceCar.speed(),
+        stepPitService(rivalPitService, secondaryVehicle.astra, dt,
             rivalStint.state() == TrainingRivalStint.State.BOXED);
       }
       for (int index = 0; index < cones.size(); index++) {
@@ -787,6 +813,17 @@ public final class TrackSession {
       accumulator = 0.0;
     }
     alpha = (float) (accumulator / STEP_SECONDS);
+  }
+
+  /** One shared service transition refuels the actual parked car, and only once per cycle. */
+  private static void stepPitService(PitServiceSession service, Astra car, float dt,
+      boolean mayStart) {
+    if (service == null) return;
+    var pose = car.snapshot();
+    var before = service.state();
+    service.step(dt, pose.x(), pose.y(), pose.headingDegrees(), pose.speed(), mayStart);
+    if (before == PitServiceSession.State.SERVICE
+        && service.state() == PitServiceSession.State.RETIRING) car.refuel();
   }
 
   /**

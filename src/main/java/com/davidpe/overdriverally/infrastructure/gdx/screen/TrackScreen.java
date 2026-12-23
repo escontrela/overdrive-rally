@@ -99,6 +99,7 @@ public final class TrackScreen extends ScreenBase {
 
   /** OVE-172 confirmed Workshop car whose art this entry draws; physics/HUD are unchanged. */
   private final CarDescriptor selectedCar;
+  private final CarDescriptor rivalCar = CarCatalog.trainingRival();
 
   /** Resources created and owned by this screen (released in {@link #disposeExtra()}). */
   private final AstraSpriteSheet sprites;
@@ -258,7 +259,7 @@ public final class TrackScreen extends ScreenBase {
       createdSprites = new AstraSpriteSheet(this.selectedCar.drivingArt());
       createdSuspension = AstraSuspensionSheet.tryLoad(this.selectedCar.drivingArt());
       if (session.trainingRivalEnabled()) {
-        var rivalArt = AstraSpriteSheet.SUBARU_IMPREZA_GC8_TRAINING_RIVAL;
+        var rivalArt = rivalCar.drivingArt();
         createdRivalSprites = new AstraSpriteSheet(rivalArt);
         createdRivalSuspension = AstraSuspensionSheet.tryLoad(rivalArt);
       }
@@ -266,7 +267,8 @@ public final class TrackScreen extends ScreenBase {
       createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
       createdGuardBarrier = new GuardBarrierRenderer(circuit.runoff().barrier());
-      createdPitLane = new PitLaneRenderer(circuit.pitLane(), TerrainMaterial.RALLY_FINE);
+      createdPitLane = new PitLaneRenderer(circuit.pitLane(), TerrainMaterial.RALLY_FINE,
+          this.selectedCar.livery(), rivalCar.livery());
       createdPitServiceRenderer = new PitServiceRenderer();
       createdCones = new ConeRenderer();
       createdCarShadow = new ProjectedShadowRenderer(new ProjectedShadowStyle(
@@ -449,7 +451,7 @@ public final class TrackScreen extends ScreenBase {
 
   /** Immediate lifecycle bridge; avoids waiting for another render when a window loses focus. */
   public void setSessionAudioSuspended(boolean suspended) {
-    engineAudio.update(session.engineSnapshot(), 0f, !suspended);
+    engineAudio.update(session.engineSnapshot(), 0f, !suspended && !session.playerFuel().empty());
   }
 
   /** OVE-27: leaving Stage 1 drops the smoke trail so no puff survives into another screen. */
@@ -503,10 +505,11 @@ public final class TrackScreen extends ScreenBase {
     // Single interpolated snapshot shared by the car and the camera.
     Astra.Snapshot snapshot = session.visualSnapshot();
     EngineTransmission.Snapshot engineSnapshot = session.engineSnapshot();
+    var playerFuel = session.playerFuel();
     if (exitRequested) {
       engineAudio.stop();
     } else {
-      engineAudio.update(engineSnapshot, delta, !sessionSuspended.getAsBoolean());
+      engineAudio.update(engineSnapshot, delta, !sessionSuspended.getAsBoolean() && !playerFuel.empty());
     }
 
     // North-fixed camera follow, then clear once.
@@ -524,7 +527,8 @@ public final class TrackScreen extends ScreenBase {
     boolean tireSlipping = TireSlipFeedback.isSlipping(snapshot.rearSlipRatio(),
         snapshot.slipAngle(), snapshot.speed());
     boolean smokeEmitting = !exitRequested
-        && (AstraSmokeEffect.isEmitting(input.drivingActions(), snapshot.speed()) || tireSlipping);
+        && ((!playerFuel.empty() && AstraSmokeEffect.isEmitting(input.drivingActions(), snapshot.speed()))
+            || tireSlipping);
     smokeEffect.update(delta, smokeEmitting, snapshot);
 
     // OVE-47: one sound cue per sustained-brake/handbrake episode; neutralized input means
@@ -582,7 +586,7 @@ public final class TrackScreen extends ScreenBase {
     // OVE-200: pit crew states are advanced by TrackSession fixed steps and rendered as read-only
     // silhouettes around their assigned stall, including when the stall is outside the viewport.
     pitServiceRenderer.render(batch, worldCamera, session.pitServiceRenderStates(),
-        selectedCar.drivingArt().normalPath());
+        selectedCar.livery(), rivalCar.livery());
     // OVE-110: the ambient bird's projected shadow is ground furniture, so it goes under effects
     // and the car; the elevated sprite is drawn after the car further down this method.
     BirdSnapshot bird = session.birdRenderState();
@@ -623,7 +627,7 @@ public final class TrackScreen extends ScreenBase {
     viewport.apply();
     batch.setProjectionMatrix(camera.combined);
     drivingHud.draw(smokeShapes, batch, camera.combined, dialFont, snapshot.speed(),
-        engineSnapshot, input.stabilityControlEnabled(), slipWarningLit,
+        engineSnapshot, playerFuel, input.stabilityControlEnabled(), slipWarningLit,
         session.practiceGhostVisible(), input.drivingActions().handbrake());
     titleFont.getData().setScale(1.28f);
     lapTimerHud.draw(session.lapTimer(), session.sectorTiming(), Math.max(0f, delta),

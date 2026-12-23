@@ -117,6 +117,7 @@ public final class Astra {
   private float rearSlipRatio;
   private final ReverseGear reverseGear = new ReverseGear();
   private final EngineTransmission engine = new EngineTransmission();
+  private FuelTank fuel = new FuelTank(FuelTank.TRAINING, false);
 
   public Astra(float x, float y) {
     setPosition(x, y);
@@ -312,6 +313,14 @@ public final class Astra {
     return engine.snapshot();
   }
 
+  /** Configures a new session's tank; the same rules govern any vehicle using this powertrain. */
+  public void configureFuel(FuelTank.Spec spec, boolean infinite) {
+    fuel = new FuelTank(spec, infinite);
+  }
+
+  public FuelTank.Snapshot fuelSnapshot() { return fuel.snapshot(); }
+  public void refuel() { fuel.refill(); }
+
   /**
    * Presentation-only brake-light state: service brake OR handbrake held. It never feeds physics,
    * transmission or collision rules; {@link #advance(DrivingActions, float)} updates it from the
@@ -433,7 +442,8 @@ public final class Astra {
     // 3. OVE-111 forward/reverse selection from the pre-step signed speed.
     ReverseGear.DriveMode driveMode = reverseGear.update(actions, vLong, dtSeconds);
     boolean reverseMode = driveMode == ReverseGear.DriveMode.REVERSE;
-    float effectiveThrottle = engineThrottle(actions, driveMode);
+    boolean hasFuel = fuel.hasFuel();
+    float effectiveThrottle = hasFuel ? engineThrottle(actions, driveMode) : 0f;
 
     // 4. Loads from the previous step's filtered acceleration (conserved, clamped positive).
     float loadF = clamp(DrivingTuning.STATIC_FRONT_LOAD_FRACTION
@@ -463,7 +473,14 @@ public final class Astra {
     float dragToZeroMag = 0f;
     boolean hasCeilingApproach = false;
     float brakeDemandMag = 0f;
-    if (handbrakeOn || simultaneous) {
+    if (!hasFuel) {
+      // S can be reverse motor demand when R is selected, but at zero fuel it must never
+      // generate thrust. Deliberate brake/handbrake and steering remain available.
+      boolean serviceBrake = unpoweredServiceBrake(actions, reverseMode);
+      dragToZeroMag = unpoweredDrag(actions, reverseMode, coastResistance);
+      hasDragToZero = true;
+      brakeDemandMag = serviceBrake || handbrakeOn ? dragToZeroMag : 0f;
+    } else if (handbrakeOn || simultaneous) {
       dragToZeroMag = (brakeOn ? DrivingTuning.SERVICE_BRAKE : 0f)
           + (handbrakeOn ? DrivingTuning.HANDBRAKE_EXTRA_BRAKE : 0f);
       hasDragToZero = true;
@@ -609,6 +626,15 @@ public final class Astra {
       nextVLong = approach(nextVLong, engineSpeedLimit, coastResistance * dtSeconds);
     }
     float nextVLat = vLat + ay * dtSeconds;
+    if (!hasFuel) {
+      // With no motor, the tyre integration must never sustain numerical sideways creep.
+      // Cap the resulting kinetic speed by the passive/brake drag budget without applying
+      // longitudinal braking twice or changing the normal powered handling model.
+      float passiveScale = passiveVelocityScale(speed, nextVLong, nextVLat,
+          dragToZeroMag, dtSeconds);
+      nextVLong *= passiveScale;
+      nextVLat *= passiveScale;
+    }
     // Clear residual slide at rest so atan2 cannot report a sideways drift after stopping.
     if (hasDragToZero && nextVLong == 0f && Math.abs(nextVLat) < DrivingTuning.REST_EPSILON) {
       nextVLat = 0f;
@@ -685,6 +711,7 @@ public final class Astra {
     this.wheelSpinExcess = nextSpin;
     this.rearSlipRatio = nextSlipRatio;
     engine.advance(nextVLong, effectiveThrottle, dtSeconds, reverseMode, wheelSpeed, nextSlipRatio);
+    fuel.consume(dtSeconds, effectiveThrottle);
   }
 
   /** Original main driving model, selected explicitly by the stability toggle. */
@@ -730,9 +757,12 @@ public final class Astra {
 
     // 3. Signed longitudinal dynamics once (OVE-17/34/111), using transmission force and surface
     // drag. Reverse uses its own moderate acceleration and 25 km/h ceiling.
-    float effectiveThrottle = engineThrottle(actions, driveMode);
-    float nextVLong = stepLongitudinal(vLong, actions, driveMode, dtSeconds, coastResistance,
-        engineSpeedLimit, engine.driveForceMultiplier());
+    boolean hasFuel = fuel.hasFuel();
+    float effectiveThrottle = hasFuel ? engineThrottle(actions, driveMode) : 0f;
+    float nextVLong = hasFuel
+        ? stepLongitudinal(vLong, actions, driveMode, dtSeconds, coastResistance,
+            engineSpeedLimit, engine.driveForceMultiplier())
+        : unpoweredLongitudinal(vLong, actions, driveMode, dtSeconds, coastResistance);
 
     // 4. Smooth the handbrake grip factor toward its target (no jump on activate/release).
     float handbrakeTarget = actions.handbrake() ? DrivingTuning.HANDBRAKE_GRIP_MULTIPLIER : 1f;
@@ -742,6 +772,14 @@ public final class Astra {
     // 5. Lateral damping: exponential grip recovery in the chassis frame.
     float effectiveGrip = lateralGrip * nextHandbrakeFactor;
     float nextVLat = vLat * (float) Math.exp(-effectiveGrip * dtSeconds);
+    if (!hasFuel) {
+      float passiveScale = passiveVelocityScale((float) Math.hypot(vLong, vLat),
+          nextVLong, nextVLat,
+          unpoweredDrag(actions, driveMode == ReverseGear.DriveMode.REVERSE, coastResistance),
+          dtSeconds);
+      nextVLong *= passiveScale;
+      nextVLat *= passiveScale;
+    }
 
     // 6. Reconstruct world velocity with the OLD heading (velocity not rotated with the yaw).
     float nextVx = fx * nextVLong + rx * nextVLat;
@@ -776,6 +814,7 @@ public final class Astra {
     loadFrontFraction = DrivingTuning.STATIC_FRONT_LOAD_FRACTION;
     loadLeftFraction = 0.5f;
     engine.advance(nextVLong, effectiveThrottle, dtSeconds, driveMode == ReverseGear.DriveMode.REVERSE);
+    fuel.consume(dtSeconds, effectiveThrottle);
   }
 
   static float stableYawDeltaDegrees(float vLong, float wheelAngleDegrees, float dtSeconds) {
@@ -784,6 +823,30 @@ public final class Astra {
     float yawRateRad = (vLong / DrivingTuning.WHEELBASE)
         * (float) Math.tan(Math.toRadians(effectiveWheel));
     return (float) Math.toDegrees(yawRateRad) * dtSeconds;
+  }
+
+  private static float unpoweredLongitudinal(float vLong, DrivingActions actions,
+      ReverseGear.DriveMode mode, float dtSeconds, float coastResistance) {
+    return decelerateTowardZero(vLong,
+        unpoweredDrag(actions, mode == ReverseGear.DriveMode.REVERSE, coastResistance), dtSeconds);
+  }
+
+  private static boolean unpoweredServiceBrake(DrivingActions actions, boolean reverseMode) {
+    return actions.brake() > 0f || (reverseMode && actions.throttle() > 0f);
+  }
+
+  private static float unpoweredDrag(DrivingActions actions, boolean reverseMode, float coastResistance) {
+    float braking = (unpoweredServiceBrake(actions, reverseMode) ? DrivingTuning.SERVICE_BRAKE : 0f)
+        + (actions.handbrake() ? DrivingTuning.HANDBRAKE_EXTRA_BRAKE : 0f);
+    return braking > 0f ? braking : coastResistance;
+  }
+
+  private static float passiveVelocityScale(float oldSpeed, float longitudinal, float lateral,
+      float drag, float dtSeconds) {
+    float maxPassiveSpeed = Math.max(0f, oldSpeed - drag * dtSeconds);
+    float integratedSpeed = (float) Math.hypot(longitudinal, lateral);
+    return integratedSpeed > maxPassiveSpeed && integratedSpeed > 0f
+        ? maxPassiveSpeed / integratedSpeed : 1f;
   }
 
   private static float stepLongitudinal(float vLong, DrivingActions actions,

@@ -1,6 +1,7 @@
 package com.davidpe.overdriverally.application.garage;
 
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
+import com.davidpe.overdriverally.domain.player.FuelTank;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -75,7 +76,7 @@ public final class CarCatalog {
         "assets/images/ui/garage/astra-front-v1.png",
         "assets/images/ui/garage/astra-side-v1.png",
         AstraSpriteSheet.ASTRA,
-        4370, 1809, 1485, 2662, null);
+        4370, 1809, 1485, 2662, null, TeamLivery.ASTRA, FuelTank.TRAINING);
   }
 
   public static CarDescriptor porsche() {
@@ -84,7 +85,7 @@ public final class CarCatalog {
         "assets/images/ui/garage/porsche-911-carrera-front-v1.png",
         "assets/images/ui/garage/porsche-911-carrera-side-v1.png",
         AstraSpriteSheet.PORSCHE,
-        4542, 1852, 1302, 2450, 1520);
+        4542, 1852, 1302, 2450, 1520, TeamLivery.PORSCHE, FuelTank.TRAINING);
   }
 
   public static CarDescriptor audi() {
@@ -93,7 +94,7 @@ public final class CarCatalog {
         "assets/images/ui/garage/audi-q3-sportback-front-v1.png",
         "assets/images/ui/garage/audi-q3-sportback-side-v1.png",
         AstraSpriteSheet.AUDI,
-        null, null, null, null, null);
+        null, null, null, null, null, TeamLivery.AUDI, FuelTank.TRAINING);
   }
 
   public static CarDescriptor mini() {
@@ -102,7 +103,15 @@ public final class CarCatalog {
         "assets/images/ui/garage/mini-john-cooper-works-front-v1.png",
         "assets/images/ui/garage/mini-john-cooper-works-side-v1.png",
         AstraSpriteSheet.MINI,
-        null, null, null, null, null);
+        null, null, null, null, null, TeamLivery.MINI, FuelTank.TRAINING);
+  }
+
+  /** Current optional NPC vehicle, not a selectable Workshop entry. */
+  public static CarDescriptor trainingRival() {
+    var art = AstraSpriteSheet.SUBARU_IMPREZA_GC8_TRAINING_RIVAL;
+    return new CarDescriptor("subaru-impreza-gc8-training-rival", "Subaru Impreza GC8",
+        "Training rival", art.normalPath(), art.normalPath(), art,
+        null, null, null, null, null, TeamLivery.SUBARU, FuelTank.TRAINING);
   }
 
   public List<CarDescriptor> cars() { return cars; }
