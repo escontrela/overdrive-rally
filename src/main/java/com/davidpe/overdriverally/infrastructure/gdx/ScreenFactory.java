@@ -1,6 +1,11 @@
 package com.davidpe.overdriverally.infrastructure.gdx;
 
 import com.badlogic.gdx.Screen;
+import com.davidpe.overdriverally.application.race.DuelSetup;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.DuelSetupScreen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.DuelResultScreen;
+import java.util.List;
 import com.davidpe.overdriverally.domain.race.LapCoverageRequirement;
 import com.davidpe.overdriverally.application.race.PracticeGhost;
 import com.davidpe.overdriverally.infrastructure.persistence.LocalPracticeGhostStore;
@@ -60,6 +65,8 @@ public class ScreenFactory {
    * #restoreCarSelection()} startup (missing/stale values fall back to Astra).
    */
   private CarDescriptor activeCar;
+  private DuelSetup duelSetup;
+  private DuelSetup.Selection activeDuel;
   /**
    * OVE-177: car frozen at actual Stage 1 entry for {@link #raceEntrySession}. A record is
    * attributed to the car the player entered the race with — the same descriptor handed to that
@@ -193,6 +200,40 @@ public class ScreenFactory {
         : new LibGdxCarSelectionStore();
     this.carCatalog = CarCatalog.production();
     this.activeCar = this.carCatalog.defaultCar();
+  }
+
+  /** Register playable definitions with their existing product catalog descriptors. */
+  public DuelSetup newDuelSetup() {
+    var definitions = List.of(TrackDefinition.FIRST_CIRCUIT);
+    var circuits = definitions.stream().map(definition -> circuitCatalog.findByTrackId(definition.id())
+        .map(descriptor -> new DuelSetup.CircuitChoice(descriptor, definition)))
+        .flatMap(java.util.Optional::stream).toList();
+    return new DuelSetup(List.of(CarCatalog.trainingRival()), circuits);
+  }
+
+  public Screen createDuelSetupScreen() {
+    duelSetup = newDuelSetup();
+    return new DuelSetupScreen(input, transitions, duelSetup, selectedCar().label());
+  }
+
+  public TrackSession createDuelSession() {
+    activeDuel = java.util.Objects.requireNonNull(duelSetup, "Duel configuration").selection();
+    var session = new TrackSession(activeDuel.circuit().definition(), restoreLapCoverageRequirement());
+    session.configureDuel(activeDuel.laps());
+    restoreFuelSettings();
+    session.configureFuel(selectedCar().fuelSpec(), activeDuel.rival().fuelSpec(), infiniteFuel);
+    return session;
+  }
+
+  public Screen createDuelTrackScreen(TrackSession session) {
+    prepareStage1CameraDistance();
+    return new TrackScreen(input, transitions, cameraDistance, session, driving, sessionSuspended,
+        this::saveCameraDistanceDefault, new NotificationCardState(), null, selectedCar(), activeDuel.rival());
+  }
+
+  public Screen createDuelResultScreen(TrackSession session) {
+    return new DuelResultScreen(input, transitions, session.finishOrAbandonDuel(),
+        selectedCar().label(), activeDuel.rival().label(), activeDuel.circuit().descriptor().displayName());
   }
 
   /** Startup and attract rest screen. */

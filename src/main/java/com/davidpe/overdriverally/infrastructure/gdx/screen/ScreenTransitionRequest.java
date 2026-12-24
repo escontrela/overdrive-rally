@@ -34,5 +34,6 @@ public enum ScreenTransitionRequest {
   EXIT_STAGE_ONE,
 
   /** Continue from the frozen training report to the existing records flow. */
-  EXIT_TRAINING_SUMMARY
+  EXIT_TRAINING_SUMMARY,
+  OPEN_DUEL_SETUP, START_DUEL, SHOW_DUEL_RESULT, EXIT_DUEL
 }

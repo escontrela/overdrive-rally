@@ -586,3 +586,31 @@ sin límite; el futuro Race proporcionará un objetivo fijo n/total.
 `LapTimerHud` únicamente formatea y dibuja LAPS en su propio panel (una fila
 más alta), sin conocer el modo ni el tracker del rival. Hall of Fame y resumen
 de ESC siguen utilizando sus fuentes existentes.
+
+## OVE-207 — Training One to One
+
+Training One to One es una entrada independiente del Practice Track libre. El menú Welcome
+abre el estado puro `DuelSetup` (descriptor de rival, descriptor y definición del circuito
+jugable, objetivo positivo de vueltas). `ScreenFactory` congela la selección al entrar, construye
+la misma `TrackSession` con su política de duelo e inyecta el arte y las especificaciones de
+combustible de cada coche. El resultado del duelo no se guarda en el Hall of Fame ni en el
+fantasma de Training libre, cuyo flujo se conserva.
+
+`DuelScore` posee la cuenta atrás de tres segundos simulados, el objetivo y el resultado
+inmutable de la primera llegada. Ambos coches esperan en posiciones pintadas diferenciadas
+y avanzan sobre el mismo reloj de paso fijo. El primer cruce en sentido válido de meta arma
+cada cronómetro de vuelta ordinario; solo los cruces válidos posteriores aumentan el contador.
+Cada `CheckpointLapTracker` registra además el tiempo transcurrido de sesión y el instante
+exacto de la última llegada válida, incluidas las fracciones dentro del paso fijo. Se consumen
+ambas trayectorias antes de decidir el resultado, independiente del orden de actualización.
+ESC abandona un duelo inacabado; al finalizar se congela la simulación y se muestra el
+resultado, sin registrar una marca de Training.
+
+`TrackContactResolver` posee una sola lógica de contactos coche-estáticos, coche-conos y
+coche-coche, y las trayectorias resueltas con sus fracciones temporales. No conoce pilotos,
+cronómetros ni HUD. `TrackSession` avanza los coches, resuelve los contactos (incluida la
+corrección conjunta de solapamientos finales) y alimenta cada trayectoria resuelta mediante
+un único método de cronometraje; el fantasma opcional de Training solo observa los segmentos
+del jugador. Los conos avanzan una sola vez. El rival del duelo reutiliza el piloto IA y las
+reglas de boxes y combustible, pero no selecciona tandas aleatorias de Training libre. El
+% de pista válida es común para ambos participantes y no introduce el reglamento futuro de Race.
