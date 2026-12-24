@@ -13,7 +13,8 @@ se comprobaron uno por uno.
   física de los coches; el centro de la carretera está libre.
 - `result`: final real a una vuelta, rival 1:00.285 desde verde y jugador sin vuelta válida.
 - `result-comparison`: duelo real de tres vueltas; el piloto de evidencia del jugador
-  completó una y el rival tres, con tiempos inmutables de cada vuelta válida. El gráfico
-  no completa la vuelta parcial del perdedor.
+  completó una y el rival tres, con tiempos inmutables de cada vuelta válida. Las barras agrupadas comparten
+  origen cero; no se representa una barra para una vuelta parcial del perdedor.
+  Las dos tarjetas muestran miniaturas reales de los modelos elegidos.
 
 La validación de juego manual y hardware macOS sigue pendiente del PO.

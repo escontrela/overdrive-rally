@@ -638,5 +638,5 @@ del duelo; el Practice Track no añade filas.
 
 `DuelReport` congela el resultado y las listas inmutables de vueltas válidas de ambos
 participantes al finalizar o abandonar. La pantalla de resultado muestra un trofeo solo
-cuando hay un ganador, los tiempos finales disponibles y la evolución comparada de vueltas
-en una escala común paginada. No rellena vueltas incompletas ni inventa tiempos de llegada.
+cuando hay un ganador, los tiempos finales disponibles y las barras agrupadas de vueltas
+en una escala común paginada con origen cero y miniaturas de los coches participantes. No rellena vueltas incompletas ni inventa tiempos de llegada.

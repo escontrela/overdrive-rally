@@ -113,7 +113,7 @@ public class HeadlessDuelEvidence {
     for (var size : new int[][]{{800,600},{1280,720}}) {
       width=size[0]; height=size[1];
       captureScreen(new DuelResultScreen(input(),r->{},session.duelReport(),
-          selection.player().label(),selection.rival().label(),selection.circuit().descriptor().displayName()), "result");
+          selection.player(),selection.rival(),selection.circuit().descriptor().displayName()), "result");
     }
     // In a fresh duel both drive; the player starts on pole. Capture a real negative gap.
     var lead = new TrackSession(definition);
@@ -140,8 +140,8 @@ public class HeadlessDuelEvidence {
     System.out.println("ACTUAL_DUEL_CHART="+report);
     for (var size : new int[][]{{800,600},{1280,720}}) {
       width=size[0]; height=size[1];
-      captureScreen(new DuelResultScreen(input(),r->{},report,selection.player().label(),
-          selection.rival().label(),selection.circuit().descriptor().displayName()), "result-comparison");
+      captureScreen(new DuelResultScreen(input(),r->{},report,selection.player(),
+          selection.rival(),selection.circuit().descriptor().displayName()), "result-comparison");
     }
     eglMakeCurrent(display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
     eglDestroySurface(display,surface);eglDestroyContext(display,context);eglTerminate(display);

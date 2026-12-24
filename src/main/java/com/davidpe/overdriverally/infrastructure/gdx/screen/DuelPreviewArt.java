@@ -18,8 +18,12 @@ final class DuelPreviewArt {
   private final Map<String, TextureRegion> cars = new HashMap<>();
 
   void drawCar(SpriteBatch batch, CarDescriptor car, float cx, float cy) {
+    drawCar(batch, car, cx, cy, 106f);
+  }
+
+  void drawCar(SpriteBatch batch, CarDescriptor car, float cx, float cy, float length) {
     TextureRegion region = cars.computeIfAbsent(car.id(), ignored -> load(car));
-    float height = 106f;
+    float height = length;
     float width = height * region.getRegionWidth() / region.getRegionHeight();
     batch.setColor(Color.WHITE);
     batch.draw(region, cx - width / 2f, cy - height / 2f, width / 2f, height / 2f,

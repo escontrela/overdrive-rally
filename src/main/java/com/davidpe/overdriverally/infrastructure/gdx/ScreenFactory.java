@@ -234,7 +234,7 @@ public class ScreenFactory {
   public Screen createDuelResultScreen(TrackSession session) {
     session.finishOrAbandonDuel();
     return new DuelResultScreen(input, transitions, session.duelReport(),
-        activeDuel.player().label(), activeDuel.rival().label(), activeDuel.circuit().descriptor().displayName());
+        activeDuel.player(), activeDuel.rival(), activeDuel.circuit().descriptor().displayName());
   }
 
   /** Startup and attract rest screen. */

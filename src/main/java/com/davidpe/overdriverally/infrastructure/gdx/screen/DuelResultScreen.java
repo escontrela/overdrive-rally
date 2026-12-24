@@ -3,6 +3,7 @@ package com.davidpe.overdriverally.infrastructure.gdx.screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.davidpe.overdriverally.domain.race.DuelReport;
+import com.davidpe.overdriverally.application.garage.CarDescriptor;
 import com.davidpe.overdriverally.domain.race.DuelScore;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import java.util.Locale;
@@ -21,13 +22,14 @@ public final class DuelResultScreen extends DuelPanelScreen {
   private final DuelReport report;
   private final DuelScore.Result result;
   private final DuelLapChart chart;
-  private final String player;
-  private final String rival;
+  private final CarDescriptor player;
+  private final CarDescriptor rival;
+  private final DuelPreviewArt previews = new DuelPreviewArt();
   private final String circuit;
   private int page;
 
   public DuelResultScreen(GameInput input, ScreenTransitionHandler transitions,
-      DuelReport report, String player, String rival, String circuit) {
+      DuelReport report, CarDescriptor player, CarDescriptor rival, String circuit) {
     this.input = Objects.requireNonNull(input);
     this.transitions = Objects.requireNonNull(transitions);
     this.report = Objects.requireNonNull(report);
@@ -66,8 +68,8 @@ public final class DuelResultScreen extends DuelPanelScreen {
       shapes.setColor(GRID);
       shapes.rect(GRAPH_X, GRAPH_BOTTOM + GRAPH_H * i / 3f, GRAPH_W, 1);
     }
-    drawSeries(true, PLAYER_TINT);
-    drawSeries(false, RIVAL_TINT);
+    drawBars(true, PLAYER_TINT);
+    drawBars(false, RIVAL_TINT);
     shapes.end();
 
     batch.begin();
@@ -83,7 +85,7 @@ public final class DuelResultScreen extends DuelPanelScreen {
     float left = report.hasWinner() ? 147 : 82;
     duelLeft(true, headline, left, 509, winner);
     if (report.hasWinner()) duelLeft(false,
-        result.outcome() == DuelScore.Outcome.PLAYER ? player : rival, left, 468, Color.WHITE);
+        (result.outcome() == DuelScore.Outcome.PLAYER ? player : rival).label(), left, 468, Color.WHITE);
     duelRight(false, "DUEL TIME", 718, 503, MUTED);
     duelRight(true, format(result.elapsedSeconds()), 718, 478, Color.WHITE);
     participant("PLAYER", player, report.playerLaps().size(), result.playerFinishSeconds(), 58, PLAYER_TINT);
@@ -117,9 +119,10 @@ public final class DuelResultScreen extends DuelPanelScreen {
     drawJoyConIndicator(input);
   }
 
-  private void participant(String role, String car, int laps, double finish, float x, Color tint) {
+  private void participant(String role, CarDescriptor car, int laps, double finish, float x, Color tint) {
     duelSmallLeft(role, x + 17, 419, tint);
-    duelLeft(false, car, x + 17, 393, Color.WHITE);
+    duelLeft(false, car.label(), x + 17, 393, Color.WHITE);
+    previews.drawCar(batch, car, x + 273, 402f, 86f);
     duelSmallLeft("VALID LAPS  " + laps + "/" + result.targetLaps(), x + 17, 369, MUTED);
     duelSmallRight(Double.isFinite(finish) ? format(finish) : "NOT FINISHED", x + 319, 369, tint);
     if (laps == 0) duelSmallLeft("NO VALID LAPS", x + 17, 350, MUTED);
@@ -149,21 +152,19 @@ public final class DuelResultScreen extends DuelPanelScreen {
     return GRAPH_X + GRAPH_W * (local + 0.5f) / chart.count(page);
   }
 
-  private void drawSeries(boolean forPlayer, Color tint) {
-    shapes.setColor(tint);
-    double previous = Double.NaN;
+  /** Grouped columns from the zero baseline. A missing lap has no bar at all. */
+  private void drawBars(boolean forPlayer, Color tint) {
     for (int i = 0; i < chart.count(page); i++) {
-      double value = chart.time(forPlayer, chart.start(page) + i);
-      if (Double.isFinite(value)) {
-        float y = GRAPH_BOTTOM + GRAPH_H * (float) chart.normalize(value);
-        if (Double.isFinite(previous)) shapes.rectLine(column(i - 1),
-            GRAPH_BOTTOM + GRAPH_H * (float) chart.normalize(previous), column(i), y, 2);
-        // Keep equal lap times visible: the player dot is slightly larger than the rival.
-        shapes.circle(column(i), y, forPlayer ? 4.5f : 3.2f, 20);
-      }
-      previous = value;
+      var bar = chart.bar(page, i, forPlayer, GRAPH_W);
+      if (bar.isEmpty()) continue;
+      var value = bar.get();
+      shapes.setColor(tint);
+      shapes.rect(GRAPH_X + value.center() - value.width() / 2f, GRAPH_BOTTOM,
+          value.width(), GRAPH_H * (float) value.fraction());
     }
   }
+
+  @Override protected void disposePanelExtra() { previews.dispose(); }
 
   private static String formatOrDash(double seconds) {
     return Double.isFinite(seconds) ? format(seconds) : "--";

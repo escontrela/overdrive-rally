@@ -46,6 +46,22 @@ class DuelLapChartTest {
     assertTrue(chart.normalize(84.5)<=1);
     assertEquals(chart.normalize(chart.time(true,40)),chart.normalize(chart.time(false,0)),0.02);
   }
+  @Test void groupedBarsShareZeroBaselineAndMissingLapKeepsAnEmptySlot() {
+    var chart = new DuelLapChart(report(DuelScore.Outcome.RIVAL,
+        List.of(lap(1,58.949)),List.of(lap(1,58.661),lap(2,56.346))));
+    assertEquals(0,chart.minimum());
+    assertEquals(0,chart.normalize(0));
+    var p=chart.bar(0,0,true,600).orElseThrow();
+    var r=chart.bar(0,0,false,600).orElseThrow();
+    assertTrue(p.center()<r.center());
+    assertTrue(p.center()+p.width()/2 < r.center()-r.width()/2);
+    assertEquals(p.width(),r.width());
+    assertEquals(58.949/chart.maximum(),p.fraction(),1e-10);
+    assertEquals(58.661/chart.maximum(),r.fraction(),1e-10);
+    assertTrue(chart.bar(0,1,true,600).isEmpty());
+    assertTrue(chart.bar(0,1,false,600).isPresent());
+  }
+
   @Test void emptyReportAndInvalidSizeHandledWithoutInventingData() {
     var report=report(DuelScore.Outcome.ABANDONED,List.of(),List.of());
     var chart=new DuelLapChart(report);
