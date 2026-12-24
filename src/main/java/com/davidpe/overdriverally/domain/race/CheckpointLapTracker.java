@@ -66,7 +66,6 @@ public final class CheckpointLapTracker {
     /** Effective finish segment for crossings: extended across the pit band when a lane exists. */
     private final TrackPoint finishStart;
     private final TrackPoint finishEnd;
-    private final PitLaneLayout pitLane;
     private final List<TrackGate> gates;
     private final PracticeTrack track;
     private final TrackSurface surface;
@@ -78,6 +77,8 @@ public final class CheckpointLapTracker {
     private final int sector2EndGate;
     private int coveredCells;
     private int nextGate;
+    private double elapsedSessionSeconds;
+    private double lastCompletionAt = Double.NaN;
 
     public CheckpointLapTracker(TrackDefinition definition) {
         this(definition, LapCoverageRequirement.TRAINING_DEFAULT);
@@ -87,7 +88,6 @@ public final class CheckpointLapTracker {
         Objects.requireNonNull(definition, "definition");
         this.coverageRequirement = Objects.requireNonNull(coverageRequirement, "coverageRequirement");
         this.finishLine = definition.finishLine();
-        this.pitLane = definition.pitLane();
         TrackPoint[] effectiveFinish = effectiveFinishSegment(definition);
         this.finishStart = effectiveFinish[0];
         this.finishEnd = effectiveFinish[1];
@@ -109,6 +109,10 @@ public final class CheckpointLapTracker {
 
     /** Immutable chronological snapshot; only validated, fully completed laps are retained. */
     public List<CompletedLap> completedLaps() { return List.copyOf(completedLaps); }
+
+    /** Elapsed simulation time since entry; valid completion time is measured on this same clock. */
+    public double elapsedSessionSeconds() { return elapsedSessionSeconds; }
+    public double lastCompletionAt() { return lastCompletionAt; }
 
     /** Session-only sector times and bests, updated from the same crossings as the lap timer. */
     public SectorTiming sectorTiming() {
@@ -155,6 +159,7 @@ public final class CheckpointLapTracker {
     }
 
     private void advanceTime(double seconds) {
+        elapsedSessionSeconds += seconds;
         if (timer.running()) {
             sectors.advance(seconds);
         }
@@ -174,6 +179,7 @@ public final class CheckpointLapTracker {
                     int before = timer.completedLaps();
                     timer.crossStartFinish(); // ordered gates + enough coverage -> valid lap
                     if (timer.completedLaps() > before) {
+                        lastCompletionAt = elapsedSessionSeconds;
                         completedLaps.add(new CompletedLap(timer.completedLaps(), timer.lastSeconds(),
                                 sectors.completedSeconds(0), sectors.completedSeconds(1),
                                 sectors.activeSector() == 2 ? sectors.currentSeconds() : Double.NaN));
@@ -300,10 +306,7 @@ public final class CheckpointLapTracker {
      * centreline projection. Callers gate with {@link TrackSurface#isDrivableAsphalt} first.
      */
     private float routeProgress(float x, float y) {
-        if (!pitLane.isEmpty() && pitLane.isDrivable(x, y)) {
-            return pitLane.canonicalProgressAt(x, y);
-        }
-        return track.progressAt(x, y);
+        return surface.canonicalProgressAt(x, y);
     }
 
     /**

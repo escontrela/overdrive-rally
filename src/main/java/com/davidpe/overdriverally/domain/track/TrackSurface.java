@@ -69,6 +69,20 @@ public final class TrackSurface {
     return pitLane;
   }
 
+  /** Canonical progress shared by lap coverage and relative race-time comparisons. */
+  public float canonicalProgressAt(float x, float y) {
+    return sampleProgress(x, y).canonicalProgress();
+  }
+
+  public record ProgressSample(float canonicalProgress, boolean drivable) {}
+  /** Progress and route membership from a single main-track projection. */
+  public ProgressSample sampleProgress(float x, float y) {
+    if (isPitLane(x, y)) return new ProgressSample(pitLane.canonicalProgressAt(x, y), true);
+    var projection = track.projectionAt(x, y);
+    return new ProgressSample(projection.progress(),
+        Math.abs(projection.lateralDistance()) <= track.halfWidth() + KERB_WIDTH);
+  }
+
   /** True if the point is drivable: on the asphalt band or on a kerb band. */
   public boolean isAsphaltLike(float x, float y) {
     if (!Float.isFinite(x) || !Float.isFinite(y)) {

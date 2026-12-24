@@ -31,9 +31,17 @@ final class TrainingRivalStint {
   private int lapsAtStintStart;
   private int targetLaps;
   private boolean fuelStopCommitted;
+  private final boolean freeTraining;
 
   TrainingRivalStint(PracticeTrack track, PitLaneLayout lane, PitStall serviceStall,
       RandomGenerator random) {
+    this(track, lane, serviceStall, random, true);
+  }
+
+  TrainingRivalStint(PracticeTrack track, PitLaneLayout lane, PitStall serviceStall,
+      RandomGenerator random, boolean freeTraining) {
+    this.freeTraining = freeTraining;
+    state = freeTraining ? State.EXITING_BOXES : State.ON_TRACK;
     this.track = Objects.requireNonNull(track, "track");
     this.lane = Objects.requireNonNull(lane, "lane");
     this.random = Objects.requireNonNull(random, "random");
@@ -64,7 +72,7 @@ final class TrainingRivalStint {
   float boxWaitSeconds() { return 0f; }
 
   void reset() {
-    state = State.EXITING_BOXES;
+    state = freeTraining ? State.EXITING_BOXES : State.ON_TRACK;
     lastLaneSample = sampleForProgress(BOX_EXIT_PROGRESS);
     chooseNextStint(0);
   }
@@ -109,7 +117,7 @@ final class TrainingRivalStint {
               fuel.budget(track.centerlineLength() / 400.0 + 30.0));
       boolean atReachableFork = progress >= lane.forkProgress() - 250f
           && progress <= lane.forkProgress() + 100f;
-      if ((completedThisStint >= targetLaps - 1 || fuelNeedsStop) && atReachableFork) {
+      if (((freeTraining && completedThisStint >= targetLaps - 1) || fuelNeedsStop) && atReachableFork) {
         fuelStopCommitted = fuelNeedsStop;
         state = State.RETURNING_TO_BOXES;
         lastLaneSample = 0;
@@ -119,7 +127,7 @@ final class TrainingRivalStint {
       }
     } else {
       int i = nearestLaneSample(car.x(), car.y());
-      boolean objectiveComplete = completedThisStint >= targetLaps || fuelStopCommitted;
+      boolean objectiveComplete = (freeTraining && completedThisStint >= targetLaps) || fuelStopCommitted;
       if (objectiveComplete && i >= stallSample - 2) {
         target = stall;
         float stallDistance = distance(car.x(), car.y(), stall.x(), stall.y());
@@ -144,7 +152,7 @@ final class TrainingRivalStint {
   private void chooseNextStint(int totalCompletedLaps) {
     fuelStopCommitted = false;
     lapsAtStintStart = totalCompletedLaps;
-    targetLaps = MIN_LAPS_PER_STINT + random.nextInt(MAX_LAPS_PER_STINT - MIN_LAPS_PER_STINT + 1);
+    targetLaps = freeTraining ? MIN_LAPS_PER_STINT + random.nextInt(MAX_LAPS_PER_STINT - MIN_LAPS_PER_STINT + 1) : Integer.MAX_VALUE;
   }
 
   private TrackPoint pointAtLane(float canonicalProgress, float lateralFromCentre) {

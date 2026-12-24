@@ -305,7 +305,7 @@ public final class PracticeTrack {
             float centerX = designX(GATE_CENTERS_DESIGN[i * 2]);
             float centerY = designY(GATE_CENTERS_DESIGN[i * 2 + 1]);
             // progress is only used to validate the documented order, never to move the center
-            float progress = project(centerX, centerY)[0];
+            float progress = projectionAt(centerX, centerY).progress();
             if (progress <= previousProgress) {
                 throw new IllegalArgumentException("checkpoint gates must be ordered along the route");
             }
@@ -415,7 +415,7 @@ public final class PracticeTrack {
 
     /** Arc-length progress of the centerline point closest to {@code (x, y)}. */
     public float progressAt(float x, float y) {
-        return project(x, y)[0];
+        return projectionAt(x, y).progress();
     }
 
     /**
@@ -423,7 +423,7 @@ public final class PracticeTrack {
      * positive toward the outside of the loop.
      */
     public float lateralDistanceAt(float x, float y) {
-        return project(x, y)[1];
+        return projectionAt(x, y).lateralDistance();
     }
 
     /** True if {@code (x, y)} lies on the asphalt band, edges included. */
@@ -453,8 +453,9 @@ public final class PracticeTrack {
         return low;
     }
 
-    /** Returns {progress, signed lateral distance} at the closest centerline point. */
-    private float[] project(float x, float y) {
+    /** One shared projection for callers needing both route progress and surface distance. */
+    public record Projection(float progress, float lateralDistance) {}
+    public Projection projectionAt(float x, float y) {
         requireFinite(x, "x");
         requireFinite(y, "y");
         int samples = xs.length;
@@ -498,7 +499,7 @@ public final class PracticeTrack {
                 bestLateral = (dx * ey - dy * ex) * inverse;
             }
         }
-        return new float[] {bestProgress, bestLateral};
+        return new Projection(bestProgress, bestLateral);
     }
 
     private void requireSampleIndex(int index) {

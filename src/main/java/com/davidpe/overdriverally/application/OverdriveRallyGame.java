@@ -202,6 +202,20 @@ public final class OverdriveRallyGame extends Game {
     switch (request) {
       // Welcome / Hall of Fame start key -> Stage 1; timer stops counting.
       case START_STAGE_ONE -> showStage1Screen();
+      case OPEN_DUEL_SETUP -> {
+        restPage = null;
+        showScreen(screenFactory.createDuelSetupScreen());
+      }
+      case START_DUEL -> {
+        restPage = null;
+        session = screenFactory.createDuelSession();
+        showScreen(screenFactory.createDuelTrackScreen(session));
+      }
+      case SHOW_DUEL_RESULT -> {
+        restPage = null;
+        showScreen(screenFactory.createDuelResultScreen(session));
+      }
+      case EXIT_DUEL -> showWelcomeScreen();
       case OPEN_SETTINGS -> showVideoSettingsScreen();
       case OPEN_WORKSHOP -> showWorkshopScreen();
       case OPEN_HALL_OF_FAME -> showHallOfFameScreen();

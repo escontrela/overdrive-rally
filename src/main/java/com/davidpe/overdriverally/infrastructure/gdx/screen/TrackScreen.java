@@ -100,7 +100,7 @@ public final class TrackScreen extends ScreenBase {
 
   /** OVE-172 confirmed Workshop car whose art this entry draws; physics/HUD are unchanged. */
   private final CarDescriptor selectedCar;
-  private final CarDescriptor rivalCar = CarCatalog.trainingRival();
+  private final CarDescriptor rivalCar;
 
   /** Resources created and owned by this screen (released in {@link #disposeExtra()}). */
   private final AstraSpriteSheet sprites;
@@ -213,6 +213,15 @@ public final class TrackScreen extends ScreenBase {
       TrackSession session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
       Consumer<CameraDistance> cameraDistanceSaver, NotificationCardState trainerState,
       TrainingNotificationCoordinator lapNotifications, CarDescriptor selectedCar) {
+    this(input, transitions, cameraDistance, session, driving, sessionSuspended, cameraDistanceSaver,
+        trainerState, lapNotifications, selectedCar, CarCatalog.trainingRival());
+  }
+
+  public TrackScreen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
+      TrackSession session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
+      Consumer<CameraDistance> cameraDistanceSaver, NotificationCardState trainerState,
+      TrainingNotificationCoordinator lapNotifications, CarDescriptor selectedCar, CarDescriptor rivalCar) {
+    this.rivalCar = java.util.Objects.requireNonNull(rivalCar);
     this.selectedCar = selectedCar != null ? selectedCar : CarCatalog.production().defaultCar();
     this.input = input;
     this.transitions = transitions;
@@ -232,8 +241,8 @@ public final class TrackScreen extends ScreenBase {
     this.worldViewport = new FitViewport(WORLD_WIDTH, WORLD_HEIGHT, worldCamera);
     TrackDefinition circuit = session.definition();
     this.startGrid = new StartGridRenderer(circuit.startGrid());
-    Spawn spawn = circuit.spawn();
-    this.followCamera = new FollowCamera(worldCamera, spawn.position().x(), spawn.position().y(),
+    var spawn = session.astra().snapshot();
+    this.followCamera = new FollowCamera(worldCamera, spawn.x(), spawn.y(),
         FollowCamera.spriteHalfExtent(this.selectedCar.drivingArt().layout()));
 
     // Astra is pure; the sprite sheet, renderer and smoke pass need a GL context. Build once, safely.
@@ -479,7 +488,8 @@ public final class TrackScreen extends ScreenBase {
     // Esc first: request the exit and skip the simulation this frame.
     boolean exitRequested = input.justPressed(GameInput.KEY_EXIT);
     if (exitRequested) {
-      transitions.onTransitionRequested(ScreenTransitionRequest.EXIT_STAGE_ONE);
+      transitions.onTransitionRequested(session.isDuel() ? ScreenTransitionRequest.SHOW_DUEL_RESULT
+          : ScreenTransitionRequest.EXIT_STAGE_ONE);
     } else {
       if (!input.neutralRequired() && !sessionSuspended.getAsBoolean()
           && input.justPressed(GameInput.KEY_STABILITY_CONTROL_TOGGLE)) {
@@ -490,6 +500,11 @@ public final class TrackScreen extends ScreenBase {
         session.togglePracticeGhost();
       }
       driving.accept(delta); // physics steps (suspended-aware), once
+      if (session.duelResult() != null) {
+        transitions.onTransitionRequested(ScreenTransitionRequest.SHOW_DUEL_RESULT);
+        engineAudio.stop();
+        return;
+      }
     }
 
     // OVE-171: observe the authoritative lap counter once per frame (the coordinator deduplicates
@@ -499,7 +514,7 @@ public final class TrackScreen extends ScreenBase {
     // state, so the message resumes on the next Stage 1 entry instead of expiring unseen.
     boolean notificationsActive = !exitRequested && !sessionSuspended.getAsBoolean()
         && !input.neutralRequired();
-    if (!exitRequested) {
+    if (!exitRequested && !session.isDuel()) {
       lapNotifications.observeCompletedLaps(session.lapTimer().completedLaps(),
           session.lapTimer().lastSeconds(), session.lapTimer().lastLapInvalid());
     }
@@ -637,7 +652,7 @@ public final class TrackScreen extends ScreenBase {
     titleFont.getData().setScale(1.28f);
     lapTimerHud.draw(session.playerLapProgress(), session.lapTimer(), session.sectorTiming(),
         Math.max(0f, delta),
-        batch, smokeShapes, hintFont, 20f, WORLD_HEIGHT - 20f);
+        batch, smokeShapes, hintFont, 20f, WORLD_HEIGHT - 20f, session.isDuel(), session.duelGapSeconds());
     // OVE-75: the same interpolated visual snapshot drives the car, camera and minimap marker.
     minimap.updateVehicle(snapshot.x(), snapshot.y(), snapshot.headingDegrees());
     var rivalForMap = session.trainingRivalSnapshot();
@@ -649,7 +664,20 @@ public final class TrackScreen extends ScreenBase {
     NotificationCard.Layout trainerLayout = NotificationCard.layout(viewport.getWorldWidth(),
         viewport.getWorldHeight(), Stage1HudLayout.WIDTH, Stage1HudLayout.HEIGHT,
         Stage1HudLayout.BOTTOM);
-    trainerCard.render(batch, smokeShapes, hintFont, trainerLayout);
+    if (!session.isDuel()) trainerCard.render(batch, smokeShapes, hintFont, trainerLayout);
+    else if (session.duelStarting()) {
+      // Only the start countdown is needed in the world. The gap lives within LAPS.
+      float scaleX = dialFont.getData().scaleX, scaleY = dialFont.getData().scaleY;
+      Color previousColor = new Color(dialFont.getColor());
+      dialFont.getData().setScale(0.35f);
+      dialFont.setColor(Color.valueOf("f4bb63"));
+      layout.setText(dialFont, "START IN " + session.duelCountdownNumber());
+      batch.begin();
+      dialFont.draw(batch, layout, (WORLD_WIDTH - layout.width) / 2f, WORLD_HEIGHT / 2f + 90f);
+      batch.end();
+      dialFont.getData().setScale(scaleX, scaleY);
+      dialFont.setColor(previousColor);
+    }
   }
 
   @Override

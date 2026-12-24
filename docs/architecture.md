@@ -586,3 +586,57 @@ sin límite; el futuro Race proporcionará un objetivo fijo n/total.
 `LapTimerHud` únicamente formatea y dibuja LAPS en su propio panel (una fila
 más alta), sin conocer el modo ni el tracker del rival. Hall of Fame y resumen
 de ESC siguen utilizando sus fuentes existentes.
+
+## OVE-207 — Training One to One
+
+Training One to One es una entrada independiente del Practice Track libre. El menú Welcome
+abre el estado puro `DuelSetup` (descriptor de rival, descriptor y definición del circuito
+jugable, objetivo positivo de vueltas). `ScreenFactory` congela la selección al entrar, construye
+la misma `TrackSession` con su política de duelo e inyecta el arte y las especificaciones de
+combustible de cada coche. El resultado del duelo no se guarda en el Hall of Fame ni en el
+fantasma de Training libre, cuyo flujo se conserva.
+
+`DuelScore` posee la cuenta atrás de tres segundos simulados, el objetivo y el resultado
+inmutable de la primera llegada. Ambos coches esperan en posiciones pintadas diferenciadas
+y avanzan sobre el mismo reloj de paso fijo. El primer cruce en sentido válido de meta arma
+cada cronómetro de vuelta ordinario; solo los cruces válidos posteriores aumentan el contador.
+Cada `CheckpointLapTracker` registra además el tiempo transcurrido de sesión y el instante
+exacto de la última llegada válida, incluidas las fracciones dentro del paso fijo. Se consumen
+ambas trayectorias antes de decidir el resultado, independiente del orden de actualización.
+ESC abandona un duelo inacabado; al finalizar se congela la simulación y se muestra el
+resultado, sin registrar una marca de Training.
+
+`TrackContactResolver` posee una sola lógica de contactos coche-estáticos, coche-conos y
+coche-coche, y las trayectorias resueltas con sus fracciones temporales. No conoce pilotos,
+cronómetros ni HUD. `TrackSession` avanza los coches, resuelve los contactos (incluida la
+corrección conjunta de solapamientos finales) y alimenta cada trayectoria resuelta mediante
+un único método de cronometraje; el fantasma opcional de Training solo observa los segmentos
+del jugador. Los conos avanzan una sola vez. El rival del duelo reutiliza el piloto IA y las
+reglas de boxes y combustible, pero no selecciona tandas aleatorias de Training libre. El
+% de pista válida es común para ambos participantes y no introduce el reglamento futuro de Race.
+
+### Ajustes de validación del duelo
+
+La selección conserva el coche del Garage como valor inicial, pero `DuelSetup.Selection`
+congela el coche propio, rival, circuito y vueltas de ese duelo sin persistir otra elección del
+Garage. `DuelPreviewArt` obtiene miniaturas cacheadas de las cajas visibles de los sprites
+rectos de los modelos reales y proyecta el trazado cerrado del circuito desde su geometría
+canónica. No carga texturas de frenado/reversa ni genera nuevos coches.
+
+`DuelConeLayout` traslada exclusivamente la fila de conos del centro de la pista al borde
+despejado de la calzada, conservando el identificador, progreso y orden de la fila. La lista
+de `ConeBody` de la sesión y el resolver de contactos comparten esas posiciones, que
+también usa el render y recupera reset. Training libre mantiene las posiciones originales.
+
+`DuelGap` mide el diferencial firmado desde la salida común, comparando el instante de paso
+registrado por quien va por delante en el punto de progreso canónico del otro. Usa las
+trayectorias resueltas del mismo paso fijo y la proyección común de `TrackSurface` (incluida
+la ruta de boxes). Si aún no existe un paso comparable, o el coche sale de pista, no inventa
+un tiempo. El valor positivo indica retraso del jugador; el negativo, ventaja. Es observación,
+no interviene en la física, validez de vueltas ni resultado. Solo se muestra en el panel LAPS
+del duelo; el Practice Track no añade filas.
+
+`DuelReport` congela el resultado y las listas inmutables de vueltas válidas de ambos
+participantes al finalizar o abandonar. La pantalla de resultado muestra un trofeo solo
+cuando hay un ganador, los tiempos finales disponibles y las barras agrupadas de vueltas
+en una escala común paginada con origen cero y miniaturas de los coches participantes. No rellena vueltas incompletas ni inventa tiempos de llegada.

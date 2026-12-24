@@ -5,11 +5,8 @@ import com.davidpe.overdriverally.domain.ambient.AmbientBirdFlock;
 import com.davidpe.overdriverally.domain.ambient.BirdConfig;
 import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
 import com.davidpe.overdriverally.domain.collision.CollisionSolver;
-import com.davidpe.overdriverally.domain.collision.DynamicBody;
-import com.davidpe.overdriverally.domain.collision.ObstacleMaterial;
 import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import com.davidpe.overdriverally.domain.player.Astra;
-import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.FuelTank;
 import com.davidpe.overdriverally.domain.player.DrivingTuning;
@@ -19,6 +16,13 @@ import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
 import com.davidpe.overdriverally.domain.race.LapCoverageRequirement;
 import com.davidpe.overdriverally.domain.race.CompletedLap;
+import com.davidpe.overdriverally.domain.race.DuelScore;
+import com.davidpe.overdriverally.domain.race.DuelReport;
+import com.davidpe.overdriverally.domain.race.DuelGap;
+import com.davidpe.overdriverally.domain.track.DuelConeLayout;
+import com.davidpe.overdriverally.domain.track.ConePlacement;
+import com.davidpe.overdriverally.domain.track.TrackPoint;
+import com.davidpe.overdriverally.domain.track.StartGridLayout;
 import com.davidpe.overdriverally.domain.race.LapTimer;
 import com.davidpe.overdriverally.domain.race.LapProgress;
 import com.davidpe.overdriverally.domain.race.SectorTiming;
@@ -60,29 +64,15 @@ public final class TrackSession {
   /** Exact fixed step in double ({@code 1/120}s); the accumulator runs in double precision. */
   private static final double STEP_SECONDS = 1.0 / 120.0;
 
-  /**
-   * Physical footprint of the visible Astra sprite, not the transparent PNG cell: the straight
-   * pose is 33.9 × 64 world units (see {@link AstraSpriteLayout}). A half-unit tolerance covers
-   * anti-aliased edges without making a circle or a point collider.
-   */
-  private static final CollisionSolver.BodyShape ASTRA_FOOTPRINT = astraFootprint();
-
-  /**
-   * Effective car mass for the finite-mass impulse against a cone. It is intentionally much
-   * larger than {@link ConeBody#MASS}, so the cone absorbs almost all of the momentum change while
-   * Astra keeps its speed; grandstands remain infinite-mass static obstacles.
-   */
-  private static final float ASTRA_MASS = 1_150f;
-  /** Low restitution, moderate tangential scrub for the car side of a cone contact. */
-  private static final ObstacleMaterial ASTRA_CONE_MATERIAL = new ObstacleMaterial(0f, 0.1f);
-  /** Equal-mass, low-restitution car contact; both vehicles receive the solver impulse. */
-  private static final ObstacleMaterial ASTRA_RIVAL_MATERIAL = new ObstacleMaterial(0.04f, 0.28f);
-
   private final TrackDefinition definition;
   private final RandomGenerator trainingRivalRandom;
-  private final CheckpointLapTracker laps;
-  private final Astra astra;
-  private final SurfaceSampler sampler;
+  private CheckpointLapTracker laps;
+  private DuelScore duel;
+  private DuelGap duelGap;
+  private DuelReport duelReport;
+  private StartGridLayout.Frame playerGrid;
+  private Astra astra;
+  private SurfaceSampler sampler;
   private SecondaryVehicle secondaryVehicle;
   private TrainingRivalStint rivalStint;
   private FuelTank.Spec rivalFuelSpec = FuelTank.TRAINING;
@@ -90,7 +80,6 @@ public final class TrackSession {
   private PitServiceSession playerPitService;
   private PitServiceSession rivalPitService;
   private CheckpointLapTracker rivalLaps;
-  private DynamicBody rivalCollisionBody;
   private long trainingRivalContactCount;
   private long trainingRivalImpulseCount;
   private long trainingRivalConeContactCount;
@@ -98,8 +87,8 @@ public final class TrackSession {
   private long trainingRivalStaticContactCount;
   private float trainingRivalConeCarVelocityChange;
   private final List<TrackObstacle> obstacles;
-  private final CollisionSolver collisions = new CollisionSolver();
-  private final List<ConeBody> cones;
+  private TrackContactResolver contacts;
+  private List<ConeBody> cones;
   private ConeSnapshot[] previousConeSnapshots;
   private ConeSnapshot[] currentConeSnapshots;
   private final ConeSnapshot[] visualConeSnapshots;
@@ -154,6 +143,7 @@ public final class TrackSession {
         definition.runoff().sand(), definition.pitLane()));
     this.sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
     this.cones = createCones(definition);
+    this.contacts = new TrackContactResolver(obstacles, cones);
     this.previousConeSnapshots = new ConeSnapshot[cones.size()];
     this.currentConeSnapshots = new ConeSnapshot[cones.size()];
     this.visualConeSnapshots = new ConeSnapshot[cones.size()];
@@ -199,6 +189,7 @@ public final class TrackSession {
     this.sampler = Objects.requireNonNull(sampler, "sampler");
     this.sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
     this.cones = createCones(definition);
+    this.contacts = new TrackContactResolver(obstacles, cones);
     this.previousConeSnapshots = new ConeSnapshot[cones.size()];
     this.currentConeSnapshots = new ConeSnapshot[cones.size()];
     this.visualConeSnapshots = new ConeSnapshot[cones.size()];
@@ -223,7 +214,8 @@ public final class TrackSession {
 
   /** Open-ended player Training; no HUD state or rival lap count participates. */
   public LapProgress playerLapProgress() {
-    return LapProgress.training(laps.timer().completedLaps());
+    return duel == null ? LapProgress.training(laps.timer().completedLaps())
+        : LapProgress.race(Math.min(laps.timer().completedLaps(), duel.target()), duel.target());
   }
 
   /** Completed player laps only; rival timing uses its own tracker. */
@@ -264,26 +256,82 @@ public final class TrackSession {
     return secondaryVehicle == null || rivalStint == null ? null : secondaryVehicle.fuelSnapshot();
   }
 
+  /** Configures the fresh session before it is rendered or stepped. */
+  public void configureDuel(int targetLaps) {
+    if (duel != null || secondaryVehicle != null || laps.elapsedSessionSeconds() != 0) {
+      throw new IllegalStateException("Duel requires a fresh session");
+    }
+    var grid = definition.startGrid().orElseThrow(() -> new IllegalArgumentException("Circuit needs a start grid"));
+    if (grid.slots().size() < 2) throw new IllegalArgumentException("Two grid positions required");
+    duel = new DuelScore(targetLaps);
+    cones = createCones(DuelConeLayout.placements(definition));
+    contacts = new TrackContactResolver(obstacles, cones);
+    playerGrid = grid.slots().get(0).frame();
+    placeOnGrid(astra, playerGrid);
+    sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
+    synchroniseInterpolation();
+    setTrainingRivalEnabled(true);
+    resetDuelGap();
+  }
+
+  private static float gridHeading(StartGridLayout.Frame frame) {
+    return (float) Math.toDegrees(Math.atan2(frame.forward().x(), frame.forward().y()));
+  }
+
+  private static void placeOnGrid(Astra car, StartGridLayout.Frame frame) {
+    car.setPosition(frame.centre().x(), frame.centre().y());
+    car.setHeadingDegrees(gridHeading(frame));
+  }
+
+  public boolean isDuel() { return duel != null; }
+  public boolean duelStarting() { return duel != null && duel.starting(); }
+  public int duelCountdownNumber() { return duel == null ? 0 : duel.countdownNumber(); }
+  private void resetDuelGap() {
+    var other = secondaryVehicle.snapshot();
+    duelGap = new DuelGap(definition, new TrackPoint(astra.x(), astra.y()),
+        new TrackPoint(other.x(), other.y()));
+  }
+  public double duelGapSeconds() { return duelGap == null ? Double.NaN : duelGap.seconds(); }
+  public double duelElapsedSeconds() { return laps.elapsedSessionSeconds(); }
+  public DuelScore.Result duelResult() { return duel == null ? null : duel.result(); }
+  public DuelScore.Result finishOrAbandonDuel() {
+    if (duel == null) throw new IllegalStateException("Not a duel");
+    duel.abandon(laps, rivalLaps);
+    freezeDuelReport();
+    return duel.result();
+  }
+
+  /** The report is frozen on the same tick as the finish (or on ESC), never reconstructed by UI. */
+  public DuelReport duelReport() { return duelReport; }
+  private void freezeDuelReport() {
+    if (duelReport == null && duelResult() != null) {
+      duelReport = new DuelReport(duelResult(), laps.completedLaps(), rivalLaps.completedLaps());
+    }
+  }
+
   /** Enables or disables the optional Practice Track training rival. */
   public void setTrainingRivalEnabled(boolean enabled) {
+    if (duel != null && !enabled) return;
     if (enabled && rivalStint == null) {
       var track = definition.track();
       if (rivalPitService == null) throw new IllegalStateException("training rival requires pit stalls");
       rivalPitService.reset();
       rivalStint = new TrainingRivalStint(track, definition.pitLane(),
-          rivalPitService.stall(), trainingRivalRandom);
+          rivalPitService.stall(), trainingRivalRandom, duel == null);
       var point = rivalStint.initialPosition();
       var tangent = track.tangentAt(39_960f);
       float heading = (float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y()));
+      if (duel != null) {
+        var slot = definition.startGrid().orElseThrow().slots().get(1).frame();
+        point = slot.centre();
+        heading = gridHeading(slot);
+      }
       secondaryVehicle = addSecondaryVehicle(point.x(), point.y(), heading);
-      rivalCollisionBody = new DynamicBody("training-rival", ASTRA_FOOTPRINT,
-          ASTRA_RIVAL_MATERIAL, ASTRA_MASS, 750_000f, point.x(), point.y(), heading);
       rivalLaps = new CheckpointLapTracker(definition, laps.coverageRequirement());
     } else if (!enabled && rivalStint != null) {
       secondaryVehicle = null;
       rivalStint = null;
       rivalLaps = null;
-      rivalCollisionBody = null;
       trainingRivalContactCount = 0;
       trainingRivalImpulseCount = 0;
       trainingRivalConeContactCount = 0;
@@ -376,7 +424,11 @@ public final class TrackSession {
   /** The single active track configuration this session was created from. */
   public TrackDefinition definition() { return definition; }
 
-  public StartLightSignal startLightSignal() { return startLights.signal(); }
+  public StartLightSignal startLightSignal() {
+    if (duel == null) return startLights.signal();
+    return new StartLightSignal(duel.starting() ? StartLightSignal.Aspect.RED
+        : StartLightSignal.Aspect.GREEN, StartLightSignal.LAMP_COUNT);
+  }
 
   /** Authoritative mutable cone states for tests and diagnostics; never for rendering. */
   public List<ConeBody> cones() { return cones; }
@@ -455,13 +507,6 @@ public final class TrackSession {
     }
 
     public Astra.Snapshot snapshot() { return astra.snapshot(); }
-
-    private void applyCollisionState(float x, float y, float heading, float velocityX,
-        float velocityY) {
-      astra.setPosition(x, y);
-      astra.applyCollisionVelocity(velocityX, velocityY);
-      sampler.update(x, y, heading, 0f);
-    }
 
     public EngineTransmission.Snapshot engineSnapshot() { return astra.engineSnapshot(); }
 
@@ -591,6 +636,7 @@ public final class TrackSession {
    */
   public void step(DrivingActions actions, double deltaSeconds) {
     Objects.requireNonNull(actions, "actions");
+    if (duelResult() != null) return;
     if (!Double.isFinite(deltaSeconds) || deltaSeconds <= 0.0) {
       return; // zero, negative and non-finite deltas do not advance
     }
@@ -603,6 +649,12 @@ public final class TrackSession {
 
     int steps = 0;
     while (accumulator >= STEP_SECONDS && steps < DrivingTuning.MAX_STEPS_PER_FRAME) {
+      if (duelStarting()) {
+        duel.waitAtStart(STEP_SECONDS);
+        accumulator -= STEP_SECONDS;
+        steps++;
+        continue;
+      }
       Astra.Snapshot before = currentState;
       previousState = before;
       previousEngineState = currentEngineState;
@@ -613,54 +665,10 @@ public final class TrackSession {
       DrivingActions playerActions = playerPitService != null && playerPitService.blocksDeparture()
           ? new DrivingActions(0f, 0f, 0f, true, true) : actions;
       advanceVehicle(astra, sampler, playerActions, dt);
-      Astra.Snapshot candidate = astra.snapshot();
-      List<CollisionSolver.PathPoint> path;
-      if (obstacles.isEmpty()) {
-        currentState = candidate;
-        path = List.of(
-            new CollisionSolver.PathPoint(before.x(), before.y(), 0f),
-            new CollisionSolver.PathPoint(candidate.x(), candidate.y(), 1f));
-      } else {
-        CollisionSolver.Result resolved = collisions.resolve(
-            new CollisionSolver.Pose(before.x(), before.y(), before.headingDegrees()),
-            new CollisionSolver.Pose(candidate.x(), candidate.y(), candidate.headingDegrees()),
-            candidate.velocityX(), candidate.velocityY(), ASTRA_FOOTPRINT, obstacles, dt);
-        if (resolved.collided()) {
-          astra.setPosition(resolved.pose().x(), resolved.pose().y());
-          astra.applyCollisionVelocity(resolved.velocityX(), resolved.velocityY());
-          currentState = astra.snapshot();
-          // Do not lerp from the pre-impact pose to the post-bounce pose: that would draw the car
-          // through the solid for this tick. The resolved pose is authoritative immediately.
-          previousState = currentState;
-        } else {
-          currentState = candidate;
-        }
-        path = resolved.path();
-      }
-
-      // OVE-104: finite-mass cone contacts run inside the same fixed step, before the snapshot.
-      // The generic pair solver returns the car's tiny correction and mutates the cone body.
-      if (!cones.isEmpty()) {
-        CollisionSolver.Pose carStart = new CollisionSolver.Pose(before.x(), before.y(),
-            before.headingDegrees());
-        CollisionSolver.Pose carCandidate = new CollisionSolver.Pose(astra.x(), astra.y(),
-            astra.headingDegrees());
-        boolean carChanged = false;
-        for (ConeBody cone : cones) {
-          CollisionSolver.PairResult pair = resolveCarConeContact(carStart, carCandidate,
-              astra.velocityX(), astra.velocityY(), cone, dt);
-          if (pair == null || !pair.collided()) continue;
-          astra.setPosition(pair.pose().x(), pair.pose().y());
-          astra.applyCollisionVelocity(pair.velocityX(), pair.velocityY());
-          carCandidate = new CollisionSolver.Pose(astra.x(), astra.y(),
-              astra.headingDegrees());
-          carChanged = true;
-        }
-        if (carChanged) {
-          currentState = astra.snapshot();
-          previousState = currentState;
-        }
-      }
+      var player = contacts.resolveStatics(astra, sampler, before, dt);
+      contacts.resolveCones(player, dt);
+      currentState = astra.snapshot();
+      if (player.changed) previousState = currentState;
 
       // OVE-110: ambient presentation advances on the same fixed step, after the car and cones.
       // It reads the current car position only to choose the crossing focus; no gameplay state is
@@ -668,31 +676,8 @@ public final class TrackSession {
       birds.step(dt, astra.x(), astra.y());
       startLights.step(STEP_SECONDS);
 
-      // Feed the actual resolved polyline, split by its own time fractions, so a bounce inside one
-      // step cannot manufacture a false chord across the finish line or a checkpoint gate.
-      for (int segment = 1; segment < path.size(); segment++) {
-        CollisionSolver.PathPoint from = path.get(segment - 1);
-        CollisionSolver.PathPoint to = path.get(segment);
-        double seconds = STEP_SECONDS * (to.timeFraction() - from.timeFraction());
-        if (seconds > 0.0) {
-          if (practiceGhost == null) {
-            laps.step(from.x(), from.y(), to.x(), to.y(), seconds);
-          } else {
-            var timer = laps.timer();
-            double elapsed = timer.currentSeconds();
-            int completed = timer.completedLaps();
-            boolean running = timer.running();
-            laps.step(from.x(), from.y(), to.x(), to.y(), seconds);
-            double turn = Math.IEEEremainder(
-                (double) currentState.headingDegrees() - before.headingDegrees(), 360);
-            practiceGhost.segment(running, elapsed, completed, timer, seconds,
-                from.x(), from.y(), (float) (before.headingDegrees() + turn * from.timeFraction()),
-                to.x(), to.y(), (float) (before.headingDegrees() + turn * to.timeFraction()));
-          }
-        }
-      }
       currentEngineState = astra.engineSnapshot();
-      // Secondary telemetry never feeds cones, timing, the ghost, or player interpolation.
+      // An optional participant uses the same contact and timing pipeline.
       if (secondaryVehicle != null) {
         if (rivalStint != null) {
           Astra.Snapshot rivalBefore = secondaryVehicle.snapshot();
@@ -706,121 +691,37 @@ public final class TrackSession {
               rivalParkedInMarkedStall, secondaryVehicle.fuelSnapshot(),
               List.of(TrainingTrafficDecision.VehicleView.from(astra.snapshot())), obstacles));
           secondaryVehicle.advance(dt);
-          Astra.Snapshot rivalAfter = secondaryVehicle.snapshot();
-          CollisionSolver.Pose rivalStart = new CollisionSolver.Pose(rivalBefore.x(),
-              rivalBefore.y(), rivalBefore.headingDegrees());
-          CollisionSolver.Pose rivalCandidate = new CollisionSolver.Pose(rivalAfter.x(),
-              rivalAfter.y(), rivalAfter.headingDegrees());
-          List<CollisionSolver.PathPoint> rivalPath = List.of(
-              new CollisionSolver.PathPoint(rivalBefore.x(), rivalBefore.y(), 0f),
-              new CollisionSolver.PathPoint(rivalAfter.x(), rivalAfter.y(), 1f));
-          if (!obstacles.isEmpty()) {
-            CollisionSolver.Result staticResult = collisions.resolve(rivalStart, rivalCandidate,
-                rivalAfter.velocityX(), rivalAfter.velocityY(), ASTRA_FOOTPRINT, obstacles, dt);
-            rivalPath = staticResult.path();
-            if (staticResult.collided()) {
-              trainingRivalStaticContactCount += staticResult.contacts().size();
-              secondaryVehicle.applyCollisionState(staticResult.pose().x(), staticResult.pose().y(),
-                  staticResult.pose().headingDegrees(), staticResult.velocityX(),
-                  staticResult.velocityY());
-              rivalAfter = secondaryVehicle.snapshot();
-            }
-          }
-          boolean rivalPairContact = false;
-          if (rivalCollisionBody != null) {
-            // Solve against the pair's actual fixed-step movement. With the rival disabled this
-            // path is never entered, preserving the player's existing simulation bit for bit.
-            rivalCollisionBody.setPose(rivalBefore.x(), rivalBefore.y(), rivalBefore.headingDegrees());
-            rivalCollisionBody.setVelocity(rivalAfter.velocityX(), rivalAfter.velocityY());
-            CollisionSolver.Pose playerStart = new CollisionSolver.Pose(
-                before.x(), before.y(), before.headingDegrees());
-            CollisionSolver.Pose playerCandidate = new CollisionSolver.Pose(
-                currentState.x(), currentState.y(), currentState.headingDegrees());
-            if (collisions.couldPairCollide(playerStart, playerCandidate, ASTRA_FOOTPRINT,
-                rivalCollisionBody, dt)) {
-              CollisionSolver.PairResult contact = collisions.resolvePair(playerStart,
-                  playerCandidate, astra.velocityX(), astra.velocityY(), ASTRA_FOOTPRINT,
-                  ASTRA_MASS, ASTRA_RIVAL_MATERIAL, rivalCollisionBody, dt);
-              if (contact.collided()) {
-                rivalPairContact = true;
-                trainingRivalContactCount++;
-                if (contact.impulseApplied()) trainingRivalImpulseCount++;
-                float fraction = Math.max(0f, Math.min(1f, contact.timeFraction()));
-                float remaining = dt * (1f - fraction);
-                // resolvePair's body B is intentionally kept at its start pose plus the
-                // penetration correction. Advance it to impact, then integrate its remaining
-                // fixed-step travel with the post-contact velocity returned by the solver.
-                float rivalContactX = rivalCollisionBody.x() + rivalAfter.velocityX() * dt * fraction;
-                float rivalContactY = rivalCollisionBody.y() + rivalAfter.velocityY() * dt * fraction;
-                float rivalEndX = rivalContactX + rivalCollisionBody.velocityX() * remaining;
-                float rivalEndY = rivalContactY + rivalCollisionBody.velocityY() * remaining;
-                float playerEndX = contact.pose().x() + contact.velocityX() * remaining;
-                float playerEndY = contact.pose().y() + contact.velocityY() * remaining;
-                astra.setPosition(playerEndX, playerEndY);
-                astra.applyCollisionVelocity(contact.velocityX(), contact.velocityY());
-                sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
-                currentState = astra.snapshot();
-                previousState = currentState;
-                secondaryVehicle.applyCollisionState(rivalEndX, rivalEndY,
-                    rivalCollisionBody.headingDegrees(), rivalCollisionBody.velocityX(),
-                    rivalCollisionBody.velocityY());
-                sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
-                path = List.of(new CollisionSolver.PathPoint(before.x(), before.y(), 0f),
-                    new CollisionSolver.PathPoint(contact.pose().x(), contact.pose().y(), fraction),
-                    new CollisionSolver.PathPoint(currentState.x(), currentState.y(), 1f));
-                rivalPath = List.of(new CollisionSolver.PathPoint(rivalBefore.x(),
-                        rivalBefore.y(), 0f),
-                    new CollisionSolver.PathPoint(rivalContactX, rivalContactY, fraction),
-                    new CollisionSolver.PathPoint(rivalEndX, rivalEndY, 1f));
-              }
-            }
-          }
-          rivalAfter = secondaryVehicle.snapshot();
-          CollisionSolver.Pose rivalEndPose = new CollisionSolver.Pose(rivalAfter.x(),
-              rivalAfter.y(), rivalAfter.headingDegrees());
-          for (ConeBody cone : cones) {
-            CollisionSolver.PairResult pair = resolveCarConeContact(rivalStart, rivalEndPose,
-                rivalAfter.velocityX(), rivalAfter.velocityY(), cone, dt);
-            if (pair == null || !pair.collided()) continue;
-            trainingRivalConeContactCount++;
-            if (pair.impulseApplied()) {
-              trainingRivalConeImpulseCount++;
-              trainingRivalConeCarVelocityChange += (float) Math.hypot(
-                  pair.velocityX() - rivalAfter.velocityX(),
-                  pair.velocityY() - rivalAfter.velocityY());
-            }
-            float fraction = Math.max(0f, Math.min(1f, pair.timeFraction()));
-            float endX = pair.pose().x() + pair.velocityX() * dt * (1f - fraction);
-            float endY = pair.pose().y() + pair.velocityY() * dt * (1f - fraction);
-            secondaryVehicle.applyCollisionState(endX, endY,
-                rivalAfter.headingDegrees(), pair.velocityX(), pair.velocityY());
-            rivalAfter = secondaryVehicle.snapshot();
-            rivalEndPose = new CollisionSolver.Pose(rivalAfter.x(), rivalAfter.y(),
-                rivalAfter.headingDegrees());
-            rivalPath = List.of(new CollisionSolver.PathPoint(rivalBefore.x(),
-                    rivalBefore.y(), 0f),
-                new CollisionSolver.PathPoint(pair.pose().x(), pair.pose().y(), fraction),
-                new CollisionSolver.PathPoint(endX, endY, 1f));
-          }
-          if (rivalCollisionBody != null) {
-            rivalAfter = resolveFinalRivalContacts(rivalAfter, rivalPairContact);
-            rivalPath = replacePathEndpoint(rivalPath, rivalAfter.x(), rivalAfter.y());
-          }
-          for (int segment = 1; segment < rivalPath.size(); segment++) {
-            CollisionSolver.PathPoint from = rivalPath.get(segment - 1);
-            CollisionSolver.PathPoint to = rivalPath.get(segment);
-            double seconds = STEP_SECONDS * (to.timeFraction() - from.timeFraction());
-            if (seconds > 0.0) rivalLaps.step(from.x(), from.y(), to.x(), to.y(), seconds);
+          var rival = contacts.resolveStatics(secondaryVehicle.astra, secondaryVehicle.sampler,
+              rivalBefore, dt);
+          var pair = contacts.resolvePair(player, rival, dt);
+          contacts.resolveCones(rival, dt);
+          var endpoint = contacts.resolveFinalPair(player, rival, dt, pair.contacted());
+          trainingRivalStaticContactCount += rival.staticContacts;
+          trainingRivalConeContactCount += rival.coneContacts;
+          trainingRivalConeImpulseCount += rival.coneImpulses;
+          trainingRivalConeCarVelocityChange += rival.coneVelocityChange;
+          if (pair.contacted() || endpoint.contacted()) trainingRivalContactCount++;
+          if (pair.impulse() || endpoint.impulse()) trainingRivalImpulseCount++;
+          currentState = astra.snapshot();
+          if (player.changed) previousState = currentState;
+          advanceTiming(rivalLaps, rival.path, rivalBefore, secondaryVehicle.snapshot(), null);
+          if (duelGap != null) {
+            duelGap.observe(player.path, rival.path, rivalLaps.elapsedSessionSeconds(), STEP_SECONDS);
           }
         } else {
           secondaryVehicle.advance(dt);
         }
       }
+      // Both participants' timing consumes their resolved trajectories exactly once, after
+      // static, cone and inter-car contacts. The ghost observes the same player segments.
+      advanceTiming(laps, player.path, before, currentState, practiceGhost);
+      if (duel != null) {
+        duel.evaluate(laps, rivalLaps);
+        freezeDuelReport();
+      }
       // Each dynamic prop advances exactly once, after both cars have had their fixed-step
       // contacts resolved against it. This preserves player behaviour with the rival disabled.
-      for (ConeBody cone : cones) {
-        cone.advance(dt, collisions, obstacles);
-      }
+      contacts.advanceCones(dt);
       stepPitService(playerPitService, astra, dt, playerActions.throttle() <= 0.02f);
       if (rivalPitService != null && secondaryVehicle != null && rivalStint != null) {
         stepPitService(rivalPitService, secondaryVehicle.astra, dt,
@@ -831,6 +732,7 @@ public final class TrackSession {
       }
       accumulator -= STEP_SECONDS;
       steps++;
+      if (duelResult() != null) { accumulator = 0; break; }
     }
     // Defensive: discard any leftover full step (cannot happen after clamp + cap, but keeps the
     // fraction strictly < h in every path).
@@ -838,6 +740,29 @@ public final class TrackSession {
       accumulator = 0.0;
     }
     alpha = (float) (accumulator / STEP_SECONDS);
+  }
+
+  /** Shared per-participant timing pipeline. A ghost may observe, never supply, timing. */
+  static void advanceTiming(CheckpointLapTracker tracker,
+      List<CollisionSolver.PathPoint> path, Astra.Snapshot before, Astra.Snapshot after,
+      PracticeGhost ghost) {
+    for (int segment = 1; segment < path.size(); segment++) {
+      var from = path.get(segment - 1);
+      var to = path.get(segment);
+      double seconds = STEP_SECONDS * ((double) to.timeFraction() - from.timeFraction());
+      if (seconds <= 0.0) continue;
+      var timer = tracker.timer();
+      double elapsed = timer.currentSeconds();
+      int completed = timer.completedLaps();
+      boolean running = timer.running();
+      tracker.step(from.x(), from.y(), to.x(), to.y(), seconds);
+      if (ghost != null) {
+        double turn = Math.IEEEremainder((double) after.headingDegrees() - before.headingDegrees(), 360);
+        ghost.segment(running, elapsed, completed, timer, seconds,
+            from.x(), from.y(), (float) (before.headingDegrees() + turn * from.timeFraction()),
+            to.x(), to.y(), (float) (before.headingDegrees() + turn * to.timeFraction()));
+      }
+    }
   }
 
   /** One shared service transition refuels the actual parked car, and only once per cycle. */
@@ -874,6 +799,19 @@ public final class TrackSession {
     }
     astra.resetReverseGear();
     astra.resetDynamics();
+    if (duel != null) {
+      duel.reset();
+      duelReport = null;
+      laps = new CheckpointLapTracker(definition, laps.coverageRequirement());
+      var fuel = astra.fuelSnapshot();
+      var surface = sampler.trackSurface();
+      astra = new Astra(playerGrid.centre().x(), playerGrid.centre().y());
+      astra.configureFuel(fuel.spec(), fuel.infinite());
+      placeOnGrid(astra, playerGrid);
+      sampler = new SurfaceSampler(surface);
+      sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
+      resetDuelGap();
+    }
     synchroniseInterpolation();
   }
 
@@ -934,84 +872,21 @@ public final class TrackSession {
         sampler.engineSpeedLimit());
   }
 
-  /** Resolves an endpoint pair impact once, then jointly projects the two cars out of all solids. */
-  private Astra.Snapshot resolveFinalRivalContacts(Astra.Snapshot rivalAfter,
-      boolean pairImpactAlreadyResolved) {
-    rivalCollisionBody.setPose(rivalAfter.x(), rivalAfter.y(), rivalAfter.headingDegrees());
-    rivalCollisionBody.setVelocity(rivalAfter.velocityX(), rivalAfter.velocityY());
-    CollisionSolver.Pose playerPose = new CollisionSolver.Pose(currentState.x(), currentState.y(),
-        currentState.headingDegrees());
-    boolean endpointImpact = false;
-    if (!pairImpactAlreadyResolved && collisions.overlaps(playerPose, ASTRA_FOOTPRINT,
-        rivalCollisionBody.pose(), rivalCollisionBody.shape())) {
-      CollisionSolver.PairResult endpoint = collisions.resolvePair(playerPose, playerPose,
-          astra.velocityX(), astra.velocityY(), ASTRA_FOOTPRINT, ASTRA_MASS,
-          ASTRA_RIVAL_MATERIAL, rivalCollisionBody, (float) STEP_SECONDS);
-      if (endpoint.collided()) {
-        endpointImpact = true;
-        trainingRivalContactCount++;
-        if (endpoint.impulseApplied()) trainingRivalImpulseCount++;
-        astra.setPosition(endpoint.pose().x(), endpoint.pose().y());
-        astra.applyCollisionVelocity(endpoint.velocityX(), endpoint.velocityY());
-        currentState = astra.snapshot();
-        previousState = currentState;
-      }
-    }
-    if (!pairImpactAlreadyResolved && !endpointImpact) return secondaryVehicle.snapshot();
-
-    CollisionSolver.JointPositionResult joint = collisions.resolvePairAndStaticOverlaps(
-        new CollisionSolver.Pose(currentState.x(), currentState.y(), currentState.headingDegrees()),
-        ASTRA_FOOTPRINT, ASTRA_MASS, rivalCollisionBody, obstacles);
-    astra.setPosition(joint.poseA().x(), joint.poseA().y());
-    currentState = astra.snapshot();
-    previousState = currentState;
-    sampler.update(astra.x(), astra.y(), astra.headingDegrees(), (float) STEP_SECONDS);
-    secondaryVehicle.applyCollisionState(joint.poseB().x(), joint.poseB().y(),
-        joint.poseB().headingDegrees(), rivalCollisionBody.velocityX(),
-        rivalCollisionBody.velocityY());
-    return secondaryVehicle.snapshot();
-  }
-
-  private static List<CollisionSolver.PathPoint> replacePathEndpoint(
-      List<CollisionSolver.PathPoint> path, float x, float y) {
-    if (path.size() < 2) return path;
-    List<CollisionSolver.PathPoint> resolved = new ArrayList<>(path);
-    CollisionSolver.PathPoint last = resolved.get(resolved.size() - 1);
-    resolved.set(resolved.size() - 1, new CollisionSolver.PathPoint(x, y, last.timeFraction()));
-    return resolved;
-  }
-
-  /** One shared car-to-cone path for Astra and the optional rival. */
-  private CollisionSolver.PairResult resolveCarConeContact(CollisionSolver.Pose start,
-      CollisionSolver.Pose candidate, float velocityX, float velocityY, ConeBody cone, float dt) {
-    if (!cone.collidableWithCar()
-        || !collisions.couldPairCollide(start, candidate, ASTRA_FOOTPRINT, cone.body(), dt)) {
-      return null;
-    }
-    CollisionSolver.PairResult result = collisions.resolvePair(start, candidate, velocityX,
-        velocityY, ASTRA_FOOTPRINT, ASTRA_MASS, ASTRA_CONE_MATERIAL, cone.body(), dt);
-    if (result.collided()) cone.applyCarImpulse(result);
-    return result;
-  }
-
   private static SurfaceState surfaceState(SurfaceSampler sampler) {
     return new SurfaceState(sampler.lateralGrip(), sampler.coastResistance(),
         sampler.engineSpeedLimit(), sampler.grassMask(), sampler.sandMask());
   }
 
   private static List<ConeBody> createCones(TrackDefinition definition) {
-    List<ConeBody> bodies = new ArrayList<>(definition.cones().size());
-    for (var placement : definition.cones()) {
+    return createCones(definition.cones());
+  }
+
+  private static List<ConeBody> createCones(List<ConePlacement> placements) {
+    List<ConeBody> bodies = new ArrayList<>(placements.size());
+    for (var placement : placements) {
       bodies.add(new ConeBody(placement));
     }
     return List.copyOf(bodies);
-  }
-
-  private static CollisionSolver.BodyShape astraFootprint() {
-    AstraSpriteLayout layout = AstraSpriteLayout.measured();
-    float length = layout.visibleLengthWorld(Astra.SteeringPose.STRAIGHT);
-    float width = layout.visibleWidthWorld(Astra.SteeringPose.STRAIGHT);
-    return new CollisionSolver.BodyShape(length / 2f + 0.5f, width / 2f + 0.5f);
   }
 
   private static float lerp(float a, float b, float alpha) {
