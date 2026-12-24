@@ -12,13 +12,12 @@ public final class DuelSetupScreen extends DuelPanelScreen {
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
   private final DuelSetup setup;
-  private final String player;
+  private final DuelPreviewArt previews = new DuelPreviewArt();
 
-  public DuelSetupScreen(GameInput input, ScreenTransitionHandler transitions, DuelSetup setup, String player) {
+  public DuelSetupScreen(GameInput input, ScreenTransitionHandler transitions, DuelSetup setup) {
     this.input = Objects.requireNonNull(input);
     this.transitions = Objects.requireNonNull(transitions);
     this.setup = Objects.requireNonNull(setup);
-    this.player = Objects.requireNonNull(player);
   }
 
   @Override public void render(float delta) {
@@ -43,34 +42,45 @@ public final class DuelSetupScreen extends DuelPanelScreen {
     endFrame();
     shapes.setProjectionMatrix(camera.combined);
     shapes.begin(ShapeRenderer.ShapeType.Filled);
-    shapes.setColor(AMBER); shapes.rect(58, 510, 5, 65);
+    shapes.setColor(AMBER); shapes.rect(58, 529, 5, 46);
     for (DuelSetup.Row row : DuelSetup.Row.values()) {
-      float y = 425 - row.ordinal() * 88;
+      float y = rowY(row);
       shapes.setColor(row == setup.row() ? SELECTED : PANEL);
-      shapes.rect(58, y, 684, 73);
+      shapes.rect(58, y, 684, rowHeight(row));
       if (row == setup.row()) {
-        shapes.setColor(CYAN); shapes.rect(58, y, 4, 73);
+        shapes.setColor(CYAN); shapes.rect(58, y, 4, rowHeight(row));
       }
     }
+    DuelPreviewArt.drawCircuit(shapes, selected.circuit().definition(), 378f, rowY(DuelSetup.Row.CIRCUIT) + rowHeight(DuelSetup.Row.CIRCUIT) / 2f);
     shapes.end();
     batch.begin();
-    duelLeft(true, "TRAINING ONE TO ONE", 78, 570, Color.WHITE);
-    duelLeft(false, "PLAYER  /  " + player, 78, 526, MUTED);
-    String[] labels = {"RIVAL", "CIRCUIT", "VALID LAPS", "START DUEL"};
-    String[] values = {selected.rival().label(), selected.circuit().descriptor().displayName(),
+    duelLeft(true, "TRAINING ONE TO ONE", 78, 572, Color.WHITE);
+    previews.drawCar(batch, selected.player(), 378f, rowY(DuelSetup.Row.PLAYER) + rowHeight(DuelSetup.Row.PLAYER)/2f);
+    previews.drawCar(batch, selected.rival(), 378f, rowY(DuelSetup.Row.RIVAL) + rowHeight(DuelSetup.Row.RIVAL)/2f);
+    String[] labels = {"PLAYER", "RIVAL", "CIRCUIT", "VALID LAPS", "START DUEL"};
+    String[] values = {selected.player().label(), selected.rival().label(), selected.circuit().descriptor().displayName(),
         Integer.toString(selected.laps()), "ENTER  >"};
     for (DuelSetup.Row row : DuelSetup.Row.values()) {
-      float y = 425 - row.ordinal() * 88;
+      float y = rowY(row);
       Color ink = row == setup.row() ? CYAN : Color.WHITE;
-      duelLeft(false, labels[row.ordinal()], 82, y + 44, ink);
+      duelLeft(false, labels[row.ordinal()], 82, y + rowHeight(row)/2f + 9f, ink);
       String value = values[row.ordinal()];
       if (row == setup.row() && setup.canChange()) value = "<  " + value + "  >";
-      duelRight(false, value, 718, y + 44, ink);
+      duelRight(false, value, 718, y + rowHeight(row)/2f + 9f, ink);
     }
-    duelCentered(false, "UP / DOWN  SELECT      LEFT / RIGHT  CHANGE", 400, 99, MUTED);
-    duelCentered(false, "ENTER  CONFIRM     ESC  BACK", 400, 66, MUTED);
+    duelCentered(false, "ENTER  CONFIRM     ESC  BACK", 400, 46, MUTED);
     endFrame();
     drawJoyConIndicator(input);
   }
 
+  private static float rowY(DuelSetup.Row row) {
+    return switch(row) {
+      case PLAYER -> 432f; case RIVAL -> 340f; case CIRCUIT -> 248f;
+      case LAPS -> 168f; case START -> 88f;
+    };
+  }
+  private static float rowHeight(DuelSetup.Row row) {
+    return row == DuelSetup.Row.LAPS || row == DuelSetup.Row.START ? 66f : 80f;
+  }
+  @Override protected void disposePanelExtra() { previews.dispose(); }
 }

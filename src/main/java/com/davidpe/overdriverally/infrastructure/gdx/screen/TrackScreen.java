@@ -652,7 +652,7 @@ public final class TrackScreen extends ScreenBase {
     titleFont.getData().setScale(1.28f);
     lapTimerHud.draw(session.playerLapProgress(), session.lapTimer(), session.sectorTiming(),
         Math.max(0f, delta),
-        batch, smokeShapes, hintFont, 20f, WORLD_HEIGHT - 20f);
+        batch, smokeShapes, hintFont, 20f, WORLD_HEIGHT - 20f, session.isDuel(), session.duelGapSeconds());
     // OVE-75: the same interpolated visual snapshot drives the car, camera and minimap marker.
     minimap.updateVehicle(snapshot.x(), snapshot.y(), snapshot.headingDegrees());
     var rivalForMap = session.trainingRivalSnapshot();
@@ -665,15 +665,18 @@ public final class TrackScreen extends ScreenBase {
         viewport.getWorldHeight(), Stage1HudLayout.WIDTH, Stage1HudLayout.HEIGHT,
         Stage1HudLayout.BOTTOM);
     if (!session.isDuel()) trainerCard.render(batch, smokeShapes, hintFont, trainerLayout);
-    else {
+    else if (session.duelStarting()) {
+      // Only the start countdown is needed in the world. The gap lives within LAPS.
+      float scaleX = dialFont.getData().scaleX, scaleY = dialFont.getData().scaleY;
+      Color previousColor = new Color(dialFont.getColor());
+      dialFont.getData().setScale(0.35f);
+      dialFont.setColor(Color.valueOf("f4bb63"));
+      layout.setText(dialFont, "START IN " + session.duelCountdownNumber());
       batch.begin();
-      drawCentered(hintFont, "ONE TO ONE  /  " + DuelResultScreen.format(session.duelElapsedSeconds()),
-          WORLD_WIDTH / 2f, WORLD_HEIGHT - 20f, Color.WHITE);
-      if (session.duelStarting()) {
-        drawCentered(titleFont, "START IN " + session.duelCountdownNumber(), WORLD_WIDTH / 2f,
-            WORLD_HEIGHT / 2f + 90f, Color.valueOf("f4bb63"));
-      }
+      dialFont.draw(batch, layout, (WORLD_WIDTH - layout.width) / 2f, WORLD_HEIGHT / 2f + 90f);
       batch.end();
+      dialFont.getData().setScale(scaleX, scaleY);
+      dialFont.setColor(previousColor);
     }
   }
 

@@ -66,7 +66,6 @@ public final class CheckpointLapTracker {
     /** Effective finish segment for crossings: extended across the pit band when a lane exists. */
     private final TrackPoint finishStart;
     private final TrackPoint finishEnd;
-    private final PitLaneLayout pitLane;
     private final List<TrackGate> gates;
     private final PracticeTrack track;
     private final TrackSurface surface;
@@ -89,7 +88,6 @@ public final class CheckpointLapTracker {
         Objects.requireNonNull(definition, "definition");
         this.coverageRequirement = Objects.requireNonNull(coverageRequirement, "coverageRequirement");
         this.finishLine = definition.finishLine();
-        this.pitLane = definition.pitLane();
         TrackPoint[] effectiveFinish = effectiveFinishSegment(definition);
         this.finishStart = effectiveFinish[0];
         this.finishEnd = effectiveFinish[1];
@@ -308,10 +306,7 @@ public final class CheckpointLapTracker {
      * centreline projection. Callers gate with {@link TrackSurface#isDrivableAsphalt} first.
      */
     private float routeProgress(float x, float y) {
-        if (!pitLane.isEmpty() && pitLane.isDrivable(x, y)) {
-            return pitLane.canonicalProgressAt(x, y);
-        }
-        return track.progressAt(x, y);
+        return surface.canonicalProgressAt(x, y);
     }
 
     /**

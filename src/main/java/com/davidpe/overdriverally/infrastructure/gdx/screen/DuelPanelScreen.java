@@ -23,16 +23,25 @@ abstract class DuelPanelScreen extends ScreenBase {
   }
 
   protected final void duelLeft(boolean title, String value, float x, float y, Color color) {
-    drawDuelText(title, value, x, y, color, Align.left);
+    drawDuelText(title ? 0.46f : 0.25f, value, x, y, color, Align.left);
   }
   protected final void duelRight(boolean title, String value, float x, float y, Color color) {
-    drawDuelText(title, value, x, y, color, Align.right);
+    drawDuelText(title ? 0.46f : 0.25f, value, x, y, color, Align.right);
   }
   protected final void duelCentered(boolean title, String value, float x, float y, Color color) {
-    drawDuelText(title, value, x, y, color, Align.center);
+    drawDuelText(title ? 0.46f : 0.25f, value, x, y, color, Align.center);
   }
-  private void drawDuelText(boolean title, String value, float x, float y, Color color, int alignment) {
-    duelFont.getData().setScale(title ? 0.46f : 0.25f);
+  protected final void duelSmallLeft(String value, float x, float y, Color color) {
+    drawDuelText(0.18f, value, x, y, color, Align.left);
+  }
+  protected final void duelSmallRight(String value, float x, float y, Color color) {
+    drawDuelText(0.18f, value, x, y, color, Align.right);
+  }
+  protected final void duelSmallCentered(String value, float x, float y, Color color) {
+    drawDuelText(0.18f, value, x, y, color, Align.center);
+  }
+  private void drawDuelText(float scale, String value, float x, float y, Color color, int alignment) {
+    duelFont.getData().setScale(scale);
     duelFont.setColor(color);
     layout.setText(duelFont, value);
     float left = alignment == Align.right ? x - layout.width
@@ -40,7 +49,10 @@ abstract class DuelPanelScreen extends ScreenBase {
     duelFont.draw(batch, layout, left, y);
   }
 
+  protected void disposePanelExtra() {}
+
   @Override protected final void disposeExtra() {
+    disposePanelExtra();
     duelFont.dispose();
     shapes.dispose();
   }

@@ -614,3 +614,29 @@ un único método de cronometraje; el fantasma opcional de Training solo observa
 del jugador. Los conos avanzan una sola vez. El rival del duelo reutiliza el piloto IA y las
 reglas de boxes y combustible, pero no selecciona tandas aleatorias de Training libre. El
 % de pista válida es común para ambos participantes y no introduce el reglamento futuro de Race.
+
+### Ajustes de validación del duelo
+
+La selección conserva el coche del Garage como valor inicial, pero `DuelSetup.Selection`
+congela el coche propio, rival, circuito y vueltas de ese duelo sin persistir otra elección del
+Garage. `DuelPreviewArt` obtiene miniaturas cacheadas de las cajas visibles de los sprites
+rectos de los modelos reales y proyecta el trazado cerrado del circuito desde su geometría
+canónica. No carga texturas de frenado/reversa ni genera nuevos coches.
+
+`DuelConeLayout` traslada exclusivamente la fila de conos del centro de la pista al borde
+despejado de la calzada, conservando el identificador, progreso y orden de la fila. La lista
+de `ConeBody` de la sesión y el resolver de contactos comparten esas posiciones, que
+también usa el render y recupera reset. Training libre mantiene las posiciones originales.
+
+`DuelGap` mide el diferencial firmado desde la salida común, comparando el instante de paso
+registrado por quien va por delante en el punto de progreso canónico del otro. Usa las
+trayectorias resueltas del mismo paso fijo y la proyección común de `TrackSurface` (incluida
+la ruta de boxes). Si aún no existe un paso comparable, o el coche sale de pista, no inventa
+un tiempo. El valor positivo indica retraso del jugador; el negativo, ventaja. Es observación,
+no interviene en la física, validez de vueltas ni resultado. Solo se muestra en el panel LAPS
+del duelo; el Practice Track no añade filas.
+
+`DuelReport` congela el resultado y las listas inmutables de vueltas válidas de ambos
+participantes al finalizar o abandonar. La pantalla de resultado muestra un trofeo solo
+cuando hay un ganador, los tiempos finales disponibles y la evolución comparada de vueltas
+en una escala común paginada. No rellena vueltas incompletas ni inventa tiempos de llegada.

@@ -17,6 +17,11 @@ import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
 import com.davidpe.overdriverally.domain.race.LapCoverageRequirement;
 import com.davidpe.overdriverally.domain.race.CompletedLap;
 import com.davidpe.overdriverally.domain.race.DuelScore;
+import com.davidpe.overdriverally.domain.race.DuelReport;
+import com.davidpe.overdriverally.domain.race.DuelGap;
+import com.davidpe.overdriverally.domain.track.DuelConeLayout;
+import com.davidpe.overdriverally.domain.track.ConePlacement;
+import com.davidpe.overdriverally.domain.track.TrackPoint;
 import com.davidpe.overdriverally.domain.track.StartGridLayout;
 import com.davidpe.overdriverally.domain.race.LapTimer;
 import com.davidpe.overdriverally.domain.race.LapProgress;
@@ -63,6 +68,8 @@ public final class TrackSession {
   private final RandomGenerator trainingRivalRandom;
   private CheckpointLapTracker laps;
   private DuelScore duel;
+  private DuelGap duelGap;
+  private DuelReport duelReport;
   private StartGridLayout.Frame playerGrid;
   private Astra astra;
   private SurfaceSampler sampler;
@@ -80,8 +87,8 @@ public final class TrackSession {
   private long trainingRivalStaticContactCount;
   private float trainingRivalConeCarVelocityChange;
   private final List<TrackObstacle> obstacles;
-  private final TrackContactResolver contacts;
-  private final List<ConeBody> cones;
+  private TrackContactResolver contacts;
+  private List<ConeBody> cones;
   private ConeSnapshot[] previousConeSnapshots;
   private ConeSnapshot[] currentConeSnapshots;
   private final ConeSnapshot[] visualConeSnapshots;
@@ -257,11 +264,14 @@ public final class TrackSession {
     var grid = definition.startGrid().orElseThrow(() -> new IllegalArgumentException("Circuit needs a start grid"));
     if (grid.slots().size() < 2) throw new IllegalArgumentException("Two grid positions required");
     duel = new DuelScore(targetLaps);
+    cones = createCones(DuelConeLayout.placements(definition));
+    contacts = new TrackContactResolver(obstacles, cones);
     playerGrid = grid.slots().get(0).frame();
     placeOnGrid(astra, playerGrid);
     sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
     synchroniseInterpolation();
     setTrainingRivalEnabled(true);
+    resetDuelGap();
   }
 
   private static float gridHeading(StartGridLayout.Frame frame) {
@@ -276,11 +286,27 @@ public final class TrackSession {
   public boolean isDuel() { return duel != null; }
   public boolean duelStarting() { return duel != null && duel.starting(); }
   public int duelCountdownNumber() { return duel == null ? 0 : duel.countdownNumber(); }
+  private void resetDuelGap() {
+    var other = secondaryVehicle.snapshot();
+    duelGap = new DuelGap(definition, new TrackPoint(astra.x(), astra.y()),
+        new TrackPoint(other.x(), other.y()));
+  }
+  public double duelGapSeconds() { return duelGap == null ? Double.NaN : duelGap.seconds(); }
   public double duelElapsedSeconds() { return laps.elapsedSessionSeconds(); }
   public DuelScore.Result duelResult() { return duel == null ? null : duel.result(); }
   public DuelScore.Result finishOrAbandonDuel() {
     if (duel == null) throw new IllegalStateException("Not a duel");
-    return duel.abandon(laps, rivalLaps);
+    duel.abandon(laps, rivalLaps);
+    freezeDuelReport();
+    return duel.result();
+  }
+
+  /** The report is frozen on the same tick as the finish (or on ESC), never reconstructed by UI. */
+  public DuelReport duelReport() { return duelReport; }
+  private void freezeDuelReport() {
+    if (duelReport == null && duelResult() != null) {
+      duelReport = new DuelReport(duelResult(), laps.completedLaps(), rivalLaps.completedLaps());
+    }
   }
 
   /** Enables or disables the optional Practice Track training rival. */
@@ -679,6 +705,9 @@ public final class TrackSession {
           currentState = astra.snapshot();
           if (player.changed) previousState = currentState;
           advanceTiming(rivalLaps, rival.path, rivalBefore, secondaryVehicle.snapshot(), null);
+          if (duelGap != null) {
+            duelGap.observe(player.path, rival.path, rivalLaps.elapsedSessionSeconds(), STEP_SECONDS);
+          }
         } else {
           secondaryVehicle.advance(dt);
         }
@@ -686,7 +715,10 @@ public final class TrackSession {
       // Both participants' timing consumes their resolved trajectories exactly once, after
       // static, cone and inter-car contacts. The ghost observes the same player segments.
       advanceTiming(laps, player.path, before, currentState, practiceGhost);
-      if (duel != null) duel.evaluate(laps, rivalLaps);
+      if (duel != null) {
+        duel.evaluate(laps, rivalLaps);
+        freezeDuelReport();
+      }
       // Each dynamic prop advances exactly once, after both cars have had their fixed-step
       // contacts resolved against it. This preserves player behaviour with the rival disabled.
       contacts.advanceCones(dt);
@@ -769,6 +801,7 @@ public final class TrackSession {
     astra.resetDynamics();
     if (duel != null) {
       duel.reset();
+      duelReport = null;
       laps = new CheckpointLapTracker(definition, laps.coverageRequirement());
       var fuel = astra.fuelSnapshot();
       var surface = sampler.trackSurface();
@@ -777,6 +810,7 @@ public final class TrackSession {
       placeOnGrid(astra, playerGrid);
       sampler = new SurfaceSampler(surface);
       sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
+      resetDuelGap();
     }
     synchroniseInterpolation();
   }
@@ -844,8 +878,12 @@ public final class TrackSession {
   }
 
   private static List<ConeBody> createCones(TrackDefinition definition) {
-    List<ConeBody> bodies = new ArrayList<>(definition.cones().size());
-    for (var placement : definition.cones()) {
+    return createCones(definition.cones());
+  }
+
+  private static List<ConeBody> createCones(List<ConePlacement> placements) {
+    List<ConeBody> bodies = new ArrayList<>(placements.size());
+    for (var placement : placements) {
       bodies.add(new ConeBody(placement));
     }
     return List.copyOf(bodies);

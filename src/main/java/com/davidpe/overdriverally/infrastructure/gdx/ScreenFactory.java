@@ -208,12 +208,12 @@ public class ScreenFactory {
     var circuits = definitions.stream().map(definition -> circuitCatalog.findByTrackId(definition.id())
         .map(descriptor -> new DuelSetup.CircuitChoice(descriptor, definition)))
         .flatMap(java.util.Optional::stream).toList();
-    return new DuelSetup(List.of(CarCatalog.trainingRival()), circuits);
+    return new DuelSetup(carCatalog.cars(), selectedCar().id(), List.of(CarCatalog.trainingRival()), circuits);
   }
 
   public Screen createDuelSetupScreen() {
     duelSetup = newDuelSetup();
-    return new DuelSetupScreen(input, transitions, duelSetup, selectedCar().label());
+    return new DuelSetupScreen(input, transitions, duelSetup);
   }
 
   public TrackSession createDuelSession() {
@@ -221,19 +221,20 @@ public class ScreenFactory {
     var session = new TrackSession(activeDuel.circuit().definition(), restoreLapCoverageRequirement());
     session.configureDuel(activeDuel.laps());
     restoreFuelSettings();
-    session.configureFuel(selectedCar().fuelSpec(), activeDuel.rival().fuelSpec(), infiniteFuel);
+    session.configureFuel(activeDuel.player().fuelSpec(), activeDuel.rival().fuelSpec(), infiniteFuel);
     return session;
   }
 
   public Screen createDuelTrackScreen(TrackSession session) {
     prepareStage1CameraDistance();
     return new TrackScreen(input, transitions, cameraDistance, session, driving, sessionSuspended,
-        this::saveCameraDistanceDefault, new NotificationCardState(), null, selectedCar(), activeDuel.rival());
+        this::saveCameraDistanceDefault, new NotificationCardState(), null, activeDuel.player(), activeDuel.rival());
   }
 
   public Screen createDuelResultScreen(TrackSession session) {
-    return new DuelResultScreen(input, transitions, session.finishOrAbandonDuel(),
-        selectedCar().label(), activeDuel.rival().label(), activeDuel.circuit().descriptor().displayName());
+    session.finishOrAbandonDuel();
+    return new DuelResultScreen(input, transitions, session.duelReport(),
+        activeDuel.player().label(), activeDuel.rival().label(), activeDuel.circuit().descriptor().displayName());
   }
 
   /** Startup and attract rest screen. */

@@ -67,16 +67,42 @@ public class HeadlessDuelEvidence {
     });
     new java.io.File(output).mkdirs();
     var definition = TrackDefinition.FIRST_CIRCUIT;
-    var session = new TrackSession(definition);
-    session.configureDuel(1);
-    session.configureFuel(FuelTank.TRAINING, FuelTank.TRAINING, true);
+    var setup = new DuelSetup(CarCatalog.production().cars(), CarCatalog.PORSCHE_ID,
+        List.of(CarCatalog.trainingRival()),
+        List.of(new DuelSetup.CircuitChoice(CircuitCatalog.monza(), definition)));
+    // Show one actual configured lap for the same selected cars throughout the fixture.
+    setup.move(3); setup.change(-1); setup.change(-1); setup.move(-3);
+    var selection = setup.selection();
+    var session = new TrackSession(selection.circuit().definition());
+    session.configureDuel(selection.laps());
+    session.configureFuel(selection.player().fuelSpec(), selection.rival().fuelSpec(), true);
     for (var size : new int[][]{{800,600},{1280,720}}) {
       width=size[0]; height=size[1];
-      var setup = new DuelSetup(List.of(CarCatalog.trainingRival()),
-          List.of(new DuelSetup.CircuitChoice(CircuitCatalog.monza(), definition)));
       captureScreen(new WelcomeScreen(input(),r->{}), "menu");
-      captureScreen(new DuelSetupScreen(input(),r->{},setup,CarCatalog.astra().label()), "setup");
-      capture(session,CarCatalog.astra(),"grid",session.visualSnapshot());
+      captureScreen(new DuelSetupScreen(input(),r->{},setup), "setup");
+      capture(session,selection.player(),"grid",session.visualSnapshot());
+    }
+    // Confirm each actual garage atlas can be displayed. The original selection stays untouched.
+    width=800;height=600;
+    for (var car:CarCatalog.production().cars()) {
+      var variant = new DuelSetup(CarCatalog.production().cars(), car.id(),
+          List.of(CarCatalog.trainingRival()),
+          List.of(new DuelSetup.CircuitChoice(CircuitCatalog.monza(), definition)));
+      captureScreen(new DuelSetupScreen(input(),r->{},variant), "select-"+car.id());
+    }
+    // Parked player is passed by the rival; wait for a real positive gap, no injected telemetry.
+    for (int tick=0; tick<24000 && !(session.duelGapSeconds()>0.5);tick++)
+      session.step(DrivingActions.neutral(), 1.0/120.0);
+    if (!(session.duelGapSeconds()>0.5)) throw new Error("No measured positive gap");
+    System.out.println("ACTUAL_DUEL_GAP_BEHIND="+session.duelGapSeconds());
+    for (var size : new int[][]{{800,600},{1280,720}}) {
+      width=size[0];height=size[1];
+      capture(session,selection.player(),"gap-behind",session.visualSnapshot());
+      var row=session.cones().stream().map(c->c.placement())
+          .filter(c->PracticeTrackCenterlineCones.GROUP_ID.equals(c.groupId())).toList();
+      var mid=row.get(row.size()/2);
+      var focus=definition.track().pointAt(mid.progress());
+      captureAt(session,selection.player(),"roadside-cones",focus.x(),focus.y());
     }
     for (int tick=0; tick<24000 && session.duelResult()==null;tick++) {
       session.step(DrivingActions.neutral(), 1.0/120.0);
@@ -86,8 +112,36 @@ public class HeadlessDuelEvidence {
     System.out.println("ACTUAL_DUEL_RESULT="+session.duelResult());
     for (var size : new int[][]{{800,600},{1280,720}}) {
       width=size[0]; height=size[1];
-      captureScreen(new DuelResultScreen(input(),r->{},session.duelResult(),
-          CarCatalog.astra().label(),CarCatalog.trainingRival().label(),CircuitCatalog.MONZA_NAME), "result");
+      captureScreen(new DuelResultScreen(input(),r->{},session.duelReport(),
+          selection.player().label(),selection.rival().label(),selection.circuit().descriptor().displayName()), "result");
+    }
+    // In a fresh duel both drive; the player starts on pole. Capture a real negative gap.
+    var lead = new TrackSession(definition);
+    lead.configureDuel(1);
+    lead.configureFuel(FuelTank.TRAINING,FuelTank.TRAINING,true);
+    for (int tick=0; tick<1800 && !(lead.duelGapSeconds() < -0.15);tick++) {
+      lead.step(new DrivingActions(1,0,0,false,true),1.0/120);
+    }
+    if (!(lead.duelGapSeconds() < -0.15)) throw new Error("No measured negative gap");
+    System.out.println("ACTUAL_DUEL_GAP_AHEAD="+lead.duelGapSeconds());
+    for (var size : new int[][]{{800,600},{1280,720}}) {
+      width=size[0]; height=size[1];
+      capture(lead,selection.player(),"gap-ahead",lead.visualSnapshot());
+    }
+    // A longer actual duel gives both participants valid lap histories for the chart.
+    var battle = new TrackSession(definition);
+    battle.configureDuel(3);
+    battle.configureFuel(FuelTank.TRAINING,FuelTank.TRAINING,true);
+    for (int frame=0; frame<30000 && battle.duelResult()==null;frame++)
+      EvidenceAutopilot.drive(battle,1);
+    var report=battle.duelReport();
+    if (report==null || report.playerLaps().isEmpty() || report.rivalLaps().isEmpty())
+      throw new Error("Expected both actual lap histories in multi-lap duel: "+report);
+    System.out.println("ACTUAL_DUEL_CHART="+report);
+    for (var size : new int[][]{{800,600},{1280,720}}) {
+      width=size[0]; height=size[1];
+      captureScreen(new DuelResultScreen(input(),r->{},report,selection.player().label(),
+          selection.rival().label(),selection.circuit().descriptor().displayName()), "result-comparison");
     }
     eglMakeCurrent(display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
     eglDestroySurface(display,surface);eglDestroyContext(display,context);eglTerminate(display);
@@ -114,6 +168,10 @@ public class HeadlessDuelEvidence {
   }
   static void capture(TrackSession session,CarDescriptor car,String name,Astra.Snapshot focus)
       throws Exception {
+    captureAt(session,car,name,focus.x(),focus.y());
+  }
+  static void captureAt(TrackSession session,CarDescriptor car,String name,float focusX,float focusY)
+      throws Exception {
     GameInput input=input();
     var screen=new TrackScreen(input,r->{},new CameraDistanceState(CameraDistance.CERCANA),
         session,d->{},()->true,d->{},null,null,car);
@@ -122,7 +180,7 @@ public class HeadlessDuelEvidence {
       var field=TrackScreen.class.getDeclaredField("followCamera");
       field.setAccessible(true);
       var follow=(FollowCamera)field.get(screen);
-      follow.reset(focus.x(), focus.y());
+      follow.reset(focusX, focusY);
       input.poll();screen.render(0f);save(name);
     } finally {screen.dispose();}
   }

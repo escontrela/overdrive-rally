@@ -51,6 +51,10 @@ class DuelSessionTest {
     var result=session.duelResult();
     assertEquals(DuelScore.Outcome.RIVAL,result.outcome());
     assertEquals(1,result.rivalLaps());
+    var report=session.duelReport();
+    assertEquals(1,report.rivalLaps().size());
+    assertTrue(report.playerLaps().isEmpty());
+    assertTrue(report.hasWinner());
     assertEquals(0,result.playerLaps());
     assertTrue(result.rivalFinishSeconds()>60);
     session.step(new DrivingActions(1,0,0,false),1);
@@ -58,6 +62,8 @@ class DuelSessionTest {
     assertSame(result,session.finishOrAbandonDuel());
     session.reset();
     assertNull(session.duelResult());
+    assertNull(session.duelReport());
+    assertEquals(1,report.rivalLaps().size(),"previous report stays frozen on reset");
     assertEquals(LapProgress.race(0,1),session.playerLapProgress());
     assertEquals(0,session.duelElapsedSeconds(),0);
     assertTrue(session.duelStarting());
@@ -76,6 +82,7 @@ class DuelSessionTest {
     assertEquals(DuelScore.Outcome.PLAYER, session.duelResult().outcome());
     assertEquals(LapProgress.race(1,1), session.playerLapProgress());
     assertEquals(1,session.completedPlayerLaps().size());
+    assertEquals(session.completedPlayerLaps(), session.duelReport().playerLaps());
     assertTrue(Double.isNaN(session.duelResult().rivalFinishSeconds()));
   }
 
