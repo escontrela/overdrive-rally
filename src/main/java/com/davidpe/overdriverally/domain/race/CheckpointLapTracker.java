@@ -158,6 +158,13 @@ public final class CheckpointLapTracker {
         advanceTime(seconds * (1.0 - previousFraction));
     }
 
+    /** Advance the shared clock, but grant no checkpoint, lap or coverage credit. */
+    public void advanceWithoutProgress(double seconds) {
+        if (!Double.isFinite(seconds) || seconds < 0)
+            throw new IllegalArgumentException("seconds must be finite and non-negative");
+        advanceTime(seconds);
+    }
+
     private void advanceTime(double seconds) {
         elapsedSessionSeconds += seconds;
         if (timer.running()) {

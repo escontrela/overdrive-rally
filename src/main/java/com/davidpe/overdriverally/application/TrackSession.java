@@ -401,6 +401,11 @@ public final class TrackSession {
     return secondaryVehicle == null ? null : secondaryVehicle.snapshot();
   }
   /** Number of continuous dynamic contacts during the current rival session. */
+  /** Diagnostics only; recovery is never a separate HUD indicator. */
+  public String trainingRivalRecoveryState() {
+    return rivalStint == null ? null : rivalStint.recoveryPhase().name();
+  }
+
   public long trainingRivalContactCount() { return trainingRivalContactCount; }
   public long trainingRivalImpulseCount() { return trainingRivalImpulseCount; }
   public long trainingRivalConeContactCount() { return trainingRivalConeContactCount; }
@@ -689,7 +694,7 @@ public final class TrackSession {
               rivalLaps.timer().completedLaps(),
               rivalPitService.state() == PitServiceSession.State.RELEASED,
               rivalParkedInMarkedStall, secondaryVehicle.fuelSnapshot(),
-              List.of(TrainingTrafficDecision.VehicleView.from(astra.snapshot())), obstacles));
+              List.of(TrainingTrafficDecision.VehicleView.from(astra.snapshot())), obstacles, cones, dt));
           secondaryVehicle.advance(dt);
           var rival = contacts.resolveStatics(secondaryVehicle.astra, secondaryVehicle.sampler,
               rivalBefore, dt);
@@ -704,9 +709,13 @@ public final class TrackSession {
           if (pair.impulse() || endpoint.impulse()) trainingRivalImpulseCount++;
           currentState = astra.snapshot();
           if (player.changed) previousState = currentState;
-          advanceTiming(rivalLaps, rival.path, rivalBefore, secondaryVehicle.snapshot(), null);
+          rivalStint.observeContact(pair.contacted() || endpoint.contacted()
+              || rival.staticContacts > 0 || rival.coneContacts > 0);
+          var rivalAfter = secondaryVehicle.snapshot();
+          boolean rivalCredit = !rivalBefore.reverseEngaged() && !rivalAfter.reverseEngaged();
+          advanceTiming(rivalLaps, rival.path, rivalBefore, rivalAfter, null, rivalCredit);
           if (duelGap != null) {
-            duelGap.observe(player.path, rival.path, rivalLaps.elapsedSessionSeconds(), STEP_SECONDS);
+            duelGap.observe(player.path, rival.path, rivalLaps.elapsedSessionSeconds(), STEP_SECONDS, rivalCredit);
           }
         } else {
           secondaryVehicle.advance(dt);
@@ -746,6 +755,16 @@ public final class TrackSession {
   static void advanceTiming(CheckpointLapTracker tracker,
       List<CollisionSolver.PathPoint> path, Astra.Snapshot before, Astra.Snapshot after,
       PracticeGhost ghost) {
+    advanceTiming(tracker, path, before, after, ghost, true);
+  }
+
+  static void advanceTiming(CheckpointLapTracker tracker,
+      List<CollisionSolver.PathPoint> path, Astra.Snapshot before, Astra.Snapshot after,
+      PracticeGhost ghost, boolean credit) {
+    if (!credit) {
+      tracker.advanceWithoutProgress(STEP_SECONDS);
+      return;
+    }
     for (int segment = 1; segment < path.size(); segment++) {
       var from = path.get(segment - 1);
       var to = path.get(segment);

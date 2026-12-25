@@ -51,6 +51,21 @@ public final class CollisionSolver {
         Objects.requireNonNull(shapeB, "shapeB");
         return obbOverlap(poseA, shapeA, poseB, shapeB) != null;
     }
+    /** Read-only SAT query against static geometry; no impulse, projection or integration. */
+    public boolean overlaps(Pose pose, BodyShape shape, TrackObstacle obstacle) {
+        float reach = shape.circumradius();
+        Aabb bounds = obstacle.bounds();
+        if (pose.x() + reach < bounds.minX() || pose.x() - reach > bounds.maxX()
+                || pose.y() + reach < bounds.minY() || pose.y() - reach > bounds.maxY()) return false;
+        for (ConvexPolygon piece : obstacle.pieces()) {
+            Aabb b = piece.bounds();
+            if (pose.x() + reach < b.minX() || pose.x() - reach > b.maxX()
+                    || pose.y() + reach < b.minY() || pose.y() - reach > b.maxY()) continue;
+            if (satOverlap(pose, shape, piece) != null) return true;
+        }
+        return false;
+    }
+
     private static final int BINARY_SEARCH_STEPS = 14;
     private static final float TIME_EPSILON = 1e-6f;
     private static final float MIN_SUBSTEP = 0.25f;

@@ -48,6 +48,16 @@ class DuelGapTest {
     assertEquals(-5.0,gap.seconds(),0.01);
   }
 
+  @Test void reverseInCanonicalForwardDirectionDoesNotRecordGapPassages(){
+    var gap=new DuelGap(DEFINITION,point(100),point(100));
+    gap.observe(path(100,110),path(100,130),1,1,false);
+    assertTrue(Double.isNaN(gap.seconds()));
+    gap.observe(path(110,120),path(130,140),2,1,true);
+    assertTrue(Double.isNaN(gap.seconds()),"reverse-only progress cannot fabricate a crossing time");
+    gap.observe(path(120,135),path(140,150),3,1,true);
+    assertEquals(1.5,gap.seconds(),.02,"new D passage after reverse is timed normally");
+  }
+
   @Test void offTrackDoesNotFabricateAPassage(){
     var a=point(100);
     var b=point(120);

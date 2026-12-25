@@ -5,6 +5,7 @@ import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.FuelTank;
 import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import com.davidpe.overdriverally.domain.track.PitLaneLayout;
+import com.davidpe.overdriverally.domain.track.ConeBody;
 import com.davidpe.overdriverally.domain.track.PitStall;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
@@ -24,6 +25,7 @@ final class TrainingRivalStint {
   private final PitLaneLayout lane;
   private final RandomGenerator random;
   private final TrainingRivalPilot pilot = new TrainingRivalPilot();
+  private final TrainingRivalRecovery recovery = new TrainingRivalRecovery();
   private final TrackPoint stall;
   private final int stallSample;
   private State state = State.EXITING_BOXES;
@@ -65,6 +67,10 @@ final class TrainingRivalStint {
   State state() { return state; }
   int targetLaps() { return targetLaps; }
   String trafficMode() { return pilot.lastTrafficMode().name(); }
+  TrainingRivalRecovery.Phase recoveryPhase() { return recovery.phase(); }
+  void observeContact(boolean contacted) {
+    recovery.observeContact(state == State.ON_TRACK && contacted);
+  }
   TrainingRivalPilot.Observation pilotObservation() { return pilot.observation(); }
   int completedLaps(int totalCompletedLaps) {
     return Math.max(0, Math.min(targetLaps, totalCompletedLaps - lapsAtStintStart));
@@ -72,6 +78,7 @@ final class TrainingRivalStint {
   float boxWaitSeconds() { return 0f; }
 
   void reset() {
+    recovery.reset();
     state = freeTraining ? State.EXITING_BOXES : State.ON_TRACK;
     lastLaneSample = sampleForProgress(BOX_EXIT_PROGRESS);
     chooseNextStint(0);
@@ -79,7 +86,9 @@ final class TrainingRivalStint {
 
   DrivingActions actions(Astra.Snapshot car, int totalCompletedLaps, boolean serviceReleased,
       boolean stoppedInMarkedStall, FuelTank.Snapshot fuel,
-      List<TrainingTrafficDecision.VehicleView> traffic, List<TrackObstacle> obstacles) {
+      List<TrainingTrafficDecision.VehicleView> traffic, List<TrackObstacle> obstacles,
+      List<ConeBody> cones, float dt) {
+    if (state != State.ON_TRACK || fuel.empty()) recovery.reset();
     int completedThisStint = completedLaps(totalCompletedLaps);
     if (state == State.BOXED) {
       if (serviceReleased) {
@@ -106,6 +115,9 @@ final class TrainingRivalStint {
         state = State.ON_TRACK;
       }
     } else if (state == State.ON_TRACK) {
+      if (recovery.active()) {
+        return recovery.actions(car, pilot.actions(car, track, traffic, obstacles), dt, traffic, obstacles, cones);
+      }
       float progress = track.progressAt(car.x(), car.y());
       // Commit to the pit route only on the last lap of the selected stint. The
       // tracker validates that lap at the finish crossing inside the pit lane;
@@ -118,12 +130,14 @@ final class TrainingRivalStint {
       boolean atReachableFork = progress >= lane.forkProgress() - 250f
           && progress <= lane.forkProgress() + 100f;
       if (((freeTraining && completedThisStint >= targetLaps - 1) || fuelNeedsStop) && atReachableFork) {
+        recovery.reset();
         fuelStopCommitted = fuelNeedsStop;
         state = State.RETURNING_TO_BOXES;
         lastLaneSample = 0;
         target = laneLookAhead(0, 420f);
       } else {
-        return pilot.actions(car, track, traffic, obstacles);
+        DrivingActions normal = pilot.actions(car, track, traffic, obstacles);
+        return fuel.empty() ? normal : recovery.actions(car, normal, dt, traffic, obstacles, cones);
       }
     } else {
       int i = nearestLaneSample(car.x(), car.y());

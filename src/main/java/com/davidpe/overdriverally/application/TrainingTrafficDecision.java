@@ -10,9 +10,13 @@ import java.util.List;
 final class TrainingTrafficDecision {
   enum Mode { CLEAR, FOLLOW, PASS }
 
-  record VehicleView(float x, float y, float velocityX, float velocityY) {
+  record VehicleView(float x, float y, float velocityX, float velocityY, float headingDegrees) {
+    VehicleView(float x, float y, float velocityX, float velocityY) {
+      this(x, y, velocityX, velocityY, 0f);
+    }
     static VehicleView from(Astra.Snapshot snapshot) {
-      return new VehicleView(snapshot.x(), snapshot.y(), snapshot.velocityX(), snapshot.velocityY());
+      return new VehicleView(snapshot.x(), snapshot.y(), snapshot.velocityX(), snapshot.velocityY(),
+          snapshot.headingDegrees());
     }
   }
 
