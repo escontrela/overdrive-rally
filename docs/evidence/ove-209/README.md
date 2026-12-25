@@ -1,0 +1,20 @@
+# OVE-209 — Circuit scenery in Training
+
+Six reusable exterior zones in Monza: four small camper/awning groups, two marked public car parks.
+The Training profiles populate two people per camp and four of fourteen spaces per car park,
+using four original colour variants. The future competition profile can populate more slots without
+changing the assets or placement algorithm. No competition mode is introduced by this change.
+
+- `TrackDefinition.sceneryConfiguration()` is immutable circuit data; legacy definitions opt
+  out. `PracticeTrackScenery` contains Monza-specific anchors, sides and mode densities.
+- `CircuitScenery` plans the complete zone behind an actual guard-barrier point and rejects
+  footprints touching asphalt, kerbs, sand, pits, existing furniture, tree canopies or another zone.
+  `SceneryPlacement` is never a collision obstacle; no change to physical or timing identity.
+- `CircuitSceneryRenderer` uses one cached atlas, existing batch and precomputed world bounds.
+  No new texture/pixmap/placement generated per rendered frame. Empty circuits allocate no atlas.
+- Original vector art is reproducible with `python scripts/generate-circuit-scenery.py`
+  (Inkscape exports the runtime PNG; source SVG is included).
+
+Evidence uses the existing real TrackScreen in a Mesa EGL pbuffer, with the player positioned on
+the legal centreline at each site and the ordinary follow-camera. The captured images are from
+the game renderer, not from a mockup. Local macOS validation is still required.

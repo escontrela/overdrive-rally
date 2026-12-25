@@ -1,0 +1,89 @@
+package com.davidpe.overdriverally.infrastructure.gdx.scenery;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.utils.Disposable;
+import com.davidpe.overdriverally.domain.collision.Aabb;
+import com.davidpe.overdriverally.domain.track.SceneryPlacement;
+import java.util.List;
+
+/** Draws an immutable decoration plan with one atlas and the screen's existing sprite batch.
+ * All sprite regions and conservative world bounds are cached at construction.
+ */
+public final class CircuitSceneryRenderer implements Disposable {
+    static final String ATLAS = "assets/images/scenery/circuit/circuit-scenery.png";
+    private static final int CELL_SIZE = 256;
+    private static final int VARIANTS = 4;
+    private final Texture texture;
+    private final List<Drawable> drawables;
+    private boolean disposed;
+    private int visibleCount;
+
+    private record Drawable(SceneryPlacement placement, Aabb bounds, TextureRegion region) {}
+
+    public CircuitSceneryRenderer(List<SceneryPlacement> placements) {
+        if (placements.isEmpty()) {
+            texture = null; drawables = List.of(); return;
+        }
+        Texture created = new Texture(ATLAS);
+        try {
+            int kinds = SceneryPlacement.Kind.values().length;
+            if (created.getWidth() != CELL_SIZE * kinds || created.getHeight() != CELL_SIZE * VARIANTS) {
+                throw new IllegalStateException("Unexpected circuit scenery atlas dimensions");
+            }
+            created.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+            TextureRegion[][] regions = new TextureRegion[kinds][VARIANTS];
+            for (int k = 0; k < kinds; k++) for (int v = 0; v < VARIANTS; v++) {
+                regions[k][v] = new TextureRegion(created, k * CELL_SIZE, v * CELL_SIZE,
+                        CELL_SIZE, CELL_SIZE);
+            }
+            drawables = placements.stream().map(p -> new Drawable(p, p.bounds(),
+                    regions[p.kind().ordinal()][p.variant()])).toList();
+            texture = created;
+        } catch (RuntimeException | Error failure) {
+            created.dispose();
+            throw failure;
+        }
+    }
+
+    public void render(SpriteBatch batch, OrthographicCamera camera) {
+        if (disposed) throw new IllegalStateException("Scenery renderer disposed");
+        float hw = camera.viewportWidth * camera.zoom / 2f, hh = camera.viewportHeight * camera.zoom / 2f;
+        float left = camera.position.x - hw, right = camera.position.x + hw;
+        float bottom = camera.position.y - hh, top = camera.position.y + hh;
+        visibleCount = 0;
+        for (Drawable d : drawables) if (intersects(d.bounds(), left, bottom, right, top)) visibleCount++;
+        if (visibleCount == 0) return;
+        batch.setProjectionMatrix(camera.combined);
+        float previousColor = batch.getPackedColor();
+        batch.setPackedColor(Color.WHITE_FLOAT_BITS);
+        batch.begin();
+        try {
+            for (Drawable d : drawables) {
+                if (!intersects(d.bounds(), left, bottom, right, top)) continue;
+                SceneryPlacement p = d.placement();
+                float w = p.width(), h = p.height();
+                batch.draw(d.region(), p.center().x() - w / 2, p.center().y() - h / 2,
+                        w / 2, h / 2, w, h, 1, 1, p.rotationDegrees());
+            }
+        } finally {
+            batch.end();
+            batch.setPackedColor(previousColor);
+        }
+    }
+
+    private static boolean intersects(Aabb box, float left, float bottom, float right, float top) {
+        return box.maxX() >= left && box.minX() <= right && box.maxY() >= bottom && box.minY() <= top;
+    }
+
+    public int visibleCount() { return visibleCount; }
+
+    @Override public void dispose() {
+        if (disposed) return;
+        disposed = true;
+        if (texture != null) texture.dispose();
+    }
+}
