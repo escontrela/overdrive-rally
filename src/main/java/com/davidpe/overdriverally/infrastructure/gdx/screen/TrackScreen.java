@@ -692,7 +692,7 @@ public final class TrackScreen extends ScreenBase {
     batch.setProjectionMatrix(camera.combined);
     drivingHud.draw(smokeShapes, batch, camera.combined, dialFont, snapshot.speed(),
         engineSnapshot, playerFuel, input.stabilityControlEnabled(), slipWarningLit,
-        session.practiceGhostVisible(), input.drivingActions().handbrake());
+        session.practiceGhostVisible(), input.drivingActions().handbrake(), session.playerSlipstream());
     titleFont.getData().setScale(1.28f);
     lapTimerHud.draw(session.playerLapProgress(), session.lapTimer(), session.sectorTiming(),
         Math.max(0f, delta),

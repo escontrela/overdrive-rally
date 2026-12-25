@@ -11,6 +11,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.player.FuelTank;
+import com.davidpe.overdriverally.domain.player.Slipstream;
 
 /**
  * Presentation-only circular driving HUD. TrackScreen owns the supplied resources and supplies
@@ -19,6 +20,7 @@ import com.davidpe.overdriverally.domain.player.FuelTank;
 final class DrivingHud {
   private static final Color PANEL = new Color(0.025f, 0.035f, 0.05f, 0.48f);
   private static final Color TEXT = new Color(1f, 1f, 1f, 0.98f);
+  private static final Color SPEED_DRAFT = new Color(1f, 0.90f, 0.12f, 0.98f);
   private static final Color SUBTEXT = new Color(1f, 1f, 1f, 0.98f);
   private static final Color OUTLINE = new Color(0.96f, 0.98f, 1f, 0.72f);
   private static final Color RPM_LOW = new Color(0f, 0.95f, 0.97f, 1f);
@@ -41,7 +43,7 @@ final class DrivingHud {
   void draw(ShapeRenderer shapes, SpriteBatch batch, Matrix4 projection, BitmapFont font,
       float worldSpeed, EngineTransmission.Snapshot engineSnapshot, FuelTank.Snapshot fuel,
       boolean stabilityEnabled, boolean slipWarningLit, boolean ghostVisible,
-      boolean handbrakeHeld) {
+      boolean handbrakeHeld, Slipstream.Snapshot draft) {
     float rpm = fuel.empty() ? 0f : engineSnapshot.rpm();
     Gdx.gl.glEnable(GL20.GL_BLEND);
     Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -65,7 +67,7 @@ final class DrivingHud {
     CharSequence rpmText = rpmLabel(rpm);
     batch.begin();
     font.getData().setScale(0.42f);
-    centered(batch, font, speed, Stage1HudLayout.CENTER_X, Stage1HudLayout.SPEED_BASELINE, TEXT);
+    centered(batch, font, speed, Stage1HudLayout.CENTER_X, Stage1HudLayout.SPEED_BASELINE, speedColor(draft));
     font.getData().setScale(0.15f);
     centered(batch, font, "km/h", Stage1HudLayout.CENTER_X, Stage1HudLayout.UNIT_BASELINE, SUBTEXT);
     font.getData().setScale(0.12f);
@@ -87,6 +89,11 @@ final class DrivingHud {
     centered(batch, font, fuelLabel(fuel), Stage1HudLayout.CENTER_X - 2f,
         Stage1HudLayout.FUEL_BASELINE, fuelColor(fuel));
     batch.end();
+  }
+
+  /** Only the actual speed digits indicate the retained aerodynamic charge. */
+  static Color speedColor(Slipstream.Snapshot draft) {
+    return draft.charge() > 0f ? SPEED_DRAFT : TEXT;
   }
 
   /** A separate right-hand arc in the existing dial, leaving the RPM arc and main readout intact. */

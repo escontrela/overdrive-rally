@@ -3,6 +3,7 @@ package com.davidpe.overdriverally.application;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.player.FuelTank;
+import com.davidpe.overdriverally.domain.player.Slipstream;
 import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import com.davidpe.overdriverally.domain.track.PitLaneLayout;
 import com.davidpe.overdriverally.domain.track.ConeBody;
@@ -87,7 +88,7 @@ final class TrainingRivalStint {
   DrivingActions actions(Astra.Snapshot car, int totalCompletedLaps, boolean serviceReleased,
       boolean stoppedInMarkedStall, FuelTank.Snapshot fuel,
       List<TrainingTrafficDecision.VehicleView> traffic, List<TrackObstacle> obstacles,
-      List<ConeBody> cones, float dt) {
+      List<ConeBody> cones, float dt, Slipstream.Snapshot draft) {
     if (state != State.ON_TRACK || fuel.empty()) recovery.reset();
     int completedThisStint = completedLaps(totalCompletedLaps);
     if (state == State.BOXED) {
@@ -116,7 +117,7 @@ final class TrainingRivalStint {
       }
     } else if (state == State.ON_TRACK) {
       if (recovery.active()) {
-        return recovery.actions(car, pilot.actions(car, track, traffic, obstacles), dt, traffic, obstacles, cones);
+        return recovery.actions(car, pilot.actions(car, track, traffic, obstacles, draft), dt, traffic, obstacles, cones);
       }
       float progress = track.progressAt(car.x(), car.y());
       // Commit to the pit route only on the last lap of the selected stint. The
@@ -136,7 +137,7 @@ final class TrainingRivalStint {
         lastLaneSample = 0;
         target = laneLookAhead(0, 420f);
       } else {
-        DrivingActions normal = pilot.actions(car, track, traffic, obstacles);
+        DrivingActions normal = pilot.actions(car, track, traffic, obstacles, draft);
         return fuel.empty() ? normal : recovery.actions(car, normal, dt, traffic, obstacles, cones);
       }
     } else {

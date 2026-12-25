@@ -2,6 +2,7 @@ package com.davidpe.overdriverally.application;
 
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
+import com.davidpe.overdriverally.domain.player.Slipstream;
 import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
@@ -32,13 +33,19 @@ final class TrainingRivalPilot {
 
   DrivingActions actions(Astra.Snapshot car, PracticeTrack track,
       List<TrainingTrafficDecision.VehicleView> traffic, List<TrackObstacle> obstacles) {
+    return actions(car, track, traffic, obstacles, Slipstream.Snapshot.NONE);
+  }
+
+  DrivingActions actions(Astra.Snapshot car, PracticeTrack track,
+      List<TrainingTrafficDecision.VehicleView> traffic, List<TrackObstacle> obstacles,
+      Slipstream.Snapshot draft) {
     float progress = track.progressAt(car.x(), car.y());
     float speed = (float) Math.hypot(car.velocityX(), car.velocityY());
     float lookAhead = Math.max(MIN_LOOK_AHEAD, Math.min(MAX_LOOK_AHEAD, 320f + speed * 0.8f));
     TrackPoint target = track.pointAt(progress + lookAhead);
     float targetSpeed = plannedSpeed(track, progress);
     TrainingTrafficDecision.Result trafficResult = trafficDecision.decide(car, track, target,
-        targetSpeed, traffic, obstacles);
+        targetSpeed, traffic, obstacles, draft);
     lastTrafficMode = trafficResult.mode();
     DrivingActions result = actionsToward(car, trafficResult.target(), trafficResult.targetSpeed());
     observation = new Observation(progress, speed, trafficResult.targetSpeed(), result.brake());

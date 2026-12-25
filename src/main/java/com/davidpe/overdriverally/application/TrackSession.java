@@ -13,6 +13,7 @@ import com.davidpe.overdriverally.domain.player.DrivingTuning;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.player.Heading;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
+import com.davidpe.overdriverally.domain.player.Slipstream;
 import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
 import com.davidpe.overdriverally.domain.race.LapCoverageRequirement;
 import com.davidpe.overdriverally.domain.race.CompletedLap;
@@ -75,6 +76,7 @@ public final class TrackSession {
   private StartGridLayout.Frame playerGrid;
   private Astra astra;
   private SurfaceSampler sampler;
+  private final Slipstream playerSlipstream = new Slipstream();
   private SecondaryVehicle secondaryVehicle;
   private TrainingRivalStint rivalStint;
   private FuelTank.Spec rivalFuelSpec = FuelTank.TRAINING;
@@ -253,6 +255,12 @@ public final class TrackSession {
 
   public FuelTank.Snapshot playerFuel() { return astra.fuelSnapshot(); }
 
+  /** HUD reads only the player's aerodynamic state; rival telemetry is internal. */
+  public Slipstream.Snapshot playerSlipstream() { return playerSlipstream.snapshot(); }
+  public Slipstream.Snapshot trainingRivalSlipstream() {
+    return secondaryVehicle == null ? Slipstream.Snapshot.NONE : secondaryVehicle.slipstream.snapshot();
+  }
+
   /** Internal telemetry only; never supplied to the driver's HUD. */
   public FuelTank.Snapshot trainingRivalFuel() {
     return secondaryVehicle == null || rivalStint == null ? null : secondaryVehicle.fuelSnapshot();
@@ -345,6 +353,7 @@ public final class TrackSession {
       secondaryVehicle = addSecondaryVehicle(point.x(), point.y(), heading);
       rivalLaps = new CheckpointLapTracker(definition, laps.coverageRequirement());
     } else if (!enabled && rivalStint != null) {
+      playerSlipstream.reset();
       secondaryVehicle = null;
       rivalStint = null;
       rivalLaps = null;
@@ -511,6 +520,7 @@ public final class TrackSession {
     private final float spawnHeading;
     private Astra astra;
     private SurfaceSampler sampler;
+    private final Slipstream slipstream = new Slipstream();
     private DrivingActions actions;
     private FuelTank.Spec fuelSpec = FuelTank.TRAINING;
     private boolean infiniteFuel;
@@ -542,6 +552,7 @@ public final class TrackSession {
 
     /** Restores only this car and discards its held actions and sampled surface history. */
     public void reset() {
+      slipstream.reset();
       astra = new Astra(spawnX, spawnY);
       astra.configureFuel(fuelSpec, infiniteFuel);
       astra.setHeadingDegrees(spawnHeading);
@@ -556,7 +567,7 @@ public final class TrackSession {
       actions = DrivingActions.neutral();
     }
 
-    private void advance(float dt) { advanceVehicle(astra, sampler, actions, dt); }
+    private void advance(float dt) { advanceVehicle(astra, sampler, actions, dt, slipstream.charge()); }
   }
 
   /** Last fixed-step wheel grass mask; bit 0 is front-left, bit 3 rear-right. */
@@ -685,9 +696,13 @@ public final class TrackSession {
 
       DrivingActions playerActions = playerPitService != null && playerPitService.blocksDeparture()
           ? new DrivingActions(0f, 0f, 0f, true, true) : actions;
-      advanceVehicle(astra, sampler, playerActions, dt);
+      // Resolve both wakes from the same authoritative pre-step poses. Neither participant's
+      // already-integrated pose may give the other an ordering advantage.
+      stepSlipstreams(dt);
+      advanceVehicle(astra, sampler, playerActions, dt, playerSlipstream.charge());
       var player = contacts.resolveStatics(astra, sampler, before, dt);
       contacts.resolveCones(player, dt);
+      if (player.staticContacts > 0 || player.coneContacts > 0) playerSlipstream.reset();
       currentState = astra.snapshot();
       if (player.changed) previousState = currentState;
 
@@ -710,7 +725,8 @@ public final class TrackSession {
               rivalLaps.timer().completedLaps(),
               rivalPitService.state() == PitServiceSession.State.RELEASED,
               rivalParkedInMarkedStall, secondaryVehicle.fuelSnapshot(),
-              List.of(TrainingTrafficDecision.VehicleView.from(astra.snapshot())), obstacles, cones, dt));
+              List.of(TrainingTrafficDecision.VehicleView.from(astra.snapshot())), obstacles, cones, dt,
+              secondaryVehicle.slipstream.snapshot()));
           secondaryVehicle.advance(dt);
           var rival = contacts.resolveStatics(secondaryVehicle.astra, secondaryVehicle.sampler,
               rivalBefore, dt);
@@ -721,7 +737,12 @@ public final class TrackSession {
           trainingRivalConeContactCount += rival.coneContacts;
           trainingRivalConeImpulseCount += rival.coneImpulses;
           trainingRivalConeCarVelocityChange += rival.coneVelocityChange;
-          if (pair.contacted() || endpoint.contacted()) trainingRivalContactCount++;
+          if (pair.contacted() || endpoint.contacted()) {
+            trainingRivalContactCount++;
+            playerSlipstream.reset();
+            secondaryVehicle.slipstream.reset();
+          }
+          if (rival.staticContacts > 0 || rival.coneContacts > 0) secondaryVehicle.slipstream.reset();
           if (pair.impulse() || endpoint.impulse()) trainingRivalImpulseCount++;
           currentState = astra.snapshot();
           if (player.changed) previousState = currentState;
@@ -817,6 +838,7 @@ public final class TrackSession {
    * for a real restart.
    */
   public void reset() {
+    playerSlipstream.reset();
     if (practiceGhost != null) practiceGhost.discardRecording();
     for (ConeBody cone : cones) {
       cone.reset();
@@ -900,11 +922,32 @@ public final class TrackSession {
     return delta;
   }
 
+  private void stepSlipstreams(float dt) {
+    if (secondaryVehicle == null) {
+      playerSlipstream.reset();
+      return;
+    }
+    Slipstream.Vehicle player = wakeVehicle(astra, sampler, playerPitService != null && playerPitService.blocksDeparture());
+    Slipstream.Vehicle other = wakeVehicle(secondaryVehicle.astra, secondaryVehicle.sampler,
+        rivalPitService != null && rivalPitService.blocksDeparture());
+    playerSlipstream.step(player, List.of(other), dt);
+    secondaryVehicle.slipstream.step(other, List.of(player), dt);
+  }
+
+  private static Slipstream.Vehicle wakeVehicle(Astra car, SurfaceSampler sampler, boolean serviceBlocked) {
+    var p = car.snapshot();
+    var surface = sampler.trackSurface();
+    boolean onRoad = !serviceBlocked && !car.fuelSnapshot().empty()
+        && surface.isAsphaltLike(p.x(), p.y()) && !surface.isPitLane(p.x(), p.y())
+        && sampler.asphaltFractionAt(p.x(), p.y(), p.headingDegrees()) == 1f;
+    return new Slipstream.Vehicle(p, onRoad);
+  }
+
   private static void advanceVehicle(
-      Astra astra, SurfaceSampler sampler, DrivingActions actions, float dt) {
+      Astra astra, SurfaceSampler sampler, DrivingActions actions, float dt, float wakeCharge) {
     sampler.update(astra.x(), astra.y(), astra.headingDegrees(), dt);
     astra.advance(actions, dt, sampler.lateralGrip(), sampler.coastResistance(),
-        sampler.engineSpeedLimit());
+        sampler.engineSpeedLimit(), sampler.asphaltFraction() == 1f ? wakeCharge : 0f);
   }
 
   private static SurfaceState surfaceState(SurfaceSampler sampler) {

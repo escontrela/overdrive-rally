@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.davidpe.overdriverally.domain.collision.ObstacleMaterial;
 import com.davidpe.overdriverally.domain.collision.StaticObstacle;
 import com.davidpe.overdriverally.domain.player.Astra;
+import com.davidpe.overdriverally.domain.player.Slipstream;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
@@ -75,6 +76,27 @@ class TrainingTrafficDecisionTest {
     assertTrue(result.targetSpeed() < 650f,
         "a stationary lead with no safe corridor requires a speed that preserves the gap");
     assertEquals(0f, TRACK.lateralDistanceAt(result.target().x(), result.target().y()), 2f);
+  }
+
+  @Test
+  void buildsDraftThenChoosesClearPassingLaneWhilePreservingBlockedCorridor() {
+    float progress = 38500f;
+    var ego = carAt(progress, 900f).snapshot();
+    var target = TRACK.pointAt(progress + 700f);
+    var traffic = List.of(viewAt(progress + 270f, 900f));
+    var draft = decision.decide(ego, TRACK, target, 1050f, traffic, List.of(),
+        new Slipstream.Snapshot(.5f, true));
+    assertEquals(TrainingTrafficDecision.Mode.DRAFT, draft.mode());
+    assertTrue(draft.targetSpeed() >= 900f && draft.targetSpeed() < 910f);
+    var pass = decision.decide(ego, TRACK, target, 1050f, traffic, List.of(),
+        new Slipstream.Snapshot(1f, true));
+    assertEquals(TrainingTrafficDecision.Mode.PASS, pass.mode());
+    TrackPoint block = TRACK.pointAt(progress + 300f);
+    var wall = StaticObstacle.rectangle("blocked-draft", new ObstacleMaterial(0f, 0f),
+        block.x(), block.y(), 0f, 2000f, 2000f);
+    var blocked = decision.decide(ego, TRACK, target, 1050f, traffic, List.of(wall),
+        new Slipstream.Snapshot(1f, true));
+    assertEquals(TrainingTrafficDecision.Mode.FOLLOW, blocked.mode());
   }
 
   private static Astra carAt(float progress, float speed) {
