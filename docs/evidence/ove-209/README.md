@@ -1,7 +1,7 @@
 # OVE-209 — Circuit scenery in Training
 
-Six reusable exterior zones in Monza: four small camper/awning groups, two larger marked public car parks (680 × 272 world units, 24 bays each).
-The Training profiles populate two people per camp and four of twenty-four spaces per car park,
+Eight reusable exterior zones in Monza: four camper/awning groups, two bar terraces with wooden kiosks, hexagonal umbrellas and table seating, and two marked public car parks (680 × 272 world units, 24 bays each).
+The Training profiles populate two people per camp or bar and four of twenty-four spaces per car park,
 using four original colour variants. The future competition profile can populate more slots without
 changing the assets or placement algorithm. No competition mode is introduced by this change.
 

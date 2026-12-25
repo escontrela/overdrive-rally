@@ -90,8 +90,59 @@ def spectator(v):
 def table(v):
     return shadow(14,24,72,52,6)+rect(10,15,80,62,'#9a815e',8,'#4e4b40')+rect(15,20,70,52,'#d2ba92',6)+rect(24,27,19,18,'#e9dfc5',3)+ellipse(66,52,8,9,'#657c64')
 
-artists=[parking, caravan, van, awning, car, lambda v:car(v,True), spectator, table]
-body=['<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1024" viewBox="0 0 2048 1024">',
+def terrace(v):
+    a=rect(1,2,98,96,'#878472',5)+rect(3,4,94,92,'#c7b28a',4)
+    for i in range(5,96,10):
+        a+=rect(i,5,.3,90,'#a8977550')
+    for j in range(5,96,12):
+        a+=rect(4,j,92,.42,'#e3cfaa66')
+    a+=rect(4,4,92,2,'#d7c6a3',1)+rect(4,94,92,2,'#a09070',1)
+    return a
+
+def bar(v):
+    a=shadow(5,9,89,85,4)+rect(5,9,89,85,'#60483a',4)
+    a+=rect(8,12,83,60,'#8e6d4e',2,'#5e4937',1)
+    # Planked wood roof, raised ridge and three framed bays.
+    for y in range(16,71,7):
+        a+=rect(9,y,81,1.3,'#55432e55')
+    for x in (11,37,64,87):
+        a+=rect(x,13,2.1,58,'#6d503a')
+    a+=rect(10,12,80,3,'#b99568')+rect(10,66,80,5,'#72503a')
+    a+=rect(7,74,86,13,'#b58d64',2,'#69503c',1)
+    for x in range(12,89,9):
+        a+=rect(x,77,1.2,8,'#6f543c')
+    a+=rect(5,87,89,5,PALETTE[v],1)
+    # Painted bar sign with a stylised beer-mug pictogram, no tiny unreadable font.
+    a+=rect(39,30,22,25,'#ede1c5',2,'#644b33',1)
+    a+=rect(44,37,10,14,'#c99239',2,'#855a29',.7)
+    a+=rect(53,38,5,8,'none',1,'#855a29',1.3)
+    a+=rect(43,34,12,5,'#fff6dc',2)
+    return a
+
+def parasol(v):
+    from math import cos,sin,pi
+    # Six distinct canopy panels with a rim, a central hub and a diagonal ground shadow.
+    pts=[(50+42*cos(-pi/2+k*pi/3),47+42*sin(-pi/2+k*pi/3)) for k in range(6)]
+    coords=lambda ps:' '.join(f'{x:.2f},{y:.2f}' for x,y in ps)
+    a=f'<polygon points="{coords([(x+5,y+7) for x,y in pts])}" fill="#24342955"/>'
+    a+=f'<polygon points="{coords(pts)}" fill="#e2dec8" stroke="{PALETTE[v]}" stroke-width="2.8"/>'
+    for k in range(6):
+        a+=f'<polygon points="{coords([(50,47),pts[k],pts[(k+1)%6]])}" fill="{PALETTE[v] if k%2==0 else "#eee7d4"}" stroke="#847d6b66" stroke-width=".55"/>'
+    a+=ellipse(50,47,3,3,'#a49d84')+ellipse(49,46,1.3,1.3,'#f3edc8')
+    return a
+
+def patio_table(v):
+    a=ellipse(54,55,43,43,'#23332a36')
+    for x,y,w,h in ((40,4,20,19),(40,77,20,19),(4,40,19,20),(77,40,19,20)):
+        a+=rect(x,y,w,h,PALETTE[v],4,'#625848',1)
+    a+=ellipse(50,50,27,27,'#6f5e48')+ellipse(50,49,24,24,'#c6a97d')
+    a+=ellipse(43,42,6,6,'#eee8d8')+ellipse(58,57,6,6,'#d2d7c8')
+    a+=rect(54,39,7,10,'#c98e48',2)
+    return a
+
+artists=[parking, caravan, van, awning, car, lambda v:car(v,True), spectator, table,
+         terrace, bar, parasol, patio_table]
+body=['<svg xmlns="http://www.w3.org/2000/svg" width="3072" height="1024" viewBox="0 0 3072 1024">',
       '<defs><linearGradient id="roof" x2="0" y2="1"><stop stop-color="#f0f0e2"/><stop offset="1" stop-color="#bfc7c0"/></linearGradient></defs>']
 for v in range(4):
     for k, artist in enumerate(artists):

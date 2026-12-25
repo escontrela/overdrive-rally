@@ -74,11 +74,11 @@ public class HeadlessSceneryEvidence {
       session.astra().setVelocity(0,0);
       session.reset();
       System.out.println("ZONE "+index+" "+zone+" road="+road);
-      for (var size: index==3 || index==5 ? new int[][]{{800,600},{1280,720}} : new int[][]{{1280,720}}) {
+      for (var size: index==3 || index==5 || zone.kind()==CircuitScenery.ZoneKind.BAR ? new int[][]{{800,600},{1280,720}} : new int[][]{{1280,720}}) {
         width=size[0];height=size[1];
         distance=CameraDistance.EXTREMA_LEJANA;
         capture(session,CarCatalog.astra(),zone.kind().name().toLowerCase()+"-"+index,session.visualSnapshot());
-        if (width==1280 && (index==1 || index==3 || index==5)) {
+        if (width==1280 && (index==1 || index==3 || index==5 || zone.kind()==CircuitScenery.ZoneKind.BAR)) {
           distance=CameraDistance.CERCANA;
           capture(session,CarCatalog.astra(),zone.kind().name().toLowerCase()+"-"+index+"-near",session.visualSnapshot());
         }

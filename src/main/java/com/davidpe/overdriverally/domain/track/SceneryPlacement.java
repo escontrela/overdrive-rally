@@ -7,7 +7,8 @@ import java.util.Objects;
 public record SceneryPlacement(Kind kind, TrackPoint center, float rotationDegrees, float width,
         float height, int variant) {
     public enum Kind {
-        PARKING, CARAVAN, VAN, AWNING, CAR, SUV, SPECTATOR, TABLE
+        PARKING, CARAVAN, VAN, AWNING, CAR, SUV, SPECTATOR, TABLE,
+        TERRACE, BAR_KIOSK, PARASOL, PATIO_TABLE
     }
 
     public SceneryPlacement {

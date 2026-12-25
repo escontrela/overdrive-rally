@@ -12,16 +12,16 @@ import java.util.Objects;
  * render camera, random session state, or vehicle physics.
  */
 public final class CircuitScenery {
-    public enum ZoneKind { CAMP, PARKING }
+    public enum ZoneKind { CAMP, PARKING, BAR }
     public static final int PARKING_COLUMNS = 12;
     public static final int PARKING_CAPACITY = 2 * PARKING_COLUMNS;
     private static final float PARKING_SLOT_PITCH = 52f;
     public enum Mode { FREE_TRAINING, ONE_TO_ONE, COMPETITION }
 
     /** Slots and people are counts, rather than a random occupancy every frame/session. */
-    public record Density(int parkedCars, int spectatorsPerCamp) {
+    public record Density(int parkedCars, int spectatorsPerZone) {
         public Density {
-            if (parkedCars < 0 || parkedCars > PARKING_CAPACITY || spectatorsPerCamp < 0 || spectatorsPerCamp > 6) {
+            if (parkedCars < 0 || parkedCars > PARKING_CAPACITY || spectatorsPerZone < 0 || spectatorsPerZone > 6) {
                 throw new IllegalArgumentException("Invalid scenery density");
             }
         }
@@ -74,6 +74,7 @@ public final class CircuitScenery {
     private static final float CLEARANCE = 24f;
     private static final float CAMP_WIDTH = 300f, CAMP_HEIGHT = 178f;
     private static final float PARKING_WIDTH = 680f, PARKING_HEIGHT = 272f;
+    private static final float BAR_WIDTH = 340f, BAR_HEIGHT = 236f;
     private static final float MAX_ANCHOR_SHIFT = 1800f;
     private final List<Zone> zones;
     private final Configuration configuration;
@@ -111,8 +112,16 @@ public final class CircuitScenery {
             boolean placed = false;
             for (var fence : candidates) {
                 if (distanceAlong(fence.progress(), target, length) > MAX_ANCHOR_SHIFT) break;
-                float width = request.kind() == ZoneKind.CAMP ? CAMP_WIDTH : PARKING_WIDTH;
-                float height = request.kind() == ZoneKind.CAMP ? CAMP_HEIGHT : PARKING_HEIGHT;
+                float width = switch (request.kind()) {
+                    case CAMP -> CAMP_WIDTH;
+                    case PARKING -> PARKING_WIDTH;
+                    case BAR -> BAR_WIDTH;
+                };
+                float height = switch (request.kind()) {
+                    case CAMP -> CAMP_HEIGHT;
+                    case PARKING -> PARKING_HEIGHT;
+                    case BAR -> BAR_HEIGHT;
+                };
                 float rotation = (float)Math.toDegrees(Math.atan2(fence.normalTowardTrackX(),
                         -fence.normalTowardTrackY()));
                 // Keep the entire footprint behind the fence, with enough separation for shadows.
@@ -170,19 +179,38 @@ public final class CircuitScenery {
                             slot < PARKING_COLUMNS ? -82 : 82,
                             slot < PARKING_COLUMNS ? 0 : 180, 34, 65, (zone.variant() + i) % 4);
                 }
+            } else if (zone.kind() == ZoneKind.BAR) {
+                addBar(out, zone, density);
             } else {
                 add(out, zone, SceneryPlacement.Kind.CARAVAN, -82, -39, 0, 112, 52, zone.variant());
                 add(out, zone, SceneryPlacement.Kind.AWNING, -82, 13, 0, 95, 50, zone.variant());
                 add(out, zone, SceneryPlacement.Kind.VAN, 71, 35, 180, 94, 46, (zone.variant()+1)%4);
                 add(out, zone, SceneryPlacement.Kind.TABLE, 65, -38, 12, 33, 24, 0);
                 float[][] points = {{-13,-67},{12,-50},{24,59},{120,-24},{-138,50},{-16,40}};
-                for (int i = 0; i < density.spectatorsPerCamp(); i++) {
+                for (int i = 0; i < density.spectatorsPerZone(); i++) {
                     add(out, zone, SceneryPlacement.Kind.SPECTATOR, points[i][0], points[i][1],
                             25 + i * 57, 17, 18, (zone.variant()+i)%4);
                 }
             }
         }
         return List.copyOf(out);
+    }
+
+    /** A terrace and its contents share the validated zone and use the same local transform. */
+    private static void addBar(List<SceneryPlacement> out, Zone zone, Density density) {
+        int v = zone.variant();
+        add(out, zone, SceneryPlacement.Kind.TERRACE, 0, 0, 0, 336, 230, v);
+        add(out, zone, SceneryPlacement.Kind.BAR_KIOSK, -69, 48, 0, 166, 86, v);
+        add(out, zone, SceneryPlacement.Kind.PARASOL, 76, 52, 0, 92, 92, v);
+        add(out, zone, SceneryPlacement.Kind.PARASOL, -111, -58, 18, 54, 54, (v + 1) % 4);
+        add(out, zone, SceneryPlacement.Kind.PARASOL, 104, -61, -12, 54, 54, (v + 2) % 4);
+        add(out, zone, SceneryPlacement.Kind.PATIO_TABLE, -27, -61, 8, 41, 41, v);
+        add(out, zone, SceneryPlacement.Kind.PATIO_TABLE, 35, -53, -8, 41, 41, (v + 1) % 4);
+        float[][] people = {{-79,-10},{21,7},{-142,4},{136,12},{-48,-99},{91,-16}};
+        for (int i = 0; i < density.spectatorsPerZone(); i++) {
+            add(out, zone, SceneryPlacement.Kind.SPECTATOR, people[i][0], people[i][1],
+                    20 + i * 43, 17, 18, (v + i) % 4);
+        }
     }
 
     private static void add(List<SceneryPlacement> out, Zone zone, SceneryPlacement.Kind kind,

@@ -14,7 +14,9 @@ final class PracticeTrackScenery {
                     new CircuitScenery.ZoneRequest(CAMP, .40f, LEFT_OF_TRAVEL, 2),
                     new CircuitScenery.ZoneRequest(CAMP, .57f, LEFT_OF_TRAVEL, 1),
                     new CircuitScenery.ZoneRequest(PARKING, .72f, LEFT_OF_TRAVEL, 3),
-                    new CircuitScenery.ZoneRequest(CAMP, .87f, LEFT_OF_TRAVEL, 3)),
+                    new CircuitScenery.ZoneRequest(CAMP, .87f, LEFT_OF_TRAVEL, 3),
+                    new CircuitScenery.ZoneRequest(BAR, .32f, RIGHT_OF_TRAVEL, 0),
+                    new CircuitScenery.ZoneRequest(BAR, .64f, LEFT_OF_TRAVEL, 2)),
             CircuitScenery.Density.TRAINING, CircuitScenery.Density.TRAINING,
             new CircuitScenery.Density(16, 5));
 }
