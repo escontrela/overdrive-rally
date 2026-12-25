@@ -108,6 +108,7 @@ public final class TrackScreen extends ScreenBase {
   /** OVE-172 confirmed Workshop car whose art this entry draws; physics/HUD are unchanged. */
   private final CarDescriptor selectedCar;
   private final CarDescriptor rivalCar;
+  private RaceFieldArt raceArt;
 
   /** Resources created and owned by this screen (released in {@link #disposeExtra()}). */
   private final AstraSpriteSheet sprites;
@@ -290,19 +291,25 @@ public final class TrackScreen extends ScreenBase {
         createdRivalSprites = new AstraSpriteSheet(rivalArt);
         createdRivalSuspension = AstraSuspensionSheet.tryLoad(rivalArt);
       }
+      if(session.isRace()) raceArt=new RaceFieldArt(session.raceDrivers());
       createdRenderer = new PracticeTrackTerrainRenderer(circuit, TerrainMaterial.RALLY_FINE);
       createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
       createdGuardBarrier = new GuardBarrierRenderer(circuit.runoff().barrier());
+      var raceLiveries = new java.util.ArrayList<com.davidpe.overdriverally.application.garage.TeamLivery>();
+      if(session.isRace()) { raceLiveries.add(this.selectedCar.livery());
+        session.raceDrivers().stream().filter(driver->!driver.player()).forEach(driver->raceLiveries.add(driver.car().livery()));
+      }
       createdPitLane = new PitLaneRenderer(circuit.pitLane(), TerrainMaterial.RALLY_FINE,
-          this.selectedCar.livery(), rivalCar.livery());
+          this.selectedCar.livery(), rivalCar.livery(), session.raceStalls(), raceLiveries);
       createdPitServiceRenderer = new PitServiceRenderer();
       createdCones = new ConeRenderer();
       createdCarShadow = new ProjectedShadowRenderer(new ProjectedShadowStyle(
           1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f));
       createdBirds = new BirdRenderer();
       createdTrees = new TreeRenderer();
-      var placements = new java.util.ArrayList<>(sceneryPlan.placements(session.isDuel()
+      var placements = new java.util.ArrayList<>(sceneryPlan.placements(session.racePhase() == com.davidpe.overdriverally.domain.race.RaceScore.Phase.RACE
+          ? CircuitScenery.Mode.COMPETITION : session.isDuel() || session.isRace()
           ? CircuitScenery.Mode.ONE_TO_ONE : CircuitScenery.Mode.FREE_TRAINING));
       placements.addAll(landscapePlan.furniture());
       createdScenery = new CircuitSceneryRenderer(placements);
@@ -376,6 +383,7 @@ public final class TrackScreen extends ScreenBase {
       if (createdSuspension != null) {
         try { createdSuspension.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
+      if (raceArt != null) { try { raceArt.close(); } catch (RuntimeException | Error ignored) {} }
       if (createdRivalSuspension != null) {
         try { createdRivalSuspension.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
@@ -519,8 +527,8 @@ public final class TrackScreen extends ScreenBase {
     // Esc first: request the exit and skip the simulation this frame.
     boolean exitRequested = input.justPressed(GameInput.KEY_EXIT);
     if (exitRequested) {
-      transitions.onTransitionRequested(session.isDuel() ? ScreenTransitionRequest.SHOW_DUEL_RESULT
-          : ScreenTransitionRequest.EXIT_STAGE_ONE);
+      transitions.onTransitionRequested(session.isRace() ? ScreenTransitionRequest.SHOW_SIMPLE_RACE_RESULT :
+          session.isDuel() ? ScreenTransitionRequest.SHOW_DUEL_RESULT : ScreenTransitionRequest.EXIT_STAGE_ONE);
     } else {
       if (!input.neutralRequired() && !sessionSuspended.getAsBoolean()
           && input.justPressed(GameInput.KEY_STABILITY_CONTROL_TOGGLE)) {
@@ -531,6 +539,10 @@ public final class TrackScreen extends ScreenBase {
         session.togglePracticeGhost();
       }
       driving.accept(delta); // physics steps (suspended-aware), once
+      if (session.raceResult() != null) {
+        transitions.onTransitionRequested(ScreenTransitionRequest.SHOW_SIMPLE_RACE_RESULT);
+        engineAudio.stop(); return;
+      }
       if (session.duelResult() != null) {
         transitions.onTransitionRequested(ScreenTransitionRequest.SHOW_DUEL_RESULT);
         engineAudio.stop();
@@ -545,7 +557,7 @@ public final class TrackScreen extends ScreenBase {
     // state, so the message resumes on the next Stage 1 entry instead of expiring unseen.
     boolean notificationsActive = !exitRequested && !sessionSuspended.getAsBoolean()
         && !input.neutralRequired();
-    if (!exitRequested && !session.isDuel()) {
+    if (!exitRequested && !session.isDuel() && !session.isRace()) {
       lapNotifications.observeCompletedLaps(session.lapTimer().completedLaps(),
           session.lapTimer().lastSeconds(), session.lapTimer().lastLapInvalid());
     }
@@ -615,11 +627,16 @@ public final class TrackScreen extends ScreenBase {
     }
 
     var rival = session.trainingRivalSnapshot();
+    var fieldViews = session.raceRivalViews();
+    var fieldLights = new java.util.ArrayList<NightLightingRenderer.VehicleLights>();
     NightLightingRenderer.VehicleLights playerLights = null, rivalLights = null;
     if (nightLighting != null) {
       playerLights = NightLightingRenderer.VehicleLights.from(snapshot, sprites.layout());
       if (rival != null) rivalLights = NightLightingRenderer.VehicleLights.from(rival, rivalSprites.layout());
-      nightLighting.prepare(worldCamera, playerLights, rivalLights);
+      if (raceArt != null) {
+        fieldLights.add(playerLights);fieldLights.addAll(raceArt.lights(fieldViews));
+        nightLighting.prepareField(worldCamera,fieldLights);
+      } else nightLighting.prepare(worldCamera, playerLights, rivalLights);
     }
     ScreenUtils.clear(CLEAR_COLOR);
     // World viewport + terrain + smoke (under the car) + rotated sprite.
@@ -645,7 +662,9 @@ public final class TrackScreen extends ScreenBase {
     cones.render(worldCamera, session.coneRenderStates());
     // OVE-200: pit crew states are advanced by TrackSession fixed steps and rendered as read-only
     // silhouettes around their assigned stall, including when the stall is outside the viewport.
-    pitServiceRenderer.render(batch, worldCamera, session.pitServiceRenderStates(),
+    if (raceArt != null) pitServiceRenderer.render(batch, worldCamera, session.pitServiceRenderStates(),
+        state -> state.owner() == TrackSession.PitServiceRenderState.Owner.PLAYER ? selectedCar.livery() : raceArt.livery(state.driverId()));
+    else pitServiceRenderer.render(batch, worldCamera, session.pitServiceRenderStates(),
         selectedCar.livery(), rivalCar.livery());
     // OVE-110: the ambient bird's projected shadow is ground furniture, so it goes under effects
     // and the car; the elevated sprite is drawn after the car further down this method.
@@ -674,6 +693,7 @@ public final class TrackScreen extends ScreenBase {
           rivalSuspensionPose);
       batch.setPackedColor(packedColor);
     }
+    if(raceArt != null) raceArt.draw(batch, fieldViews);
     suspensionPose = snapshot.draw(batch, sprites, suspensionSprites, suspensionPose);
     batch.end();
     startGrid.drawOverhead(smokeShapes, worldCamera, session.startLightSignal());
@@ -684,7 +704,8 @@ public final class TrackScreen extends ScreenBase {
     birds.renderSprite(worldCamera, bird);
     if (nightLighting != null) {
       nightLighting.composite(worldCamera);
-      nightLighting.drawEmitters(smokeShapes, worldCamera, playerLights, rivalLights);
+      if(raceArt != null) nightLighting.drawEmittersField(smokeShapes,worldCamera,fieldLights);
+      else nightLighting.drawEmitters(smokeShapes, worldCamera, playerLights, rivalLights);
     }
 
     // OVE-51: compact translucent dashboard; navigation and keyboard hints stay off the playfield.
@@ -702,20 +723,23 @@ public final class TrackScreen extends ScreenBase {
     var rivalForMap = session.trainingRivalSnapshot();
     if (rivalForMap == null) minimap.clearRival();
     else minimap.updateRival(rivalForMap.x(), rivalForMap.y());
+    if(session.isRace())minimap.setRaceMarkers(fieldViews.stream().map(v ->
+        new com.davidpe.overdriverally.domain.track.TrackPoint(v.pose().x(),v.pose().y())).toList());
     minimap.render(camera);
+    if(session.isRace()) drawRacePosition();
 
     // Trainer card anchors independently at lower-left; the circular dashboard is lower-right.
     NotificationCard.Layout trainerLayout = NotificationCard.layout(viewport.getWorldWidth(),
         viewport.getWorldHeight(), Stage1HudLayout.WIDTH, Stage1HudLayout.HEIGHT,
         Stage1HudLayout.BOTTOM);
-    if (!session.isDuel()) trainerCard.render(batch, smokeShapes, hintFont, trainerLayout);
-    else if (session.duelStarting()) {
+    if (!session.isDuel() && !session.isRace()) trainerCard.render(batch, smokeShapes, hintFont, trainerLayout);
+    else if (session.duelStarting() || session.raceStarting()) {
       // Only the start countdown is needed in the world. The gap lives within LAPS.
       float scaleX = dialFont.getData().scaleX, scaleY = dialFont.getData().scaleY;
       Color previousColor = new Color(dialFont.getColor());
       dialFont.getData().setScale(0.35f);
       dialFont.setColor(Color.valueOf("f4bb63"));
-      layout.setText(dialFont, "START IN " + session.duelCountdownNumber());
+      layout.setText(dialFont, "START IN " + (session.isRace()?session.raceCountdownNumber():session.duelCountdownNumber()));
       batch.begin();
       dialFont.draw(batch, layout, (WORLD_WIDTH - layout.width) / 2f, WORLD_HEIGHT / 2f + 90f);
       batch.end();
@@ -732,6 +756,16 @@ public final class TrackScreen extends ScreenBase {
   }
 
   /** Releases only the resources this screen created; safe against partial construction. */
+  private void drawRacePosition() {
+    float scaleX=dialFont.getData().scaleX,scaleY=dialFont.getData().scaleY;
+    Color old=new Color(dialFont.getColor());
+    dialFont.getData().setScale(.22f);dialFont.setColor(Color.valueOf("f4bb63"));
+    String text=(session.racePhase()==com.davidpe.overdriverally.domain.race.RaceScore.Phase.QUALIFYING?"QUALIFYING  ":"RACE  ")
+        +"P"+session.playerRacePosition()+"/"+session.raceDrivers().size();
+    batch.begin();dialFont.draw(batch,text,20,390);batch.end();
+    dialFont.setColor(old);dialFont.getData().setScale(scaleX,scaleY);
+  }
+
   @Override
   protected void disposeExtra() {
     dialFont.dispose();
@@ -898,6 +932,9 @@ public final class TrackScreen extends ScreenBase {
           first = e;
         }
       }
+    }
+    if (raceArt != null) {
+      try { raceArt.close(); } catch (RuntimeException e) { if (first == null) first=e; }
     }
     if (rivalSuspensionSprites != null) {
       try {

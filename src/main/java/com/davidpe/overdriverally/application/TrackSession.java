@@ -1,6 +1,9 @@
 package com.davidpe.overdriverally.application;
 
 import com.davidpe.overdriverally.application.race.PracticeGhost;
+import com.davidpe.overdriverally.application.race.RaceDriver;
+import com.davidpe.overdriverally.domain.race.RaceScore;
+import com.davidpe.overdriverally.domain.track.PitStall;
 import com.davidpe.overdriverally.domain.ambient.AmbientBirdFlock;
 import com.davidpe.overdriverally.domain.ambient.BirdConfig;
 import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
@@ -70,6 +73,31 @@ public final class TrackSession {
   private final RandomGenerator trainingRivalRandom;
   private CheckpointLapTracker laps;
   private DuelScore duel;
+  private RaceScore race;
+  private List<String> raceGrid = List.of();
+  private List<RaceDriver> raceDrivers = List.of();
+  private final List<RivalParticipant> raceRivals = new ArrayList<>();
+  private List<PitStall> raceStalls = List.of();
+
+  /** Real participants use identical handles, timing and pit state in every mode. */
+  private static final class RivalParticipant {
+    final String id;
+    final SecondaryVehicle vehicle;
+    final TrainingRivalStint pilot;
+    final PitServiceSession pit;
+    CheckpointLapTracker timing;
+    RivalParticipant(String id, SecondaryVehicle vehicle, TrainingRivalStint pilot,
+        PitServiceSession pit, CheckpointLapTracker timing) {
+      this.id = id; this.vehicle = vehicle; this.pilot = pilot; this.pit = pit; this.timing = timing;
+    }
+  }
+
+  private List<RivalParticipant> activeRivals() {
+    if (race != null) return raceRivals;
+    return rivalStint == null || secondaryVehicle == null ? List.of()
+        : List.of(new RivalParticipant("training-rival", secondaryVehicle, rivalStint, rivalPitService, rivalLaps));
+  }
+
   private TimeOfDay timeOfDay = TimeOfDay.DAY;
   private DuelGap duelGap;
   private DuelReport duelReport;
@@ -218,6 +246,7 @@ public final class TrackSession {
 
   /** Open-ended player Training; no HUD state or rival lap count participates. */
   public LapProgress playerLapProgress() {
+    if (race != null) return LapProgress.race(Math.min(laps.timer().completedLaps(), race.target()), race.target());
     return duel == null ? LapProgress.training(laps.timer().completedLaps())
         : LapProgress.race(Math.min(laps.timer().completedLaps(), duel.target()), duel.target());
   }
@@ -289,6 +318,76 @@ public final class TrackSession {
     resetDuelGap();
   }
 
+  /** Configure a fresh qualifying or race phase with the same physics as Training. Grid IDs
+   * are ordered lane assignments, not driver identity or independently simulated clocks. */
+  public void configureRace(RaceScore.Phase phase, List<RaceDriver> drivers, List<String> gridOrder,
+      int targetLaps, TimeOfDay day, boolean infinite) {
+    if (duel != null || race != null || secondaryVehicle != null || laps.elapsedSessionSeconds() != 0)
+      throw new IllegalStateException("Race requires a fresh session");
+    var grid = definition.startGrid().orElseThrow(() -> new IllegalArgumentException("No start grid"));
+    raceDrivers = List.copyOf(drivers);
+    raceGrid = List.copyOf(gridOrder);
+    if (drivers.size() != gridOrder.size() || grid.slots().size() < drivers.size() ||
+        drivers.stream().map(RaceDriver::id).distinct().count() != drivers.size() ||
+        drivers.stream().filter(RaceDriver::player).count() != 1 ||
+        !gridOrder.containsAll(drivers.stream().map(RaceDriver::id).toList()))
+      throw new IllegalArgumentException("Invalid grid");
+    configureTimeOfDay(day);
+    race = new RaceScore(phase, raceGrid, targetLaps);
+    raceStalls = PracticeTrackPitStalls.createRace(definition.track(), definition.pitLane(), drivers.size());
+    var player = drivers.stream().filter(RaceDriver::player).findFirst().orElseThrow();
+    configureFuel(player.car().fuelSpec(), FuelTank.TRAINING, infinite);
+    playerPitService = new PitServiceSession(raceStalls.get(0));
+    cones = createCones(DuelConeLayout.placements(definition));
+    contacts = new TrackContactResolver(obstacles, cones);
+    playerGrid = grid.slots().get(gridOrder.indexOf(player.id())).frame();
+    placeOnGrid(astra, playerGrid);
+    sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
+    int stallIndex = 1;
+    for (var driver : drivers) {
+      if (driver.player()) continue;
+      var slot = grid.slots().get(gridOrder.indexOf(driver.id())).frame();
+      var vehicle = new SecondaryVehicle(sampler.trackSurface(), slot.centre().x(), slot.centre().y(), gridHeading(slot));
+      vehicle.configureFuel(driver.car().fuelSpec(), infinite);
+      var pit = new PitServiceSession(raceStalls.get(stallIndex++));
+      var pilot = new TrainingRivalStint(definition.track(), definition.pitLane(), pit.stall(), trainingRivalRandom, false);
+      raceRivals.add(new RivalParticipant(driver.id(), vehicle, pilot, pit,
+          new CheckpointLapTracker(definition, laps.coverageRequirement())));
+    }
+    synchroniseInterpolation();
+  }
+  public boolean isRace() { return race != null; }
+  public boolean raceStarting() { return race != null && race.starting(); }
+  public int raceCountdownNumber() { return race == null ? 0 : race.countdownNumber(); }
+  public RaceScore.Phase racePhase() { return race == null ? null : race.phase(); }
+  public RaceScore.Result raceResult() { return race == null ? null : race.result(); }
+  public RaceScore.Result abandonRace() { return race == null ? null : race.abandon(); }
+  public List<RaceScore.Standing> raceStandings() { return race == null ? List.of() : race.standings(); }
+  public int playerRacePosition() {
+    return raceStandings().stream().filter(r -> RaceDriver.PLAYER_ID.equals(r.id()))
+        .mapToInt(RaceScore.Standing::position).findFirst().orElse(0);
+  }
+  public List<RaceDriver> raceDrivers() { return raceDrivers; }
+  public List<PitStall> raceStalls() { return raceStalls; }
+  public record RivalView(String id, Astra.Snapshot pose) {}
+  public List<RivalView> raceRivalViews() {
+    return raceRivals.stream().map(r -> new RivalView(r.id, r.vehicle.snapshot())).toList();
+  }
+  private RaceScore.Observation raceObservation(String id, CheckpointLapTracker tracker, Astra car) {
+    var timer = tracker.timer();
+    float progress = sampler.trackSurface().canonicalProgressAt(car.x(), car.y());
+    if (!timer.running()) progress -= definition.track().centerlineLength();
+    return new RaceScore.Observation(id, timer.completedLaps(), tracker.lastCompletionAt(), progress,
+        timer.bestSeconds(), tracker.completedLaps());
+  }
+  private void updateRaceScore() {
+    if (race == null) return;
+    var observations = new ArrayList<RaceScore.Observation>();
+    observations.add(raceObservation(RaceDriver.PLAYER_ID, laps, astra));
+    for (var rival : raceRivals) observations.add(raceObservation(rival.id, rival.timing, rival.vehicle.astra));
+    race.observe(observations, STEP_SECONDS);
+  }
+
   /** A shared presentation option for any fresh driving session, not a race-rule dependency. */
   public void configureTimeOfDay(TimeOfDay value) {
     if (laps.elapsedSessionSeconds() != 0 || (duel != null && !duel.starting()))
@@ -335,7 +434,7 @@ public final class TrackSession {
 
   /** Enables or disables the optional Practice Track training rival. */
   public void setTrainingRivalEnabled(boolean enabled) {
-    if (duel != null && !enabled) return;
+    if (race != null || (duel != null && !enabled)) return;
     if (enabled && rivalStint == null) {
       var track = definition.track();
       if (rivalPitService == null) throw new IllegalStateException("training rival requires pit stalls");
@@ -393,26 +492,28 @@ public final class TrackSession {
         car.x(), car.y(), car.headingDegrees());
   }
   public PitServiceRenderState[] pitServiceRenderStates() {
-    PitServiceRenderState player = playerPitService == null || !playerPitService.blocksDeparture()
-        ? null : snapshot(playerPitService, astra.snapshot(), PitServiceRenderState.Owner.PLAYER);
-    PitServiceRenderState rival = rivalPitService == null || secondaryVehicle == null
-        || !rivalPitService.blocksDeparture() ? null : snapshot(rivalPitService,
-            secondaryVehicle.snapshot(), PitServiceRenderState.Owner.RIVAL);
-    if (player == null && rival == null) return new PitServiceRenderState[0];
-    return player == null ? new PitServiceRenderState[] {rival}
-        : rival == null ? new PitServiceRenderState[] {player}
-        : new PitServiceRenderState[] {player, rival};
+    var states = new ArrayList<PitServiceRenderState>();
+    if (playerPitService != null && playerPitService.blocksDeparture())
+      states.add(snapshot(playerPitService, astra.snapshot(), PitServiceRenderState.Owner.PLAYER, RaceDriver.PLAYER_ID));
+    for (var rival : activeRivals()) if (rival.pit.blocksDeparture())
+      states.add(snapshot(rival.pit, rival.vehicle.snapshot(), PitServiceRenderState.Owner.RIVAL, rival.id));
+    return states.toArray(PitServiceRenderState[]::new);
   }
   private static PitServiceRenderState snapshot(PitServiceSession service, Astra.Snapshot car,
-      PitServiceRenderState.Owner owner) {
+      PitServiceRenderState.Owner owner, String driverId) {
     var stall = service.stall();
     return new PitServiceRenderState(service.state(), car.x(), car.y(), car.headingDegrees(),
         stall.position().x(), stall.position().y(), stall.headingDegrees(), stall.apronSideSign(),
-        service.phaseProgress(), owner);
+        service.phaseProgress(), owner, driverId);
   }
   public record PitServiceRenderState(PitServiceSession.State state,
       float x, float y, float headingDegrees, float stallX, float stallY,
-      float stallHeadingDegrees, float apronSideSign, float phaseProgress, Owner owner) {
+      float stallHeadingDegrees, float apronSideSign, float phaseProgress, Owner owner, String driverId) {
+    public PitServiceRenderState(PitServiceSession.State state,float x,float y,float headingDegrees,
+        float stallX,float stallY,float stallHeadingDegrees,float apronSideSign,float phaseProgress,Owner owner) {
+      this(state,x,y,headingDegrees,stallX,stallY,stallHeadingDegrees,apronSideSign,phaseProgress,owner,
+          owner == Owner.PLAYER ? RaceDriver.PLAYER_ID : "training-rival");
+    }
     public enum Owner { PLAYER, RIVAL }
   }
   /** Last read-only rival traffic choice, exposed for deterministic session diagnostics. */
@@ -455,6 +556,7 @@ public final class TrackSession {
   public TrackDefinition definition() { return definition; }
 
   public StartLightSignal startLightSignal() {
+    if (race != null) return new StartLightSignal(race.starting() ? StartLightSignal.Aspect.RED : StartLightSignal.Aspect.GREEN, StartLightSignal.LAMP_COUNT);
     if (duel == null) return startLights.signal();
     return new StartLightSignal(duel.starting() ? StartLightSignal.Aspect.RED
         : StartLightSignal.Aspect.GREEN, StartLightSignal.LAMP_COUNT);
@@ -668,7 +770,7 @@ public final class TrackSession {
    */
   public void step(DrivingActions actions, double deltaSeconds) {
     Objects.requireNonNull(actions, "actions");
-    if (duelResult() != null) return;
+    if (duelResult() != null || raceResult() != null) return;
     if (!Double.isFinite(deltaSeconds) || deltaSeconds <= 0.0) {
       return; // zero, negative and non-finite deltas do not advance
     }
@@ -681,8 +783,8 @@ public final class TrackSession {
 
     int steps = 0;
     while (accumulator >= STEP_SECONDS && steps < DrivingTuning.MAX_STEPS_PER_FRAME) {
-      if (duelStarting()) {
-        duel.waitAtStart(STEP_SECONDS);
+      if (duelStarting() || raceStarting()) {
+        if (raceStarting()) race.waitAtStart(STEP_SECONDS); else duel.waitAtStart(STEP_SECONDS);
         accumulator -= STEP_SECONDS;
         steps++;
         continue;
@@ -713,51 +815,7 @@ public final class TrackSession {
       startLights.step(STEP_SECONDS);
 
       currentEngineState = astra.engineSnapshot();
-      // An optional participant uses the same contact and timing pipeline.
-      if (secondaryVehicle != null) {
-        if (rivalStint != null) {
-          Astra.Snapshot rivalBefore = secondaryVehicle.snapshot();
-          boolean rivalParkedInMarkedStall = rivalPitService != null
-              && rivalBefore.speed() <= 2f
-              && rivalPitService.isParkedInBay(rivalBefore.x(), rivalBefore.y(),
-                  rivalBefore.headingDegrees());
-          secondaryVehicle.setActions(rivalStint.actions(rivalBefore,
-              rivalLaps.timer().completedLaps(),
-              rivalPitService.state() == PitServiceSession.State.RELEASED,
-              rivalParkedInMarkedStall, secondaryVehicle.fuelSnapshot(),
-              List.of(TrainingTrafficDecision.VehicleView.from(astra.snapshot())), obstacles, cones, dt,
-              secondaryVehicle.slipstream.snapshot()));
-          secondaryVehicle.advance(dt);
-          var rival = contacts.resolveStatics(secondaryVehicle.astra, secondaryVehicle.sampler,
-              rivalBefore, dt);
-          var pair = contacts.resolvePair(player, rival, dt);
-          contacts.resolveCones(rival, dt);
-          var endpoint = contacts.resolveFinalPair(player, rival, dt, pair.contacted());
-          trainingRivalStaticContactCount += rival.staticContacts;
-          trainingRivalConeContactCount += rival.coneContacts;
-          trainingRivalConeImpulseCount += rival.coneImpulses;
-          trainingRivalConeCarVelocityChange += rival.coneVelocityChange;
-          if (pair.contacted() || endpoint.contacted()) {
-            trainingRivalContactCount++;
-            playerSlipstream.reset();
-            secondaryVehicle.slipstream.reset();
-          }
-          if (rival.staticContacts > 0 || rival.coneContacts > 0) secondaryVehicle.slipstream.reset();
-          if (pair.impulse() || endpoint.impulse()) trainingRivalImpulseCount++;
-          currentState = astra.snapshot();
-          if (player.changed) previousState = currentState;
-          rivalStint.observeContact(pair.contacted() || endpoint.contacted()
-              || rival.staticContacts > 0 || rival.coneContacts > 0);
-          var rivalAfter = secondaryVehicle.snapshot();
-          boolean rivalCredit = !rivalBefore.reverseEngaged() && !rivalAfter.reverseEngaged();
-          advanceTiming(rivalLaps, rival.path, rivalBefore, rivalAfter, null, rivalCredit);
-          if (duelGap != null) {
-            duelGap.observe(player.path, rival.path, rivalLaps.elapsedSessionSeconds(), STEP_SECONDS, rivalCredit);
-          }
-        } else {
-          secondaryVehicle.advance(dt);
-        }
-      }
+      advanceRivals(player, dt);
       // Both participants' timing consumes their resolved trajectories exactly once, after
       // static, cone and inter-car contacts. The ghost observes the same player segments.
       advanceTiming(laps, player.path, before, currentState, practiceGhost);
@@ -765,20 +823,20 @@ public final class TrackSession {
         duel.evaluate(laps, rivalLaps);
         freezeDuelReport();
       }
+      updateRaceScore();
       // Each dynamic prop advances exactly once, after both cars have had their fixed-step
       // contacts resolved against it. This preserves player behaviour with the rival disabled.
       contacts.advanceCones(dt);
       stepPitService(playerPitService, astra, dt, playerActions.throttle() <= 0.02f);
-      if (rivalPitService != null && secondaryVehicle != null && rivalStint != null) {
-        stepPitService(rivalPitService, secondaryVehicle.astra, dt,
-            rivalStint.state() == TrainingRivalStint.State.BOXED);
-      }
+      for (var rival : activeRivals())
+        stepPitService(rival.pit, rival.vehicle.astra, dt,
+            rival.pilot.state() == TrainingRivalStint.State.BOXED);
       for (int index = 0; index < cones.size(); index++) {
         currentConeSnapshots[index].capture(cones.get(index));
       }
       accumulator -= STEP_SECONDS;
       steps++;
-      if (duelResult() != null) { accumulator = 0; break; }
+      if (duelResult() != null || raceResult() != null) { accumulator = 0; break; }
     }
     // Defensive: discard any leftover full step (cannot happen after clamp + cap, but keeps the
     // fraction strictly < h in every path).
@@ -786,6 +844,70 @@ public final class TrackSession {
       accumulator = 0.0;
     }
     alpha = (float) (accumulator / STEP_SECONDS);
+  }
+
+  /** One path for every controlled rival. With a single rival, contact order is unchanged.
+   * Each unordered pair has at most one swept impulse and one final overlap resolution. */
+  private void advanceRivals(TrackContactResolver.Motion player, float dt) {
+    var rivals = activeRivals();
+    if (rivals.isEmpty()) {
+      if (secondaryVehicle != null && rivalStint == null) secondaryVehicle.advance(dt);
+      return;
+    }
+    var poses = rivals.stream().map(r -> r.vehicle.snapshot()).toList();
+    var motions = new ArrayList<TrackContactResolver.Motion>();
+    motions.add(player);
+    for (int i = 0; i < rivals.size(); i++) {
+      var rival = rivals.get(i);
+      var before = poses.get(i);
+      var traffic = new ArrayList<TrainingTrafficDecision.VehicleView>();
+      traffic.add(TrainingTrafficDecision.VehicleView.from(astra.snapshot()));
+      for (int j = 0; j < poses.size(); j++) if (i != j)
+        traffic.add(TrainingTrafficDecision.VehicleView.from(poses.get(j)));
+      rival.vehicle.setActions(rival.pilot.actions(before, rival.timing.timer().completedLaps(),
+          rival.pit.state() == PitServiceSession.State.RELEASED,
+          before.speed() <= 2f && rival.pit.isParkedInBay(before.x(), before.y(), before.headingDegrees()),
+          rival.vehicle.fuelSnapshot(), traffic, obstacles, cones, dt, rival.vehicle.slipstream.snapshot()));
+      rival.vehicle.advance(dt);
+      motions.add(contacts.resolveStatics(rival.vehicle.astra, rival.vehicle.sampler, before, dt));
+    }
+    int n = motions.size();
+    var pairs = new TrackContactResolver.PairContact[n][n];
+    boolean[] contacted = new boolean[n];
+    for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++)
+      pairs[a][b] = contacts.resolvePair(motions.get(a), motions.get(b), dt);
+    for (int i = 1; i < n; i++) contacts.resolveCones(motions.get(i), dt);
+    for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++) {
+      var pair = pairs[a][b];
+      var finalPair = contacts.resolveFinalPair(motions.get(a), motions.get(b), dt, pair.contacted());
+      if (pair.contacted() || finalPair.contacted()) {
+        contacted[a] = contacted[b] = true;
+        if (a == 0) playerSlipstream.reset(); else rivals.get(a-1).vehicle.slipstream.reset();
+        rivals.get(b-1).vehicle.slipstream.reset();
+        if (a == 0 && b == 1) trainingRivalContactCount++;
+      }
+      if (a == 0 && b == 1 && (pair.impulse() || finalPair.impulse())) trainingRivalImpulseCount++;
+    }
+    currentState = astra.snapshot();
+    if (player.changed) previousState = currentState;
+    for (int i = 0; i < rivals.size(); i++) {
+      var rival = rivals.get(i);
+      var motion = motions.get(i + 1);
+      if (i == 0) {
+        trainingRivalStaticContactCount += motion.staticContacts;
+        trainingRivalConeContactCount += motion.coneContacts;
+        trainingRivalConeImpulseCount += motion.coneImpulses;
+        trainingRivalConeCarVelocityChange += motion.coneVelocityChange;
+      }
+      boolean ownContact = motion.staticContacts > 0 || motion.coneContacts > 0;
+      if (ownContact) rival.vehicle.slipstream.reset();
+      rival.pilot.observeContact(contacted[i + 1] || ownContact);
+      var after = rival.vehicle.snapshot();
+      boolean credit = !motion.before.reverseEngaged() && !after.reverseEngaged();
+      advanceTiming(rival.timing, motion.path, motion.before, after, null, credit);
+      if (i == 0 && duelGap != null)
+        duelGap.observe(player.path, motion.path, rival.timing.elapsedSessionSeconds(), STEP_SECONDS, credit);
+    }
   }
 
   /** Shared per-participant timing pipeline. A ghost may observe, never supply, timing. */
@@ -856,6 +978,18 @@ public final class TrackSession {
     }
     astra.resetReverseGear();
     astra.resetDynamics();
+    if (race != null) {
+      race = new RaceScore(race.phase(), raceGrid, race.target());
+      for (var rival : raceRivals) {
+        rival.vehicle.reset(); rival.pit.reset(); rival.pilot.reset();
+        rival.timing = new CheckpointLapTracker(definition, laps.coverageRequirement());
+      }
+      laps = new CheckpointLapTracker(definition, laps.coverageRequirement());
+      var fuel = astra.fuelSnapshot(); var surface = sampler.trackSurface();
+      astra = new Astra(playerGrid.centre().x(), playerGrid.centre().y());
+      astra.configureFuel(fuel.spec(), fuel.infinite()); placeOnGrid(astra, playerGrid);
+      sampler = new SurfaceSampler(surface); sampler.update(astra.x(), astra.y(), astra.headingDegrees(), 0f);
+    }
     if (duel != null) {
       duel.reset();
       duelReport = null;
@@ -883,6 +1017,7 @@ public final class TrackSession {
     if (secondaryVehicle != null) {
       secondaryVehicle.pause();
     }
+    for (var rival : raceRivals) rival.vehicle.pause();
     synchroniseInterpolation();
   }
 
@@ -923,15 +1058,23 @@ public final class TrackSession {
   }
 
   private void stepSlipstreams(float dt) {
-    if (secondaryVehicle == null) {
-      playerSlipstream.reset();
-      return;
+    if (secondaryVehicle == null && raceRivals.isEmpty()) { playerSlipstream.reset(); return; }
+    var cars = new ArrayList<SecondaryVehicle>();
+    var services = new ArrayList<PitServiceSession>();
+    if (race != null) {
+      for (var rival : raceRivals) { cars.add(rival.vehicle); services.add(rival.pit); }
+    } else if (secondaryVehicle != null) {
+      cars.add(secondaryVehicle); services.add(rivalPitService);
     }
-    Slipstream.Vehicle player = wakeVehicle(astra, sampler, playerPitService != null && playerPitService.blocksDeparture());
-    Slipstream.Vehicle other = wakeVehicle(secondaryVehicle.astra, secondaryVehicle.sampler,
-        rivalPitService != null && rivalPitService.blocksDeparture());
-    playerSlipstream.step(player, List.of(other), dt);
-    secondaryVehicle.slipstream.step(other, List.of(player), dt);
+    if (cars.isEmpty()) { playerSlipstream.reset(); return; }
+    var poses = new ArrayList<Slipstream.Vehicle>();
+    poses.add(wakeVehicle(astra, sampler, playerPitService != null && playerPitService.blocksDeparture()));
+    for (int i = 0; i < cars.size(); i++) {
+      var car = cars.get(i); var pit = services.get(i);
+      poses.add(wakeVehicle(car.astra, car.sampler, pit != null && pit.blocksDeparture()));
+    }
+    playerSlipstream.step(poses.getFirst(), poses, dt);
+    for (int i = 0; i < cars.size(); i++) cars.get(i).slipstream.step(poses.get(i + 1), poses, dt);
   }
 
   private static Slipstream.Vehicle wakeVehicle(Astra car, SurfaceSampler sampler, boolean serviceBlocked) {

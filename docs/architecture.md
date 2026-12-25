@@ -697,3 +697,36 @@ combustible y contactos siguen siendo autoritativos. Sin carga la física anteri
 `DrivingHud` recibe un snapshot de solo lectura: muestra la velocidad física efectiva (sin sumar
 por segunda vez el bonus), con las cifras amarillas mientras queda carga y blancas al agotarse.
 No muestra una tarjeta separada ni publica datos del rival. La asistencia se limpia al reiniciar o contactar, no afecta al fantasma.
+
+## OVE-213 — Carrera simple
+
+`SimpleRaceSetup` congela coche, circuito, DAY/NIGHT y la distancia (3/5/10 vueltas) y
+`RaceRivalCatalog` aporta cinco pilotos ficticios con descriptores de vehículos y paletas
+independientes. El catálogo jugable compartido con One to One ofrece Monza hoy. Las
+fases clasificación y carrera construyen sesiones nuevas y reutilizan el reloj fijo de
+`TrackSession`. `RaceScore` recibe exclusivamente observaciones de los trackers tras todos los
+contactos; en clasificación ordena la primera vuelta válida por tiempo, y en carrera congela
+el instante exacto al completar el objetivo de cada participante. El primero no termina el
+evento para los demás: se espera a cada llegada o al límite de tiempo y se marca DNF sin inventar
+tiempos. La parrilla de carrera usa el orden de clasificación. El reloj no se duplica.
+
+La colección de participantes controlados comparte el camino de muestreo y avance de
+`SecondaryVehicle`, la lógica de piloto y la resolución de todos los pares no ordenados.
+Las poses iniciales se observan juntas para calcular un `Slipstream` por coche; después se
+integran los coches, se resuelven estáticos y los pares, se resuelven conos y solapes finales,
+y se cronometra la trayectoria corregida de cada vehículo una sola vez. Los modos de entrenamiento
+conservan el orden histórico cuando hay un solo rival. Cada rival tiene su depósito, tracker,
+piloto, recuperación y un servicio de boxes exclusivo. `PracticeTrackPitStalls.createRace` asigna
+las plazas físicas ya existentes, y la pintura y los mecánicos usan la misma posición y livery.
+
+`RaceFieldArt` posee recursos de presentación por piloto (atlas, lámparas y suspensión), el
+minimapa marca la parrilla completa y `NightLightingRenderer` recibe la colección de faros del
+campo. El HUD sigue mostrando velocidad efectiva amarilla con rebufo propio, añade posición y
+vueltas objetivo, sin mostrar los depósitos de los rivales. En carrera se aplica la densidad
+`COMPETITION` que ya existía en el plan visual del circuito.
+
+`RacePrizes` define una tabla de euros virtuales y solo premia llegadas válidas de una carrera
+no abandonada. `RaceSavingsStore` separa la persistencia del renderer; su adaptador LibGDX
+registra saldo e identificador de evento conjuntamente y rechaza el segundo crédito del mismo
+evento, incluso al recrear el store. El Garage muestra el saldo. Training y la clasificación
+no conceden premios ni modifican el Hall of Fame.
