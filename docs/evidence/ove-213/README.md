@@ -15,6 +15,12 @@
   pequeño: ambos se desviaron al fork, llegaron a sus propias plazas y repusieron combustible;
   no aceptaron la plaza ajena. El rebufo mantiene el HUD amarillo anterior y se comparte
   con todos los participantes. La referencia de Training sin tráfico sigue en 71.194 s / 3.219 L.
+- Aviso de radio inglés «Last lap» al empezar la última vuelta válida pendiente: en
+  clasificación, al primer cruce de cronometraje, y en carrera al completar N−1 vueltas.
+  Una vez por fase, nunca durante la cuenta atrás ni por vueltas del rival. Voz original
+  sintetizada offline con `bash scripts/prepare-last-lap-radio.sh` (FFmpeg/libflite).
+  WAV mono PCM 16 bit, 22.05 kHz, 1.22 s; pruebas de recurso, ciclo de vida de audio
+  y cruce real en clasificación y carrera de seis vehículos.
 - Premios virtuales 1000/600/400/200/100/0 EUR por posición, saldo persistente visible en
   Garage, prueba de crédito idempotente al recrear el store.
 - Cuatro nuevos modelos generados a partir de una hoja cenital. Los atlas, giro, luces,
@@ -39,7 +45,7 @@ de salida. Las capturas son de 800×600 y 1280×720. Validación local en Mac an
 
 ## Resultado de pruebas
 
-**1029 tests, 0 fallos, errores u omisiones** en Linux. Compilación con ECJ 3.38 targeting
+**1033 tests, 0 fallos, errores u omisiones** en Linux. Compilación con ECJ 3.38 targeting
 Java 21 y ejecución JUnit Platform 1.10.2 sobre el JRE disponible; los sources y pom
 del juego mantienen Java 22. La ejecución Maven/Java 22 y la validación visual y de
 rendimiento en el Mac de David siguen pendientes.

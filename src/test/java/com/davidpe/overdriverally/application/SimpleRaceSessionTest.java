@@ -2,6 +2,7 @@ package com.davidpe.overdriverally.application;
 
 import com.davidpe.overdriverally.application.garage.CarCatalog;
 import com.davidpe.overdriverally.application.race.RaceDriver;
+import com.davidpe.overdriverally.application.race.LastLapAnnouncement;
 import com.davidpe.overdriverally.application.race.RaceRivalCatalog;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
 import com.davidpe.overdriverally.domain.race.RaceScore;
@@ -47,7 +48,7 @@ class SimpleRaceSessionTest {
   @Test void actualSixCarQualifyingCompletesAndFeedsARealRace() {
     var grid=drivers().stream().map(RaceDriver::id).toList();
     var q=session(RaceScore.Phase.QUALIFYING,grid);
-    drive(q,360);
+    assertEquals(List.of(0), drive(q,360), "last lap radio starts on the first timed qualifying lap");
     assertNotNull(q.raceResult());
     var completed=q.raceResult().standings().stream().filter(r->r.status()==RaceScore.Status.FINISHED).count();
     System.out.println("OVE213_QUALIFIED="+completed+" "+q.raceResult().standings());
@@ -56,7 +57,7 @@ class SimpleRaceSessionTest {
     var race=new TrackSession(TrackDefinition.FIRST_CIRCUIT);
     var ranked=q.raceResult().standings().stream().map(RaceScore.Standing::id).toList();
     race.configureRace(RaceScore.Phase.RACE,drivers(),ranked,3,TimeOfDay.DAY,true);
-    drive(race,360);
+    assertEquals(List.of(2), drive(race,360), "last lap radio starts after two valid laps of three");
     assertNotNull(race.raceResult());
     System.out.println("OVE213_RACE="+race.raceResult().standings());
     assertEquals(6,race.raceResult().standings().stream().filter(r->r.status()==RaceScore.Status.FINISHED).count());
@@ -112,13 +113,20 @@ class SimpleRaceSessionTest {
     System.out.println("OVE213_PITS="+java.util.Arrays.toString(serviced)+" states="+services.stream().map(PitServiceSession::state).toList());
     assertTrue(serviced[0]&&serviced[1]&&refilled[0]&&refilled[1],"both low-fuel rivals must reach their own bays and refuel");
   }
-  private static void drive(TrackSession session,int simulatedSeconds) {
+  private static List<Integer> drive(TrackSession session,int simulatedSeconds) {
     var driver=new TrainingRivalPilot();
+    var announcement = new LastLapAnnouncement();
+    var announcements = new ArrayList<Integer>();
     for(int tick=0;tick<(simulatedSeconds+4)*120&&session.raceResult()==null;tick++) {
       var traffic=session.raceRivalViews().stream().map(v->TrainingTrafficDecision.VehicleView.from(v.pose())).toList();
       var actions=driver.actions(session.astra().snapshot(),session.definition().track(),traffic,session.definition().obstacles(),session.playerSlipstream());
       session.step(actions,1.0/120);
+      if (announcement.observe(session.playerLapProgress(), session.lapTimer().running() && !session.raceStarting())) {
+        assertTrue(session.lapTimer().currentSeconds() < 0.02, "arrival at the timing line, not in mid-lap");
+        announcements.add(session.playerLapProgress().completed());
+      }
       if(tick>0&&tick%12000==0)System.out.println("OVE213_TIME="+tick/120+" "+session.raceStandings().stream().map(r->r.id()+":"+r.status()+"/"+r.completedLaps()).toList());
     }
+    return announcements;
   }
 }

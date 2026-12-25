@@ -30,6 +30,8 @@ import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.FollowCamera;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudio;
+import com.davidpe.overdriverally.infrastructure.gdx.audio.RaceRadioAudio;
+import com.davidpe.overdriverally.application.race.LastLapAnnouncement;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BirdRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BrakingPanelRenderer;
@@ -149,6 +151,8 @@ public final class TrackScreen extends ScreenBase {
 
   private final TireSlipFeedback tireSlipFeedback = new TireSlipFeedback();
   private final AstraBrakingAudio brakingAudio;
+  private final LastLapAnnouncement lastLapAnnouncement;
+  private final RaceRadioAudio raceRadio;
 
   /** OVE-75: fixed upper-right HUD minimap; generic widget, Practice Track adapter at this seam. */
   private final TrackMinimap minimap;
@@ -423,6 +427,8 @@ public final class TrackScreen extends ScreenBase {
     this.grassEffect = createdGrassEffect;
     this.engineAudio = createdEngineAudio;
     this.brakingAudio = new AstraBrakingAudio();
+    this.lastLapAnnouncement = session.isRace() ? new LastLapAnnouncement() : null;
+    this.raceRadio = session.isRace() ? new RaceRadioAudio() : null;
   }
 
   /** The single shared in-memory camera-distance state. */
@@ -503,6 +509,7 @@ public final class TrackScreen extends ScreenBase {
   /** Immediate lifecycle bridge; avoids waiting for another render when a window loses focus. */
   public void setSessionAudioSuspended(boolean suspended) {
     engineAudio.update(session.engineSnapshot(), 0f, !suspended && !session.playerFuel().empty());
+    if (suspended && raceRadio != null) raceRadio.stop();
   }
 
   /** OVE-27: leaving Stage 1 drops the smoke trail so no puff survives into another screen. */
@@ -511,12 +518,14 @@ public final class TrackScreen extends ScreenBase {
     smokeEffect.reset();
     sandDustEffect.reset();
     engineAudio.stop();
+    if (raceRadio != null) raceRadio.stop();
     resetBrakingFeedback();
   }
 
   /** Stops one-shot effects on a lifecycle pause; focus loss is handled by neutralized input. */
   @Override
   public void pause() {
+    if (raceRadio != null) raceRadio.stop();
     resetBrakingFeedback();
   }
 
@@ -541,7 +550,9 @@ public final class TrackScreen extends ScreenBase {
       driving.accept(delta); // physics steps (suspended-aware), once
       if (session.raceResult() != null) {
         transitions.onTransitionRequested(ScreenTransitionRequest.SHOW_SIMPLE_RACE_RESULT);
-        engineAudio.stop(); return;
+        engineAudio.stop();
+        if (raceRadio != null) raceRadio.stop();
+        return;
       }
       if (session.duelResult() != null) {
         transitions.onTransitionRequested(ScreenTransitionRequest.SHOW_DUEL_RESULT);
@@ -562,6 +573,11 @@ public final class TrackScreen extends ScreenBase {
           session.lapTimer().lastSeconds(), session.lapTimer().lastLapInvalid());
     }
     trainerCard.update(Math.max(0f, Math.min(delta, 0.1f)), notificationsActive);
+    if (raceRadio != null) {
+      if (!notificationsActive) raceRadio.stop();
+      else if (lastLapAnnouncement.observe(session.playerLapProgress(),
+          session.lapTimer().running() && !session.raceStarting())) raceRadio.playLastLap();
+    }
 
     // Single interpolated snapshot shared by the car and the camera.
     Astra.Snapshot snapshot = session.visualSnapshot();
@@ -791,6 +807,7 @@ public final class TrackScreen extends ScreenBase {
         }
       }
     }
+    if (raceRadio != null) raceRadio.dispose();
     if (brakingAudio != null) {
       try {
         brakingAudio.dispose();
