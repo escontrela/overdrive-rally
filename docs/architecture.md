@@ -652,3 +652,16 @@ groves; visual trees/furniture do not join `TrackDefinition.obstacles()`.
 draws before the pit lane and world furniture. The existing scenery atlas and tree renderer
 draw buildings, stands and grove art. `TrackScreen` and the reusable panorama capture both
 consume this configuration; physics, track identity, timing and AI remain unchanged.
+
+### OVE-208: rival collision recovery
+`TrainingRivalStint` owns the driving/box lifecycle and a `TrainingRivalRecovery` controller
+for on-track driving (free Training and One to One). `TrackSession` reports the preceding
+resolved static/cone/pair contacts once per fixed step; persistent low speed with a nearby
+obstruction starts the brake-first escape. The controller checks the shared physical vehicle
+footprint, static convex obstacles, nearby traffic and collidable cones in a rear/lateral corridor,
+holds if blocked, requests ordinary reverse pedal input, backs up slowly, then requests D through
+the standard throttle input. The existing `ReverseGear`, vehicle dynamics and contact solver
+remain the only owners of physical state. A cooldown prevents immediate cycling. Service and
+the common starting countdown never run recovery. Reverse-selected rival steps advance the same
+lap clock without coverage or crossings and update the GAP trace pose without recording passages.
+The player timing rules remain unchanged.

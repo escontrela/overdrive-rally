@@ -35,11 +35,17 @@ public final class DuelGap {
 
   public void observe(List<PathPoint> playerPath, List<PathPoint> rivalPath,
       double endSeconds, double tickSeconds) {
+    observe(playerPath, rivalPath, endSeconds, tickSeconds, true);
+  }
+
+  /** Reverse recovery still tracks the actual pose and clock, never a new passage sample. */
+  public void observe(List<PathPoint> playerPath, List<PathPoint> rivalPath,
+      double endSeconds, double tickSeconds, boolean rivalCredit) {
     double startSeconds = endSeconds - tickSeconds;
-    player.observe(playerPath, startSeconds, tickSeconds);
-    rival.observe(rivalPath, startSeconds, tickSeconds);
+    player.observe(playerPath, startSeconds, tickSeconds, true);
+    rival.observe(rivalPath, startSeconds, tickSeconds, rivalCredit);
     gap = Double.NaN;
-    if (!player.onTrack || !rival.onTrack) return;
+    if (!rivalCredit || !player.onTrack || !rival.onTrack) return;
     if (Math.abs(player.progress - rival.progress) < 0.1) { gap = 0; return; }
     boolean behind = player.progress < rival.progress;
     Trace leader = behind ? rival : player;
@@ -75,11 +81,11 @@ public final class DuelGap {
       onTrack = startSample.drivable();
     }
 
-    void observe(List<PathPoint> path, double tickStart, double dt) {
-      for (var point : path) observe(point.x(), point.y(), tickStart + dt * point.timeFraction());
+    void observe(List<PathPoint> path, double tickStart, double dt, boolean credit) {
+      for (var point : path) observe(point.x(), point.y(), tickStart + dt * point.timeFraction(), credit);
     }
 
-    void observe(float x, float y, double time) {
+    void observe(float x, float y, double time, boolean credit) {
       if (x == lastX && y == lastY) {
         lastTime = Math.max(lastTime, time);
         return;
@@ -95,7 +101,7 @@ public final class DuelGap {
       // is not a travelled segment. Never interpolate a time across it or across grass.
       boolean continuous = onTrack && nextOnTrack && time > lastTime
           && Math.abs(delta) <= Math.max(12.0, distance * 3.0 + 1.0);
-      if (progress > highWater) {
+      if (credit && progress > highWater) {
         if (continuous && delta > 0) {
           double from = Math.max(before, highWater);
           double at = lastTime + (time - lastTime) * (from - before) / delta;

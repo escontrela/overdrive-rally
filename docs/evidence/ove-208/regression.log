@@ -1,0 +1,13 @@
+OVE208_PAIR tick=0 NORMAL speed=0.62 contacts=0 static=0
+OVE208_PAIR tick=122 REVERSING speed=0.06 contacts=103 static=0
+OVE208_PAIR tick=545 REJOINING speed=28.15 contacts=103 static=0
+OVE208_PAIR tick=578 NORMAL speed=0.62 contacts=103 static=0
+OVE208_RECOVERY_DISTANCE=85.21 MAX_REVERSE_WORLD_SPEED=32.25
+OVE208_STATIC tick=0 NORMAL speed=1.83 contacts=0 static=0
+OVE208_STATIC tick=141 REVERSING speed=0.00 contacts=0 static=103
+OVE208_STATIC tick=563 REJOINING speed=28.14 contacts=0 static=103
+OVE208_STATIC tick=596 NORMAL speed=2.27 contacts=0 static=103
+OVE203_RIVAL_LAP_FUEL_USED=3.219
+OVE201_RIVAL_LAP_SECONDS=71.194
+[INFO] Tests run: 1001, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS

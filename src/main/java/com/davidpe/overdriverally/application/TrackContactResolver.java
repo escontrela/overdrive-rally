@@ -207,6 +207,8 @@ final class TrackContactResolver {
     return result;
   }
 
+  static CollisionSolver.BodyShape vehicleFootprint() { return ASTRA_FOOTPRINT; }
+
   private static CollisionSolver.BodyShape astraFootprint() {
     AstraSpriteLayout layout = AstraSpriteLayout.measured();
     float length = layout.visibleLengthWorld(Astra.SteeringPose.STRAIGHT);
