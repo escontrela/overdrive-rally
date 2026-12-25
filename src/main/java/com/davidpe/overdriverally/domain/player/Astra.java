@@ -404,20 +404,34 @@ public final class Astra {
    */
   public void advance(DrivingActions actions, float dtSeconds, float lateralGrip, float coastResistance,
       float engineSpeedLimit) {
+    advance(actions, dtSeconds, lateralGrip, coastResistance, engineSpeedLimit, 0f);
+  }
+
+  /** Same contact/traction integration with an optional bounded forward aerodynamic input. */
+  public void advance(DrivingActions actions, float dtSeconds, float lateralGrip, float coastResistance,
+      float surfaceEngineLimit, float slipstreamCharge) {
     Objects.requireNonNull(actions, "actions");
-    if (actions.stabilityControl()) {
-      advanceStable(actions, dtSeconds, lateralGrip, coastResistance, engineSpeedLimit);
-      return;
-    }
+    Slipstream.requireCharge(slipstreamCharge);
     if (!Float.isFinite(dtSeconds) || !Float.isFinite(lateralGrip) || !Float.isFinite(coastResistance)
-        || !Float.isFinite(engineSpeedLimit)) {
+        || !Float.isFinite(surfaceEngineLimit)) {
       throw new IllegalArgumentException("advance inputs must be finite");
     }
-    if (dtSeconds < 0f || engineSpeedLimit <= 0f || engineSpeedLimit > DrivingTuning.MAX_ENGINE_SPEED) {
+    if (dtSeconds < 0f || surfaceEngineLimit <= 0f || surfaceEngineLimit > DrivingTuning.MAX_ENGINE_SPEED) {
       throw new IllegalArgumentException("dtSeconds must be non-negative");
     }
     if (lateralGrip < 0f || coastResistance < 0f) {
       throw new IllegalArgumentException("lateralGrip and coastResistance must be non-negative");
+    }
+    // Surface penalties and reverse remain authoritative; a wake never overrides them. At
+    // charge zero the original ceiling/force bits are unchanged.
+    float longitudinal = velocityX * forwardX() + velocityY * forwardY();
+    float charge = !reverseGear.engaged() && longitudinal > DrivingTuning.REST_EPSILON
+        && surfaceEngineLimit >= DrivingTuning.MAX_ENGINE_SPEED - .25f ? slipstreamCharge : 0f;
+    float engineSpeedLimit = Slipstream.effectiveCeiling(surfaceEngineLimit, charge);
+    float forwardAssist = Slipstream.forwardForceMultiplier(charge);
+    if (actions.stabilityControl()) {
+      advanceStable(actions, dtSeconds, lateralGrip, coastResistance, engineSpeedLimit, forwardAssist);
+      return;
     }
 
     brakingLights = actions.brake() > 0f || actions.handbrake();
@@ -511,7 +525,7 @@ public final class Astra {
         brakeDemandMag = dragToZeroMag;
       } else if (vLong < engineSpeedLimit) {
         driveDemand = DrivingTuning.ACCELERATION * actions.throttle()
-            * engine.driveForceMultiplier();
+            * engine.driveForceMultiplier() * forwardAssist;
         driveActive = true;
         forwardDriveClamp = true;
       } else if (vLong > engineSpeedLimit) {
@@ -716,13 +730,13 @@ public final class Astra {
 
   /** Original main driving model, selected explicitly by the stability toggle. */
   private void advanceStable(DrivingActions actions, float dtSeconds, float lateralGrip, float coastResistance,
-      float engineSpeedLimit) {
+      float engineSpeedLimit, float forwardAssist) {
     Objects.requireNonNull(actions, "actions");
     if (!Float.isFinite(dtSeconds) || !Float.isFinite(lateralGrip) || !Float.isFinite(coastResistance)
         || !Float.isFinite(engineSpeedLimit)) {
       throw new IllegalArgumentException("advance inputs must be finite");
     }
-    if (dtSeconds < 0f || engineSpeedLimit <= 0f || engineSpeedLimit > DrivingTuning.MAX_ENGINE_SPEED) {
+    if (dtSeconds < 0f || engineSpeedLimit <= 0f || engineSpeedLimit > DrivingTuning.MAX_ENGINE_SPEED + Slipstream.MAX_BONUS_WORLD) {
       throw new IllegalArgumentException("dtSeconds must be non-negative");
     }
     if (lateralGrip < 0f || coastResistance < 0f) {
@@ -761,7 +775,7 @@ public final class Astra {
     float effectiveThrottle = hasFuel ? engineThrottle(actions, driveMode) : 0f;
     float nextVLong = hasFuel
         ? stepLongitudinal(vLong, actions, driveMode, dtSeconds, coastResistance,
-            engineSpeedLimit, engine.driveForceMultiplier())
+            engineSpeedLimit, engine.driveForceMultiplier() * forwardAssist)
         : unpoweredLongitudinal(vLong, actions, driveMode, dtSeconds, coastResistance);
 
     // 4. Smooth the handbrake grip factor toward its target (no jump on activate/release).

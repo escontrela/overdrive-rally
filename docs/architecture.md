@@ -680,3 +680,19 @@ It prepares the light map before the world pass; after the full world it multipl
 colors by the light map, draws emissive lamp cores and then leaves the original HUD pristine.
 The screen owns and releases all night resources, and uses the same path for both cars. The
 night panorama uses the very same renderer with `scripts/capture-circuit-panorama.sh /tmp/monza.png 6400 ONE_TO_ONE NIGHT`.
+
+## OVE-212 — Rebufo común
+
+`Slipstream` posee la geometría y la carga aerodinámica independiente de cada participante.
+El reloj fijo de `TrackSession` observa ambas poses autoritativas **antes** de avanzar cualquiera:
+en asfalto, sin marcha atrás, servicio de boxes, deriva grande ni contacto, un coche alineado
+puede construir carga tras otro coche físico a 4,8–18 m entre centros (1,6 m de tolerancia
+lateral, a partir de 60 km/h). La carga no se suma entre líderes; llega a +10 km/h en 1,8 s y
+decae gradualmente en 12 s al salir de la estela para que el adelantamiento sea posible.
+La decisión de tráfico de la IA puede seguir al líder para cargar y luego buscar el corredor
+asfaltado libre; mantiene frenado y distancia de seguridad. No mueve la pose ni decide velocidad
+por su cuenta. `Astra` aplica el techo y la asistencia de empuje a la integración normal de
+avance de ambos modelos de conducción; superficies penalizadas, tracción, dirección, transmisión,
+combustible y contactos siguen siendo autoritativos. Sin carga la física anterior es idéntica.
+`DrivingHud` recibe un snapshot de solo lectura y muestra DRAFT y la carga del jugador únicamente;
+no publica datos del rival. La asistencia se limpia al reiniciar o contactar, no afecta al fantasma.

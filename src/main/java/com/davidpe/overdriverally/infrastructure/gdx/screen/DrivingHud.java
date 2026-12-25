@@ -11,6 +11,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
 import com.davidpe.overdriverally.domain.player.FuelTank;
+import com.davidpe.overdriverally.domain.player.Slipstream;
 
 /**
  * Presentation-only circular driving HUD. TrackScreen owns the supplied resources and supplies
@@ -34,6 +35,7 @@ final class DrivingHud {
   private final StringBuilder gearText = new StringBuilder(8);
   private final StringBuilder rpmText = new StringBuilder(16);
   private final StringBuilder fuelText = new StringBuilder(16);
+  private final StringBuilder draftText = new StringBuilder(16);
   private int displayedSpeed = Integer.MIN_VALUE;
   private int displayedGear = Integer.MIN_VALUE;
   private int displayedRpm = Integer.MIN_VALUE;
@@ -41,7 +43,7 @@ final class DrivingHud {
   void draw(ShapeRenderer shapes, SpriteBatch batch, Matrix4 projection, BitmapFont font,
       float worldSpeed, EngineTransmission.Snapshot engineSnapshot, FuelTank.Snapshot fuel,
       boolean stabilityEnabled, boolean slipWarningLit, boolean ghostVisible,
-      boolean handbrakeHeld) {
+      boolean handbrakeHeld, Slipstream.Snapshot draft) {
     float rpm = fuel.empty() ? 0f : engineSnapshot.rpm();
     Gdx.gl.glEnable(GL20.GL_BLEND);
     Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -52,6 +54,7 @@ final class DrivingHud {
         Stage1HudLayout.DIAMETER / 2f, 64);
     drawEngineMeter(shapes, rpm);
     drawFuelMeter(shapes, fuel);
+    if(draft.charge() > .001f) drawDraftMeter(shapes,draft);
     shapes.end();
     shapes.begin(ShapeRenderer.ShapeType.Line);
     shapes.setColor(OUTLINE);
@@ -86,7 +89,26 @@ final class DrivingHud {
     font.getData().setScale(0.12f);
     centered(batch, font, fuelLabel(fuel), Stage1HudLayout.CENTER_X - 2f,
         Stage1HudLayout.FUEL_BASELINE, fuelColor(fuel));
+    if(draft.charge() > .001f) {
+      draftText.setLength(0);
+      draftText.append("DRAFT +").append(Math.round(draft.bonusKmh())).append(" km/h");
+      font.getData().setScale(.15f);
+      centered(batch,font,draftText,Stage1HudLayout.CENTER_X,
+          Stage1HudLayout.BOTTOM+Stage1HudLayout.DIAMETER+26f,
+          draft.inWake()?RPM_LOW:RPM_AMBER);
+    }
     batch.end();
+  }
+
+  /** Small transient badge above the dial; no rival telemetry and no change at zero charge. */
+  private void drawDraftMeter(ShapeRenderer shapes, Slipstream.Snapshot draft) {
+    float x=Stage1HudLayout.LEFT,y=Stage1HudLayout.BOTTOM+Stage1HudLayout.DIAMETER+6f;
+    shapes.setColor(PANEL);
+    shapes.rect(x,y,Stage1HudLayout.DIAMETER,25f);
+    shapes.setColor(STABILITY_OFF);
+    shapes.rect(x+9,y+3,Stage1HudLayout.DIAMETER-18,3);
+    shapes.setColor(draft.inWake()?RPM_LOW:RPM_AMBER);
+    shapes.rect(x+9,y+3,(Stage1HudLayout.DIAMETER-18)*draft.charge(),3);
   }
 
   /** A separate right-hand arc in the existing dial, leaving the RPM arc and main readout intact. */

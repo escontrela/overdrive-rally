@@ -2,13 +2,14 @@ package com.davidpe.overdriverally.application;
 
 import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import com.davidpe.overdriverally.domain.player.Astra;
+import com.davidpe.overdriverally.domain.player.Slipstream;
 import com.davidpe.overdriverally.domain.track.PracticeTrack;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import java.util.List;
 
 /** Read-only traffic perception and safe follow/pass choice for a training driver. */
 final class TrainingTrafficDecision {
-  enum Mode { CLEAR, FOLLOW, PASS }
+  enum Mode { CLEAR, FOLLOW, PASS, DRAFT }
 
   record VehicleView(float x, float y, float velocityX, float velocityY, float headingDegrees) {
     VehicleView(float x, float y, float velocityX, float velocityY) {
@@ -32,6 +33,12 @@ final class TrainingTrafficDecision {
 
   Result decide(Astra.Snapshot ego, PracticeTrack track, TrackPoint normalTarget,
       float plannedSpeed, List<VehicleView> traffic, List<TrackObstacle> obstacles) {
+    return decide(ego, track, normalTarget, plannedSpeed, traffic, obstacles, Slipstream.Snapshot.NONE);
+  }
+
+  Result decide(Astra.Snapshot ego, PracticeTrack track, TrackPoint normalTarget,
+      float plannedSpeed, List<VehicleView> traffic, List<TrackObstacle> obstacles,
+      Slipstream.Snapshot draft) {
     if (traffic.isEmpty()) {
       committedPassSide = 0f;
       return new Result(normalTarget, plannedSpeed, Mode.CLEAR, Float.POSITIVE_INFINITY, 0f);
@@ -60,7 +67,17 @@ final class TrainingTrafficDecision {
       return new Result(normalTarget, plannedSpeed, Mode.CLEAR, Float.POSITIVE_INFINITY, 0f);
     }
     float relativeSpeed = egoLongitudinal - leadSpeed;
-    if (nearestGap > FOLLOW_DISTANCE && relativeSpeed <= 15f) {
+    // When already in a genuine wake, a driver may wait behind a similarly paced car to
+    // build the shared aero charge, but not at the expense of the safe following distance.
+    boolean draftingGap = draft.inWake() && nearestGap >= FOLLOW_DISTANCE
+        && relativeSpeed <= 35f && Math.abs(relativeSpeed) <= 70f && plannedSpeed >= leadSpeed;
+    if (draftingGap && committedPassSide == 0f && draft.charge() < .92f) {
+      float target = Math.min(plannedSpeed, leadSpeed + Math.min(10f, (nearestGap-FOLLOW_DISTANCE)*.08f));
+      return new Result(normalTarget, target, Mode.DRAFT, nearestGap, relativeSpeed);
+    }
+    boolean chargedForPass = draftingGap && draft.charge() >= .92f;
+    if (nearestGap > FOLLOW_DISTANCE && relativeSpeed <= 15f && !chargedForPass
+        && !(committedPassSide != 0f && draft.charge() > 0f)) {
       committedPassSide = 0f;
       return new Result(normalTarget, plannedSpeed, Mode.CLEAR, nearestGap, relativeSpeed);
     }
@@ -70,7 +87,8 @@ final class TrainingTrafficDecision {
     for (float candidateSide : new float[] {side, -side}) {
       TrackPoint passTarget = offsetPoint(track, progress + PASS_LOOK_AHEAD,
           candidateSide * PASS_MARGIN);
-      if (passPathClear(track, progress, candidateSide * PASS_MARGIN, traffic, obstacles)) {
+      if (passPathClear(track, progress, candidateSide * PASS_MARGIN, traffic, obstacles,
+          chargedForPass || (committedPassSide != 0f && draft.charge() > 0f) ? 180f : 360f)) {
         committedPassSide = candidateSide;
         return new Result(passTarget, plannedSpeed, Mode.PASS, nearestGap, relativeSpeed);
       }
@@ -84,9 +102,9 @@ final class TrainingTrafficDecision {
   }
 
   private static boolean passPathClear(PracticeTrack track, float progress, float lateral,
-      List<VehicleView> traffic, List<TrackObstacle> obstacles) {
+      List<VehicleView> traffic, List<TrackObstacle> obstacles, float transitionDistance) {
     for (float distance = 120f; distance <= PASS_LOOK_AHEAD; distance += 60f) {
-      float transition = Math.min(1f, distance / 360f);
+      float transition = Math.min(1f, distance / transitionDistance);
       float pathLateral = lateral * transition;
       TrackPoint point = offsetPoint(track, progress + distance, pathLateral);
       if (!track.isAsphalt(point.x(), point.y())) return false;
