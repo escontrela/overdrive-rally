@@ -44,6 +44,10 @@ public final class CircuitPanoramaCapture {
         for (var tree : definition.trees()) result = result.union(tree.visualBounds());
         for (var cone : definition.cones()) result = result.union(cone.bounds());
         for (var placement : definition.scenery().placements(mode)) result = result.union(placement.bounds());
+        var landscape = definition.landscape();
+        for (var ground : landscape.ground()) result=result.union(ground.bounds());
+        for (var tree : landscape.trees()) result=result.union(tree.visualBounds());
+        for (var item : landscape.furniture()) result=result.union(item.bounds());
         return result.expanded(Math.max(320f, Math.max(result.width(),result.height()) * .025f));
     }
 
@@ -59,7 +63,11 @@ public final class CircuitPanoramaCapture {
         camera.setToOrtho(false, worldWidth, worldHeight);
         camera.position.set(bounds.centerX(),bounds.centerY(),0);
         camera.update();
-        var placements = definition.scenery().placements(mode);
+        var landscape = definition.landscape();
+        var placements = new ArrayList<>(definition.scenery().placements(mode));
+        placements.addAll(landscape.furniture());
+        var allTrees = java.util.stream.Stream.concat(definition.trees().stream(),landscape.trees().stream()).toList();
+        var landscapeRenderer = new CircuitLandscapeRenderer(landscape);
         var session = new TrackSession(definition);
         if (mode == CircuitScenery.Mode.ONE_TO_ONE) session.configureDuel(3);
         List<Disposable> resources = new ArrayList<>();
@@ -85,6 +93,7 @@ public final class CircuitPanoramaCapture {
             try {
                 ScreenUtils.clear(.09f,.10f,.13f,1f);
                 terrain.render(camera);
+                landscapeRenderer.render(shapes,camera);
                 pit.render(camera);
                 grid.drawGround(shapes,camera);
                 panels.render(camera);
@@ -104,9 +113,9 @@ public final class CircuitPanoramaCapture {
                         session.trainingRivalSnapshot().draw(batch,rivalSprites);
                 } finally { batch.end(); }
                 grid.drawOverhead(shapes,camera,session.startLightSignal());
-                trees.render(camera,definition.trees());
+                trees.render(camera,allTrees);
                 birds.renderSprite(camera,bird);
-                if (scenery.visibleCount()!=placements.size() || trees.visibleTreeCount()!=definition.trees().size()
+                if (scenery.visibleCount()!=placements.size() || trees.visibleTreeCount()!=allTrees.size()
                         || towers.visibleTowerCount()!=definition.controlTowers().size()) {
                     throw new IllegalStateException("Panorama clipped authored scenery");
                 }

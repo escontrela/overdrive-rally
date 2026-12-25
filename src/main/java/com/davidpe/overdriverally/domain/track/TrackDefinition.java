@@ -95,6 +95,11 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         return CircuitScenery.plan(this, sceneryConfiguration);
     }
 
+    /** Pure landscape configuration; not used by the session or collision solver. */
+    public CircuitLandscape landscape() {
+        return CircuitLandscape.plan(this, scenery().zones());
+    }
+
     /** Convenience for circuits/tests without braking signage, obstacles, cones or runoff. */
     public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine) {
         this(id, track, spawn, finishLine, List.of(), List.of(), List.of(), runoffOrEmpty(track),

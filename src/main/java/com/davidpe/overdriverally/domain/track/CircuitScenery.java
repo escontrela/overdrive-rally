@@ -53,8 +53,14 @@ public final class CircuitScenery {
     }
 
     public record Configuration(List<ZoneRequest> requests, Density training, Density duel,
-            Density competition) {
+            Density competition, List<Zone> authoredZones, CircuitLandscape.Configuration landscape) {
+        public Configuration(List<ZoneRequest> requests, Density training, Density duel,
+                Density competition) {
+            this(requests, training, duel, competition, List.of(), CircuitLandscape.Configuration.EMPTY);
+        }
         public Configuration {
+            authoredZones = List.copyOf(authoredZones);
+            Objects.requireNonNull(landscape);
             requests = List.copyOf(requests);
             Objects.requireNonNull(training);
             Objects.requireNonNull(duel);
@@ -85,7 +91,7 @@ public final class CircuitScenery {
     }
 
     public static CircuitScenery plan(TrackDefinition circuit, Configuration configuration) {
-        if (configuration.requests().isEmpty()) return new CircuitScenery(List.of(), configuration);
+        if (configuration.requests().isEmpty() && configuration.authoredZones().isEmpty()) return new CircuitScenery(List.of(), configuration);
         List<Zone> zones = new ArrayList<>();
         TrackSurface surface = new TrackSurface(circuit.track(), circuit.runoff().sand(), circuit.pitLane());
         List<Aabb> obstacles = new ArrayList<>();
@@ -100,6 +106,12 @@ public final class CircuitScenery {
         for (var cone : circuit.cones()) {
             float x = cone.centerX(), y = cone.centerY();
             obstacles.add(new Aabb(x - 35, y - 35, x + 35, y + 35));
+        }
+        for (Zone zone : configuration.authoredZones()) {
+            if (!clear(zone, surface, obstacles, zones)) {
+                throw new IllegalArgumentException("Invalid authored scenery zone: " + zone);
+            }
+            zones.add(zone);
         }
         float length = circuit.track().centerlineLength();
         for (ZoneRequest request : configuration.requests()) {
