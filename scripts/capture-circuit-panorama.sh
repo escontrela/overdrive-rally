@@ -5,6 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT="${1:-$ROOT/monza-panorama.png}"
 WIDTH="${2:-6400}"
 MODE="${3:-FREE_TRAINING}"
+TIME_OF_DAY="${4:-DAY}"
 # Resolve relative output before switching to the repo so callers can choose their own directory.
 case "$OUTPUT" in /*) ;; *) OUTPUT="$PWD/$OUTPUT" ;; esac
 cd "$ROOT"
@@ -20,10 +21,10 @@ if [[ "${HEADLESS:-0}" == 1 || ( "$(uname)" == Linux && -z "${DISPLAY:-}" && -z 
   "${MVN[@]}" -q dependency:copy -Dartifact=org.lwjgl:lwjgl-egl:3.3.3 "-DoutputDirectory=$WORK"
   CP="$CP:$WORK/lwjgl-egl-3.3.3.jar"
   javac -cp "$CP" -d "$WORK" scripts/HeadlessCircuitPanorama.java
-  EGL_PLATFORM="${EGL_PLATFORM:-surfaceless}" java -cp "$WORK:$CP" com.badlogic.gdx.backends.lwjgl3.HeadlessCircuitPanorama "$OUTPUT" "$WIDTH" "$MODE"
+  EGL_PLATFORM="${EGL_PLATFORM:-surfaceless}" java -cp "$WORK:$CP" com.badlogic.gdx.backends.lwjgl3.HeadlessCircuitPanorama "$OUTPUT" "$WIDTH" "$MODE" "$TIME_OF_DAY"
 else
   JAVA=(java)
   if [[ "$(uname)" == Darwin ]]; then JAVA+=(-XstartOnFirstThread); fi
-  "${JAVA[@]}" -cp "$CP" com.davidpe.overdriverally.visual.CircuitPanoramaCapture "$OUTPUT" "$WIDTH" "$MODE"
+  "${JAVA[@]}" -cp "$CP" com.davidpe.overdriverally.visual.CircuitPanoramaCapture "$OUTPUT" "$WIDTH" "$MODE" "$TIME_OF_DAY"
 fi
 printf 'Panorama saved: %s\n' "$OUTPUT"

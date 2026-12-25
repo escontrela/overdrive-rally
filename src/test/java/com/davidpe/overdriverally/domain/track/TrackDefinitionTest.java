@@ -124,7 +124,7 @@ class TrackDefinitionTest {
         TrackDefinition copy = new TrackDefinition(
                 CONFIG.id(), CONFIG.track(), CONFIG.spawn(), CONFIG.finishLine(),
                 CONFIG.brakingZones(), CONFIG.obstacles(), CONFIG.cones(), CONFIG.runoff(),
-                CONFIG.pitLane(), CONFIG.sceneryConfiguration());
+                CONFIG.pitLane(), CONFIG.sceneryConfiguration(), CONFIG.lightingProfile());
         assertEquals(CONFIG, copy);
         assertEquals(CONFIG.hashCode(), copy.hashCode());
     }

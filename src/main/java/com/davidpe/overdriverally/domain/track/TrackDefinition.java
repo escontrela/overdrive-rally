@@ -32,7 +32,7 @@ import java.util.Set;
 public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
         List<BrakingZone> brakingZones, List<TrackObstacle> obstacles,
         List<ConePlacement> cones, RunoffLayout runoff, PitLaneLayout pitLane,
-        CircuitScenery.Configuration sceneryConfiguration) {
+        CircuitScenery.Configuration sceneryConfiguration, CircuitLighting.Profile lightingProfile) {
     /**
      * Stable identity of the active Practice Track layout revision (the Monza-like route). This is
      * a layout revision, not the persistence format version: the Hall of Fame file format keeps
@@ -81,6 +81,14 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
 
     /** Stage 1 authoritative configuration. */
     public static final TrackDefinition FIRST_CIRCUIT = firstCircuit();
+
+    /** Existing decorated definitions use the shared default light layout unless customized. */
+    public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
+            List<BrakingZone> brakingZones, List<TrackObstacle> obstacles, List<ConePlacement> cones,
+            RunoffLayout runoff, PitLaneLayout pitLane, CircuitScenery.Configuration sceneryConfiguration) {
+        this(id, track, spawn, finishLine, brakingZones, obstacles, cones, runoff, pitLane,
+                sceneryConfiguration, CircuitLighting.Profile.STANDARD);
+    }
 
     /** Existing circuits opt out of scenery unless they explicitly supply a configuration. */
     public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
@@ -145,6 +153,7 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         Objects.requireNonNull(runoff, "runoff");
         Objects.requireNonNull(pitLane, "pitLane");
         Objects.requireNonNull(sceneryConfiguration, "sceneryConfiguration");
+        Objects.requireNonNull(lightingProfile, "lightingProfile");
         if (runoff.sand().track() != track) {
             throw new IllegalArgumentException("runoff sand belongs to a different track");
         }
