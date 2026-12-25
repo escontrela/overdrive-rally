@@ -19,6 +19,8 @@ import com.davidpe.overdriverally.application.garage.CarCatalog;
 import com.davidpe.overdriverally.domain.collision.Aabb;
 import com.davidpe.overdriverally.domain.player.AstraSpriteSheet;
 import com.davidpe.overdriverally.domain.track.CircuitScenery;
+import com.davidpe.overdriverally.domain.track.CircuitLighting;
+import com.davidpe.overdriverally.domain.race.TimeOfDay;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.*;
 import java.util.ArrayList;
@@ -53,6 +55,12 @@ public final class CircuitPanoramaCapture {
 
     /** Caller owns the returned Pixmap. A current LibGDX GL context is required. */
     public static Pixmap capture(TrackDefinition definition, CircuitScenery.Mode mode, int width) {
+        return capture(definition,mode,width,TimeOfDay.DAY);
+    }
+
+    /** Night panoramas use the identical world lighting pass as ordinary gameplay. */
+    public static Pixmap capture(TrackDefinition definition, CircuitScenery.Mode mode, int width, TimeOfDay time) {
+        Objects.requireNonNull(time);
         if (width < 256 || width > 8192) throw new IllegalArgumentException("Panorama width must be 256..8192");
         Aabb bounds = panoramaBounds(definition, mode);
         int height = Math.max(256,(int)Math.ceil(width * bounds.height()/bounds.width()));
@@ -63,13 +71,15 @@ public final class CircuitPanoramaCapture {
         camera.setToOrtho(false, worldWidth, worldHeight);
         camera.position.set(bounds.centerX(),bounds.centerY(),0);
         camera.update();
+        var scene = definition.scenery();
         var landscape = definition.landscape();
-        var placements = new ArrayList<>(definition.scenery().placements(mode));
+        var placements = new ArrayList<>(scene.placements(mode));
         placements.addAll(landscape.furniture());
         var allTrees = java.util.stream.Stream.concat(definition.trees().stream(),landscape.trees().stream()).toList();
         var landscapeRenderer = new CircuitLandscapeRenderer(landscape);
         var session = new TrackSession(definition);
-        if (mode == CircuitScenery.Mode.ONE_TO_ONE) session.configureDuel(3);
+        if (mode == CircuitScenery.Mode.ONE_TO_ONE) session.configureDuel(3,time);
+        else session.configureTimeOfDay(time);
         List<Disposable> resources = new ArrayList<>();
         try {
             var terrain = own(resources,new PracticeTrackTerrainRenderer(definition,TerrainMaterial.RALLY_FINE));
@@ -88,6 +98,18 @@ public final class CircuitPanoramaCapture {
             var sprites = own(resources,new AstraSpriteSheet(CarCatalog.astra().drivingArt()));
             var rivalSprites = mode == CircuitScenery.Mode.ONE_TO_ONE
                     ? own(resources,new AstraSpriteSheet(CarCatalog.trainingRival().drivingArt())) : null;
+            NightLightingRenderer lighting = null;
+            NightLightingRenderer.VehicleLights playerLights = null, rivalLights = null;
+            if (time == TimeOfDay.NIGHT) {
+                int maskWidth=Math.min(3200,width),maskHeight=Math.max(256,Math.round(height*maskWidth/(float)width));
+                lighting=own(resources,new NightLightingRenderer(
+                        CircuitLighting.plan(definition,scene.zones(),landscape.furniture()),maskWidth,maskHeight));
+                playerLights=NightLightingRenderer.VehicleLights.from(session.visualSnapshot(),sprites.layout());
+                if (rivalSprites!=null) rivalLights=NightLightingRenderer.VehicleLights.from(
+                        session.trainingRivalSnapshot(),rivalSprites.layout());
+                // Before entering the panorama framebuffer: never nest the world and light FBO.
+                lighting.prepare(camera,playerLights,rivalLights);
+            }
             var frame = own(resources,new FrameBuffer(Pixmap.Format.RGBA8888,width,height,false));
             frame.begin();
             try {
@@ -100,6 +122,7 @@ public final class CircuitPanoramaCapture {
                 stands.render(camera);
                 guard.render(camera);
                 scenery.render(batch,camera);
+                if(lighting!=null) lighting.drawFixtures(shapes,camera);
                 towers.render(camera,definition.controlTowers());
                 cones.render(camera,session.coneRenderStates());
                 var bird = session.birdRenderState();
@@ -115,6 +138,11 @@ public final class CircuitPanoramaCapture {
                 grid.drawOverhead(shapes,camera,session.startLightSignal());
                 trees.render(camera,allTrees);
                 birds.renderSprite(camera,bird);
+                if(lighting!=null){
+                    lighting.composite(camera);
+                    lighting.drawEmitters(shapes,camera,playerLights,rivalLights);
+                    System.out.printf("Night fixtures=%d cars=%d%n",lighting.visibleFixtures(),lighting.visibleCars());
+                }
                 if (scenery.visibleCount()!=placements.size() || trees.visibleTreeCount()!=allTrees.size()
                         || towers.visibleTowerCount()!=definition.controlTowers().size()) {
                     throw new IllegalStateException("Panorama clipped authored scenery");
@@ -136,11 +164,12 @@ public final class CircuitPanoramaCapture {
         disposables.add(item); return item;
     }
 
-    /** Desktop launcher for local use: output PNG, width and mode are optional CLI arguments. */
+    /** Desktop launcher for local use: output PNG, width, mode and time are optional CLI arguments. */
     public static void main(String[] args) {
         String output = args.length>0 ? args[0] : "monza-panorama.png";
         int width = args.length>1 ? Integer.parseInt(args[1]) : DEFAULT_WIDTH;
         var mode = args.length>2 ? CircuitScenery.Mode.valueOf(args[2]) : CircuitScenery.Mode.FREE_TRAINING;
+        var time = args.length>3 ? TimeOfDay.valueOf(args[3]) : TimeOfDay.DAY;
         var config = new Lwjgl3ApplicationConfiguration();
         config.setTitle("Overdrive Rally panorama capture");
         config.setWindowedMode(640,480);
@@ -149,7 +178,7 @@ public final class CircuitPanoramaCapture {
         new Lwjgl3Application(new ApplicationAdapter() {
             @Override public void create() {
                 try {
-                    Pixmap pixmap = capture(TrackDefinition.FIRST_CIRCUIT,mode,width);
+                    Pixmap pixmap = capture(TrackDefinition.FIRST_CIRCUIT,mode,width,time);
                     try {
                         FileHandle file = new FileHandle(output);
                         file.parent().mkdirs();

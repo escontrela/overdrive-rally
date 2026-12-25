@@ -1,0 +1,6 @@
+Type: OpenGL
+Version: 4:5:0
+Vendor: Mesa
+Renderer: llvmpipe (LLVM 19.1.7, 256 bits)
+Night fixtures=167 cars=2
+Panorama 6400x3448; 152 decorations, 293 trees, 2 towers; world Aabb[minX=-8431.496, minY=-5268.283, maxX=10006.852, maxY=4665.0215]

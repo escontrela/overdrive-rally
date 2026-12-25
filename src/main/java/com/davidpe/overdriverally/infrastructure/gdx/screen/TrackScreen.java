@@ -48,6 +48,9 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.CircuitSceneryRenderer;
 import com.davidpe.overdriverally.domain.track.CircuitScenery;
 import com.davidpe.overdriverally.domain.track.CircuitLandscape;
+import com.davidpe.overdriverally.domain.track.CircuitLighting;
+import com.davidpe.overdriverally.domain.race.TimeOfDay;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.NightLightingRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.CircuitLandscapeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCard;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCardState;
@@ -128,6 +131,7 @@ public final class TrackScreen extends ScreenBase {
   private final TreeRenderer trees;
   private final CircuitSceneryRenderer scenery;
   private final CircuitLandscapeRenderer landscape;
+  private final NightLightingRenderer nightLighting;
   private final List<TreePlacement> treePlacements;
   private final ControlTowerRenderer controlTowers;
   private final List<ControlTowerPlacement> controlTowerPlacements;
@@ -267,6 +271,7 @@ public final class TrackScreen extends ScreenBase {
     BirdRenderer createdBirds = null;
     TreeRenderer createdTrees = null;
     CircuitSceneryRenderer createdScenery = null;
+    NightLightingRenderer createdNightLighting = null;
     var sceneryPlan = circuit.scenery();
     var landscapePlan = CircuitLandscape.plan(circuit, sceneryPlan.zones());
     this.landscape = new CircuitLandscapeRenderer(landscapePlan);
@@ -301,6 +306,10 @@ public final class TrackScreen extends ScreenBase {
           ? CircuitScenery.Mode.ONE_TO_ONE : CircuitScenery.Mode.FREE_TRAINING));
       placements.addAll(landscapePlan.furniture());
       createdScenery = new CircuitSceneryRenderer(placements);
+      if (session.timeOfDay() == TimeOfDay.NIGHT) {
+        createdNightLighting = new NightLightingRenderer(
+            CircuitLighting.plan(circuit, sceneryPlan.zones(), landscapePlan.furniture()), 960, 720);
+      }
       createdControlTowers = new ControlTowerRenderer();
       createdMinimap = new TrackMinimap(new PracticeTrackMinimapPath(circuit.track()),
           WORLD_WIDTH, WORLD_HEIGHT);
@@ -324,6 +333,9 @@ public final class TrackScreen extends ScreenBase {
       }
       if (createdMinimap != null) {
         try { createdMinimap.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
+      if (createdNightLighting != null) {
+        try { createdNightLighting.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
       if (createdScenery != null) {
         try { createdScenery.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
@@ -390,6 +402,7 @@ public final class TrackScreen extends ScreenBase {
     this.birds = createdBirds;
     this.trees = createdTrees;
     this.scenery = createdScenery;
+    this.nightLighting = createdNightLighting;
     this.treePlacements = java.util.stream.Stream.concat(circuit.trees().stream(), landscapePlan.trees().stream()).toList();
     this.controlTowers = createdControlTowers;
     this.controlTowerPlacements = circuit.controlTowers();
@@ -601,6 +614,13 @@ public final class TrackScreen extends ScreenBase {
       slipWarningLit = false;
     }
 
+    var rival = session.trainingRivalSnapshot();
+    NightLightingRenderer.VehicleLights playerLights = null, rivalLights = null;
+    if (nightLighting != null) {
+      playerLights = NightLightingRenderer.VehicleLights.from(snapshot, sprites.layout());
+      if (rival != null) rivalLights = NightLightingRenderer.VehicleLights.from(rival, rivalSprites.layout());
+      nightLighting.prepare(worldCamera, playerLights, rivalLights);
+    }
     ScreenUtils.clear(CLEAR_COLOR);
     // World viewport + terrain + smoke (under the car) + rotated sprite.
     worldViewport.apply();
@@ -617,6 +637,7 @@ public final class TrackScreen extends ScreenBase {
     // OVE-132: guard barrier drawn from the same runs as its collision pieces.
     guardBarrier.render(worldCamera);
     scenery.render(batch, worldCamera);
+    if (nightLighting != null) nightLighting.drawFixtures(smokeShapes, worldCamera);
     // OVE-160–OVE-164: elevated oval control towers derive sprite, rotation and footprint from
     // the same placements as their collision stadium; ground pass, before cones and the car.
     controlTowers.render(worldCamera, controlTowerPlacements);
@@ -646,7 +667,6 @@ public final class TrackScreen extends ScreenBase {
           ghost.x(), ghost.y(), new Heading(ghost.heading()).spriteRotationDegrees());
       batch.setPackedColor(packedColor);
     }
-    var rival = session.trainingRivalSnapshot();
     if (rival != null) {
       float packedColor = batch.getPackedColor();
       batch.setColor(Color.WHITE);
@@ -662,6 +682,10 @@ public final class TrackScreen extends ScreenBase {
     trees.render(worldCamera, treePlacements);
     // OVE-110: the bird flies above Astra, so its sprite is the last world element.
     birds.renderSprite(worldCamera, bird);
+    if (nightLighting != null) {
+      nightLighting.composite(worldCamera);
+      nightLighting.drawEmitters(smokeShapes, worldCamera, playerLights, rivalLights);
+    }
 
     // OVE-51: compact translucent dashboard; navigation and keyboard hints stay off the playfield.
     viewport.apply();
@@ -767,6 +791,9 @@ public final class TrackScreen extends ScreenBase {
           first = e;
         }
       }
+    }
+    if (nightLighting != null) {
+      try { nightLighting.dispose(); } catch (RuntimeException e) { if (first == null) first = e; }
     }
     if (scenery != null) {
       try {

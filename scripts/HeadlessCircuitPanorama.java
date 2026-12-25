@@ -9,6 +9,7 @@ import org.lwjgl.egl.*;
 import org.lwjgl.opengl.GL;
 import com.davidpe.overdriverally.domain.track.*;
 import com.davidpe.overdriverally.visual.CircuitPanoramaCapture;
+import com.davidpe.overdriverally.domain.race.TimeOfDay;
 import static org.lwjgl.egl.EGL10.*;
 import static org.lwjgl.egl.EGL12.*;
 import static org.lwjgl.egl.EGL14.*;
@@ -48,7 +49,8 @@ public class HeadlessCircuitPanorama {
     });
     int panoramaWidth=args.length>1 ? Integer.parseInt(args[1]) : CircuitPanoramaCapture.DEFAULT_WIDTH;
     var mode=args.length>2 ? CircuitScenery.Mode.valueOf(args[2]) : CircuitScenery.Mode.FREE_TRAINING;
-    Pixmap pixmap=CircuitPanoramaCapture.capture(TrackDefinition.FIRST_CIRCUIT,mode,panoramaWidth);
+    var time=args.length>3?TimeOfDay.valueOf(args[3]):TimeOfDay.DAY;
+    Pixmap pixmap=CircuitPanoramaCapture.capture(TrackDefinition.FIRST_CIRCUIT,mode,panoramaWidth,time);
     try {
       FileHandle file=new FileHandle(output);
       file.parent().mkdirs();

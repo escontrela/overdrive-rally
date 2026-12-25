@@ -1,0 +1,32 @@
+Type: OpenGL
+Version: 4:5:0
+Vendor: Mesa
+Renderer: llvmpipe (LLVM 19.1.7, 256 bits)
+setup-day 800x600
+setup-night 800x600
+setup-day 1280x720
+setup-night 1280x720
+grid-day 800x600
+grid-day 1280x720
+track-29500-day 1280x720
+track-33800-day 1280x720
+track-14000-day 1280x720
+visitor-day 1280x720
+terrace-day 1280x720
+pit-day 1280x720
+NIGHT grid-night fixtures=7 illuminatedCars=2
+grid-night 800x600
+NIGHT grid-night fixtures=7 illuminatedCars=2
+grid-night 1280x720
+NIGHT track-29500-night fixtures=4 illuminatedCars=2
+track-29500-night 1280x720
+NIGHT track-33800-night fixtures=5 illuminatedCars=2
+track-33800-night 1280x720
+NIGHT track-14000-night fixtures=3 illuminatedCars=2
+track-14000-night 1280x720
+NIGHT visitor-night fixtures=7 illuminatedCars=2
+visitor-night 1280x720
+NIGHT terrace-night fixtures=12 illuminatedCars=2
+terrace-night 1280x720
+NIGHT pit-night fixtures=9 illuminatedCars=2
+pit-night 1280x720

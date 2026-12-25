@@ -17,6 +17,7 @@ import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
 import com.davidpe.overdriverally.domain.race.LapCoverageRequirement;
 import com.davidpe.overdriverally.domain.race.CompletedLap;
 import com.davidpe.overdriverally.domain.race.DuelScore;
+import com.davidpe.overdriverally.domain.race.TimeOfDay;
 import com.davidpe.overdriverally.domain.race.DuelReport;
 import com.davidpe.overdriverally.domain.race.DuelGap;
 import com.davidpe.overdriverally.domain.track.DuelConeLayout;
@@ -68,6 +69,7 @@ public final class TrackSession {
   private final RandomGenerator trainingRivalRandom;
   private CheckpointLapTracker laps;
   private DuelScore duel;
+  private TimeOfDay timeOfDay = TimeOfDay.DAY;
   private DuelGap duelGap;
   private DuelReport duelReport;
   private StartGridLayout.Frame playerGrid;
@@ -258,11 +260,16 @@ public final class TrackSession {
 
   /** Configures the fresh session before it is rendered or stepped. */
   public void configureDuel(int targetLaps) {
+    configureDuel(targetLaps, TimeOfDay.DAY);
+  }
+
+  public void configureDuel(int targetLaps, TimeOfDay timeOfDay) {
     if (duel != null || secondaryVehicle != null || laps.elapsedSessionSeconds() != 0) {
       throw new IllegalStateException("Duel requires a fresh session");
     }
     var grid = definition.startGrid().orElseThrow(() -> new IllegalArgumentException("Circuit needs a start grid"));
     if (grid.slots().size() < 2) throw new IllegalArgumentException("Two grid positions required");
+    configureTimeOfDay(timeOfDay);
     duel = new DuelScore(targetLaps);
     cones = createCones(DuelConeLayout.placements(definition));
     contacts = new TrackContactResolver(obstacles, cones);
@@ -273,6 +280,15 @@ public final class TrackSession {
     setTrainingRivalEnabled(true);
     resetDuelGap();
   }
+
+  /** A shared presentation option for any fresh driving session, not a race-rule dependency. */
+  public void configureTimeOfDay(TimeOfDay value) {
+    if (laps.elapsedSessionSeconds() != 0 || (duel != null && !duel.starting()))
+      throw new IllegalStateException("Select time of day before the session starts");
+    timeOfDay = Objects.requireNonNull(value);
+  }
+
+  public TimeOfDay timeOfDay() { return timeOfDay; }
 
   private static float gridHeading(StartGridLayout.Frame frame) {
     return (float) Math.toDegrees(Math.atan2(frame.forward().x(), frame.forward().y()));

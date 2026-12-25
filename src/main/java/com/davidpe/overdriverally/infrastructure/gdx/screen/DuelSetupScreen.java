@@ -3,6 +3,7 @@ package com.davidpe.overdriverally.infrastructure.gdx.screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.davidpe.overdriverally.application.race.DuelSetup;
+import com.davidpe.overdriverally.domain.race.TimeOfDay;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import java.util.Objects;
 
@@ -52,14 +53,15 @@ public final class DuelSetupScreen extends DuelPanelScreen {
       }
     }
     DuelPreviewArt.drawCircuit(shapes, selected.circuit().definition(), 378f, rowY(DuelSetup.Row.CIRCUIT) + rowHeight(DuelSetup.Row.CIRCUIT) / 2f);
+    drawTimeIcon(selected.timeOfDay(), 378f, rowY(DuelSetup.Row.TIME_OF_DAY) + rowHeight(DuelSetup.Row.TIME_OF_DAY)/2f);
     shapes.end();
     batch.begin();
     duelLeft(true, "TRAINING ONE TO ONE", 78, 572, Color.WHITE);
     previews.drawCar(batch, selected.player(), 378f, rowY(DuelSetup.Row.PLAYER) + rowHeight(DuelSetup.Row.PLAYER)/2f);
     previews.drawCar(batch, selected.rival(), 378f, rowY(DuelSetup.Row.RIVAL) + rowHeight(DuelSetup.Row.RIVAL)/2f);
-    String[] labels = {"PLAYER", "RIVAL", "CIRCUIT", "VALID LAPS", "START DUEL"};
+    String[] labels = {"PLAYER", "RIVAL", "CIRCUIT", "VALID LAPS", "TIME OF DAY", "START DUEL"};
     String[] values = {selected.player().label(), selected.rival().label(), selected.circuit().descriptor().displayName(),
-        Integer.toString(selected.laps()), "ENTER  >"};
+        Integer.toString(selected.laps()), selected.timeOfDay().name(), "ENTER  >"};
     for (DuelSetup.Row row : DuelSetup.Row.values()) {
       float y = rowY(row);
       Color ink = row == setup.row() ? CYAN : Color.WHITE;
@@ -68,19 +70,34 @@ public final class DuelSetupScreen extends DuelPanelScreen {
       if (row == setup.row() && setup.canChange()) value = "<  " + value + "  >";
       duelRight(false, value, 718, y + rowHeight(row)/2f + 9f, ink);
     }
-    duelCentered(false, "ENTER  CONFIRM     ESC  BACK", 400, 46, MUTED);
+    duelCentered(false, "ENTER  CONFIRM     ESC  BACK", 400, 31, MUTED);
     endFrame();
     drawJoyConIndicator(input);
   }
 
   private static float rowY(DuelSetup.Row row) {
     return switch(row) {
-      case PLAYER -> 432f; case RIVAL -> 340f; case CIRCUIT -> 248f;
-      case LAPS -> 168f; case START -> 88f;
+      case PLAYER -> 440f; case RIVAL -> 352f; case CIRCUIT -> 264f;
+      case LAPS -> 196f; case TIME_OF_DAY -> 128f; case START -> 60f;
     };
   }
   private static float rowHeight(DuelSetup.Row row) {
-    return row == DuelSetup.Row.LAPS || row == DuelSetup.Row.START ? 66f : 80f;
+    return row == DuelSetup.Row.PLAYER || row == DuelSetup.Row.RIVAL || row == DuelSetup.Row.CIRCUIT ? 78f : 57f;
   }
+  private void drawTimeIcon(TimeOfDay time, float x, float y) {
+    if (time == TimeOfDay.DAY) {
+      shapes.setColor(AMBER); shapes.circle(x,y,10,24);
+      for (int i=0;i<8;i++) {
+        float a=(float)(i*Math.PI/4), c=(float)Math.cos(a), s=(float)Math.sin(a);
+        shapes.rectLine(x+c*14,y+s*14,x+c*20,y+s*20,2);
+      }
+    } else {
+      shapes.setColor(Color.valueOf("d6e5f8")); shapes.circle(x,y,15,32);
+      shapes.setColor(setup.row()==DuelSetup.Row.TIME_OF_DAY?SELECTED:PANEL);
+      shapes.circle(x+7,y+6,13,32);
+      shapes.setColor(CYAN); shapes.circle(x+19,y+8,2,12);
+    }
+  }
+
   @Override protected void disposePanelExtra() { previews.dispose(); }
 }

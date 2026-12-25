@@ -219,7 +219,7 @@ public class ScreenFactory {
   public TrackSession createDuelSession() {
     activeDuel = java.util.Objects.requireNonNull(duelSetup, "Duel configuration").selection();
     var session = new TrackSession(activeDuel.circuit().definition(), restoreLapCoverageRequirement());
-    session.configureDuel(activeDuel.laps());
+    session.configureDuel(activeDuel.laps(), activeDuel.timeOfDay());
     restoreFuelSettings();
     session.configureFuel(activeDuel.player().fuelSpec(), activeDuel.rival().fuelSpec(), infiniteFuel);
     return session;

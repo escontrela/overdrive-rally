@@ -665,3 +665,18 @@ remain the only owners of physical state. A cooldown prevents immediate cycling.
 the common starting countdown never run recovery. Reverse-selected rival steps advance the same
 lap clock without coverage or crossings and update the GAP trace pose without recording passages.
 The player timing rules remain unchanged.
+
+### OVE-211: session time of day and night lighting
+`TimeOfDay` is an immutable presentation option independent of circuit identity and race rules.
+`DuelSetup` exposes an extra Day/Night row, with DAY by default; `ScreenFactory` passes the
+confirmed choice into the fresh `TrackSession`. The same session option is reusable by future
+race modes. Day creates no lighting buffer, textures or renderer. At night, `CircuitLighting`
+derives visual fixtures from the chosen `TrackDefinition.lightingProfile()`, route geometry,
+pit buildings and the authored visitor/landscape positions. The profile is configurable per
+circuit; lights are not TrackObstacles and do not change surface, IA, fuel or lap timing.
+`NightLightingRenderer` creates one cached light-map framebuffer and two soft light textures,
+culls static lamps by world camera and derives headlights from actual car poses and measured art.
+It prepares the light map before the world pass; after the full world it multiplies the world
+colors by the light map, draws emissive lamp cores and then leaves the original HUD pristine.
+The screen owns and releases all night resources, and uses the same path for both cars. The
+night panorama uses the very same renderer with `scripts/capture-circuit-panorama.sh /tmp/monza.png 6400 ONE_TO_ONE NIGHT`.
