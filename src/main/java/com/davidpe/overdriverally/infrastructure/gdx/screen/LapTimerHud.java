@@ -11,6 +11,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.davidpe.overdriverally.domain.race.LapTimer;
 import com.davidpe.overdriverally.domain.race.LapProgress;
 import com.davidpe.overdriverally.domain.race.SectorTiming;
+import com.davidpe.overdriverally.domain.race.RaceScore;
 
 /** Reusable, resource-free timing panel. Borrows renderer/font and restores the font state. */
 final class LapTimerHud {
@@ -28,9 +29,11 @@ final class LapTimerHud {
   private static final float PANEL_RADIUS = 7f;
   private static final float SECTOR_FIRST_ROW_OFFSET = 94f;
   private static final float SECTOR_ROW_SPACING = 19f;
+  private static final float COMPETITION_ROW_OFFSET = 151f;
 
   private final GlyphLayout layout = new GlyphLayout();
   private final StringBuilder gapText = new StringBuilder(20);
+  private final StringBuilder positionText = new StringBuilder(12);
   private static final Color BEHIND = Color.valueOf("ff8875");
   private final StringBuilder lapProgress = new StringBuilder(24);
   private final StringBuilder current = new StringBuilder(20);
@@ -54,6 +57,12 @@ final class LapTimerHud {
 
   void draw(LapProgress progress, LapTimer timer, SectorTiming sectors, float delta, SpriteBatch batch,
       ShapeRenderer shapes, BitmapFont font, float x, float top, boolean showGap, double gap) {
+    draw(progress, timer, sectors, delta, batch, shapes, font, x, top, showGap, gap, null, 0, 0);
+  }
+
+  void draw(LapProgress progress, LapTimer timer, SectorTiming sectors, float delta, SpriteBatch batch,
+      ShapeRenderer shapes, BitmapFont font, float x, float top, boolean showGap, double gap,
+      RaceScore.Phase racePhase, int racePosition, int fieldSize) {
     lastPulse = Math.max(0f, lastPulse - delta);
     bestPulse = Math.max(0f, bestPulse - delta);
     boolean invalid = timer.lastLapInvalid();
@@ -64,7 +73,8 @@ final class LapTimerHud {
       if (Double.compare(previousBest, timer.bestSeconds()) != 0) bestPulse = BLINK_SECONDS;
       previousBest = timer.bestSeconds();
     }
-    float height = panelHeight(showGap);
+    boolean showRacePosition = racePhase != null;
+    float height = panelHeight(showGap || showRacePosition);
     Gdx.gl.glEnable(GL20.GL_BLEND);
     Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
     shapes.setProjectionMatrix(batch.getProjectionMatrix());
@@ -86,9 +96,9 @@ final class LapTimerHud {
     shapes.rect(x + 10f, top - 63f, 2f, 12f);
     shapes.setColor(BEST_ACCENT);
     shapes.rect(x + 10f, top - 83f, 2f, 12f);
-    if (showGap) {
-      shapes.setColor(gapColor(gap));
-      shapes.rect(x + 10f, top - 159f, 2f, 12f);
+    if (showRacePosition || showGap) {
+      shapes.setColor(showRacePosition ? BEST_ACCENT : gapColor(gap));
+      shapes.rect(x + 10f, competitionBaseline(top) - 8f, 2f, 12f);
     }
     shapes.end();
     shapes.begin(ShapeRenderer.ShapeType.Line);
@@ -150,10 +160,14 @@ final class LapTimerHud {
     text(batch, font, sector2, x + 73, sectorBaseline(top, 1), 0.77f, sectorColor(sectors, 1));
     text(batch, font, "S3", x + 19, sectorBaseline(top, 2), 0.65f, Color.WHITE);
     text(batch, font, sector3, x + 73, sectorBaseline(top, 2), 0.77f, sectorColor(sectors, 2));
-    if (showGap) {
+    if (showRacePosition) {
+      appendRacePosition(positionText, racePosition, fieldSize);
+      text(batch, font, racePhase.name(), x + 19, competitionBaseline(top), 0.65f, Color.WHITE);
+      text(batch, font, positionText, x + 100, competitionBaseline(top), 0.88f, BEST_ACCENT);
+    } else if (showGap) {
       appendGap(gapText, gap);
-      text(batch, font, "GAP", x + 19, top - 151f, 0.65f, Color.WHITE);
-      text(batch, font, gapText, x + 73, top - 151f, 0.88f, gapColor(gap));
+      text(batch, font, "GAP", x + 19, competitionBaseline(top), 0.65f, Color.WHITE);
+      text(batch, font, gapText, x + 73, competitionBaseline(top), 0.88f, gapColor(gap));
     }
     batch.end();
     font.getData().setScale(sx, sy);
@@ -190,7 +204,14 @@ final class LapTimerHud {
 
   static float panelWidth() { return PANEL_WIDTH; }
   static float panelHeight() { return PANEL_HEIGHT; }
-  static float panelHeight(boolean gap) { return PANEL_HEIGHT + (gap ? 20f : 0f); }
+  static float panelHeight(boolean competitionRow) { return PANEL_HEIGHT + (competitionRow ? 20f : 0f); }
+
+  static float competitionBaseline(float top) { return top - COMPETITION_ROW_OFFSET; }
+
+  static void appendRacePosition(StringBuilder target, int position, int fieldSize) {
+    target.setLength(0);
+    target.append('P').append(position).append('/').append(fieldSize);
+  }
 
   static Color gapColor(double gap) {
     if (!Double.isFinite(gap) || Math.abs(gap) < 0.0005) return LAPS_ACCENT;

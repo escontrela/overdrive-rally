@@ -717,7 +717,8 @@ public final class TrackScreen extends ScreenBase {
     titleFont.getData().setScale(1.28f);
     lapTimerHud.draw(session.playerLapProgress(), session.lapTimer(), session.sectorTiming(),
         Math.max(0f, delta),
-        batch, smokeShapes, hintFont, 20f, WORLD_HEIGHT - 20f, session.isDuel(), session.duelGapSeconds());
+        batch, smokeShapes, hintFont, 20f, WORLD_HEIGHT - 20f, session.isDuel(), session.duelGapSeconds(),
+        session.racePhase(), session.playerRacePosition(), session.raceDrivers().size());
     // OVE-75: the same interpolated visual snapshot drives the car, camera and minimap marker.
     minimap.updateVehicle(snapshot.x(), snapshot.y(), snapshot.headingDegrees());
     var rivalForMap = session.trainingRivalSnapshot();
@@ -726,7 +727,6 @@ public final class TrackScreen extends ScreenBase {
     if(session.isRace())minimap.setRaceMarkers(fieldViews.stream().map(v ->
         new com.davidpe.overdriverally.domain.track.TrackPoint(v.pose().x(),v.pose().y())).toList());
     minimap.render(camera);
-    if(session.isRace()) drawRacePosition();
 
     // Trainer card anchors independently at lower-left; the circular dashboard is lower-right.
     NotificationCard.Layout trainerLayout = NotificationCard.layout(viewport.getWorldWidth(),
@@ -756,16 +756,6 @@ public final class TrackScreen extends ScreenBase {
   }
 
   /** Releases only the resources this screen created; safe against partial construction. */
-  private void drawRacePosition() {
-    float scaleX=dialFont.getData().scaleX,scaleY=dialFont.getData().scaleY;
-    Color old=new Color(dialFont.getColor());
-    dialFont.getData().setScale(.22f);dialFont.setColor(Color.valueOf("f4bb63"));
-    String text=(session.racePhase()==com.davidpe.overdriverally.domain.race.RaceScore.Phase.QUALIFYING?"QUALIFYING  ":"RACE  ")
-        +"P"+session.playerRacePosition()+"/"+session.raceDrivers().size();
-    batch.begin();dialFont.draw(batch,text,20,390);batch.end();
-    dialFont.setColor(old);dialFont.getData().setScale(scaleX,scaleY);
-  }
-
   @Override
   protected void disposeExtra() {
     dialFont.dispose();

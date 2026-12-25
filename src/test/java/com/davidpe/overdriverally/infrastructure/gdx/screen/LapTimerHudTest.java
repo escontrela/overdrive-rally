@@ -134,4 +134,18 @@ class LapTimerHudTest {
       }
     }
   }
+  @Test
+  void competitionPositionFitsInAnExtraRowBelowSectors() {
+    var text = new StringBuilder();
+    LapTimerHud.appendRacePosition(text, 6, 6);
+    assertEquals("P6/6", text.toString());
+    LapTimerHud.appendRacePosition(text, 1, 6);
+    assertEquals("P1/6", text.toString());
+    float top = VirtualScreenSize.HEIGHT - 20f;
+    float baseline = LapTimerHud.competitionBaseline(top);
+    assertTrue(baseline < LapTimerHud.sectorBaseline(top, 2));
+    assertTrue(baseline - 8f > top - LapTimerHud.panelHeight(true));
+    assertTrue(top - LapTimerHud.panelHeight(true) > Stage1HudLayout.BOTTOM + Stage1HudLayout.HEIGHT);
+  }
+
 }

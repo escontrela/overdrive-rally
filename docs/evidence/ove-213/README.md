@@ -27,6 +27,8 @@
 Las imágenes en esta carpeta proceden de la pantalla de producción en Mesa OpenGL/EGL,
 no de maquetas. El fixture `scripts/HeadlessSimpleRaceEvidence.java` usa el piloto real
 también para el jugador en el ensayo determinista, para producir las estadísticas sin intervención.
+QUALIFYING y RACE muestran la posición Pn/N dentro de LAPS, con su misma tipografía y
+sin texto suelto en el circuito; el panel se amplía una fila, igual que el GAP en duelos.
 El modo nocturno iluminó los seis vehículos y diez focos dentro del encuadre. El saldo mostrado
 en la captura representa el premio medido del ensayo; el test de store comprueba persistencia
 e idempotencia por separado.
@@ -37,7 +39,7 @@ de salida. Las capturas son de 800×600 y 1280×720. Validación local en Mac an
 
 ## Resultado de pruebas
 
-**1028 tests, 0 fallos, errores u omisiones** en Linux. Compilación con ECJ 3.38 targeting
+**1029 tests, 0 fallos, errores u omisiones** en Linux. Compilación con ECJ 3.38 targeting
 Java 21 y ejecución JUnit Platform 1.10.2 sobre el JRE disponible; los sources y pom
 del juego mantienen Java 22. La ejecución Maven/Java 22 y la validación visual y de
 rendimiento en el Mac de David siguen pendientes.
