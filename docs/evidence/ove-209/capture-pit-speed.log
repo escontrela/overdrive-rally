@@ -1,0 +1,9 @@
+Type: OpenGL
+Version: 4:5:0
+Vendor: Mesa
+Renderer: llvmpipe (LLVM 19.1.7, 256 bits)
+PIT LIMIT PitLaneSpeedMarking[limitKmh=80, signCenter=TrackPoint[x=5196.827, y=-3813.819], radius=37.0, lineStart=TrackPoint[x=5117.473, y=-3881.8474], lineEnd=TrackPoint[x=5117.43, y=-3673.4905], tangent=TrackPoint[x=-1.0, y=-2.0629373E-4], signArc=648.44727, lineArc=735.67896] approaching from 5355.343,-3898.141
+Visible scenery: 0/52
+pit-speed-limit 800x600
+Visible scenery: 0/52
+pit-speed-limit 1280x720

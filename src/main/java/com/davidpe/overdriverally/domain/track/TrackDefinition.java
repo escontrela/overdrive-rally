@@ -31,7 +31,8 @@ import java.util.Set;
  */
 public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
         List<BrakingZone> brakingZones, List<TrackObstacle> obstacles,
-        List<ConePlacement> cones, RunoffLayout runoff, PitLaneLayout pitLane) {
+        List<ConePlacement> cones, RunoffLayout runoff, PitLaneLayout pitLane,
+        CircuitScenery.Configuration sceneryConfiguration) {
     /**
      * Stable identity of the active Practice Track layout revision (the Monza-like route). This is
      * a layout revision, not the persistence format version: the Hall of Fame file format keeps
@@ -81,6 +82,19 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
     /** Stage 1 authoritative configuration. */
     public static final TrackDefinition FIRST_CIRCUIT = firstCircuit();
 
+    /** Existing circuits opt out of scenery unless they explicitly supply a configuration. */
+    public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine,
+            List<BrakingZone> brakingZones, List<TrackObstacle> obstacles, List<ConePlacement> cones,
+            RunoffLayout runoff, PitLaneLayout pitLane) {
+        this(id, track, spawn, finishLine, brakingZones, obstacles, cones, runoff, pitLane,
+                CircuitScenery.Configuration.EMPTY);
+    }
+
+    /** Plan visual-only decorations without mutating the physical circuit. */
+    public CircuitScenery scenery() {
+        return CircuitScenery.plan(this, sceneryConfiguration);
+    }
+
     /** Convenience for circuits/tests without braking signage, obstacles, cones or runoff. */
     public TrackDefinition(String id, PracticeTrack track, Spawn spawn, FinishLine finishLine) {
         this(id, track, spawn, finishLine, List.of(), List.of(), List.of(), runoffOrEmpty(track),
@@ -125,6 +139,7 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
         Objects.requireNonNull(cones, "cones");
         Objects.requireNonNull(runoff, "runoff");
         Objects.requireNonNull(pitLane, "pitLane");
+        Objects.requireNonNull(sceneryConfiguration, "sceneryConfiguration");
         if (runoff.sand().track() != track) {
             throw new IllegalArgumentException("runoff sand belongs to a different track");
         }
@@ -203,7 +218,8 @@ public record TrackDefinition(String id, PracticeTrack track, Spawn spawn, Finis
                 spawn, finishLine, runoff, pitLane);
         obstacles.addAll(trees);
         return new TrackDefinition(FIRST_CIRCUIT_ID, track, spawn, finishLine,
-                PracticeTrackBrakingZones.ZONES, obstacles, cones, runoff, pitLane);
+                PracticeTrackBrakingZones.ZONES, obstacles, cones, runoff, pitLane,
+                PracticeTrackScenery.CONFIGURATION);
     }
 
     /** Pre-planned braking panels for this circuit; deterministic and safe to cache per screen. */

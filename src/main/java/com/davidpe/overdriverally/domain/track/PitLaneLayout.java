@@ -182,6 +182,11 @@ public final class PitLaneLayout {
         return config;
     }
 
+    /** Painted entry limit derived from the actual lane geometry, absent if there is no pit. */
+    public java.util.Optional<PitLaneSpeedMarking> speedMarking() {
+        return PitLaneSpeedMarking.plan(this);
+    }
+
     /** True when this circuit has no pit lane; every query then reports the historic surface. */
     public boolean isEmpty() {
         return empty;

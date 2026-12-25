@@ -14,6 +14,7 @@ import com.davidpe.overdriverally.domain.track.PitStall;
 import com.davidpe.overdriverally.application.garage.TeamLivery;
 import com.davidpe.overdriverally.domain.track.PracticeTrackPitStalls;
 import com.davidpe.overdriverally.domain.track.PitLaneLayout;
+import com.davidpe.overdriverally.domain.track.PitLaneSpeedMarking;
 import com.davidpe.overdriverally.domain.track.PitSeparationBlock;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
 import java.nio.IntBuffer;
@@ -106,6 +107,7 @@ public final class PitLaneRenderer implements Disposable {
             appendApronAndLines(markingBuilder, layout);
             appendStalls(markingBuilder, layout, playerLivery, rivalLivery);
             appendFinishStripes(markingBuilder, layout);
+            layout.speedMarking().ifPresent(marking -> appendSpeedMarking(markingBuilder, marking));
             for (PitSeparationBlock block : layout.separationBlocks()) {
                 appendBlock(markingBuilder, layout, block);
             }
@@ -527,6 +529,48 @@ public final class PitLaneRenderer implements Disposable {
     static float packedLivery(TeamLivery livery) {
         int rgb = livery.rgb();
         return Color.toFloatBits((rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255, 255);
+    }
+
+    /** Red/white circular road sign and its entry line; cached once with the other paint meshes. */
+    private static void appendSpeedMarking(MeshChunks out, PitLaneSpeedMarking sign) {
+        TrackPoint a = sign.lineStart(), b = sign.lineEnd(), t = sign.tangent();
+        float dx = t.x() * 3f, dy = t.y() * 3f;
+        out.addQuad(a.x()-dx, a.y()-dy, a.x()+dx, a.y()+dy,
+                b.x()+dx, b.y()+dy, b.x()-dx, b.y()-dy, LINE_WHITE);
+        float cx = sign.signCenter().x(), cy = sign.signCenter().y(), radius = sign.radius();
+        float red = Color.toFloatBits(.76f, .09f, .11f, 1f);
+        appendDisc(out, cx, cy, radius, red);
+        appendDisc(out, cx, cy, radius * .82f, CHECK_LIGHT);
+        // North-up digits stay readable in the game's fixed overhead camera, at any pit heading.
+        String digits = Integer.toString(sign.limitKmh());
+        float unit = Math.min(radius * .175f, radius * 1.42f / (4 * digits.length() - 1));
+        float left = cx - (4 * digits.length() - 1) * unit / 2f;
+        float top = cy + 2.5f * unit;
+        for (int k = 0; k < digits.length(); k++) {
+            String[] glyph = SPEED_DIGITS[digits.charAt(k) - '0'];
+            for (int row = 0; row < 5; row++) for (int col = 0; col < 3; col++) {
+                if (glyph[row].charAt(col) != '1') continue;
+                float x = left + (k * 4 + col) * unit, y = top - row * unit;
+                out.addQuad(x, y, x + unit, y, x + unit, y - unit, x, y - unit, CHECK_DARK);
+            }
+        }
+    }
+
+    private static final String[][] SPEED_DIGITS = {
+        {"111","101","101","101","111"}, {"010","110","010","010","111"},
+        {"111","001","111","100","111"}, {"111","001","111","001","111"},
+        {"101","101","111","001","001"}, {"111","100","111","001","111"},
+        {"111","100","111","101","111"}, {"111","001","010","010","010"},
+        {"111","101","111","101","111"}, {"111","101","111","001","111"}
+    };
+
+    private static void appendDisc(MeshChunks out, float cx, float cy, float radius, float color) {
+        for (int i = 0; i < 48; i++) {
+            double a = 2 * Math.PI * i / 48, b = 2 * Math.PI * (i + 1) / 48;
+            float x1 = cx + radius * (float)Math.cos(a), y1 = cy + radius * (float)Math.sin(a);
+            float x2 = cx + radius * (float)Math.cos(b), y2 = cy + radius * (float)Math.sin(b);
+            out.addQuad(cx, cy, x1, y1, x2, y2, cx, cy, color);
+        }
     }
 
     /** Checkered finish strip across the pit band at canonical progress 0. */

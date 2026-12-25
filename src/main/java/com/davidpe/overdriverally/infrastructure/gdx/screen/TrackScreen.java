@@ -45,6 +45,8 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrai
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.StartGridRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.CircuitSceneryRenderer;
+import com.davidpe.overdriverally.domain.track.CircuitScenery;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCard;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCardState;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimap;
@@ -122,6 +124,7 @@ public final class TrackScreen extends ScreenBase {
   private final ProjectedShadowRenderer carShadow;
   private final BirdRenderer birds;
   private final TreeRenderer trees;
+  private final CircuitSceneryRenderer scenery;
   private final List<TreePlacement> treePlacements;
   private final ControlTowerRenderer controlTowers;
   private final List<ControlTowerPlacement> controlTowerPlacements;
@@ -260,6 +263,7 @@ public final class TrackScreen extends ScreenBase {
     ProjectedShadowRenderer createdCarShadow = null;
     BirdRenderer createdBirds = null;
     TreeRenderer createdTrees = null;
+    CircuitSceneryRenderer createdScenery = null;
     ControlTowerRenderer createdControlTowers = null;
     TrackMinimap createdMinimap = null;
     NotificationCard createdTrainerCard = null;
@@ -287,6 +291,8 @@ public final class TrackScreen extends ScreenBase {
           1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f));
       createdBirds = new BirdRenderer();
       createdTrees = new TreeRenderer();
+      createdScenery = new CircuitSceneryRenderer(circuit.scenery().placements(session.isDuel()
+          ? CircuitScenery.Mode.ONE_TO_ONE : CircuitScenery.Mode.FREE_TRAINING));
       createdControlTowers = new ControlTowerRenderer();
       createdMinimap = new TrackMinimap(new PracticeTrackMinimapPath(circuit.track()),
           WORLD_WIDTH, WORLD_HEIGHT);
@@ -310,6 +316,9 @@ public final class TrackScreen extends ScreenBase {
       }
       if (createdMinimap != null) {
         try { createdMinimap.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
+      if (createdScenery != null) {
+        try { createdScenery.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
       if (createdTrees != null) {
         try { createdTrees.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
@@ -372,6 +381,7 @@ public final class TrackScreen extends ScreenBase {
     this.carShadow = createdCarShadow;
     this.birds = createdBirds;
     this.trees = createdTrees;
+    this.scenery = createdScenery;
     this.treePlacements = circuit.trees();
     this.controlTowers = createdControlTowers;
     this.controlTowerPlacements = circuit.controlTowers();
@@ -597,6 +607,7 @@ public final class TrackScreen extends ScreenBase {
     grandstands.render(worldCamera);
     // OVE-132: guard barrier drawn from the same runs as its collision pieces.
     guardBarrier.render(worldCamera);
+    scenery.render(batch, worldCamera);
     // OVE-160–OVE-164: elevated oval control towers derive sprite, rotation and footprint from
     // the same placements as their collision stadium; ground pass, before cones and the car.
     controlTowers.render(worldCamera, controlTowerPlacements);
@@ -746,6 +757,13 @@ public final class TrackScreen extends ScreenBase {
         if (first == null) {
           first = e;
         }
+      }
+    }
+    if (scenery != null) {
+      try {
+        scenery.dispose();
+      } catch (RuntimeException e) {
+        if (first == null) first = e;
       }
     }
     if (trees != null) {

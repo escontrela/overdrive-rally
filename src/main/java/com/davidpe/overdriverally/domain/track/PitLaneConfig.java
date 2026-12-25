@@ -29,13 +29,29 @@ public record PitLaneConfig(
         float separationLateral,
         float separationBlockLengthAlong,
         float separationBlockThicknessAcross,
-        float separationBlockPitch) {
+        float separationBlockPitch,
+        int speedLimitKmh) {
 
     /** Active Practice Track tuning (OVE-140 plan): infield lane at lateral −330 (≈20 m). */
     public static final PitLaneConfig DEFAULT = new PitLaneConfig(
-            40f, -330f, 115f, 245f, 340f, 170f, 414f, 6, -165f, 150f, 24f, 170f);
+            40f, -330f, 115f, 245f, 340f, 170f, 414f, 6, -165f, 150f, 24f, 170f, 80);
+
+    /** Backward-compatible geometry constructor; signage defaults to 80 km/h. */
+    public PitLaneConfig(float sampleStep, float laneCentreLateral, float laneInnerHalfWidth,
+            float laneOuterHalfWidth, float buildingWidthAlong, float buildingDepthAcross,
+            float buildingPitch, int buildingCount, float separationLateral,
+            float separationBlockLengthAlong, float separationBlockThicknessAcross,
+            float separationBlockPitch) {
+        this(sampleStep, laneCentreLateral, laneInnerHalfWidth, laneOuterHalfWidth,
+                buildingWidthAlong, buildingDepthAcross, buildingPitch, buildingCount,
+                separationLateral, separationBlockLengthAlong, separationBlockThicknessAcross,
+                separationBlockPitch, 80);
+    }
 
     public PitLaneConfig {
+        if (speedLimitKmh < 1 || speedLimitKmh > 199) {
+            throw new IllegalArgumentException("Invalid pit speed limit in km/h");
+        }
         requirePositiveFinite(sampleStep, "sampleStep");
         if (!Float.isFinite(laneCentreLateral) || laneCentreLateral == 0f) {
             throw new IllegalArgumentException(
