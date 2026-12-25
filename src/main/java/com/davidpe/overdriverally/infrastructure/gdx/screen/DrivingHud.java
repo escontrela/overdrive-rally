@@ -20,6 +20,7 @@ import com.davidpe.overdriverally.domain.player.Slipstream;
 final class DrivingHud {
   private static final Color PANEL = new Color(0.025f, 0.035f, 0.05f, 0.48f);
   private static final Color TEXT = new Color(1f, 1f, 1f, 0.98f);
+  private static final Color SPEED_DRAFT = new Color(1f, 0.90f, 0.12f, 0.98f);
   private static final Color SUBTEXT = new Color(1f, 1f, 1f, 0.98f);
   private static final Color OUTLINE = new Color(0.96f, 0.98f, 1f, 0.72f);
   private static final Color RPM_LOW = new Color(0f, 0.95f, 0.97f, 1f);
@@ -35,7 +36,6 @@ final class DrivingHud {
   private final StringBuilder gearText = new StringBuilder(8);
   private final StringBuilder rpmText = new StringBuilder(16);
   private final StringBuilder fuelText = new StringBuilder(16);
-  private final StringBuilder draftText = new StringBuilder(16);
   private int displayedSpeed = Integer.MIN_VALUE;
   private int displayedGear = Integer.MIN_VALUE;
   private int displayedRpm = Integer.MIN_VALUE;
@@ -54,7 +54,6 @@ final class DrivingHud {
         Stage1HudLayout.DIAMETER / 2f, 64);
     drawEngineMeter(shapes, rpm);
     drawFuelMeter(shapes, fuel);
-    if(draft.charge() > .001f) drawDraftMeter(shapes,draft);
     shapes.end();
     shapes.begin(ShapeRenderer.ShapeType.Line);
     shapes.setColor(OUTLINE);
@@ -68,7 +67,7 @@ final class DrivingHud {
     CharSequence rpmText = rpmLabel(rpm);
     batch.begin();
     font.getData().setScale(0.42f);
-    centered(batch, font, speed, Stage1HudLayout.CENTER_X, Stage1HudLayout.SPEED_BASELINE, TEXT);
+    centered(batch, font, speed, Stage1HudLayout.CENTER_X, Stage1HudLayout.SPEED_BASELINE, speedColor(draft));
     font.getData().setScale(0.15f);
     centered(batch, font, "km/h", Stage1HudLayout.CENTER_X, Stage1HudLayout.UNIT_BASELINE, SUBTEXT);
     font.getData().setScale(0.12f);
@@ -89,26 +88,12 @@ final class DrivingHud {
     font.getData().setScale(0.12f);
     centered(batch, font, fuelLabel(fuel), Stage1HudLayout.CENTER_X - 2f,
         Stage1HudLayout.FUEL_BASELINE, fuelColor(fuel));
-    if(draft.charge() > .001f) {
-      draftText.setLength(0);
-      draftText.append("DRAFT +").append(Math.round(draft.bonusKmh())).append(" km/h");
-      font.getData().setScale(.15f);
-      centered(batch,font,draftText,Stage1HudLayout.CENTER_X,
-          Stage1HudLayout.BOTTOM+Stage1HudLayout.DIAMETER+26f,
-          draft.inWake()?RPM_LOW:RPM_AMBER);
-    }
     batch.end();
   }
 
-  /** Small transient badge above the dial; no rival telemetry and no change at zero charge. */
-  private void drawDraftMeter(ShapeRenderer shapes, Slipstream.Snapshot draft) {
-    float x=Stage1HudLayout.LEFT,y=Stage1HudLayout.BOTTOM+Stage1HudLayout.DIAMETER+6f;
-    shapes.setColor(PANEL);
-    shapes.rect(x,y,Stage1HudLayout.DIAMETER,25f);
-    shapes.setColor(STABILITY_OFF);
-    shapes.rect(x+9,y+3,Stage1HudLayout.DIAMETER-18,3);
-    shapes.setColor(draft.inWake()?RPM_LOW:RPM_AMBER);
-    shapes.rect(x+9,y+3,(Stage1HudLayout.DIAMETER-18)*draft.charge(),3);
+  /** Only the actual speed digits indicate the retained aerodynamic charge. */
+  static Color speedColor(Slipstream.Snapshot draft) {
+    return draft.charge() > 0f ? SPEED_DRAFT : TEXT;
   }
 
   /** A separate right-hand arc in the existing dial, leaving the RPM arc and main readout intact. */

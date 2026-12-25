@@ -694,5 +694,6 @@ asfaltado libre; mantiene frenado y distancia de seguridad. No mueve la pose ni 
 por su cuenta. `Astra` aplica el techo y la asistencia de empuje a la integración normal de
 avance de ambos modelos de conducción; superficies penalizadas, tracción, dirección, transmisión,
 combustible y contactos siguen siendo autoritativos. Sin carga la física anterior es idéntica.
-`DrivingHud` recibe un snapshot de solo lectura y muestra DRAFT y la carga del jugador únicamente;
-no publica datos del rival. La asistencia se limpia al reiniciar o contactar, no afecta al fantasma.
+`DrivingHud` recibe un snapshot de solo lectura: muestra la velocidad física efectiva (sin sumar
+por segunda vez el bonus), con las cifras amarillas mientras queda carga y blancas al agotarse.
+No muestra una tarjeta separada ni publica datos del rival. La asistencia se limpia al reiniciar o contactar, no afecta al fantasma.
