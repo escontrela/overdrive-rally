@@ -140,9 +140,30 @@ def patio_table(v):
     a+=rect(54,39,7,10,'#c98e48',2)
     return a
 
+def building(v):
+    roof=['#697d87','#a79b83','#7a8578','#a77c63'][v]
+    a=shadow(4,8,90,82,3)+rect(4,8,90,82,'#554f42',3)
+    a+=rect(7,11,84,76,roof,2,'#d7d4be',1)
+    a+=path('M7 11 L50 49 L91 11 M7 87 L50 49 L91 87','none','#38494b',1.8)
+    a+=rect(48.5,26,3,47,'#d6d3bd',1)
+    for x in (20,68):
+        a+=rect(x,36,13,16,'#aab8bc',1,'#596869')+rect(x+3,39,7,10,'#d6ded7',1)
+    a+=rect(75,63,11,14,'#525e63',1)
+    return a
+
+def grandstand(v):
+    a=shadow(3,8,94,84,2)+rect(3,8,94,84,'#424d52',2)
+    a+=rect(5,11,90,76,'#89969b',1)
+    for y in range(15,86,10):
+        a+=rect(7,y,86,6,'#7694b0' if v%2==0 else '#91a5a9',1)+rect(7,y+6,86,1.3,'#53636b')
+    for x in (31,64):
+        a+=rect(x,11,5,76,'#c0c6bd')
+    a+=rect(5,85,90,3,'#e1e2d7')
+    return a
+
 artists=[parking, caravan, van, awning, car, lambda v:car(v,True), spectator, table,
-         terrace, bar, parasol, patio_table]
-body=['<svg xmlns="http://www.w3.org/2000/svg" width="3072" height="1024" viewBox="0 0 3072 1024">',
+         terrace, bar, parasol, patio_table, building, grandstand]
+body=['<svg xmlns="http://www.w3.org/2000/svg" width="3584" height="1024" viewBox="0 0 3584 1024">',
       '<defs><linearGradient id="roof" x2="0" y2="1"><stop stop-color="#f0f0e2"/><stop offset="1" stop-color="#bfc7c0"/></linearGradient></defs>']
 for v in range(4):
     for k, artist in enumerate(artists):

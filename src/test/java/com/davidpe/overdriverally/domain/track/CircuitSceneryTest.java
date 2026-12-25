@@ -11,23 +11,23 @@ class CircuitSceneryTest {
 
     @Test void monzaHasSeparatedCampAndParkingZonesAndSparsePeople() {
         var zones = SCENERY.zones();
-        assertEquals(8, zones.size(), zones.toString());
+        assertEquals(22, zones.size(), zones.toString());
         assertEquals(4, zones.stream().filter(z -> z.kind() == CircuitScenery.ZoneKind.CAMP).count());
-        assertEquals(2, zones.stream().filter(z -> z.kind() == CircuitScenery.ZoneKind.PARKING).count());
-        assertEquals(2, zones.stream().filter(z -> z.kind() == CircuitScenery.ZoneKind.BAR).count());
+        assertEquals(10, zones.stream().filter(z -> z.kind() == CircuitScenery.ZoneKind.PARKING).count());
+        assertEquals(8, zones.stream().filter(z -> z.kind() == CircuitScenery.ZoneKind.BAR).count());
         var free = SCENERY.placements(FREE_TRAINING);
         assertEquals(free, SCENERY.placements(ONE_TO_ONE));
         assertEquals(free, MONZA.scenery().placements(FREE_TRAINING));
-        assertEquals(12, count(free, SceneryPlacement.Kind.SPECTATOR));
-        assertEquals(2, count(free, SceneryPlacement.Kind.TERRACE));
-        assertEquals(2, count(free, SceneryPlacement.Kind.BAR_KIOSK));
-        assertEquals(6, count(free, SceneryPlacement.Kind.PARASOL));
-        assertEquals(4, count(free, SceneryPlacement.Kind.PATIO_TABLE));
-        assertEquals(8, count(free, SceneryPlacement.Kind.CAR) + count(free, SceneryPlacement.Kind.SUV));
-        assertEquals(2, count(free, SceneryPlacement.Kind.PARKING));
+        assertEquals(24, count(free, SceneryPlacement.Kind.SPECTATOR));
+        assertEquals(8, count(free, SceneryPlacement.Kind.TERRACE));
+        assertEquals(8, count(free, SceneryPlacement.Kind.BAR_KIOSK));
+        assertEquals(24, count(free, SceneryPlacement.Kind.PARASOL));
+        assertEquals(16, count(free, SceneryPlacement.Kind.PATIO_TABLE));
+        assertEquals(40, count(free, SceneryPlacement.Kind.CAR) + count(free, SceneryPlacement.Kind.SUV));
+        assertEquals(10, count(free, SceneryPlacement.Kind.PARKING));
         var future = SCENERY.placements(COMPETITION);
-        assertEquals(30, count(future, SceneryPlacement.Kind.SPECTATOR));
-        assertEquals(32, count(future, SceneryPlacement.Kind.CAR) + count(future, SceneryPlacement.Kind.SUV));
+        assertEquals(60, count(future, SceneryPlacement.Kind.SPECTATOR));
+        assertEquals(160, count(future, SceneryPlacement.Kind.CAR) + count(future, SceneryPlacement.Kind.SUV));
         assertThrows(UnsupportedOperationException.class, () -> free.clear());
     }
 
@@ -51,7 +51,8 @@ class CircuitSceneryTest {
             double fenceDistance = MONZA.runoff().barrier().runs().stream().flatMap(r -> r.points().stream())
                     .mapToDouble(p -> Math.hypot(p.x()-zone.center().x(),p.y()-zone.center().y()))
                     .min().orElseThrow();
-            assertTrue(fenceDistance < 500, "Scenery too far from the barrier: " + zone);
+            if (zone.kind() == CircuitScenery.ZoneKind.CAMP)
+                assertTrue(fenceDistance < 500, "Camp too far from the barrier: " + zone);
         }
         for (int i=0; i<SCENERY.zones().size(); i++) for (int j=i+1; j<SCENERY.zones().size(); j++)
             assertFalse(SCENERY.zones().get(i).bounds().intersects(SCENERY.zones().get(j).bounds()));

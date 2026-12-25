@@ -47,6 +47,8 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.StartGridRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.CircuitSceneryRenderer;
 import com.davidpe.overdriverally.domain.track.CircuitScenery;
+import com.davidpe.overdriverally.domain.track.CircuitLandscape;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.CircuitLandscapeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCard;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCardState;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.TrackMinimap;
@@ -125,6 +127,7 @@ public final class TrackScreen extends ScreenBase {
   private final BirdRenderer birds;
   private final TreeRenderer trees;
   private final CircuitSceneryRenderer scenery;
+  private final CircuitLandscapeRenderer landscape;
   private final List<TreePlacement> treePlacements;
   private final ControlTowerRenderer controlTowers;
   private final List<ControlTowerPlacement> controlTowerPlacements;
@@ -264,6 +267,9 @@ public final class TrackScreen extends ScreenBase {
     BirdRenderer createdBirds = null;
     TreeRenderer createdTrees = null;
     CircuitSceneryRenderer createdScenery = null;
+    var sceneryPlan = circuit.scenery();
+    var landscapePlan = CircuitLandscape.plan(circuit, sceneryPlan.zones());
+    this.landscape = new CircuitLandscapeRenderer(landscapePlan);
     ControlTowerRenderer createdControlTowers = null;
     TrackMinimap createdMinimap = null;
     NotificationCard createdTrainerCard = null;
@@ -291,8 +297,10 @@ public final class TrackScreen extends ScreenBase {
           1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f));
       createdBirds = new BirdRenderer();
       createdTrees = new TreeRenderer();
-      createdScenery = new CircuitSceneryRenderer(circuit.scenery().placements(session.isDuel()
+      var placements = new java.util.ArrayList<>(sceneryPlan.placements(session.isDuel()
           ? CircuitScenery.Mode.ONE_TO_ONE : CircuitScenery.Mode.FREE_TRAINING));
+      placements.addAll(landscapePlan.furniture());
+      createdScenery = new CircuitSceneryRenderer(placements);
       createdControlTowers = new ControlTowerRenderer();
       createdMinimap = new TrackMinimap(new PracticeTrackMinimapPath(circuit.track()),
           WORLD_WIDTH, WORLD_HEIGHT);
@@ -382,7 +390,7 @@ public final class TrackScreen extends ScreenBase {
     this.birds = createdBirds;
     this.trees = createdTrees;
     this.scenery = createdScenery;
-    this.treePlacements = circuit.trees();
+    this.treePlacements = java.util.stream.Stream.concat(circuit.trees().stream(), landscapePlan.trees().stream()).toList();
     this.controlTowers = createdControlTowers;
     this.controlTowerPlacements = circuit.controlTowers();
     this.minimap = createdMinimap;
@@ -597,6 +605,7 @@ public final class TrackScreen extends ScreenBase {
     // World viewport + terrain + smoke (under the car) + rotated sprite.
     worldViewport.apply();
     renderer.render(worldCamera);
+    landscape.render(smokeShapes, worldCamera);
     // OVE-139: pit lane band, apron, markings, separation blocks and buildings share the
     // authoritative sampled layout with sampling and lap validation; drawn over the terrain.
     pitLane.render(worldCamera);

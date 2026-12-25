@@ -640,3 +640,15 @@ del duelo; el Practice Track no añade filas.
 participantes al finalizar o abandonar. La pantalla de resultado muestra un trofeo solo
 cuando hay un ganador, los tiempos finales disponibles y las barras agrupadas de vueltas
 en una escala común paginada con origen cero y miniaturas de los coches participantes. No rellena vueltas incompletas ni inventa tiempos de llegada.
+
+### OVE-210: landscape and visitor zones
+Monza authoring lives in `PracticeTrackScenery`: the fixed world-space parking and terrace
+modules follow the annotated panorama, while small camps retain the generic fence anchoring.
+`CircuitScenery.Configuration` accepts explicit zone placements and optional
+`CircuitLandscape.Configuration`, independently of occupancy. `CircuitLandscape` validates
+visitor paths and water against the racing surface and deterministically distributes visual
+groves; visual trees/furniture do not join `TrackDefinition.obstacles()`.
+`CircuitLandscapeRenderer` caches triangulated water contours, access strips and ripples and
+draws before the pit lane and world furniture. The existing scenery atlas and tree renderer
+draw buildings, stands and grove art. `TrackScreen` and the reusable panorama capture both
+consume this configuration; physics, track identity, timing and AI remain unchanged.
