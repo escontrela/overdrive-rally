@@ -1,6 +1,7 @@
 package com.davidpe.overdriverally.domain.track;
 
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Objects;
 
 /** Two separated service stalls in the reserved pit apron of the active Practice Track. */
@@ -34,6 +35,26 @@ public final class PracticeTrackPitStalls {
             throw new IllegalStateException("Pit stalls leave insufficient crew clearance");
         }
         return stalls;
+    }
+
+    /** One exclusive marked stall per race entrant, from the existing garage modules. */
+    public static List<PitStall> createRace(PracticeTrack track, PitLaneLayout lane, int count) {
+        if (lane.track() != track || count < 2 || lane.buildings().size() < count)
+            throw new IllegalArgumentException("Race requires one garage per participant");
+        var stalls = new ArrayList<PitStall>();
+        for (int i = 0; i < count; i++) {
+            var raw = at(track, lane, lane.buildings().get(i),
+                i == 0 ? PitStall.Marking.PLAYER : PitStall.Marking.RIVAL);
+            var stall = new PitStall("PIT-RACE-" + i, raw.position(), raw.headingDegrees(),
+                raw.apronSideSign(), raw.halfLength(), raw.halfWidth(), raw.marking());
+            if (!lane.isDrivable(stall.position().x(), stall.position().y()))
+                throw new IllegalStateException("Race stall leaves apron");
+            for (var other : stalls)
+                if (Math.hypot(stall.position().x()-other.position().x(), stall.position().y()-other.position().y()) < MIN_CREW_CLEARANCE)
+                    throw new IllegalStateException("Race stalls too near");
+            stalls.add(stall);
+        }
+        return List.copyOf(stalls);
     }
 
     /** The actual garage owning the corresponding service stall (same source for paint and logic). */

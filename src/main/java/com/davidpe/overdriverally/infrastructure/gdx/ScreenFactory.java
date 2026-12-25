@@ -2,6 +2,14 @@ package com.davidpe.overdriverally.infrastructure.gdx;
 
 import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.application.race.DuelSetup;
+import com.davidpe.overdriverally.application.race.SimpleRaceSetup;
+import com.davidpe.overdriverally.application.track.PlayableCircuit;
+import com.davidpe.overdriverally.application.race.RaceDriver;
+import com.davidpe.overdriverally.application.race.RaceRivalCatalog;
+import com.davidpe.overdriverally.domain.race.RaceScore;
+import com.davidpe.overdriverally.domain.race.RacePrizes;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.SimpleRaceSetupScreen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.SimpleRaceResultsScreen;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.DuelSetupScreen;
 import com.davidpe.overdriverally.infrastructure.gdx.screen.DuelResultScreen;
@@ -67,6 +75,12 @@ public class ScreenFactory {
   private CarDescriptor activeCar;
   private DuelSetup duelSetup;
   private DuelSetup.Selection activeDuel;
+  private SimpleRaceSetup simpleRaceSetup;
+  private SimpleRaceSetup.Selection activeRace;
+  private RaceScore.Result qualifyingResult;
+  private String raceEventId;
+  private final LibGdxRaceSavingsStore savings = new LibGdxRaceSavingsStore();
+
   /**
    * OVE-177: car frozen at actual Stage 1 entry for {@link #raceEntrySession}. A record is
    * attributed to the car the player entered the race with — the same descriptor handed to that
@@ -204,11 +218,8 @@ public class ScreenFactory {
 
   /** Register playable definitions with their existing product catalog descriptors. */
   public DuelSetup newDuelSetup() {
-    var definitions = List.of(TrackDefinition.FIRST_CIRCUIT);
-    var circuits = definitions.stream().map(definition -> circuitCatalog.findByTrackId(definition.id())
-        .map(descriptor -> new DuelSetup.CircuitChoice(descriptor, definition)))
-        .flatMap(java.util.Optional::stream).toList();
-    return new DuelSetup(carCatalog.cars(), selectedCar().id(), List.of(CarCatalog.trainingRival()), circuits);
+    return new DuelSetup(carCatalog.cars(), selectedCar().id(), List.of(CarCatalog.trainingRival()), playableCircuits().stream()
+        .map(c -> new DuelSetup.CircuitChoice(c.descriptor(),c.definition())).toList());
   }
 
   public Screen createDuelSetupScreen() {
@@ -237,6 +248,50 @@ public class ScreenFactory {
         activeDuel.player(), activeDuel.rival(), activeDuel.circuit().descriptor().displayName());
   }
 
+  /** Single playable definition registry for both competitive selectors. New circuits enter here once. */
+  private List<PlayableCircuit> playableCircuits() {
+    return List.of(TrackDefinition.FIRST_CIRCUIT).stream()
+        .map(definition -> circuitCatalog.findByTrackId(definition.id())
+            .map(descriptor -> new PlayableCircuit(descriptor, definition)))
+        .flatMap(java.util.Optional::stream).toList();
+  }
+
+  public SimpleRaceSetup newSimpleRaceSetup() {
+    return new SimpleRaceSetup(carCatalog.cars(),selectedCar().id(),playableCircuits(),RaceRivalCatalog.production());
+  }
+  public Screen createSimpleRaceSetupScreen() {
+    simpleRaceSetup=newSimpleRaceSetup();return new SimpleRaceSetupScreen(input,transitions,simpleRaceSetup);
+  }
+  public TrackSession createQualifyingSession() {
+    activeRace=java.util.Objects.requireNonNull(simpleRaceSetup,"Race configuration").selection();
+    qualifyingResult=null;
+    raceEventId=java.util.UUID.randomUUID().toString();
+    return createRacePhase(RaceScore.Phase.QUALIFYING,activeRace.drivers().stream().map(RaceDriver::id).toList());
+  }
+  public TrackSession createSimpleRaceSession() {
+    if(qualifyingResult==null || qualifyingResult.abandoned())throw new IllegalStateException("Qualifying not completed");
+    return createRacePhase(RaceScore.Phase.RACE,qualifyingResult.standings().stream().map(RaceScore.Standing::id).toList());
+  }
+  private TrackSession createRacePhase(RaceScore.Phase phase,List<String> grid) {
+    var session=new TrackSession(activeRace.circuit().definition(),restoreLapCoverageRequirement());
+    restoreFuelSettings();
+    session.configureRace(phase,activeRace.drivers(),grid,activeRace.laps(),activeRace.timeOfDay(),infiniteFuel);
+    return session;
+  }
+  public Screen createSimpleRaceTrackScreen(TrackSession session) {
+    prepareStage1CameraDistance();
+    return new TrackScreen(input,transitions,cameraDistance,session,driving,sessionSuspended,
+        this::saveCameraDistanceDefault,new NotificationCardState(),null,activeRace.player());
+  }
+  public Screen createSimpleRaceResultScreen(TrackSession session) {
+    var result=session.raceResult();
+    if(result==null)result=session.abandonRace();
+    if(result.phase()==RaceScore.Phase.QUALIFYING)qualifyingResult=result;
+    long prize=new RacePrizes().award(result,RaceDriver.PLAYER_ID);
+    if(prize>0)savings.credit(raceEventId,prize);
+    return new SimpleRaceResultsScreen(input,transitions,result,activeRace.drivers(),prize,savings.balance());
+  }
+
   /** Startup and attract rest screen. */
   public Screen createWelcomeScreen() {
     return new WelcomeScreen(input, transitions);
@@ -244,7 +299,7 @@ public class ScreenFactory {
 
   /** Workshop; shows the confirmed selection and confirms new ones through this factory. */
   public Screen createWorkshopScreen() {
-    return new WorkshopScreen(input, transitions, carCatalog, activeCar, this::saveCarSelection);
+    return new WorkshopScreen(input, transitions, carCatalog, activeCar, this::saveCarSelection, savings::balance);
   }
 
   /** Production car catalog (Astra first, then Porsche 911 Carrera). */

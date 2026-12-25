@@ -42,6 +42,11 @@ public final class PitServiceRenderer implements Disposable {
 
     public void render(SpriteBatch batch, OrthographicCamera camera,
             TrackSession.PitServiceRenderState[] states, TeamLivery playerLivery, TeamLivery rivalLivery) {
+        render(batch,camera,states,state -> state.owner() == TrackSession.PitServiceRenderState.Owner.PLAYER
+            ? playerLivery : rivalLivery);
+    }
+    public void render(SpriteBatch batch, OrthographicCamera camera, TrackSession.PitServiceRenderState[] states,
+            java.util.function.Function<TrackSession.PitServiceRenderState,TeamLivery> liveryFor) {
         if (disposed) throw new IllegalStateException("PitServiceRenderer already disposed");
         if (states == null || states.length == 0) return;
         batch.setProjectionMatrix(camera.combined);
@@ -52,8 +57,7 @@ public final class PitServiceRenderer implements Disposable {
             for (TrackSession.PitServiceRenderState state : states) {
                 if (state.state() == PitServiceSession.State.WAITING
                         || state.state() == PitServiceSession.State.RELEASED) continue;
-                TeamLivery livery = state.owner() == TrackSession.PitServiceRenderState.Owner.PLAYER
-                        ? playerLivery : rivalLivery;
+                TeamLivery livery = liveryFor.apply(state);
                 drawCrew(batch, state, livery);
             }
         } finally {

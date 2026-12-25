@@ -2,14 +2,14 @@ package com.davidpe.overdriverally.domain.race;
 
 /** A single start and first-finish decision, independent of the order cars are stepped. */
 public final class DuelScore {
-  public static final double COUNTDOWN_SECONDS = 3.0;
+  public static final double COUNTDOWN_SECONDS = RaceStartCountdown.SECONDS;
   private static final double SAME_INSTANT = 1e-9;
   public enum Outcome { PLAYER, RIVAL, TIE, ABANDONED }
   public record Result(Outcome outcome, int targetLaps, int playerLaps, int rivalLaps,
       double elapsedSeconds, double playerFinishSeconds, double rivalFinishSeconds) {}
 
   private final int target;
-  private double countdown = COUNTDOWN_SECONDS;
+  private final RaceStartCountdown countdown = new RaceStartCountdown();
   private Result result;
 
   public DuelScore(int target) {
@@ -18,11 +18,10 @@ public final class DuelScore {
   }
 
   public int target() { return target; }
-  public boolean starting() { return countdown > SAME_INSTANT; }
-  public int countdownNumber() { return (int) Math.ceil(countdown - SAME_INSTANT); }
+  public boolean starting() { return countdown.starting(); }
+  public int countdownNumber() { return countdown.number(); }
   public void waitAtStart(double seconds) {
-    if (!Double.isFinite(seconds) || seconds < 0) throw new IllegalArgumentException("Invalid time");
-    countdown = Math.max(0, countdown - seconds);
+    countdown.waitAtStart(seconds);
   }
   public Result result() { return result; }
 
@@ -49,5 +48,5 @@ public final class DuelScore {
     return result;
   }
 
-  public void reset() { countdown = COUNTDOWN_SECONDS; result = null; }
+  public void reset() { countdown.reset(); result = null; }
 }
