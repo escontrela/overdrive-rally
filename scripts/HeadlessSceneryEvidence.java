@@ -62,8 +62,9 @@ public class HeadlessSceneryEvidence {
     });
     new java.io.File(output).mkdirs();
     var definition = TrackDefinition.FIRST_CIRCUIT;
+    boolean pitOnly=args.length>1 && args[1].equals("pit");
     int index=0;
-    for (var zone: definition.scenery().zones()) {
+    if (!pitOnly) for (var zone: definition.scenery().zones()) {
       index++;
       float progress=definition.track().progressAt(zone.center().x(),zone.center().y());
       var road=definition.track().pointAt(progress);
@@ -83,6 +84,21 @@ public class HeadlessSceneryEvidence {
           capture(session,CarCatalog.astra(),zone.kind().name().toLowerCase()+"-"+index+"-near",session.visualSnapshot());
         }
       }
+    }
+    var pit=definition.pitLane();
+    var sign=pit.speedMarking().orElseThrow();
+    int approach=0;
+    while (approach+1<pit.sampleCount() && pit.arcAtSample(approach+1)<sign.signArc()-140f)
+      approach++;
+    var session=new TrackSession(definition);
+    session.astra().setPosition(pit.centreXAt(approach),pit.centreYAt(approach));
+    session.astra().setHeadingDegrees((float)Math.toDegrees(Math.atan2(
+        pit.tangentXAt(approach),pit.tangentYAt(approach))));
+    session.astra().setVelocity(0,0); session.reset();
+    System.out.println("PIT LIMIT "+sign+" approaching from "+session.visualSnapshot().x()+","+session.visualSnapshot().y());
+    for (var size: new int[][]{{800,600},{1280,720}}) {
+      width=size[0];height=size[1];distance=CameraDistance.CERCANA;
+      capture(session,CarCatalog.astra(),"pit-speed-limit",session.visualSnapshot());
     }
     eglMakeCurrent(display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
     eglDestroySurface(display,surface);eglDestroyContext(display,context);eglTerminate(display);

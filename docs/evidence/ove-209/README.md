@@ -18,3 +18,10 @@ changing the assets or placement algorithm. No competition mode is introduced by
 Evidence uses the existing real TrackScreen in a Mesa EGL pbuffer, with the player positioned on
 the legal centreline at each site and the ordinary follow-camera. The captured images are from
 the game renderer, not from a mockup. Local macOS validation is still required.
+
+The pit entry also paints an 80 km/h red-ring speed sign before the white limit line. Both are
+planned from the actual separated circulation strip by `PitLaneSpeedMarking`; each circuit can
+set its own value through `PitLaneConfig.speedLimitKmh()`. Empty pit lanes produce no sign.
+The existing cached pit paint meshes draw it before vehicles, with no speed governor or penalty.
+Reproduce the two pit-entry captures using the evidence harness with an output directory and
+the optional second argument `pit`.
