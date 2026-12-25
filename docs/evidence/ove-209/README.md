@@ -25,3 +25,19 @@ set its own value through `PitLaneConfig.speedLimitKmh()`. Empty pit lanes produ
 The existing cached pit paint meshes draw it before vehicles, with no speed governor or penalty.
 Reproduce the two pit-entry captures using the evidence harness with an output directory and
 the optional second argument `pit`.
+
+## Whole circuit panoramas
+
+Run from the repository (Java 22 and Maven):
+
+    scripts/capture-circuit-panorama.sh /tmp/monza-panorama.png 6400 FREE_TRAINING
+
+The optional width defaults to 6400 and the mode to FREE_TRAINING (ONE_TO_ONE also supported).
+On macOS this uses a hidden desktop window, and on Linux without a display it uses the EGL
+off-screen harness. Neither path captures the gameplay HUD. The result is a full-resolution PNG,
+fitted to the terrain, collision furniture, trees and all configured decorations. The developer
+tool reuses the actual terrain, pit, grandstand, sign, scenery, cone, start-grid, tower, tree, bird
+and car renderers and checks that all authored scenery fits. The current CLI defaults to Monza;
+to prepare a future circuit call the same `CircuitPanoramaCapture.capture(definition,mode,width)`
+with its authoritative `TrackDefinition`. No new renderer is needed. The capture returns a Pixmap
+owned by the caller.

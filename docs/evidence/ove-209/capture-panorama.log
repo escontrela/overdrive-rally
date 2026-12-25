@@ -1,0 +1,5 @@
+Type: OpenGL
+Version: 4:5:0
+Vendor: Mesa
+Renderer: llvmpipe (LLVM 19.1.7, 256 bits)
+Panorama 6400x3365; 52 decorations, 18 trees, 2 towers; world Aabb[minX=-8423.6875, minY=-4862.5537, maxX=9686.685, maxY=4657.2124]
