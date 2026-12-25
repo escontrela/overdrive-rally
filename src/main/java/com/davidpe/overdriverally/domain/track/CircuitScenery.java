@@ -13,12 +13,15 @@ import java.util.Objects;
  */
 public final class CircuitScenery {
     public enum ZoneKind { CAMP, PARKING }
+    public static final int PARKING_COLUMNS = 12;
+    public static final int PARKING_CAPACITY = 2 * PARKING_COLUMNS;
+    private static final float PARKING_SLOT_PITCH = 52f;
     public enum Mode { FREE_TRAINING, ONE_TO_ONE, COMPETITION }
 
     /** Slots and people are counts, rather than a random occupancy every frame/session. */
     public record Density(int parkedCars, int spectatorsPerCamp) {
         public Density {
-            if (parkedCars < 0 || parkedCars > 14 || spectatorsPerCamp < 0 || spectatorsPerCamp > 6) {
+            if (parkedCars < 0 || parkedCars > PARKING_CAPACITY || spectatorsPerCamp < 0 || spectatorsPerCamp > 6) {
                 throw new IllegalArgumentException("Invalid scenery density");
             }
         }
@@ -70,7 +73,7 @@ public final class CircuitScenery {
 
     private static final float CLEARANCE = 24f;
     private static final float CAMP_WIDTH = 300f, CAMP_HEIGHT = 178f;
-    private static final float PARKING_WIDTH = 420f, PARKING_HEIGHT = 236f;
+    private static final float PARKING_WIDTH = 680f, PARKING_HEIGHT = 272f;
     private static final float MAX_ANCHOR_SHIFT = 1800f;
     private final List<Zone> zones;
     private final Configuration configuration;
@@ -157,13 +160,15 @@ public final class CircuitScenery {
         List<SceneryPlacement> out = new ArrayList<>();
         for (Zone zone : zones) {
             if (zone.kind() == ZoneKind.PARKING) {
-                add(out, zone, SceneryPlacement.Kind.PARKING, 0, 0, 0, 420, 236, 0);
-                int[] order = {1, 10, 4, 7, 5, 12, 0, 9, 2, 13, 3, 8, 6, 11};
+                add(out, zone, SceneryPlacement.Kind.PARKING, 0, 0, 0, zone.width(), zone.height(), 0);
+                int[] order = {1, 16, 8, 21, 5, 12, 10, 19, 0, 14, 3, 23,
+                        6, 17, 11, 20, 2, 13, 4, 15, 7, 18, 9, 22};
                 for (int i = 0; i < density.parkedCars(); i++) {
                     int slot = order[i];
                     add(out, zone, i % 3 == 1 ? SceneryPlacement.Kind.SUV : SceneryPlacement.Kind.CAR,
-                            -156 + 52 * (slot % 7), slot < 7 ? -70 : 70,
-                            slot < 7 ? 0 : 180, 34, 65, (zone.variant() + i) % 4);
+                            PARKING_SLOT_PITCH * (slot % PARKING_COLUMNS - (PARKING_COLUMNS - 1) / 2f),
+                            slot < PARKING_COLUMNS ? -82 : 82,
+                            slot < PARKING_COLUMNS ? 0 : 180, 34, 65, (zone.variant() + i) % 4);
                 }
             } else {
                 add(out, zone, SceneryPlacement.Kind.CARAVAN, -82, -39, 0, 112, 52, zone.variant());

@@ -22,7 +22,7 @@ class CircuitSceneryTest {
         assertEquals(2, count(free, SceneryPlacement.Kind.PARKING));
         var future = SCENERY.placements(COMPETITION);
         assertEquals(20, count(future, SceneryPlacement.Kind.SPECTATOR));
-        assertEquals(20, count(future, SceneryPlacement.Kind.CAR) + count(future, SceneryPlacement.Kind.SUV));
+        assertEquals(32, count(future, SceneryPlacement.Kind.CAR) + count(future, SceneryPlacement.Kind.SUV));
         assertThrows(UnsupportedOperationException.class, () -> free.clear());
     }
 
@@ -56,7 +56,7 @@ class CircuitSceneryTest {
         var config = new CircuitScenery.Configuration(List.of(new CircuitScenery.ZoneRequest(
                 CircuitScenery.ZoneKind.PARKING, .24f, TrackSide.LEFT_OF_TRAVEL, 3)),
                 new CircuitScenery.Density(1,0), new CircuitScenery.Density(0,0),
-                new CircuitScenery.Density(14,6));
+                new CircuitScenery.Density(CircuitScenery.PARKING_CAPACITY,6));
         var distinct = new TrackDefinition("alternate-config", MONZA.track(), MONZA.spawn(),
                 MONZA.finishLine(), MONZA.brakingZones(), MONZA.obstacles(), MONZA.cones(),
                 MONZA.runoff(), MONZA.pitLane(), config);
@@ -64,7 +64,18 @@ class CircuitSceneryTest {
         assertEquals(1, scenery.zones().size());
         assertEquals(2, scenery.placements(FREE_TRAINING).size());
         assertEquals(1, scenery.placements(ONE_TO_ONE).size());
-        assertEquals(15, scenery.placements(COMPETITION).size());
+        assertEquals(25, scenery.placements(COMPETITION).size());
+        var lot = scenery.zones().getFirst();
+        assertEquals(680f, lot.width());
+        assertEquals(272f, lot.height());
+        var parked = scenery.placements(COMPETITION).stream()
+                .filter(p -> p.kind() != SceneryPlacement.Kind.PARKING).toList();
+        assertEquals(24, parked.stream().map(SceneryPlacement::center).distinct().count());
+        for (int i=0; i<parked.size(); i++) for (int j=i+1; j<parked.size(); j++) {
+            var a=parked.get(i).center(); var b=parked.get(j).center();
+            assertTrue(Math.hypot(a.x()-b.x(),a.y()-b.y()) >= 51.9f);
+        }
+        assertThrows(IllegalArgumentException.class, () -> new CircuitScenery.Density(25,0));
         assertEquals(MONZA.obstacles(), distinct.obstacles());
         assertEquals(MONZA.cones(), distinct.cones());
         var old = new TrackDefinition("no-decor", MONZA.track(), MONZA.spawn(), MONZA.finishLine());

@@ -23,12 +23,15 @@ def shadow(x,y,w,h,r=5):
 
 def parking(v):
     a=rect(1,2,98,96,'#3b454b',6)+rect(3,4,94,92,'#52595b',5)+rect(5,6,90,88,'#616767',3)
-    # Inner aisle and two rows; seven slot widths exactly match domain layout.
+    # Inner aisle and two rows; twelve 52-world-unit spaces per row, on a 680-unit lot.
+    cols=12
+    pitch=52/680*100
+    left=(100-cols*pitch)/2
     a+=rect(4,36,92,28,'#5b6264',2)
-    for i in range(8):
-        x=6.67+i*12.38
-        a+=rect(x,5,0.65,32,'#d7d4be')+rect(x,63,0.65,32,'#d7d4be')
-    a+=rect(6.7,36,86.6,.6,'#adada0')+rect(6.7,63,86.6,.6,'#adada0')
+    for i in range(cols+1):
+        x=left+i*pitch
+        a+=rect(x,5,0.4,32,'#d7d4be')+rect(x,63,0.4,32,'#d7d4be')
+    a+=rect(left,36,cols*pitch,.6,'#adada0')+rect(left,63,cols*pitch,.6,'#adada0')
     for x in (24,75):
         a+=path(f'M{x-5} 50 L{x+4} 50 L{x+1} 46 M{x+4} 50 L{x+1} 54','none','#bbbbaa',.8)
     a+=rect(4,46,3,8,'#bbbbaa',.4)+rect(93,46,3,8,'#bbbbaa',.4)

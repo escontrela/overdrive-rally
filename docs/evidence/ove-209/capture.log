@@ -7,7 +7,7 @@ Visible scenery: 6/34
 camp-1 1280x720
 Visible scenery: 6/34
 camp-1-near 1280x720
-ZONE 2 Zone[kind=PARKING, center=TrackPoint[x=-6585.721, y=-3412.4812], rotation=108.37921, width=420.0, height=236.0, variant=1] road=TrackPoint[x=-6108.552, y=-3253.9404]
+ZONE 2 Zone[kind=PARKING, center=TrackPoint[x=-6646.3975, y=-3273.4788], rotation=104.94938, width=680.0, height=272.0, variant=1] road=TrackPoint[x=-6143.2065, y=-3139.1255]
 Visible scenery: 5/34
 parking-2 1280x720
 ZONE 3 Zone[kind=CAMP, center=TrackPoint[x=-7744.6577, y=3058.9343], rotation=94.17895, width=300.0, height=178.0, variant=2] road=TrackPoint[x=-7306.009, y=3090.9846]
@@ -20,7 +20,7 @@ camp-3-near 1280x720
 ZONE 4 Zone[kind=CAMP, center=TrackPoint[x=-2569.4011, y=468.4751], rotation=-44.23946, width=300.0, height=178.0, variant=1] road=TrackPoint[x=-2899.9646, y=129.0174]
 Visible scenery: 6/34
 camp-4 1280x720
-ZONE 5 Zone[kind=PARKING, center=TrackPoint[x=2468.135, y=-1815.84], rotation=-0.25205204, width=420.0, height=236.0, variant=3] road=TrackPoint[x=2466.5215, y=-2182.6545]
+ZONE 5 Zone[kind=PARKING, center=TrackPoint[x=2468.3638, y=-1763.8405], rotation=-0.25205204, width=680.0, height=272.0, variant=3] road=TrackPoint[x=2466.5215, y=-2182.6545]
 Visible scenery: 5/34
 parking-5 800x600
 Visible scenery: 5/34
