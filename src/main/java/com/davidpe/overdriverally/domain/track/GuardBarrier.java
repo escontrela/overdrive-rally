@@ -20,8 +20,8 @@ import java.util.Objects;
  */
 public final class GuardBarrier {
 
-    /** Rail contact: low restitution (the rail absorbs) and moderate tangential scrub. */
-    public static final ObstacleMaterial MATERIAL = new ObstacleMaterial(0.12f, 0.42f);
+    /** Rail contact: absorbs normal energy but slides readily along the metal. */
+    public static final ObstacleMaterial MATERIAL = new ObstacleMaterial(0.12f, 0.10f);
 
     /** One barrier centreline point with the unit normal pointing toward the track. */
     public record Point(float progress, float x, float y, float normalTowardTrackX,

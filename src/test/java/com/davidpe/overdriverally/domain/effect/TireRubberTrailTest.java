@@ -46,7 +46,7 @@ class TireRubberTrailTest {
     TireRubberTrail trail = new TireRubberTrail();
     trail.update(1f / 60f, true, 0, 0f, 0f, 0f, 80f);
     assertEquals(2, trail.particleCount());
-    TireRubberTrail.Particle first = trail.particle(0);
+    GroundMarkPool.Particle first = trail.particle(0);
     float initialAlpha = first.alpha();
     for (int frame = 0; frame < 20; frame++) {
       trail.update(0.1f, false, 0, 0f, 0f, 0f, 80f);
@@ -68,7 +68,7 @@ class TireRubberTrailTest {
       assertTrue(trail.particleCount() <= trail.capacity());
     }
     assertEquals(8, trail.particleCount());
-    Set<TireRubberTrail.Particle> allocatedSlots =
+    Set<GroundMarkPool.Particle> allocatedSlots =
         Collections.newSetFromMap(new IdentityHashMap<>());
     for (int index = 0; index < trail.particleCount(); index++) {
       allocatedSlots.add(trail.particle(index));

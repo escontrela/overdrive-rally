@@ -730,3 +730,134 @@ no abandonada. `RaceSavingsStore` separa la persistencia del renderer; su adapta
 registra saldo e identificador de evento conjuntamente y rechaza el segundo crédito del mismo
 evento, incluso al recrear el store. El Garage muestra el saldo. Training y la clasificación
 no conceden premios ni modifican el Hall of Fame.
+
+### OVE-214: coherencia física de impactos, rebotes y derrapes
+
+- **Una física para todos.** Cada Astra (jugador o rival) posee la pose, velocidad lineal
+  mundial y yaw real, integra el neumático y recibe sus acciones por el mismo reloj de
+  120 Hz. Los pilotos no modifican posición ni velocidad. No hay un modo «animación de
+  choque» separado del modelo de conducción.
+- **RigidImpact** es una operación pura de impulso de cuerpo rígido 2D. Calcula la
+  velocidad relativa en el punto de contacto, incluyendo la velocidad angular. La
+  normal aplica impulsos iguales y opuestos, con masa e inercia efectivas; la fricción
+  tangencial se limita por Coulomb y no deshace la separación normal ni crea energía.
+  Una normal ya separándose no genera otro impulso. Para un contacto coche-barrera
+  el segundo cuerpo tiene masa e inercia infinitas. Una caja orientada aproxima la
+  huella actual; los conos ligeros usan ese mismo impulso con yaw restringido en el contacto horizontal;
+  su propia física de lanzamiento y volteo sigue siendo un grado de libertad del prop.
+- **CollisionSolver** reutiliza SAT, detección barrida y búsqueda de tiempo de impacto.
+  Obtiene el brazo de palanca a partir de las características de soporte de las dos
+  geometrías recortadas en la tangente de contacto: frente centrado sin giro artificial,
+  contacto excéntrico con torque. Proyecta penetraciones por separado sin añadir
+  velocidad. Los parámetros arcade están en DrivingTuning: masa 1150, inercia efectiva
+  2 veces la caja desnuda a ritmo de carrera, con transición continua a 3 en maniobras lentas
+  (resistencia efectiva de neumáticos/chasis), restitución .58 y fricción
+  .22 para coche-coche. El contacto rígido con un sólido mezcla simétricamente las
+  propiedades del coche y del obstáculo; la barrera tiene fricción tangencial baja (.10, metal que permite deslizar),
+  y el rebote efectivo del coche en un impacto fuerte es .35. A baja velocidad
+  conserva el material del obstáculo; entre 140 y 320 unidades/s se mezcla progresivamente
+  con el coche, protegiendo la maniobra de parking. La restitución aumenta suavemente con la
+  velocidad de cierre hasta 80 unidades/s y es prácticamente nula en reposo.
+- **TrackContactResolver** aplica el resultado a cada Astra y consume solo el tiempo
+  restante del paso, comprobando también un contacto con barrera nuevo tras el rebote.
+  Si el recorrido anterior ya fue redirigido, los contactos siguientes usan el
+  endpoint, no reejecutan el tramo original. TrackSession procesa los pares únicos y
+  hace una corrección residual acotada sin repetir impulsos. Las proyecciones no
+  consumen tiempo ni conceden cruces de meta.
+- **Astra** mantiene el yaw del impacto y la velocidad lateral en sus dos modelos
+  (asistencia T y deportivo). La asistencia recupera agarre de modo exponencial
+  (0,80 s de constante de tiempo para un roce, hasta 1,65 s para un impacto fuerte;
+  la reducción lateral aumenta de 76 a 92 % en modo asistido y de 43 a 80 % en
+  deportivo, con hasta 35 % de pérdida transitoria de tracción asistida).
+  La severidad del impulso lineal/angular determina cuánto cede la autoridad de
+  la dirección y de las asistencias: tras un choque fuerte domina el momento
+  angular del chasis y el neumático recupera control gradualmente. En condiciones
+  normales, sin contacto, el modelo histórico es el mismo. En un bloqueo real contra
+  un obstáculo sigue disponible la recuperación del piloto OVE-208; no debe ser
+  necesaria para separar dos coches tras un choque ordinario.
+- Pruebas: impacto frontal, alcance, contacto excéntrico, separación sin impulso,
+  rotación contra barrera, conservación de momento/energía en 1000 casos, recuperación
+  asistida/deportiva, incidentes de dos/seis coches en la sesión real a 30/60/120 FPS,
+  continuidad de cronómetro, fuel y clasificación. Se mantienen los puntos de
+  regresión anteriores al contacto de OVE-193 sin cambio; la parte posterior al choque
+  se vuelve a medir con idénticos controles y tolerancias. La prueba de césped usa una
+  excursión algo menos agresiva para aislar el fenómeno que prueba (césped, no choque).
+
+**Recalibración tras validación del PO.** Se ha aumentado el dinamismo del sistema de
+contactos sin introducir energía ni una animación independiente. En el mismo impacto
+excéntrico reproducible (202 km/h de entrada del jugador con velocidad lateral), el
+máximo yaw de ambos coches pasa de 1,21/0,64 a 2,30/1,18 rad/s; a 1 s el giro del
+jugador pasa de 33,7° a 52,9°, la separación de centros de 55,64 a 83,52 unidades
+y los impulsos repetidos de 38 a 2. El segundo contacto es una llegada posterior,
+no una corrección de penetración. Los seis materiales sólidos reales participan en
+la misma operación de impulso y conservan sus diferencias; los conos mantienen su
+masa ligera. El renderer observa el derrape y las máscaras de rueda de los rivales y
+reutiliza los efectos de humo, goma, arena y césped; esto es presentación, no física.
+El script HeadlessImpactEvidence añade un rebote oblicuo en el guardarraíl de Monza.
+
+**Generalización de contactos.** El núcleo matemático RigidImpact se comparte también
+con la interfaz lineal de cuerpos móviles ligeros y sólidos de CollisionSolver: se
+representa el caso con yaw restringido mediante inercia angular inversa cero. No hay
+una segunda ecuación de rebote para conos o el player. Contacto rígido completo para
+cada par de automóviles y vehículo-sólido; las masas, inercias, materiales y grados de
+libertad describen el cuerpo. El contacto con un cono no borra el yaw existente del
+coche. Un ensayo independiente de dos NPC con jugador distante verifica impulso real,
+giro de ambos, separación y cero impactos del player. Se mantiene la misma física para
+toda la parrilla sin mostrar telemetría interna al usuario.
+
+**Geometría de la carrocería contra la valla.** Tras la observación del PO no basta
+con cambiar un coeficiente de rebote. CollisionSolver proyecta solapes en la pose
+real del contacto y barre la geometría ya rotada durante la fracción de tick que resta,
+integrando tanto la traslación como el yaw de cada nuevo impacto. TrackContactResolver
+aplica esa orientación autoritativa al Astra, no solo el vector de velocidad. Las
+trazas de prueba identifican la posición local (longitudinal y lateral) del punto de
+contacto y los impulsos. En Monza, aproximación oblicua a 154 km/h, primer contacto
+delantero izquierdo en tick 7, contacto posterior de la trasera en tick 33, yaw del
+primer golpe 3,72 rad/s que el golpe de atrás reduce a 1,51 rad/s; termina a 163,7°
+con el morro hacia la pista y el centro de vuelta al asfalto (lateral −76,6). Al subir
+velocidad aumenta tanto el impulso del primer contacto como el pico angular. No hay
+una secuencia guionizada: emerge del barrido y la forma del coche y la valla.
+
+**Momento angular de chasis tras el impacto.** El golpe oblicuo de referencia de
+154 km/h ahora gira inicialmente a 4,93 rad/s, frente a 3,72, con golpe de trasera
+en tick 23 (16 ticks, 0,133 s después del primero) y salida hacia asfalto.
+En la prueba de dos coches el máximo yaw es 4,43/2,25 rad/s, con separación
+111,6 u tras 1 s en la calibración anterior. Una prueba independiente con velocidad angular de 4,9 rad/s
+verifica más de 60° de giro en 250 ms, con o sin control de estabilidad y con
+dirección a tope en ambos sentidos (diferencia inferior a 2°). El mecanismo
+es pasivo: no se añade un giro artificial. En las vallas y demás sólidos,
+las caras coplanares adyacentes del mismo material forman una huella continua;
+una unión de piezas no puede convertir un choque centrado en un golpe de esquina.
+Las maniobras de boxes mantienen su menor respuesta angular efectiva.
+
+**Trompo y recuperación posimpacto.** Los choques violentos recuperan la
+autoridad de los neumáticos más despacio (constante de tiempo fuerte de
+1,65 s, amortiguación angular inicial 0,34/s). No se regenera el agarre por
+cruzar el límite del asfalto: depende del estado físico transitorio del coche.
+La prueba en asfalto con un impulso angular de 5,8 rad/s verifica giro
+acumulado superior a 180° en un segundo, deslizamiento superior a 100°,
+escasa diferencia entre direcciones opuestas y recuperación posterior con
+dirección neutra, con y sin asistencia. Los roces suaves conservan su respuesta.
+
+**Sonido de impacto.** TrackContactResolver observa impulsos reales contra
+sólidos, entre cualquier pareja de coches y con conos. Expone ImpactCue
+(tipo, posición, intensidad por masa) en una colección acotada del frame;
+una proyección de solape no emite un evento. TrackSession entrega y vacía
+los eventos, y TrackScreen los pasa a ImpactAudio, que elige el sonido más
+audible, modula volumen, tono y paneo por intensidad y distancia y limita
+microcontactos. Pausa, cambio de pantalla y dispose detienen las voces.
+Las dos muestras PCM originales de chapa y plástico se reproducen con
+scripts/prepare-impact-sounds.py; la presentación no cambia la física.
+
+**Restos de carrocería.** El mismo ImpactCue incorpora los identificadores de los
+coches implicados, el punto real de contacto y el cambio de velocidad resuelto
+de cada cuerpo. TrackScreen usa la paleta TeamLivery del catálogo de coche
+seleccionado o del rival correspondiente. Los impactos fuertes contra sólidos y
+entre coches (impulso normal por masa ≥95 u/s) producen un abanico de 5–14
+fragmentos de cada carrocería; conos y roces no producen chapa. El
+GroundMarkPool de cada vehículo reutiliza las mismas ranuras para goma y
+fragmentos (384, antes 256); los fragmentos se dispersan en la dirección del
+impulso, conservan parte de la dirección del movimiento, frenan, se posan a
+los 0,64 s y se desvanecen hasta los 8 s. El renderer dibuja formas irregulares
+con la pintura de cada coche y un canto claro, sin colisión ni daño de gameplay.
+La simulación física y el cronometraje no dependen de estas marcas.

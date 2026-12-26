@@ -37,6 +37,7 @@ final class RaceFieldArt implements AutoCloseable {
     for(var view:views)lights.add(NightLightingRenderer.VehicleLights.from(view.pose(),art.get(view.id()).sprites.layout()));
     return lights;
   }
+  com.davidpe.overdriverally.domain.player.AstraSpriteLayout layout(String driverId) { return art.get(driverId).sprites.layout(); }
   TeamLivery livery(String driverId){return art.get(driverId).driver.car().livery();}
   @Override public void close(){for(var a:art.values())a.dispose();art.clear();}
 }

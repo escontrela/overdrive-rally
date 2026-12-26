@@ -114,6 +114,7 @@ public final class TrackSession {
   private CheckpointLapTracker rivalLaps;
   private long trainingRivalContactCount;
   private long trainingRivalImpulseCount;
+  private long carPairImpulseCount;
   private long trainingRivalConeContactCount;
   private long trainingRivalConeImpulseCount;
   private long trainingRivalStaticContactCount;
@@ -373,6 +374,13 @@ public final class TrackSession {
   public List<RivalView> raceRivalViews() {
     return raceRivals.stream().map(r -> new RivalView(r.id, r.vehicle.snapshot())).toList();
   }
+  /** Read-only presentation snapshot of every active physical opponent, including Training.
+   * Wheel masks are already sampled by the common physics; effects never sample or move cars. */
+  public record RivalEffectView(String id, Astra.Snapshot pose, int grassMask, int sandMask) {}
+  public List<RivalEffectView> rivalEffectViews() {
+    return activeRivals().stream().map(r -> new RivalEffectView(r.id,r.vehicle.snapshot(),
+        r.vehicle.sampler.grassMask(),r.vehicle.sampler.sandMask())).toList();
+  }
   private RaceScore.Observation raceObservation(String id, CheckpointLapTracker tracker, Astra car) {
     var timer = tracker.timer();
     float progress = sampler.trackSurface().canonicalProgressAt(car.x(), car.y());
@@ -543,6 +551,8 @@ public final class TrackSession {
 
   public long trainingRivalContactCount() { return trainingRivalContactCount; }
   public long trainingRivalImpulseCount() { return trainingRivalImpulseCount; }
+  /** Physical car-pair impulses, independent of which participant is the player. */
+  long carPairImpulseCount() { return carPairImpulseCount; }
   public long trainingRivalConeContactCount() { return trainingRivalConeContactCount; }
   public long trainingRivalConeImpulseCount() { return trainingRivalConeImpulseCount; }
   public long trainingRivalStaticContactCount() { return trainingRivalStaticContactCount; }
@@ -777,8 +787,12 @@ public final class TrackSession {
    * Advances the session by one frame with the held input snapshot {@code actions}. The same actions
    * apply to every fixed step of this frame.
    */
+  /** Consume this frame's contact cues once; no presentation state feeds back to simulation. */
+  public List<ImpactCue> drainImpactCues() { return contacts.drainImpactCues(); }
+
   public void step(DrivingActions actions, double deltaSeconds) {
     Objects.requireNonNull(actions, "actions");
+    contacts.clearImpactCues();
     if (duelResult() != null || raceResult() != null) return;
     if (!Double.isFinite(deltaSeconds) || deltaSeconds <= 0.0) {
       return; // zero, negative and non-finite deltas do not advance
@@ -878,7 +892,7 @@ public final class TrackSession {
           before.speed() <= 2f && rival.pit.isParkedInBay(before.x(), before.y(), before.headingDegrees()),
           rival.vehicle.fuelSnapshot(), traffic, obstacles, cones, dt, rival.vehicle.slipstream.snapshot()));
       rival.vehicle.advance(dt);
-      motions.add(contacts.resolveStatics(rival.vehicle.astra, rival.vehicle.sampler, before, dt));
+      motions.add(contacts.resolveStatics(rival.id, rival.vehicle.astra, rival.vehicle.sampler, before, dt));
     }
     int n = motions.size();
     var pairs = new TrackContactResolver.PairContact[n][n];
@@ -895,7 +909,20 @@ public final class TrackSession {
         rivals.get(b-1).vehicle.slipstream.reset();
         if (a == 0 && b == 1) trainingRivalContactCount++;
       }
-      if (a == 0 && b == 1 && (pair.impulse() || finalPair.impulse())) trainingRivalImpulseCount++;
+      if (pair.impulse() || finalPair.impulse()) {
+        carPairImpulseCount++;
+        if (a == 0 && b == 1) trainingRivalImpulseCount++;
+      }
+    }
+    for (int pass = 0; pass < 6; pass++) {
+      boolean corrected = false;
+      for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++) {
+        if (contacts.pairOverlaps(motions.get(a), motions.get(b))) {
+          corrected |= contacts.projectPair(motions.get(a), motions.get(b));
+          contacted[a] = contacted[b] = true;
+        }
+      }
+      if (!corrected) break;
     }
     currentState = astra.snapshot();
     if (player.changed) previousState = currentState;
@@ -969,6 +996,8 @@ public final class TrackSession {
    * for a real restart.
    */
   public void reset() {
+    contacts.clearImpactCues();
+    carPairImpulseCount = 0;
     playerSlipstream.reset();
     if (practiceGhost != null) practiceGhost.discardRecording();
     for (ConeBody cone : cones) {
@@ -1022,6 +1051,7 @@ public final class TrackSession {
    * in place and continues its flight after resuming.
    */
   public void pause() {
+    contacts.clearImpactCues();
     astra.cancelTransientReverseRequests();
     if (secondaryVehicle != null) {
       secondaryVehicle.pause();

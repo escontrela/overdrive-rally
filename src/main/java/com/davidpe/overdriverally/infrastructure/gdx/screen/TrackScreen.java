@@ -10,6 +10,8 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.application.garage.CarCatalog;
 import com.davidpe.overdriverally.application.garage.CarDescriptor;
+import com.davidpe.overdriverally.application.race.RaceDriver;
+import com.davidpe.overdriverally.application.ImpactCue;
 import com.davidpe.overdriverally.application.race.TrainingNotificationCoordinator;
 import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
 import com.davidpe.overdriverally.domain.effect.BrakingFeedback;
@@ -29,6 +31,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.FollowCamera;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudio;
+import com.davidpe.overdriverally.infrastructure.gdx.audio.ImpactAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.RaceRadioAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.StartSignalAudio;
@@ -104,6 +107,7 @@ public final class TrackScreen extends ScreenBase {
   private final DoubleConsumer driving;
   private final BooleanSupplier sessionSuspended;
   private final EngineAudio engineAudio;
+  private final ImpactAudio impactAudio;
 
   /** World camera (north up, top-down); separate from the untouched text/HUD camera. */
   private final OrthographicCamera worldCamera = new OrthographicCamera();
@@ -148,6 +152,7 @@ public final class TrackScreen extends ScreenBase {
   private final AstraGrassEffect grassEffect;
   private final AstraSandDustEffect sandDustEffect = new AstraSandDustEffect();
   private final AstraTireRubberEffect tireRubberEffect = new AstraTireRubberEffect();
+  private final RivalSlideEffects rivalSlideEffects = new RivalSlideEffects();
   private final BrakingFeedback brakingFeedback = new BrakingFeedback();
   private float slipWarningSeconds;
   private boolean slipWarningLit;
@@ -431,6 +436,7 @@ public final class TrackScreen extends ScreenBase {
     this.smokeEffect = createdSmokeEffect;
     this.grassEffect = createdGrassEffect;
     this.engineAudio = createdEngineAudio;
+    this.impactAudio = new ImpactAudio();
     this.brakingAudio = new AstraBrakingAudio();
     this.lastLapAnnouncement = session.isRace() ? new LastLapAnnouncement() : null;
     this.raceRadio = session.isRace() ? new RaceRadioAudio() : null;
@@ -517,6 +523,7 @@ public final class TrackScreen extends ScreenBase {
   /** Immediate lifecycle bridge; avoids waiting for another render when a window loses focus. */
   public void setSessionAudioSuspended(boolean suspended) {
     engineAudio.update(session.engineSnapshot(), 0f, !suspended && !session.playerFuel().empty());
+    if (suspended) { impactAudio.stop(); session.drainImpactCues(); }
     if (suspended && raceRadio != null) raceRadio.stop();
     if (suspended && startSignalAudio != null) startSignalAudio.stop();
   }
@@ -526,7 +533,10 @@ public final class TrackScreen extends ScreenBase {
   public void hide() {
     smokeEffect.reset();
     sandDustEffect.reset();
+    rivalSlideEffects.reset();
     engineAudio.stop();
+    impactAudio.stop();
+    session.drainImpactCues();
     if (raceRadio != null) raceRadio.stop();
     if (startSignalAudio != null) startSignalAudio.stop();
     resetBrakingFeedback();
@@ -535,6 +545,8 @@ public final class TrackScreen extends ScreenBase {
   /** Stops one-shot effects on a lifecycle pause; focus loss is handled by neutralized input. */
   @Override
   public void pause() {
+    impactAudio.stop();
+    session.drainImpactCues();
     if (raceRadio != null) raceRadio.stop();
     if (startSignalAudio != null) startSignalAudio.stop();
     resetBrakingFeedback();
@@ -562,6 +574,8 @@ public final class TrackScreen extends ScreenBase {
       if (session.raceResult() != null) {
         transitions.onTransitionRequested(ScreenTransitionRequest.SHOW_SIMPLE_RACE_RESULT);
         engineAudio.stop();
+        impactAudio.stop();
+        session.drainImpactCues();
         if (raceRadio != null) raceRadio.stop();
         if (startSignalAudio != null) startSignalAudio.stop();
         return;
@@ -569,6 +583,8 @@ public final class TrackScreen extends ScreenBase {
       if (session.duelResult() != null) {
         transitions.onTransitionRequested(ScreenTransitionRequest.SHOW_DUEL_RESULT);
         engineAudio.stop();
+        impactAudio.stop();
+        session.drainImpactCues();
         if (startSignalAudio != null) startSignalAudio.stop();
         return;
       }
@@ -606,6 +622,10 @@ public final class TrackScreen extends ScreenBase {
     } else {
       engineAudio.update(engineSnapshot, delta, !sessionSuspended.getAsBoolean() && !playerFuel.empty());
     }
+
+    var impactCues=session.drainImpactCues();
+    if (notificationsActive) impactAudio.update(delta,impactCues,snapshot.x(),snapshot.y());
+    else impactAudio.stop();
 
     // North-fixed camera follow, then clear once.
     followCamera.update(snapshot, delta);
@@ -662,6 +682,23 @@ public final class TrackScreen extends ScreenBase {
 
     var rival = session.trainingRivalSnapshot();
     var fieldViews = session.raceRivalViews();
+    if (exitRequested || sessionSuspended.getAsBoolean() || input.neutralRequired()) {
+      rivalSlideEffects.reset();
+    } else {
+      rivalSlideEffects.update(delta, session.rivalEffectViews(),
+          id -> raceArt == null ? rivalSprites.layout() : raceArt.layout(id));
+      for(var impact:impactCues) {
+        if(impact.kind()==ImpactCue.Kind.CONE)continue;
+        for(var source:impact.sources()) {
+          if(RaceDriver.PLAYER_ID.equals(source.driverId())) {
+            tireRubberEffect.emitImpactFragments(impact,source,selectedCar.livery().rgb());
+          } else {
+            var livery=raceArt==null?rivalCar.livery():raceArt.livery(source.driverId());
+            rivalSlideEffects.emitImpactFragments(impact,source,livery.rgb());
+          }
+        }
+      }
+    }
     var fieldLights = new java.util.ArrayList<NightLightingRenderer.VehicleLights>();
     NightLightingRenderer.VehicleLights playerLights = null, rivalLights = null;
     if (nightLighting != null) {
@@ -708,6 +745,7 @@ public final class TrackScreen extends ScreenBase {
     sandDustEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     smokeEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     tireRubberEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
+    rivalSlideEffects.draw(Gdx.gl, smokeShapes, worldCamera);
     // Keep Astra's shadow visible over the effects when the car is sliding with stability off.
     drawSuspensionShadow(snapshot);
     batch.setProjectionMatrix(worldCamera.combined);
@@ -802,6 +840,7 @@ public final class TrackScreen extends ScreenBase {
       smokeEffect.reset(); // no puff survives into another session
     }
     sandDustEffect.reset(); // no sand puff survives into another session
+    rivalSlideEffects.reset();
     if (engineAudio != null) {
       engineAudio.dispose();
     }
@@ -828,6 +867,7 @@ public final class TrackScreen extends ScreenBase {
     }
     if (raceRadio != null) raceRadio.dispose();
     if (startSignalAudio != null) startSignalAudio.dispose();
+    impactAudio.dispose();
     if (brakingAudio != null) {
       try {
         brakingAudio.dispose();

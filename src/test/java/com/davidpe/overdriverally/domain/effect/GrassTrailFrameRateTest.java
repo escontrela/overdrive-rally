@@ -28,7 +28,7 @@ class GrassTrailFrameRateTest {
   private static final float TOTAL_SECONDS = 7.0f;
   private static final float EXCURSION_START_SECONDS = 3.0f;
   private static final float RETURN_STEER_START_SECONDS = 3.6f;
-  private static final float EXCURSION_STEER = 0.5f;
+  private static final float EXCURSION_STEER = 0.35f;
   private static final int MOTE_COUNT_TOLERANCE = 8;
   /** One distance sample plus a small numeric margin at contact transitions. */
   private static final float MOTE_POSITION_TOLERANCE = GrassTrail.MOTE_SPACING * 2f;
@@ -163,7 +163,7 @@ class GrassTrailFrameRateTest {
   }
 
   private static DrivingActions actionsAt(float time) {
-    // A half-steer excursion leaves the track without building too much yaw to rejoin
+    // A gentler excursion avoids the newly modelled rigid barrier and leaves the track without too much yaw to rejoin
     // within the original seven-second window. Keep the same timing at every render rate.
     if (time < EXCURSION_START_SECONDS) return new DrivingActions(1f, 0f, 0f, false);
     float steer = time < RETURN_STEER_START_SECONDS ? -EXCURSION_STEER : EXCURSION_STEER;

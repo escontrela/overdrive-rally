@@ -58,10 +58,13 @@ class Stage1SandBarrierIntegrationTest {
         // Heading north (0 deg) straight at the left rail, starting in the sand band.
         TrackSession session = sessionAt(30_000f, 130f, 0f, 0f, 600f);
         float maxLateral = -Float.MAX_VALUE;
+        boolean contactedFromShoulder = false;
         for (int frame = 0; frame < 180; frame++) {
             session.step(DrivingActions.neutral(), 1d / 60d);
             float lateral = lateralOf(session.astra());
             maxLateral = Math.max(maxLateral, lateral);
+            if (lateral > BARRIER_LATERAL - CAR_HALF_LENGTH - 3.5f - 2f)
+                contactedFromShoulder |= session.sandFraction() > 0f || session.asphaltFraction() < 1f;
             assertTrue(lateral <= BARRIER_LATERAL - 3f,
                     "car centre never passes the rail inner face at frame " + frame);
             assertTrue(Float.isFinite(session.astra().x()) && Float.isFinite(session.astra().y()));
@@ -70,8 +73,9 @@ class Stage1SandBarrierIntegrationTest {
                 "the car actually reached the barrier: max centre lateral " + maxLateral);
         assertTrue(session.astra().speed() < 120f,
                 "frontal impact dissipated the approach speed: " + session.astra().speed());
-        assertTrue(session.sandFraction() > 0f || session.asphaltFraction() < 1f,
-                "contact happened from the sand/kerb shoulder, sampler=" + session.sandFraction());
+        assertTrue(contactedFromShoulder, "contact happened from the sand/kerb shoulder");
+        assertTrue(Math.abs(Math.IEEEremainder(session.astra().headingDegrees(), 360)) < 1f,
+                "a centred flat-face collision must never create a seam-induced spin");
         assertEquals(0, session.lapTimer().completedLaps());
     }
 
@@ -108,15 +112,24 @@ class Stage1SandBarrierIntegrationTest {
     @Test
     void rearFirstMotionIntoTheBarrierAlsoStopsWithoutCrossing() {
         // Car noses south (180 deg) but travels north: the rear meets the rail first. This is
-        // the geometry of reversing toward the barrier; heading must never be flipped by impact.
+        // the geometry of reversing toward the barrier; an almost central rear impact must not flip heading.
         TrackSession session = sessionAt(30_000f, 120f, 180f, 0f, 380f);
+        float maxLateral = lateralOf(session.astra());
+        boolean rebounded = false;
         for (int frame = 0; frame < 150; frame++) {
+            float heading = session.astra().headingDegrees();
             session.step(DrivingActions.neutral(), 1d / 60d);
             assertTrue(lateralOf(session.astra()) <= BARRIER_LATERAL - 20f,
                     "rear-first contact must not cross the rail");
+            maxLateral = Math.max(maxLateral, lateralOf(session.astra()));
+            rebounded |= maxLateral - lateralOf(session.astra()) > 10f;
+            assertTrue(Math.abs(Math.IEEEremainder(session.astra().headingDegrees() - heading, 360)) < 8,
+                    "rotation is integrated continuously, never an instant sprite flip");
+            assertFalse(session.astra().reverseEngaged(), "rebounding does not select reverse");
         }
-        assertEquals(180f, session.astra().headingDegrees(), 1f,
-                "solver never rotates the car heading");
+        assertTrue(rebounded, "the rail sends the car back into the runoff, not a dead stop");
+        assertTrue(Math.abs(180f - session.astra().headingDegrees()) < 45f,
+                "near-central rear contact may yaw at a rail seam but must not reverse orientation");
         assertTrue(session.astra().speed() < 120f);
     }
 

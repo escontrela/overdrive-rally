@@ -45,30 +45,7 @@ public class HeadlessSimpleRaceEvidence {
   static GLVersion gv;
   public static void main(String[] args) throws Exception {
     if(args.length>0) output=args[0];
-    long display=eglGetDisplay(0);
-    int[] major={0},minor={0}, count={0};
-    if(!eglInitialize(display,major,minor))throw new Error("eglInitialize "+Integer.toHexString(eglGetError()));
-    EGL.createDisplayCapabilities(display,major[0],minor[0]);
-    if(!eglBindAPI(EGL_OPENGL_API))throw new Error("bind "+Integer.toHexString(eglGetError()));
-    var config=org.lwjgl.BufferUtils.createPointerBuffer(1);
-    if(!eglChooseConfig(display,new int[]{EGL_SURFACE_TYPE,EGL_PBUFFER_BIT,EGL_RENDERABLE_TYPE,EGL_OPENGL_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_ALPHA_SIZE,8,EGL_NONE},config,count)||count[0]<1)throw new Error("config "+Integer.toHexString(eglGetError()));
-    long cfg=config.get(0);
-    long context=eglCreateContext(display,cfg,EGL_NO_CONTEXT,new int[]{EGL_NONE});
-    long surface=eglCreatePbufferSurface(display,cfg,new int[]{EGL_WIDTH,1280,EGL_HEIGHT,720,EGL_NONE});
-    if(!eglMakeCurrent(display,surface,surface,context))throw new Error("current "+Integer.toHexString(eglGetError()));
-    GL.createCapabilities();
-    GdxNativesLoader.load();
-    Gdx.gl20=Gdx.gl=new Lwjgl3GL20(); Gdx.files=new Lwjgl3Files();
-    gv=new GLVersion(Application.ApplicationType.Desktop,Gdx.gl.glGetString(GL20.GL_VERSION),Gdx.gl.glGetString(GL20.GL_VENDOR),Gdx.gl.glGetString(GL20.GL_RENDERER));
-    System.out.println(gv.getDebugVersionString());
-    Gdx.graphics=(Graphics)Proxy.newProxyInstance(Graphics.class.getClassLoader(),new Class[]{Graphics.class},(p,m,a)->switch(m.getName()){
-       case "getWidth","getBackBufferWidth"->width;case "getHeight","getBackBufferHeight"->height;
-       case "getGLVersion"->gv;case "getGL20"->Gdx.gl20;case "getBackBufferScale"->1f;default->zero(m.getReturnType());
-    });
-    Gdx.app=(Application)Proxy.newProxyInstance(Application.class.getClassLoader(),new Class[]{Application.class},(p,m,a)->switch(m.getName()){
-       case "getType"->Application.ApplicationType.Desktop;case "getGraphics"->Gdx.graphics;case "getFiles"->Gdx.files;
-       case "hashCode"->1;case "equals"->p==a[0];default->zero(m.getReturnType());
-    });
+    long[] egl=initializeGraphics();
     new java.io.File(output).mkdirs();
     var definition=TrackDefinition.FIRST_CIRCUIT;
     var catalog=CarCatalog.production();
@@ -136,6 +113,37 @@ public class HeadlessSimpleRaceEvidence {
     captureScreen(new SimpleRaceResultsScreen(input(),r->{},abandonedResult,drivers,0,0),"race-abandoned-prizes");
     System.out.println("QUALIFIED="+qualifying.raceResult().standings().stream().filter(row->row.status()==RaceScore.Status.FINISHED).count());
     System.out.println("FINISHED="+race.raceResult().standings().stream().filter(row->row.status()==RaceScore.Status.FINISHED).count()+" REWARD="+reward);
+    closeGraphics(egl);
+  }
+  static long[] initializeGraphics() {
+    long display=eglGetDisplay(0);
+    int[] major={0},minor={0}, count={0};
+    if(!eglInitialize(display,major,minor))throw new Error("eglInitialize "+Integer.toHexString(eglGetError()));
+    EGL.createDisplayCapabilities(display,major[0],minor[0]);
+    if(!eglBindAPI(EGL_OPENGL_API))throw new Error("bind "+Integer.toHexString(eglGetError()));
+    var config=org.lwjgl.BufferUtils.createPointerBuffer(1);
+    if(!eglChooseConfig(display,new int[]{EGL_SURFACE_TYPE,EGL_PBUFFER_BIT,EGL_RENDERABLE_TYPE,EGL_OPENGL_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_ALPHA_SIZE,8,EGL_NONE},config,count)||count[0]<1)throw new Error("config "+Integer.toHexString(eglGetError()));
+    long cfg=config.get(0);
+    long context=eglCreateContext(display,cfg,EGL_NO_CONTEXT,new int[]{EGL_NONE});
+    long surface=eglCreatePbufferSurface(display,cfg,new int[]{EGL_WIDTH,1280,EGL_HEIGHT,720,EGL_NONE});
+    if(!eglMakeCurrent(display,surface,surface,context))throw new Error("current "+Integer.toHexString(eglGetError()));
+    GL.createCapabilities();
+    GdxNativesLoader.load();
+    Gdx.gl20=Gdx.gl=new Lwjgl3GL20(); Gdx.files=new Lwjgl3Files();
+    gv=new GLVersion(Application.ApplicationType.Desktop,Gdx.gl.glGetString(GL20.GL_VERSION),Gdx.gl.glGetString(GL20.GL_VENDOR),Gdx.gl.glGetString(GL20.GL_RENDERER));
+    System.out.println(gv.getDebugVersionString());
+    Gdx.graphics=(Graphics)Proxy.newProxyInstance(Graphics.class.getClassLoader(),new Class[]{Graphics.class},(p,m,a)->switch(m.getName()){
+       case "getWidth","getBackBufferWidth"->width;case "getHeight","getBackBufferHeight"->height;
+       case "getGLVersion"->gv;case "getGL20"->Gdx.gl20;case "getBackBufferScale"->1f;default->zero(m.getReturnType());
+    });
+    Gdx.app=(Application)Proxy.newProxyInstance(Application.class.getClassLoader(),new Class[]{Application.class},(p,m,a)->switch(m.getName()){
+       case "getType"->Application.ApplicationType.Desktop;case "getGraphics"->Gdx.graphics;case "getFiles"->Gdx.files;
+       case "hashCode"->1;case "equals"->p==a[0];default->zero(m.getReturnType());
+    });
+    return new long[]{display,surface,context};
+  }
+  static void closeGraphics(long[] egl) {
+    long display=egl[0],surface=egl[1],context=egl[2];
     eglMakeCurrent(display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
     eglDestroySurface(display,surface);eglDestroyContext(display,context);eglTerminate(display);
   }
