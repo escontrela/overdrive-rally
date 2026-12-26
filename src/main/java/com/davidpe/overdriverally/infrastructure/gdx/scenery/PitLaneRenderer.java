@@ -98,6 +98,13 @@ public final class PitLaneRenderer implements Disposable {
 
     public PitLaneRenderer(PitLaneLayout layout, TerrainMaterial material,
             TeamLivery playerLivery, TeamLivery rivalLivery) {
+        this(layout, material, playerLivery, rivalLivery, List.of(), List.of());
+    }
+
+    /** Race bays and team trim share the exact stall ordering from TrackSession. */
+    public PitLaneRenderer(PitLaneLayout layout, TerrainMaterial material, TeamLivery playerLivery,
+            TeamLivery rivalLivery, List<PitStall> raceStalls, List<TeamLivery> raceLiveries) {
+        if (raceStalls.size() != raceLiveries.size()) throw new IllegalArgumentException("Race stall colours");
         Objects.requireNonNull(layout, "layout");
         Objects.requireNonNull(material, "material");
         boolean empty = layout.isEmpty();
@@ -105,7 +112,8 @@ public final class PitLaneRenderer implements Disposable {
         MeshChunks markingBuilder = new MeshChunks();
         if (!empty) {
             appendApronAndLines(markingBuilder, layout);
-            appendStalls(markingBuilder, layout, playerLivery, rivalLivery);
+            if (raceStalls.isEmpty()) appendStalls(markingBuilder, layout, playerLivery, rivalLivery);
+            else appendStalls(markingBuilder, layout, raceStalls, raceLiveries);
             appendFinishStripes(markingBuilder, layout);
             layout.speedMarking().ifPresent(marking -> appendSpeedMarking(markingBuilder, marking));
             for (PitSeparationBlock block : layout.separationBlocks()) {
@@ -117,7 +125,9 @@ public final class PitLaneRenderer implements Disposable {
         List<BuildingMesh> built = new ArrayList<>();
         for (PitBuilding building : layout.buildings()) {
             float trim = PALETTE[Math.floorMod(building.colourSlot(), PALETTE.length)];
-            if (building.equals(PracticeTrackPitStalls.buildingFor(layout, PitStall.Marking.PLAYER)))
+            int raceIndex = layout.buildings().indexOf(building);
+            if (!raceStalls.isEmpty() && raceIndex < raceLiveries.size()) trim = packedLivery(raceLiveries.get(raceIndex));
+            else if (building.equals(PracticeTrackPitStalls.buildingFor(layout, PitStall.Marking.PLAYER)))
                 trim = packedLivery(playerLivery);
             else if (building.equals(PracticeTrackPitStalls.buildingFor(layout, PitStall.Marking.RIVAL)))
                 trim = packedLivery(rivalLivery);
@@ -430,7 +440,14 @@ public final class PitLaneRenderer implements Disposable {
     /** Paint only the two serviceable bays, from the same geometry the service logic accepts. */
     private static void appendStalls(MeshChunks out, PitLaneLayout layout,
             TeamLivery playerLivery, TeamLivery rivalLivery) {
-        for (PitStall stall : PracticeTrackPitStalls.create(layout.track(), layout)) {
+        var stalls = PracticeTrackPitStalls.create(layout.track(), layout);
+        appendStalls(out, layout, stalls, stalls.stream().map(stall -> stall.marking() == PitStall.Marking.PLAYER
+            ? playerLivery : rivalLivery).toList());
+    }
+    private static void appendStalls(MeshChunks out, PitLaneLayout layout,
+            List<PitStall> stalls,List<TeamLivery> liveries) {
+        for (int i=0;i<stalls.size();i++) {
+            PitStall stall = stalls.get(i);
             float[] frame = frameOf(stall.position().x(), stall.position().y(),
                     stall.headingDegrees());
             float along0 = -stall.halfLength();
@@ -438,8 +455,7 @@ public final class PitLaneRenderer implements Disposable {
             float depth0 = -stall.halfWidth();
             float depth1 = stall.halfWidth();
             float w = STALL_LINE_WIDTH;
-            float accent = packedLivery(stall.marking() == PitStall.Marking.PLAYER
-                    ? playerLivery : rivalLivery);
+            float accent = packedLivery(liveries.get(i));
             // Four exact boundary strips plus a short role accent on the circulation-side edge.
             addLocalQuad(out, stall.position().x(), stall.position().y(), frame, along0, depth0,
                     along1, depth0 + w, LINE_WHITE);

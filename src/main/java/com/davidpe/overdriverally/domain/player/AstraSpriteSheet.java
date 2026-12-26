@@ -150,6 +150,28 @@ public final class AstraSpriteSheet implements Disposable {
       new int[][] {{225, 565, 309, 631}, {414, 565, 498, 631}},
       AstraSpriteLayout.measuredSubaru());
 
+  /** OVE-213 driver-only classic rally models, regenerated from docs/art/race-classics-source-v1.png. */
+  public static final ArtSet LANCIA_DELTA = classic("lancia-delta-integrale",
+      new int[][] {{211, 48, 512, 668}, {205, 48, 512, 668}, {211, 48, 516, 668}}, new int[][] {{231, 615, 275, 637}, {445, 615, 490, 637}});
+  public static final ArtSet FORD_ESCORT = classic("ford-escort-rs-cosworth",
+      new int[][] {{210, 48, 513, 668}, {206, 48, 513, 668}, {210, 48, 517, 668}}, new int[][] {{226, 605, 286, 632}, {438, 605, 498, 632}});
+  public static final ArtSet PEUGEOT_205 = classic("peugeot-205-t16",
+      new int[][] {{209, 48, 514, 668}, {209, 48, 515, 668}, {207, 48, 514, 668}}, new int[][] {{236, 618, 280, 640}, {444, 618, 490, 640}});
+  public static final ArtSet TOYOTA_CELICA = classic("toyota-celica-gt-four",
+      new int[][] {{211, 48, 512, 668}, {211, 48, 512, 668}, {210, 48, 512, 668}}, new int[][] {{232, 615, 310, 635}, {414, 615, 492, 635}});
+
+  private static ArtSet classic(String id, int[][] bounds, int[][] lamps) {
+    var poses = new java.util.EnumMap<Astra.SteeringPose, AstraSpriteLayout.VisibleBoundsPx>(Astra.SteeringPose.class);
+    for (var pose : Astra.SteeringPose.values()) {
+      int[] b = bounds[pose.ordinal()];
+      poses.put(pose, new AstraSpriteLayout.VisibleBoundsPx(b[0], b[1], b[2], b[3]));
+    }
+    String prefix = "assets/images/vehicles/" + id + "-";
+    return new ArtSet(prefix + "normal-v1.png", prefix + "braking-v1.png", prefix + "reverse-v1.png",
+        prefix + "roll-left-v1.png", prefix + "roll-right-v1.png", prefix + "nose-dive-v1.png",
+        lamps, new AstraSpriteLayout(CELL_WIDTH, CELL_HEIGHT, poses));
+  }
+
   private final ArtSet art;
   private final Texture normalTexture;
   private final Texture brakingTexture;

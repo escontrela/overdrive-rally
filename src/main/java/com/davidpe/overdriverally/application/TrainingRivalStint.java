@@ -35,6 +35,7 @@ final class TrainingRivalStint {
   private int targetLaps;
   private boolean fuelStopCommitted;
   private final boolean freeTraining;
+  private final float exitProgress;
 
   TrainingRivalStint(PracticeTrack track, PitLaneLayout lane, PitStall serviceStall,
       RandomGenerator random) {
@@ -49,8 +50,9 @@ final class TrainingRivalStint {
     this.lane = Objects.requireNonNull(lane, "lane");
     this.random = Objects.requireNonNull(random, "random");
     this.stall = Objects.requireNonNull(serviceStall, "serviceStall").position();
+    exitProgress = freeTraining ? BOX_EXIT_PROGRESS : lane.canonicalAtSample(Math.max(0, lane.sampleCount()-8));
     this.stallSample = sampleForPoint(stall);
-    this.lastLaneSample = sampleForProgress(BOX_EXIT_PROGRESS);
+    this.lastLaneSample = sampleForProgress(exitProgress);
     chooseNextStint(0);
     TrackPoint exit = initialPosition();
     if (!lane.isDrivable(exit.x(), exit.y()) || !lane.isDrivable(stall.x(), stall.y())) {
@@ -64,7 +66,7 @@ final class TrainingRivalStint {
     }
   }
 
-  TrackPoint initialPosition() { return pointAtLane(BOX_EXIT_PROGRESS, 75f); }
+  TrackPoint initialPosition() { return pointAtLane(exitProgress, 75f); }
   State state() { return state; }
   int targetLaps() { return targetLaps; }
   String trafficMode() { return pilot.lastTrafficMode().name(); }
@@ -81,7 +83,7 @@ final class TrainingRivalStint {
   void reset() {
     recovery.reset();
     state = freeTraining ? State.EXITING_BOXES : State.ON_TRACK;
-    lastLaneSample = sampleForProgress(BOX_EXIT_PROGRESS);
+    lastLaneSample = sampleForProgress(exitProgress);
     chooseNextStint(0);
   }
 

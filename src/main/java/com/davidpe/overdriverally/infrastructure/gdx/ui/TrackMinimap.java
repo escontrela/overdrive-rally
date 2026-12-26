@@ -129,6 +129,11 @@ public final class TrackMinimap implements Disposable {
     return spurPath != null;
   }
 
+  private java.util.List<com.davidpe.overdriverally.domain.track.TrackPoint> raceMarkers = java.util.List.of();
+  public void setRaceMarkers(java.util.List<com.davidpe.overdriverally.domain.track.TrackPoint> markers) {
+    raceMarkers=java.util.List.copyOf(markers);
+  }
+
   /** Updates pose primitives directly; callers pass the shared visual snapshot without allocation. */
   public void updateVehicle(float x, float y, float headingDegrees) {
     ensureActive();
@@ -191,6 +196,8 @@ public final class TrackMinimap implements Disposable {
         shapes.setColor(RIVAL_MARKER_COLOR);
         drawRivalMarker();
       }
+      shapes.setColor(RIVAL_MARKER_COLOR);
+      for (var marker : raceMarkers) drawRivalMarker(marker.x(), marker.y(), 3.8f);
       shapes.end();
     } finally {
       if (shapes.isDrawing()) {
@@ -281,9 +288,11 @@ public final class TrackMinimap implements Disposable {
 
   /** Cyan diamond distinguishes the rival from the player's heading triangle. */
   private void drawRivalMarker() {
-    float x = projection.projectX(rivalX);
-    float y = projection.projectY(rivalY);
-    float radius = 5.5f;
+    drawRivalMarker(rivalX,rivalY,5.5f);
+  }
+  private void drawRivalMarker(float worldX,float worldY,float radius) {
+    float x = projection.projectX(worldX);
+    float y = projection.projectY(worldY);
     shapes.triangle(x, y + radius, x + radius, y, x, y - radius);
     shapes.triangle(x, y + radius, x - radius, y, x, y - radius);
     shapes.circle(x, y, 1.15f, 8);

@@ -20,6 +20,7 @@ public final class WelcomeScreen extends ScreenBase {
   public static final String TITLE = "Overdrive Rally";
   public static final String PRACTICE = "PRACTICE TRACK";
   public static final String DUEL = "TRAINING ONE TO ONE";
+  public static final String SIMPLE_RACE = "SIMPLE RACE";
   public static final String WORKSHOP = "GARAGE";
   public static final String HALL_OF_FAME = "HALL OF FAME";
   public static final String SETTINGS = "SETTINGS";
@@ -28,7 +29,7 @@ public final class WelcomeScreen extends ScreenBase {
   private static final float PANEL_Y = 66f;
   private static final float PANEL_WIDTH = 324f;
   // Four rows at 34 + 6 gap plus 14 padding top/bottom (OVE-172 adds GARAGE).
-  private static final float PANEL_HEIGHT = 222f;
+  private static final float PANEL_HEIGHT = 262f;
   private static final float ROW_X = PANEL_X + 14f;
   private static final float ROW_WIDTH = PANEL_WIDTH - 28f;
   private static final float ROW_HEIGHT = 34f;
@@ -46,9 +47,10 @@ public final class WelcomeScreen extends ScreenBase {
   private final MenuModel menu = new MenuModel(java.util.List.of(
       new MenuOption("practice", PRACTICE),
       new MenuOption("duel", DUEL),
+      new MenuOption("race", SIMPLE_RACE),
       new MenuOption("workshop", WORKSHOP),
       new MenuOption("hall-of-fame", HALL_OF_FAME),
-      new MenuOption("settings", SETTINGS)), 5);
+      new MenuOption("settings", SETTINGS)), 6);
 
   public WelcomeScreen(GameInput input, ScreenTransitionHandler transitions) {
     this.input = input;
@@ -92,6 +94,7 @@ public final class WelcomeScreen extends ScreenBase {
       ScreenTransitionRequest request = switch (selectedId) {
         case "practice" -> ScreenTransitionRequest.START_STAGE_ONE;
         case "duel" -> ScreenTransitionRequest.OPEN_DUEL_SETUP;
+        case "race" -> ScreenTransitionRequest.OPEN_SIMPLE_RACE_SETUP;
         case "workshop" -> ScreenTransitionRequest.OPEN_WORKSHOP;
         case "hall-of-fame" -> ScreenTransitionRequest.OPEN_HALL_OF_FAME;
         default -> ScreenTransitionRequest.OPEN_SETTINGS;

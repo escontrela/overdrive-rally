@@ -216,6 +216,19 @@ public final class OverdriveRallyGame extends Game {
         showScreen(screenFactory.createDuelResultScreen(session));
       }
       case EXIT_DUEL -> showWelcomeScreen();
+      case OPEN_SIMPLE_RACE_SETUP -> { restPage = null; showScreen(screenFactory.createSimpleRaceSetupScreen()); }
+      case START_QUALIFYING -> {
+        restPage = null; session = screenFactory.createQualifyingSession();
+        showScreen(screenFactory.createSimpleRaceTrackScreen(session));
+      }
+      case START_SIMPLE_RACE -> {
+        restPage = null; session = screenFactory.createSimpleRaceSession();
+        showScreen(screenFactory.createSimpleRaceTrackScreen(session));
+      }
+      case SHOW_SIMPLE_RACE_RESULT -> {
+        restPage = null; showScreen(screenFactory.createSimpleRaceResultScreen(session));
+      }
+      case EXIT_SIMPLE_RACE -> showWelcomeScreen();
       case OPEN_SETTINGS -> showVideoSettingsScreen();
       case OPEN_WORKSHOP -> showWorkshopScreen();
       case OPEN_HALL_OF_FAME -> showHallOfFameScreen();

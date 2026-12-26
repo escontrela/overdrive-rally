@@ -127,6 +127,9 @@ public final class NightLightingRenderer implements Disposable {
 
   /** Render the illumination texture before the main world pass, avoiding nested framebuffers. */
   public void prepare(OrthographicCamera camera,VehicleLights player,VehicleLights rival) {
+    prepareField(camera, java.util.Arrays.asList(player,rival));
+  }
+  public void prepareField(OrthographicCamera camera,java.util.List<VehicleLights> vehicles) {
     assertLive();
     lightMap.begin();
     try {
@@ -150,8 +153,7 @@ public final class NightLightingRenderer implements Disposable {
           drawRadial(p.x(),p.y(),light.radius(),color);
           drawRadial(light.emitter().x(),light.emitter().y(),32,color);
         }
-        drawHeadlights(camera,player);
-        drawHeadlights(camera,rival);
+        for(var car:vehicles)drawHeadlights(camera,car);
       } finally { batch.end(); }
     } finally {
       lightMap.end();
@@ -214,6 +216,9 @@ public final class NightLightingRenderer implements Disposable {
   /** Emissive cores are drawn after multiplication, without whitening the entire body of a car. */
   public void drawEmitters(ShapeRenderer shapes,OrthographicCamera camera,VehicleLights player,
       VehicleLights rival) {
+    drawEmittersField(shapes,camera,java.util.Arrays.asList(player,rival));
+  }
+  public void drawEmittersField(ShapeRenderer shapes,OrthographicCamera camera,java.util.List<VehicleLights> vehicles) {
     assertLive();
     shapes.setProjectionMatrix(camera.combined);
     shapes.begin(ShapeRenderer.ShapeType.Filled);
@@ -222,8 +227,7 @@ public final class NightLightingRenderer implements Disposable {
         shapes.setColor(light.kind()==CircuitLighting.Kind.ROAD?BULB:WARM_BULB);
         shapes.circle(light.emitter().x(),light.emitter().y(),light.hasPole()?3.4f:2.6f,12);
       }
-      drawCarCores(shapes,camera,player);
-      drawCarCores(shapes,camera,rival);
+      for(var car:vehicles)drawCarCores(shapes,camera,car);
     } finally { shapes.end(); }
   }
 

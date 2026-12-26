@@ -124,8 +124,14 @@ public final class WorkshopScreen extends ScreenBase {
     }
   }
 
+  private final java.util.function.LongSupplier savings;
   public WorkshopScreen(GameInput input, ScreenTransitionHandler transitions,
       CarCatalog catalog, CarDescriptor activeCar, CarSelectionSaver saver) {
+    this(input,transitions,catalog,activeCar,saver,()->0L);
+  }
+  public WorkshopScreen(GameInput input, ScreenTransitionHandler transitions,
+      CarCatalog catalog, CarDescriptor activeCar, CarSelectionSaver saver, java.util.function.LongSupplier savings) {
+    this.savings=savings;
     this.input = input;
     this.transitions = transitions;
     this.state = new WorkshopState(catalog.cars(),
@@ -295,6 +301,8 @@ public final class WorkshopScreen extends ScreenBase {
     shapes.rect(0f, 0f, SIDEBAR_WIDTH, WORLD_HEIGHT);
     shapes.setColor(TECH_PANEL);
     shapes.rect(TECH_X, TECH_Y, TECH_WIDTH, TECH_HEIGHT);
+    shapes.setColor(SIDEBAR);
+    roundedRect(572f, 550f, 211f, 36f, 8f, true);
     for (int i = 0; i < state.cars().size(); i++) {
       float[] rect = vehicleRect(i);
       boolean open = state.isOpen(state.cars().get(i).id());
@@ -369,6 +377,7 @@ public final class WorkshopScreen extends ScreenBase {
     drawSidebarText();
     drawSpecText(open);
     drawSelectText();
+    drawCenteredScaled(.80f,"SAVINGS: "+savings.getAsLong()+" EUR",677f,573f,CYAN);
     batch.end();
     hintFont.getData().setScale(1f);
   }
