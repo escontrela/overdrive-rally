@@ -44,6 +44,35 @@ class TrainingTrafficDecisionTest {
     assertTrue(Math.abs(TRACK.lateralDistanceAt(result.target().x(), result.target().y())) > 40f,
         "passing target should use a visibly separate corridor on asphalt");
     assertEquals(900f, result.targetSpeed());
+    assertTrue(TRACK.lateralDistanceAt(result.target().x(), result.target().y()) > 0f,
+        "positive lateral is the left side in PracticeTrack's projection frame");
+  }
+
+  @Test
+  void stationaryTrafficFromBehindDoesNotBecomeAFalseFutureBlocker() {
+    float progress = 0f;
+    Astra.Snapshot ego = carAt(progress, 900f).snapshot();
+    var result = decision.decide(ego, TRACK, TRACK.pointAt(progress + 500f), 900f,
+        List.of(viewAt(progress - 250f, 900f, -68f), viewAt(progress - 250f, 900f, 68f),
+            viewAt(progress + 320f, 0f)), List.of());
+    assertEquals(TrainingTrafficDecision.Mode.PASS, result.mode());
+    assertTrue(Math.abs(TRACK.lateralDistanceAt(result.target().x(), result.target().y())) > 45f);
+  }
+
+  @Test
+  void committedPassKeepsItsSideUntilTheLeaderIsBehindTheWholeBody() {
+    float progress = 0f;
+    Astra.Snapshot ego = carAt(progress, 900f).snapshot();
+    var lead = List.of(viewAt(progress + 260f, 0f));
+    var first = decision.decide(ego, TRACK, TRACK.pointAt(progress + 500f), 900f,
+        lead, List.of());
+    float side = Math.signum(TRACK.lateralDistanceAt(first.target().x(), first.target().y()));
+    // At 55 units longitudinal separation the cars still overlap as 64-unit bodies.
+    var alongside = decision.decide(carAt(progress + 205f, 900f, side * 56f).snapshot(), TRACK,
+        TRACK.pointAt(progress + 700f), 900f, lead, List.of());
+    assertEquals(TrainingTrafficDecision.Mode.PASS, alongside.mode());
+    assertEquals(side, Math.signum(TRACK.lateralDistanceAt(
+        alongside.target().x(), alongside.target().y())));
   }
 
   @Test
@@ -76,6 +105,10 @@ class TrainingTrafficDecisionTest {
     assertTrue(result.targetSpeed() < 650f,
         "a stationary lead with no safe corridor requires a speed that preserves the gap");
     assertEquals(0f, TRACK.lateralDistanceAt(result.target().x(), result.target().y()), 2f);
+    var reevaluated = decision.decide(ego, TRACK, TRACK.pointAt(500f), 900f,
+        List.of(viewAt(350f, 0f)), List.of());
+    assertEquals(TrainingTrafficDecision.Mode.PASS, reevaluated.mode(),
+        "a blocked route must be reevaluated when a corridor becomes available");
   }
 
   @Test
@@ -100,9 +133,14 @@ class TrainingTrafficDecisionTest {
   }
 
   private static Astra carAt(float progress, float speed) {
+    return carAt(progress, speed, 0f);
+  }
+
+  private static Astra carAt(float progress, float speed, float lateral) {
     TrackPoint point = TRACK.pointAt(progress);
     TrackPoint tangent = TRACK.tangentAt(progress);
-    Astra car = new Astra(point.x(), point.y());
+    Astra car = new Astra(point.x() - tangent.y() * lateral,
+        point.y() + tangent.x() * lateral);
     car.setHeadingDegrees((float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y())));
     car.setVelocity(tangent.x() * speed, tangent.y() * speed);
     return car;
@@ -110,6 +148,12 @@ class TrainingTrafficDecisionTest {
 
   private static TrainingTrafficDecision.VehicleView viewAt(float progress, float speed) {
     Astra car = carAt(progress, speed);
+    return TrainingTrafficDecision.VehicleView.from(car.snapshot());
+  }
+
+  private static TrainingTrafficDecision.VehicleView viewAt(float progress, float speed,
+      float lateral) {
+    Astra car = carAt(progress, speed, lateral);
     return TrainingTrafficDecision.VehicleView.from(car.snapshot());
   }
 }

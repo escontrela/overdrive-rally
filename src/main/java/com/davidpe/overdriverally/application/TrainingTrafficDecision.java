@@ -23,13 +23,18 @@ final class TrainingTrafficDecision {
 
   record Result(TrackPoint target, float targetSpeed, Mode mode, float gap, float relativeSpeed) {}
 
+  // Reusable deterministic racing profile: see docs/ove-215-competitive-overtaking.md.
   private static final float DETECTION_DISTANCE = 720f;
   private static final float FOLLOW_DISTANCE = 170f;
-  private static final float PASS_MARGIN = 56f;
+  private static final float PASS_MARGIN = 68f;
   private static final float PASS_LOOK_AHEAD = 600f;
   private static final float FOLLOW_BRAKING = 190f;
   private static final float CAR_CLEARANCE = 42f;
+  private static final float BODY_HALF_LENGTH = 34f;
+  private static final float BODY_HALF_WIDTH = 17f;
+  private static final float PASS_COMPLETE_REAR_GAP = 86f;
   private float committedPassSide;
+  private float committedLeaderProgress = Float.NaN;
 
   Result decide(Astra.Snapshot ego, PracticeTrack track, TrackPoint normalTarget,
       float plannedSpeed, List<VehicleView> traffic, List<TrackObstacle> obstacles) {
@@ -40,7 +45,7 @@ final class TrainingTrafficDecision {
       float plannedSpeed, List<VehicleView> traffic, List<TrackObstacle> obstacles,
       Slipstream.Snapshot draft) {
     if (traffic.isEmpty()) {
-      committedPassSide = 0f;
+      clearCommitment();
       return new Result(normalTarget, plannedSpeed, Mode.CLEAR, Float.POSITIVE_INFINITY, 0f);
     }
     float progress = track.progressAt(ego.x(), ego.y());
@@ -49,21 +54,29 @@ final class TrainingTrafficDecision {
     float nearestGap = Float.POSITIVE_INFINITY;
     float leadSpeed = 0f;
     float leadLateral = 0f;
+    float egoLateral = track.lateralDistanceAt(ego.x(), ego.y());
+    VehicleView nearest = null;
     for (VehicleView vehicle : traffic) {
       float otherProgress = track.progressAt(vehicle.x(), vehicle.y());
-      float gap = wrapAhead(otherProgress - progress, track.centerlineLength());
-      if (gap < 8f || gap > DETECTION_DISTANCE) continue;
+      float gap = signedDelta(otherProgress - progress, track.centerlineLength());
+      boolean committed = committedPassSide != 0f && sameProgress(otherProgress,
+          committedLeaderProgress, track.centerlineLength());
+      if (gap < (committed ? -PASS_COMPLETE_REAR_GAP : -BODY_HALF_LENGTH)
+          || gap > DETECTION_DISTANCE) continue;
       float lateral = track.lateralDistanceAt(vehicle.x(), vehicle.y());
-      if (Math.abs(lateral - track.lateralDistanceAt(ego.x(), ego.y())) > 120f) continue;
+      if (Math.abs(lateral - egoLateral) > 120f) continue;
       float otherSpeed = vehicle.velocityX() * tangent.x() + vehicle.velocityY() * tangent.y();
-      if (gap < nearestGap) {
+      // Ignore a car that is already alongside or safely behind unless it is our committed
+      // pass leader. This prevents a second car from stealing a maneuver mid-overtake.
+      if ((gap >= BODY_HALF_LENGTH || committed) && gap < nearestGap) {
         nearestGap = gap;
         leadSpeed = otherSpeed;
         leadLateral = lateral;
+        nearest = vehicle;
       }
     }
     if (!Float.isFinite(nearestGap)) {
-      committedPassSide = 0f;
+      clearCommitment();
       return new Result(normalTarget, plannedSpeed, Mode.CLEAR, Float.POSITIVE_INFINITY, 0f);
     }
     float relativeSpeed = egoLongitudinal - leadSpeed;
@@ -76,20 +89,26 @@ final class TrainingTrafficDecision {
       return new Result(normalTarget, target, Mode.DRAFT, nearestGap, relativeSpeed);
     }
     boolean chargedForPass = draftingGap && draft.charge() >= .92f;
+    if (committedPassSide != 0f && nearestGap < -PASS_COMPLETE_REAR_GAP) {
+      clearCommitment();
+    }
     if (nearestGap > FOLLOW_DISTANCE && relativeSpeed <= 15f && !chargedForPass
         && !(committedPassSide != 0f && draft.charge() > 0f)) {
-      committedPassSide = 0f;
+      clearCommitment();
       return new Result(normalTarget, plannedSpeed, Mode.CLEAR, nearestGap, relativeSpeed);
     }
 
-    float side = leadLateral >= track.lateralDistanceAt(ego.x(), ego.y()) ? -1f : 1f;
+    float side = leadLateral >= egoLateral ? 1f : -1f;
     if (committedPassSide != 0f) side = committedPassSide;
     for (float candidateSide : new float[] {side, -side}) {
-      TrackPoint passTarget = offsetPoint(track, progress + PASS_LOOK_AHEAD,
-          candidateSide * PASS_MARGIN);
-      if (passPathClear(track, progress, candidateSide * PASS_MARGIN, traffic, obstacles,
-          chargedForPass || (committedPassSide != 0f && draft.charge() > 0f) ? 180f : 360f)) {
+      float targetLateral = clamp(egoLateral + candidateSide * PASS_MARGIN,
+          -track.halfWidth() + BODY_HALF_WIDTH + 4f, track.halfWidth() - BODY_HALF_WIDTH - 4f);
+      TrackPoint passTarget = offsetPoint(track, progress + PASS_LOOK_AHEAD, targetLateral);
+      if (passPathClear(track, progress, egoLateral, targetLateral, egoLongitudinal,
+          traffic, obstacles, chargedForPass || (committedPassSide != 0f && draft.charge() > 0f)
+              ? 150f : 120f)) {
         committedPassSide = candidateSide;
+        committedLeaderProgress = track.progressAt(nearest.x(), nearest.y());
         return new Result(passTarget, plannedSpeed, Mode.PASS, nearestGap, relativeSpeed);
       }
     }
@@ -101,11 +120,12 @@ final class TrainingTrafficDecision {
     return new Result(normalTarget, followSpeed, Mode.FOLLOW, nearestGap, relativeSpeed);
   }
 
-  private static boolean passPathClear(PracticeTrack track, float progress, float lateral,
-      List<VehicleView> traffic, List<TrackObstacle> obstacles, float transitionDistance) {
+  private static boolean passPathClear(PracticeTrack track, float progress, float startLateral,
+      float targetLateral, float egoSpeed, List<VehicleView> traffic,
+      List<TrackObstacle> obstacles, float transitionDistance) {
     for (float distance = 120f; distance <= PASS_LOOK_AHEAD; distance += 60f) {
       float transition = Math.min(1f, distance / transitionDistance);
-      float pathLateral = lateral * transition;
+      float pathLateral = startLateral + (targetLateral - startLateral) * transition;
       TrackPoint point = offsetPoint(track, progress + distance, pathLateral);
       if (!track.isAsphalt(point.x(), point.y())) return false;
       for (TrackObstacle obstacle : obstacles) {
@@ -113,12 +133,16 @@ final class TrainingTrafficDecision {
       }
       for (VehicleView vehicle : traffic) {
         float vehicleProgress = track.progressAt(vehicle.x(), vehicle.y());
-        float along = wrapAhead(vehicleProgress - (progress + distance), track.centerlineLength());
+        float signedAlong = signedDelta(vehicleProgress - (progress + distance),
+            track.centerlineLength());
         float lateralGap = Math.abs(track.lateralDistanceAt(vehicle.x(), vehicle.y())
             - pathLateral);
-        if (along < 115f || along > track.centerlineLength() - 115f) {
-          if (lateralGap < CAR_CLEARANCE) return false;
-        }
+        float vehicleSpeed = vehicle.velocityX() * tangentAt(track, vehicleProgress).x()
+            + vehicle.velocityY() * tangentAt(track, vehicleProgress).y();
+        float time = distance / Math.max(180f, Math.max(egoSpeed, vehicleSpeed));
+        float predictedAlong = signedAlong + (vehicleSpeed - egoSpeed) * time;
+        if (Math.abs(predictedAlong) < BODY_HALF_LENGTH * 2f
+            && lateralGap < CAR_CLEARANCE) return false;
       }
     }
     return true;
@@ -141,13 +165,33 @@ final class TrainingTrafficDecision {
   private static TrackPoint offsetPoint(PracticeTrack track, float progress, float lateral) {
     TrackPoint center = track.pointAt(progress);
     TrackPoint tangent = track.tangentAt(progress);
-    return new TrackPoint(center.x() + tangent.y() * lateral,
-        center.y() - tangent.x() * lateral);
+    // PracticeTrack's positive lateral is cross(tangent, point-center): left of travel.
+    return new TrackPoint(center.x() - tangent.y() * lateral,
+        center.y() + tangent.x() * lateral);
   }
 
-  private static float wrapAhead(float distance, float trackLength) {
+  private static TrackPoint tangentAt(PracticeTrack track, float progress) {
+    return track.tangentAt(progress);
+  }
+
+  /** Smallest finite signed distance on the closed route, in [-length/2, length/2]. */
+  private static float signedDelta(float distance, float trackLength) {
     float wrapped = distance % trackLength;
-    if (wrapped < 0f) wrapped += trackLength;
-    return wrapped > trackLength / 2f ? Float.POSITIVE_INFINITY : wrapped;
+    if (wrapped > trackLength / 2f) wrapped -= trackLength;
+    if (wrapped < -trackLength / 2f) wrapped += trackLength;
+    return wrapped;
+  }
+
+  private static boolean sameProgress(float a, float b, float length) {
+    return Float.isFinite(b) && Math.abs(signedDelta(a - b, length)) < 90f;
+  }
+
+  private void clearCommitment() {
+    committedPassSide = 0f;
+    committedLeaderProgress = Float.NaN;
+  }
+
+  private static float clamp(float value, float min, float max) {
+    return Math.max(min, Math.min(max, value));
   }
 }
