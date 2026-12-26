@@ -874,3 +874,13 @@ los tres sonidos originales y el ámbar intermitente de Training libre.
 `HeadlessStartSignalEvidence.java` captura la pantalla real en cada
 pitido. Las pruebas verifican las transiciones, retención y sincronización
 a 30, 60 y 120 FPS en duelo, clasificación y carrera simple.
+
+En las últimas plazas de Monza, la cámara cercana no llega al pórtico.
+`StartGridRenderer.signalFullyVisible` comprueba las cinco lentes (no la
+pintura de parrilla). `StartSignalRenderer` reutiliza su paleta para un
+repetidor temporal junto a la cuenta atrás únicamente si quedan fuera de
+cámara, y hasta 0,75 s de tiempo de carrera tras el verde. No crea otro
+reloj ni modifica la cámara. Las lentes encendidas se componen también
+como emisores después de la iluminación nocturna, manteniendo sus colores.
+`HeadlessRearGridStartEvidence` captura P1/P6 con cámara de jugador, de día
+y de noche; el repetidor no aparece si el pórtico ya es visible.

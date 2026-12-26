@@ -420,6 +420,11 @@ public final class TrackSession {
 
   /** One shared presentation number for competitive countdown text and audio. */
   public int competitiveCountdownNumber() { return isRace() ? raceCountdownNumber() : duelCountdownNumber(); }
+  /** Elapsed competitive driving time; exactly zero while the grid is held. */
+  public double competitiveElapsedSeconds() {
+    return race != null ? race.elapsedSeconds() : duel != null ? laps.elapsedSessionSeconds() : 0;
+  }
+
   private void resetDuelGap() {
     var other = secondaryVehicle.snapshot();
     duelGap = new DuelGap(definition, new TrackPoint(astra.x(), astra.y()),

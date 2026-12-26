@@ -52,6 +52,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.PitServiceRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.StartGridRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.StartSignalRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.CircuitSceneryRenderer;
 import com.davidpe.overdriverally.domain.track.CircuitScenery;
@@ -778,6 +779,7 @@ public final class TrackScreen extends ScreenBase {
       nightLighting.composite(worldCamera);
       if(raceArt != null) nightLighting.drawEmittersField(smokeShapes,worldCamera,fieldLights);
       else nightLighting.drawEmitters(smokeShapes, worldCamera, playerLights, rivalLights);
+      startGrid.drawNightEmitters(smokeShapes, worldCamera, session.startLightSignal());
     }
 
     // OVE-51: compact translucent dashboard; navigation and keyboard hints stay off the playfield.
@@ -818,6 +820,11 @@ public final class TrackScreen extends ScreenBase {
       batch.end();
       dialFont.getData().setScale(scaleX, scaleY);
       dialFont.setColor(previousColor);
+    }
+    if (StartSignalRenderer.repeatNeeded(session.isDuel() || session.isRace(),
+        startGrid.signalFullyVisible(worldCamera), session.competitiveElapsedSeconds())) {
+      StartSignalRenderer.drawRepeat(smokeShapes, camera.combined, WORLD_WIDTH / 2f,
+          WORLD_HEIGHT / 2f + 108f, session.startLightSignal());
     }
   }
 
