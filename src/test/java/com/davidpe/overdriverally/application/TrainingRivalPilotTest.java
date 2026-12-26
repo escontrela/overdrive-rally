@@ -133,6 +133,55 @@ class TrainingRivalPilotTest {
   }
 
   @Test
+  void stoppedMonzaPassCompletesAtThirtySixtyAndOneTwentyFps() {
+    for (int fps : new int[] {30, 60, 120}) {
+      var session = newIsolatedPlayerSession(new SplittableRandom(2));
+      session.setTrainingRivalEnabled(true);
+      for (int tick = 0; tick < 40_000; tick++) {
+        float progress = DEFINITION.track().progressAt(session.trainingRivalSnapshot().x(),
+            session.trainingRivalSnapshot().y());
+        if ("ON_TRACK".equals(session.trainingRivalStintState())
+            && progress >= 1_000f && progress <= 1_500f) break;
+        session.step(DrivingActions.neutral(), STEP);
+      }
+      var track = DEFINITION.track();
+      var rival = session.trainingRivalSnapshot();
+      float start = track.progressAt(rival.x(), rival.y());
+      float playerProgress = (start + 650f) % track.centerlineLength();
+      var point = track.pointAt(playerProgress);
+      var tangent = track.tangentAt(playerProgress);
+      session.astra().setPosition(point.x(), point.y());
+      session.astra().setHeadingDegrees((float) Math.toDegrees(Math.atan2(tangent.x(), tangent.y())));
+      session.astra().setVelocity(0f, 0f);
+      float minSpeed = Float.POSITIVE_INFINITY;
+      float minCenterDistance = Float.POSITIVE_INFINITY;
+      double passSeconds = Double.NaN;
+      int frames = fps * 5;
+      for (int frame = 0; frame < frames; frame++) {
+        session.step(DrivingActions.neutral(), 1d / fps);
+        var current = session.trainingRivalSnapshot();
+        float speed = (float) Math.hypot(current.velocityX(), current.velocityY());
+        minSpeed = Math.min(minSpeed, speed);
+        minCenterDistance = Math.min(minCenterDistance,
+            (float) Math.hypot(current.x() - session.astra().x(), current.y() - session.astra().y()));
+        float gap = track.progressAt(session.astra().x(), session.astra().y())
+            - track.progressAt(current.x(), current.y());
+        if (gap > track.centerlineLength() / 2f) gap -= track.centerlineLength();
+        if (gap < -86f) {
+          passSeconds = (frame + 1d) / fps;
+          break;
+        }
+      }
+      System.out.printf("OVE215_STOPPED_PASS_FPS=%d_SECONDS=%.3f_MIN_SPEED=%.1f_MIN_CENTER_DISTANCE=%.1f_CONTACTS=%d%n",
+          fps, passSeconds, minSpeed, minCenterDistance, session.trainingRivalContactCount());
+      assertTrue(Double.isFinite(passSeconds), "rival must pass and clear the stopped car at " + fps + " FPS");
+      assertTrue(passSeconds < 5f, "pass must not wait indefinitely at " + fps + " FPS");
+      assertTrue(minSpeed > 0f, "rival must keep moving through the maneuver at " + fps + " FPS");
+      assertEquals(0L, session.trainingRivalContactCount(), "clear corridor needs no body contact");
+    }
+  }
+
+  @Test
   void trackSessionRunsMultipleRandomizedStintsAndKeepsPlayerAndTrackIsolated() {
     var baseline = newIsolatedPlayerSession();
     var withRival = newIsolatedPlayerSession(new SplittableRandom(2));
