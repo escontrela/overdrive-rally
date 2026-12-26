@@ -31,6 +31,8 @@ import com.davidpe.overdriverally.infrastructure.gdx.FollowCamera;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.RaceRadioAudio;
+import com.davidpe.overdriverally.infrastructure.gdx.audio.StartSignalAudio;
+import com.davidpe.overdriverally.application.race.StartCountdownCues;
 import com.davidpe.overdriverally.application.race.LastLapAnnouncement;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BirdRenderer;
@@ -153,6 +155,8 @@ public final class TrackScreen extends ScreenBase {
   private final AstraBrakingAudio brakingAudio;
   private final LastLapAnnouncement lastLapAnnouncement;
   private final RaceRadioAudio raceRadio;
+  private final StartCountdownCues startCountdownCues;
+  private final StartSignalAudio startSignalAudio;
 
   /** OVE-75: fixed upper-right HUD minimap; generic widget, Practice Track adapter at this seam. */
   private final TrackMinimap minimap;
@@ -429,6 +433,9 @@ public final class TrackScreen extends ScreenBase {
     this.brakingAudio = new AstraBrakingAudio();
     this.lastLapAnnouncement = session.isRace() ? new LastLapAnnouncement() : null;
     this.raceRadio = session.isRace() ? new RaceRadioAudio() : null;
+    boolean competitive = session.isRace() || session.isDuel();
+    this.startCountdownCues = competitive ? new StartCountdownCues() : null;
+    this.startSignalAudio = competitive ? new StartSignalAudio() : null;
   }
 
   /** The single shared in-memory camera-distance state. */
@@ -510,6 +517,7 @@ public final class TrackScreen extends ScreenBase {
   public void setSessionAudioSuspended(boolean suspended) {
     engineAudio.update(session.engineSnapshot(), 0f, !suspended && !session.playerFuel().empty());
     if (suspended && raceRadio != null) raceRadio.stop();
+    if (suspended && startSignalAudio != null) startSignalAudio.stop();
   }
 
   /** OVE-27: leaving Stage 1 drops the smoke trail so no puff survives into another screen. */
@@ -519,6 +527,7 @@ public final class TrackScreen extends ScreenBase {
     sandDustEffect.reset();
     engineAudio.stop();
     if (raceRadio != null) raceRadio.stop();
+    if (startSignalAudio != null) startSignalAudio.stop();
     resetBrakingFeedback();
   }
 
@@ -526,6 +535,7 @@ public final class TrackScreen extends ScreenBase {
   @Override
   public void pause() {
     if (raceRadio != null) raceRadio.stop();
+    if (startSignalAudio != null) startSignalAudio.stop();
     resetBrakingFeedback();
   }
 
@@ -552,11 +562,13 @@ public final class TrackScreen extends ScreenBase {
         transitions.onTransitionRequested(ScreenTransitionRequest.SHOW_SIMPLE_RACE_RESULT);
         engineAudio.stop();
         if (raceRadio != null) raceRadio.stop();
+        if (startSignalAudio != null) startSignalAudio.stop();
         return;
       }
       if (session.duelResult() != null) {
         transitions.onTransitionRequested(ScreenTransitionRequest.SHOW_DUEL_RESULT);
         engineAudio.stop();
+        if (startSignalAudio != null) startSignalAudio.stop();
         return;
       }
     }
@@ -573,6 +585,11 @@ public final class TrackScreen extends ScreenBase {
           session.lapTimer().lastSeconds(), session.lapTimer().lastLapInvalid());
     }
     trainerCard.update(Math.max(0f, Math.min(delta, 0.1f)), notificationsActive);
+    if (startSignalAudio != null) {
+      if (!notificationsActive) startSignalAudio.stop();
+      else startSignalAudio.play(startCountdownCues.observe(session.competitiveCountdownNumber(),
+          session.startLightSignal().aspect()));
+    }
     if (raceRadio != null) {
       if (!notificationsActive) raceRadio.stop();
       else if (lastLapAnnouncement.observe(session.playerLapProgress(),
@@ -755,7 +772,7 @@ public final class TrackScreen extends ScreenBase {
       Color previousColor = new Color(dialFont.getColor());
       dialFont.getData().setScale(0.35f);
       dialFont.setColor(Color.valueOf("f4bb63"));
-      layout.setText(dialFont, "START IN " + (session.isRace()?session.raceCountdownNumber():session.duelCountdownNumber()));
+      layout.setText(dialFont, "START IN " + session.competitiveCountdownNumber());
       batch.begin();
       dialFont.draw(batch, layout, (WORLD_WIDTH - layout.width) / 2f, WORLD_HEIGHT / 2f + 90f);
       batch.end();
@@ -808,6 +825,7 @@ public final class TrackScreen extends ScreenBase {
       }
     }
     if (raceRadio != null) raceRadio.dispose();
+    if (startSignalAudio != null) startSignalAudio.dispose();
     if (brakingAudio != null) {
       try {
         brakingAudio.dispose();

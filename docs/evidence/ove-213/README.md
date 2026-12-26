@@ -15,6 +15,11 @@
   pequeño: ambos se desviaron al fork, llegaron a sus propias plazas y repusieron combustible;
   no aceptaron la plaza ajena. El rebufo mantiene el HUD amarillo anterior y se comparte
   con todos los participantes. La referencia de Training sin tráfico sigue en 71.194 s / 3.219 L.
+- Señal acústica de salida: dos pitidos a 660 Hz al marcar 2 y 1, y uno de
+  1000 Hz exactamente en el fotograma en que el semáforo se pone verde. Se usa
+  el reloj compartido de salida en clasificación, carrera y duelo, nunca en Training
+  libre. Los WAV PCM originales (0.16 s y 0.28 s) se regeneran con
+  `python3 scripts/prepare-start-beeps.py`. Verificado a 30/60/120 FPS.
 - Aviso de radio inglés «Last lap» al empezar la última vuelta válida pendiente: en
   clasificación, al primer cruce de cronometraje, y en carrera al completar N−1 vueltas.
   Una vez por fase, nunca durante la cuenta atrás ni por vueltas del rival. Voz original
@@ -45,7 +50,7 @@ de salida. Las capturas son de 800×600 y 1280×720. Validación local en Mac an
 
 ## Resultado de pruebas
 
-**1033 tests, 0 fallos, errores u omisiones** en Linux. Compilación con ECJ 3.38 targeting
+**1037 tests, 0 fallos, errores u omisiones** en Linux. Compilación con ECJ 3.38 targeting
 Java 21 y ejecución JUnit Platform 1.10.2 sobre el JRE disponible; los sources y pom
 del juego mantienen Java 22. La ejecución Maven/Java 22 y la validación visual y de
 rendimiento en el Mac de David siguen pendientes.

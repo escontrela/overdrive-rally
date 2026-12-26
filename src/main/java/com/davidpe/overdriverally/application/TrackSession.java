@@ -409,6 +409,9 @@ public final class TrackSession {
   public boolean isDuel() { return duel != null; }
   public boolean duelStarting() { return duel != null && duel.starting(); }
   public int duelCountdownNumber() { return duel == null ? 0 : duel.countdownNumber(); }
+
+  /** One shared presentation number for competitive countdown text and audio. */
+  public int competitiveCountdownNumber() { return isRace() ? raceCountdownNumber() : duelCountdownNumber(); }
   private void resetDuelGap() {
     var other = secondaryVehicle.snapshot();
     duelGap = new DuelGap(definition, new TrackPoint(astra.x(), astra.y()),
