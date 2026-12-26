@@ -76,6 +76,29 @@ class TrainingTrafficDecisionTest {
   }
 
   @Test
+  void findsAndUsesAnAsphaltPassCorridorInsideARealMonzaBend() {
+    boolean found = false;
+    float length = TRACK.centerlineLength();
+    for (float progress = 0f; progress < length && !found; progress += 200f) {
+      var before = TRACK.tangentAt(progress - 110f);
+      var after = TRACK.tangentAt(progress + 110f);
+      float curvature = (float) Math.acos(Math.max(-1f, Math.min(1f,
+          before.x() * after.x() + before.y() * after.y()))) / 220f;
+      if (curvature < 0.0015f) continue;
+      var ego = carAt(progress, 750f).snapshot();
+      var result = new TrainingTrafficDecision().decide(ego, TRACK,
+          TRACK.pointAt(progress + 600f), 750f,
+          List.of(viewAt(progress + 220f, 100f)), List.of());
+      if (result.mode() == TrainingTrafficDecision.Mode.PASS) {
+        assertTrue(TRACK.isAsphalt(result.target().x(), result.target().y()));
+        assertTrue(Math.abs(TRACK.lateralDistanceAt(result.target().x(), result.target().y())) > 35f);
+        found = true;
+      }
+    }
+    assertTrue(found, "a bend with an open asphalt lane should be contested instead of followed");
+  }
+
+  @Test
   void passSideStaysCommittedWhileTheRivalMovesLaterally() {
     Astra.Snapshot ego = carAt(0f, 650f).snapshot();
     var lead = List.of(viewAt(650f, 0f));

@@ -17,6 +17,8 @@ resolution remains owned by the shared OVE-214 physics.
 These are internal reusable thresholds, not player preferences. They apply wherever `TrackSession`
 supplies player and rival snapshots, including multiple rivals. The fixture tests pin the signed
 closed-track distance, lateral frame, a stopped car ahead with traffic behind, and side commitment.
+`findsAndUsesAnAsphaltPassCorridorInsideARealMonzaBend` scans the circuit's sampled curvature and
+proves that an open asphalt lane is selected in a real bend instead of following the slower car.
 
 ## Reproducible stopped-car check
 
