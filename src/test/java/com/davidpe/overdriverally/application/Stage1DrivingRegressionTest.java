@@ -13,10 +13,13 @@ import org.junit.jupiter.api.Test;
 /**
  * OVE-193 fixed-input driving regression baseline.
  *
- * <p>Baseline measured on unmodified main at
+ * <p>Pre-contact baseline (ticks 30–240) measured on unmodified main at
  * {@code 3836b8ac17aa7717b94013d5381f5fb7791830ff}. The final phase uses the logical T input
  * ({@link DrivingActions#withStabilityControl(boolean)}); this test does not verify the physical
- * keyboard binding, rendering, or a completed lap.
+ * keyboard binding, rendering, or a completed lap. OVE-214 deliberately changes the
+ * contact response near tick 322; the post-contact rows were re-measured on the same
+ * input sequence, keeping the original tolerances, gear/reverse transition and real timing
+ * crossing. No pre-contact baseline value was changed.
  */
 class Stage1DrivingRegressionTest {
   private static final double STEP = 1.0 / 120.0;
@@ -30,26 +33,26 @@ class Stage1DrivingRegressionTest {
           3, 5689.419921875, false, false, 0, 0.0),
       new Row(240, 3024.82421875, -4036.72802734375, 360.1466064453125,
           4, 5251.96630859375, false, false, 0, 0.0),
-      new Row(322, 2807.605224609375, -3938.667236328125, 121.8913345336914,
-          4, 1832.0321044921875, false, true, 0, 0.0025023212035497028),
-      new Row(360, 2780.273193359375, -3938.371337890625, 22.12450408935547,
-          4, 1000.0, false, true, 0, 0.3191689876218637),
-      new Row(420, 2778.14453125, -3939.094970703125, -1.6033649444580078E-4,
-          2, 1000.0, false, true, 0, 0.8191689876218631),
-      new Row(465, 2777.923828125, -3939.353271484375, -1.7911605834960938,
-          1, 1000.0, true, true, 0, 1.1941689876218617),
-      new Row(480, 2778.33935546875, -3939.884033203125, -8.5058012008667,
-          1, 1000.0, true, true, 0, 1.3191689876218613),
-      new Row(540, 2786.52294921875, -3947.829345703125, -37.59123611450195,
-          1, 1193.2584228515625, true, true, 0, 1.8191689876218595),
-      new Row(570, 2787.5693359375, -3948.79052734375, 3.892183303833008E-5,
-          1, 1000.0, true, true, 0, 2.069168987621859),
-      new Row(660, 2776.535400390625, -3938.798583984375, 4.393628120422363,
-          1, 2980.619384765625, false, true, 0, 2.819168987683945),
-      new Row(720, 2771.12451171875, -3938.87841796875, 8.752257347106934,
-          1, 1000.0, false, true, 0, 3.3191689876839434),
-      new Row(960, 2741.380615234375, -3939.206298828125, 8.244889259338379,
-          1, 1000.0, false, true, 0, 5.319168987683986));
+      new Row(322, 2807.894287109375, -3939.131591796875, 86.44430541992188,
+          4, 1670.1875, false, true, 0, 7.283677657445272E-4),
+      new Row(360, 2784.016357421875, -3939.718505859375, 8.137404441833496,
+          4, 1000.0, false, true, 0, 0.3173950344324112),
+      new Row(420, 2782.033447265625, -3940.346435546875, -9.146332740783691E-4,
+          2, 1000.0, false, true, 0, 0.8173950344324106),
+      new Row(465, 2781.695556640625, -3940.50244140625, -2.1940696239471436,
+          1, 1000.0, true, true, 0, 1.1923950344324092),
+      new Row(480, 2781.890380859375, -3941.3037109375, -10.419301986694336,
+          1, 1000.0, true, true, 0, 1.3173950344324088),
+      new Row(540, 2786.53173828125, -3954.076416015625, -43.257080078125,
+          1, 1375.13916015625, true, true, 0, 1.817395034432407),
+      new Row(570, 2787.172119140625, -3955.872802734375, 2.2716820240020752E-5,
+          1, 1000.0, true, true, 0, 2.067395034432406),
+      new Row(660, 2781.73828125, -3939.082275390625, -0.0022769570350646973,
+          1, 1141.945068359375, false, true, 0, 2.8173950344324035),
+      new Row(720, 2781.2587890625, -3939.18603515625, -9.28640365600586E-5,
+          1, 1000.0, false, true, 0, 3.3173950344324017),
+      new Row(960, 2780.25390625, -3938.06640625, -3.773346543312073E-5,
+          1, 1000.0, false, true, 0, 5.317395034432464));
 
   @Test
   void fixedInputSequenceMatchesMeasuredBaselineAndRepeats() {

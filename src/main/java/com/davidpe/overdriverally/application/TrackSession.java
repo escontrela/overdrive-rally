@@ -897,6 +897,16 @@ public final class TrackSession {
       }
       if (a == 0 && b == 1 && (pair.impulse() || finalPair.impulse())) trainingRivalImpulseCount++;
     }
+    for (int pass = 0; pass < 6; pass++) {
+      boolean corrected = false;
+      for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++) {
+        if (contacts.pairOverlaps(motions.get(a), motions.get(b))) {
+          corrected |= contacts.projectPair(motions.get(a), motions.get(b));
+          contacted[a] = contacted[b] = true;
+        }
+      }
+      if (!corrected) break;
+    }
     currentState = astra.snapshot();
     if (player.changed) previousState = currentState;
     for (int i = 0; i < rivals.size(); i++) {

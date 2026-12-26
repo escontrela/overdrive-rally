@@ -108,15 +108,15 @@ class Stage1SandBarrierIntegrationTest {
     @Test
     void rearFirstMotionIntoTheBarrierAlsoStopsWithoutCrossing() {
         // Car noses south (180 deg) but travels north: the rear meets the rail first. This is
-        // the geometry of reversing toward the barrier; heading must never be flipped by impact.
+        // the geometry of reversing toward the barrier; an almost central rear impact must not flip heading.
         TrackSession session = sessionAt(30_000f, 120f, 180f, 0f, 380f);
         for (int frame = 0; frame < 150; frame++) {
             session.step(DrivingActions.neutral(), 1d / 60d);
             assertTrue(lateralOf(session.astra()) <= BARRIER_LATERAL - 20f,
                     "rear-first contact must not cross the rail");
         }
-        assertEquals(180f, session.astra().headingDegrees(), 1f,
-                "solver never rotates the car heading");
+        assertTrue(Math.abs(180f - session.astra().headingDegrees()) < 20f,
+                "near-central rear contact can rotate slightly but cannot flip heading");
         assertTrue(session.astra().speed() < 120f);
     }
 

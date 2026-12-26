@@ -730,3 +730,44 @@ no abandonada. `RaceSavingsStore` separa la persistencia del renderer; su adapta
 registra saldo e identificador de evento conjuntamente y rechaza el segundo crédito del mismo
 evento, incluso al recrear el store. El Garage muestra el saldo. Training y la clasificación
 no conceden premios ni modifican el Hall of Fame.
+
+### OVE-214: coherencia física de impactos, rebotes y derrapes
+
+- **Una física para todos.** Cada Astra (jugador o rival) posee la pose, velocidad lineal
+  mundial y yaw real, integra el neumático y recibe sus acciones por el mismo reloj de
+  120 Hz. Los pilotos no modifican posición ni velocidad. No hay un modo «animación de
+  choque» separado del modelo de conducción.
+- **RigidImpact** es una operación pura de impulso de cuerpo rígido 2D. Calcula la
+  velocidad relativa en el punto de contacto, incluyendo la velocidad angular. La
+  normal aplica impulsos iguales y opuestos, con masa e inercia efectivas; la fricción
+  tangencial se limita por Coulomb y no deshace la separación normal ni crea energía.
+  Una normal ya separándose no genera otro impulso. Para un contacto coche-barrera
+  el segundo cuerpo tiene masa e inercia infinitas. Una caja orientada aproxima la
+  huella actual; se conservan los conos ligeros y su anterior transferencia de impulso.
+- **CollisionSolver** reutiliza SAT, detección barrida y búsqueda de tiempo de impacto.
+  Obtiene el brazo de palanca a partir de las características de soporte de las dos
+  geometrías recortadas en la tangente de contacto: frente centrado sin giro artificial,
+  contacto excéntrico con torque. Proyecta penetraciones por separado sin añadir
+  velocidad. Los parámetros arcade están en DrivingTuning: masa 1150, inercia efectiva
+  8 veces la caja desnuda (resistencia de neumáticos/chasis), restitución .30 y fricción
+  .18 para coche-coche; las barreras conservan sus materiales propios.
+- **TrackContactResolver** aplica el resultado a cada Astra y consume solo el tiempo
+  restante del paso, comprobando también un contacto con barrera nuevo tras el rebote.
+  Si el recorrido anterior ya fue redirigido, los contactos siguientes usan el
+  endpoint, no reejecutan el tramo original. TrackSession procesa los pares únicos y
+  hace una corrección residual acotada sin repetir impulsos. Las proyecciones no
+  consumen tiempo ni conceden cruces de meta.
+- **Astra** mantiene el yaw del impacto y la velocidad lateral en sus dos modelos
+  (asistencia T y deportivo). La asistencia recupera agarre de modo exponencial
+  (0,48 s de constante de tiempo, hasta 55 % de reducción transitoria del agarre
+  lateral; el giro relaja hacia el neumático según superficie). En condiciones
+  normales, sin contacto, el modelo histórico es el mismo. En un bloqueo real contra
+  un obstáculo sigue disponible la recuperación del piloto OVE-208; no debe ser
+  necesaria para separar dos coches tras un choque ordinario.
+- Pruebas: impacto frontal, alcance, contacto excéntrico, separación sin impulso,
+  rotación contra barrera, conservación de momento/energía en 1000 casos, recuperación
+  asistida/deportiva, incidentes de dos/seis coches en la sesión real a 30/60/120 FPS,
+  continuidad de cronómetro, fuel y clasificación. Se mantienen los puntos de
+  regresión anteriores al contacto de OVE-193 sin cambio; la parte posterior al choque
+  se vuelve a medir con idénticos controles y tolerancias. La prueba de césped usa una
+  excursión algo menos agresiva para aislar el fenómeno que prueba (césped, no choque).

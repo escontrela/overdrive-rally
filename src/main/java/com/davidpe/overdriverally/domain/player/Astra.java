@@ -103,6 +103,9 @@ public final class Astra {
   // OVE-149 dynamic state (see docs/driving-model-ove-149.md). Persistent yaw, load transfer from
   // the previous step's filtered acceleration, damped suspension and driven-wheel excess speed.
   private float yawRateRadPerSecond;
+  // Transient contact-induced slip: stability assistance must progressively recover,
+  // never replace the collision's authoritative linear/angular velocity in one tick.
+  private float impactRecovery;
   private float pitchNorm;
   private float pitchVelNormPerSecond;
   private float rollNorm;
@@ -288,12 +291,32 @@ public final class Astra {
    */
   public void applyCollisionVelocity(float velocityX, float velocityY) {
     setVelocity(velocityX, velocityY);
-    yawRateRadPerSecond *= 0.25f;
+    if (impactRecovery == 0f) yawRateRadPerSecond *= 0.25f;
+  }
+
+  /** Apply a physically solved rigid impact. The driving models keep integrating the same
+   * world velocity and clockwise angular velocity; gear selection is not altered. */
+  public void applyRigidImpact(float vx, float vy, float yaw) {
+    requireFinite(yaw, "impact yaw");
+    float delta = (float) Math.hypot(vx - velocityX, vy - velocityY);
+    float angularDelta = Math.abs(yaw - yawRateRadPerSecond);
+    setVelocity(vx, vy);
+    yawRateRadPerSecond = yaw;
+    // Gentle surface contact should not alter the usual grip. Strong contacts progressively
+    // saturate the stability assist, which otherwise damps lateral speed in ~0.125 s.
+    impactRecovery = Math.max(impactRecovery, clamp(Math.max(delta / 140f, angularDelta / 1.4f), 0f, 1f));
+  }
+
+  private void recoverImpact(float dt) {
+    if (impactRecovery == 0f) return;
+    impactRecovery *= (float)Math.exp(-dt / DrivingTuning.IMPACT_RECOVERY_TAU);
+    if (impactRecovery < .01f) impactRecovery = 0f;
   }
 
   /** OVE-158: real restart clears yaw, suspension, filtered acceleration, loads and wheelspin. */
   public void resetDynamics() {
     yawRateRadPerSecond = 0f;
+    impactRecovery = 0f;
     pitchNorm = 0f;
     pitchVelNormPerSecond = 0f;
     rollNorm = 0f;
@@ -623,7 +646,10 @@ public final class Astra {
     float pathRate = ay / Math.max(vLong, 100f);
     yawAccel += damping * (pathRate - yawRateRadPerSecond)
         + grip * (3f + 12f * recovery) * slip;
-    float nextYawRate = clamp(yawRateRadPerSecond + yawAccel * dtSeconds, -3.5f, 3.5f);
+    float yawLimit = Math.max(3.5f, Math.abs(yawRateRadPerSecond)
+        * (float)Math.exp(-dtSeconds * DrivingTuning.IMPACT_YAW_DAMPING));
+    if (impactRecovery == 0f) yawLimit = 3.5f;
+    float nextYawRate = clamp(yawRateRadPerSecond + yawAccel * dtSeconds, -yawLimit, yawLimit);
     float nextHeading = headingDegrees() + (float) Math.toDegrees(nextYawRate) * dtSeconds;
 
     // 6. Integrate chassis velocities once; drags/ceilings keep their historic exact paths.
@@ -712,6 +738,7 @@ public final class Astra {
     this.y = nextY;
     this.heading = new Heading(nextHeading);
     this.yawRateRadPerSecond = nextYawRate;
+    recoverImpact(dtSeconds);
     this.pitchNorm = nextPitch;
     this.pitchVelNormPerSecond = nextPitchVel;
     this.rollNorm = nextRoll;
@@ -785,6 +812,8 @@ public final class Astra {
 
     // 5. Lateral damping: exponential grip recovery in the chassis frame.
     float effectiveGrip = lateralGrip * nextHandbrakeFactor;
+    if (impactRecovery > 0f)
+      effectiveGrip *= 1f - DrivingTuning.IMPACT_STABLE_GRIP_LOSS * impactRecovery;
     float nextVLat = vLat * (float) Math.exp(-effectiveGrip * dtSeconds);
     if (!hasFuel) {
       float passiveScale = passiveVelocityScale((float) Math.hypot(vLong, vLat),
@@ -800,7 +829,17 @@ public final class Astra {
     float nextVy = fy * nextVLong + ry * nextVLat;
 
     // 7. Bicycle yaw: the chassis turns with speed and effective steering.
-    float nextHeading = headingDegrees() + stableYawDeltaDegrees(nextVLong, nextWheel, dtSeconds);
+    float steeringDelta = stableYawDeltaDegrees(nextVLong, nextWheel, dtSeconds);
+    float nextYawRate = (float)Math.toRadians(steeringDelta) / dtSeconds;
+    float nextHeading = headingDegrees() + steeringDelta;
+    if (impactRecovery > 0f) {
+      // Exponential relaxation toward the tyre/steering target. The lower surface grip of
+      // sand/grass also makes angular recovery slower, instead of snapping to heading.
+      float damping = DrivingTuning.IMPACT_YAW_DAMPING
+          * clamp(lateralGrip / DrivingTuning.ASPHALT_LATERAL_GRIP, .25f, 1f);
+      nextYawRate += (yawRateRadPerSecond - nextYawRate) * (float)Math.exp(-damping * dtSeconds);
+      nextHeading = headingDegrees() + (float)Math.toDegrees(nextYawRate) * dtSeconds;
+    }
 
     // 8. Semi-implicit Euler: advance position once with the already-updated velocity.
     float nextX = x + nextVx * dtSeconds;
@@ -822,7 +861,8 @@ public final class Astra {
     this.y = nextY;
     this.heading = new Heading(nextHeading);
     // Clear sport-model memory so toggling back cannot revive an earlier drift or wheelspin.
-    yawRateRadPerSecond = (float) Math.toRadians(stableYawDeltaDegrees(nextVLong, nextWheel, dtSeconds)) / dtSeconds;
+    yawRateRadPerSecond = nextYawRate;
+    recoverImpact(dtSeconds);
     wheelSpinExcess = rearSlipRatio = frontSlipRad = rearSlipRad = 0f;
     filteredAx = filteredAy = pitchNorm = pitchVelNormPerSecond = rollNorm = rollVelNormPerSecond = 0f;
     loadFrontFraction = DrivingTuning.STATIC_FRONT_LOAD_FRACTION;

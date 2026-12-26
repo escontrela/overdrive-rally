@@ -169,6 +169,18 @@ public final class DrivingTuning {
   public static final float YAW_INERTIA_SCALE = 900f;
 
   /** Passive yaw damping, 1/s. */
+  /** Vehicle contact parameters in world units. Shared by player and rivals. */
+  public static final float VEHICLE_CONTACT_MASS = 1_150f;
+  public static final float VEHICLE_CONTACT_INERTIA_MULTIPLIER = 8f;
+  public static final float VEHICLE_CONTACT_RESTITUTION = .30f;
+  public static final float VEHICLE_CONTACT_FRICTION = .18f;
+
+  /** Contact recovery constants, common to every vehicle. The normal steering baseline
+   * remains unchanged; stability assistance yields progressively to contact-induced slip. */
+  public static final float IMPACT_RECOVERY_TAU = 0.48f;
+  public static final float IMPACT_YAW_DAMPING = 3.2f;
+  public static final float IMPACT_STABLE_GRIP_LOSS = 0.55f;
+
   public static final float YAW_DAMPING = 1.8f;
 
   /** OVE-170: progressive sport-mode high-speed yaw recovery (about 99–176 km/h). */

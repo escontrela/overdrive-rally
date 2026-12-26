@@ -25,7 +25,8 @@ import java.util.Objects;
  * by at most {@code friction · (1 + e) · |vn|} without reversing the tangent, so grazing contact
  * keeps most of its motion and no collision adds energy. Very small normal speeds use a rest
  * threshold and no bounce. Positions are corrected by the minimum translation vector plus a small
- * skin; heading is never rotated by the solver.
+ * skin. The legacy light-body response does not rotate heading; the rigid-vehicle
+ * path returns angular velocity for the shared driving model to integrate.
  *
  * <p><b>Interpolation.</b> The returned path contains the resolved segments and their time
  * fractions. The caller can feed those segments to lap tracking instead of a false start→end chord
@@ -192,7 +193,7 @@ public final class CollisionSolver {
     }
 
     private record Overlap(TrackObstacle obstacle, float normalX, float normalY,
-            float penetration) {
+            float penetration, ConvexPolygon piece) {
     }
 
     private record Impact(float fraction, Pose pose) {
@@ -201,6 +202,38 @@ public final class CollisionSolver {
     /** Resolves one fixed step from {@code start} toward {@code candidate}. */
     public Result resolve(Pose start, Pose candidate, float velocityX, float velocityY,
             BodyShape body, List<? extends TrackObstacle> obstacles, float dtSeconds) {
+        return resolveStaticMotion(start,candidate,velocityX,velocityY,body,obstacles,dtSeconds,null);
+    }
+
+    public record RigidStaticResult(Result motion, float yaw, boolean impulseApplied) {}
+    private static final class RigidStaticResponse {
+        private final RigidImpact.Body body;
+        private float yaw;
+        private boolean impulse;
+        private RigidStaticResponse(RigidImpact.Body body) { this.body=body; yaw=body.velocity().yaw(); }
+        private float[] respond(float vx,float vy,Pose pose,BodyShape shape,Overlap overlap) {
+            float nx=overlap.normalX(),ny=overlap.normalY();
+            // The common normal support feature of the particular convex obstacle piece.
+            Vec2 point=contactPoint(support(pose,shape,nx,ny,false),
+                    support(overlap.piece().vertices().toArray(Vec2[]::new),nx,ny,true),nx,ny);
+            RigidImpact.Result r=RigidImpact.resolve(new RigidImpact.Body(new RigidImpact.Velocity(vx,vy,yaw),
+                    body.inverseMass(),body.inverseInertia()),RigidImpact.Body.fixed(),nx,ny,
+                    point.x()-pose.x(),point.y()-pose.y(),0,0,overlap.obstacle().material());
+            yaw=r.a().yaw();impulse|=r.impulseApplied();
+            return new float[]{r.a().x(),r.a().y()};
+        }
+    }
+
+    public RigidStaticResult resolveRigidStatics(Pose start,Pose candidate,BodyShape shape,
+            RigidImpact.Body body,List<? extends TrackObstacle> obstacles,float dt) {
+        RigidStaticResponse response=new RigidStaticResponse(body);
+        Result resolved=resolveStaticMotion(start,candidate,body.velocity().x(),body.velocity().y(),
+                shape,obstacles,dt,response);
+        return new RigidStaticResult(resolved,response.yaw,response.impulse);
+    }
+
+    private Result resolveStaticMotion(Pose start,Pose candidate,float velocityX,float velocityY,
+            BodyShape body,List<? extends TrackObstacle> obstacles,float dtSeconds,RigidStaticResponse rigid) {
         Objects.requireNonNull(start, "start");
         Objects.requireNonNull(candidate, "candidate");
         Objects.requireNonNull(body, "body");
@@ -242,7 +275,8 @@ public final class CollisionSolver {
             float push = overlap.penetration() + SKIN;
             x += overlap.normalX() * push;
             y += overlap.normalY() * push;
-            float[] nextVelocity = respond(vx, vy, overlap);
+            float[] nextVelocity = rigid == null ? respond(vx, vy, overlap)
+                    : rigid.respond(vx,vy,new Pose(x-overlap.normalX()*push,y-overlap.normalY()*push,heading),body,overlap);
             vx = nextVelocity[0];
             vy = nextVelocity[1];
             contacts.add(new Contact(overlap.obstacle().id(), overlap.normalX(),
@@ -254,7 +288,8 @@ public final class CollisionSolver {
         float targetHeading = candidate.headingDegrees();
         while (timeLeft > TIME_EPSILON && iterations < MAX_ITERATIONS) {
             float speed = (float) Math.hypot(vx, vy);
-            if (speed < 1e-5f) {
+            if (speed < 1e-5f && (rigid == null
+                    || Math.abs(shortestArcDegrees(heading, targetHeading)) < 1e-3f)) {
                 break;
             }
             Pose from = new Pose(x, y, heading);
@@ -289,7 +324,8 @@ public final class CollisionSolver {
                 float push = overlap.penetration() + SKIN;
                 x += overlap.normalX() * push;
                 y += overlap.normalY() * push;
-                float[] nextVelocity = respond(vx, vy, overlap);
+                float[] nextVelocity = rigid == null ? respond(vx, vy, overlap)
+                        : rigid.respond(vx,vy,new Pose(x-overlap.normalX()*push,y-overlap.normalY()*push,targetHeading),body,overlap);
                 vx = nextVelocity[0];
                 vy = nextVelocity[1];
                 contacts.add(new Contact(overlap.obstacle().id(), overlap.normalX(),
@@ -298,7 +334,8 @@ public final class CollisionSolver {
                 iterations++;
             }
             heading = targetHeading;
-            // The solver never rotates heading; the authoritative step result is kept.
+            // Heading is integrated by the vehicle. The contact returns the solved yaw for
+            // its next fixed step rather than rotating the rendered sprite independently.
         }
 
         if (!collided) {
@@ -469,53 +506,13 @@ public final class CollisionSolver {
 
         Pose startB = bodyB.pose();
         Pose candidateB = candidatePose(bodyB, dtSeconds);
-        float relativeTravel = (float) Math.hypot(
-                (candidateA.x() - startA.x()) - (candidateB.x() - startB.x()),
-                (candidateA.y() - startA.y()) - (candidateB.y() - startB.y()));
-        float minimumThickness = Math.min(shapeA.minimumThickness(),
-                bodyB.minimumThickness());
-        float substep = Math.max(MIN_SUBSTEP, minimumThickness * 0.5f);
-        int steps = Math.min(MAX_SUBSTEPS,
-                Math.max(1, (int) Math.ceil(relativeTravel / substep)));
-
-        float previousFraction = 0f;
-        // Resolve an overlap already present at the start before sampling later positions. A fast
-        // separating body can clear a shallow overlap within one substep; skipping this initial
-        // contact would leave both finite-mass bodies embedded even though broad phase found them.
-        ObbOverlap contact = obbOverlap(startA, shapeA, startB, bodyB.shape());
-        float impactFraction = contact == null ? 1f : 0f;
-        for (int i = 1; contact == null && i <= steps; i++) {
-            float fraction = i / (float) steps;
-            ObbOverlap sample = obbOverlap(interpolate(startA, candidateA, fraction), shapeA,
-                    interpolate(startB, candidateB, fraction), bodyB.shape());
-            if (sample == null) {
-                previousFraction = fraction;
-                continue;
-            }
-            float low = previousFraction;
-            float high = fraction;
-            for (int search = 0; search < BINARY_SEARCH_STEPS; search++) {
-                float middle = (low + high) * 0.5f;
-                ObbOverlap middleOverlap = obbOverlap(
-                        interpolate(startA, candidateA, middle), shapeA,
-                        interpolate(startB, candidateB, middle), bodyB.shape());
-                if (middleOverlap != null) {
-                    high = middle;
-                    contact = middleOverlap;
-                } else {
-                    low = middle;
-                }
-            }
-            if (contact == null) {
-                contact = sample;
-            }
-            impactFraction = high;
-            break;
-        }
-        if (contact == null) {
+        PairImpact impact = firstPairImpact(startA, candidateA, shapeA, startB, candidateB, bodyB.shape());
+        if (impact == null) {
             return new PairResult(candidateA, velocityX, velocityY, false,
                     0f, 0f, 0f, 1f, 0f, false);
         }
+        ObbOverlap contact = impact.overlap();
+        float impactFraction = impact.fraction();
 
         float nx = contact.normalX();
         float ny = contact.normalY();
@@ -569,6 +566,124 @@ public final class CollisionSolver {
                 bodyB.headingDegrees());
         return new PairResult(poseA, vx, vy, true, nx, ny, contact.penetration(),
                 impactFraction, impulse, impulseApplied);
+    }
+
+    private record PairImpact(float fraction, ObbOverlap overlap) {}
+
+    private static PairImpact firstPairImpact(Pose startA, Pose candidateA, BodyShape shapeA,
+            Pose startB, Pose candidateB, BodyShape shapeB) {
+        float relativeTravel = (float) Math.hypot(
+                (candidateA.x() - startA.x()) - (candidateB.x() - startB.x()),
+                (candidateA.y() - startA.y()) - (candidateB.y() - startB.y()));
+        float angularTravel = (float) Math.toRadians(Math.abs(shortestArcDegrees(startA.headingDegrees(), candidateA.headingDegrees()))) * shapeA.circumradius()
+                + (float) Math.toRadians(Math.abs(shortestArcDegrees(startB.headingDegrees(), candidateB.headingDegrees()))) * shapeB.circumradius();
+        relativeTravel = Math.max(relativeTravel, angularTravel);
+        float minimumThickness = Math.min(shapeA.minimumThickness(),
+                shapeB.minimumThickness());
+        float substep = Math.max(MIN_SUBSTEP, minimumThickness * 0.5f);
+        int steps = Math.min(MAX_SUBSTEPS,
+                Math.max(1, (int) Math.ceil(relativeTravel / substep)));
+
+        float previousFraction = 0f;
+        // Resolve an overlap already present at the start before sampling later positions. A fast
+        // separating body can clear a shallow overlap within one substep; skipping this initial
+        // contact would leave both finite-mass bodies embedded even though broad phase found them.
+        ObbOverlap contact = obbOverlap(startA, shapeA, startB, shapeB);
+        float impactFraction = contact == null ? 1f : 0f;
+        for (int i = 1; contact == null && i <= steps; i++) {
+            float fraction = i / (float) steps;
+            ObbOverlap sample = obbOverlap(interpolate(startA, candidateA, fraction), shapeA,
+                    interpolate(startB, candidateB, fraction), shapeB);
+            if (sample == null) {
+                previousFraction = fraction;
+                continue;
+            }
+            float low = previousFraction;
+            float high = fraction;
+            for (int search = 0; search < BINARY_SEARCH_STEPS; search++) {
+                float middle = (low + high) * 0.5f;
+                ObbOverlap middleOverlap = obbOverlap(
+                        interpolate(startA, candidateA, middle), shapeA,
+                        interpolate(startB, candidateB, middle), shapeB);
+                if (middleOverlap != null) {
+                    high = middle;
+                    contact = middleOverlap;
+                } else {
+                    low = middle;
+                }
+            }
+            if (contact == null) {
+                contact = sample;
+            }
+            impactFraction = high;
+            break;
+        }
+        return contact == null ? null : new PairImpact(impactFraction, contact);
+    }
+
+    /** Pair of rigid vehicles. Actual candidates (including previous static response) are
+     * used for both sweeps. The result separates projected impact positions from impulses. */
+    public record RigidPairResult(Pose impactA, Pose impactB, Pose contactA, Pose contactB, RigidImpact.Result response,
+            float timeFraction) {}
+
+    public RigidPairResult resolveRigidPair(Pose startA, Pose endA, RigidImpact.Body a, BodyShape shapeA,
+            Pose startB, Pose endB, RigidImpact.Body b, BodyShape shapeB, ObstacleMaterial material,
+            boolean endpointOnly) {
+        Aabb broadA = bodyBounds(startA, shapeA).union(bodyBounds(endA, shapeA)).expanded(shapeA.circumradius());
+        Aabb broadB = bodyBounds(startB, shapeB).union(bodyBounds(endB, shapeB)).expanded(shapeB.circumradius());
+        if (!broadA.intersects(broadB)) return null;
+        PairImpact hit;
+        if (endpointOnly) {
+            ObbOverlap overlap = obbOverlap(endA, shapeA, endB, shapeB);
+            hit = overlap == null ? null : new PairImpact(1f, overlap);
+        } else hit = firstPairImpact(startA, endA, shapeA, startB, endB, shapeB);
+        if (hit == null) return null;
+        float f = hit.fraction(), nx = hit.overlap().normalX(), ny = hit.overlap().normalY();
+        Pose atA = interpolate(startA, endA, f), atB = interpolate(startB, endB, f);
+        // SAT support features, clipped along the common tangent. Centred face-on contacts
+        // get a centred lever arm; corner contact has a genuine moment around each centre.
+        Vec2 point = contactPoint(atA, shapeA, atB, shapeB, nx, ny);
+        RigidImpact.Result result = RigidImpact.resolve(a,b,nx,ny,
+                point.x()-atA.x(),point.y()-atA.y(),point.x()-atB.x(),point.y()-atB.y(),material);
+        float push = hit.overlap().penetration()+SKIN;
+        float inv = a.inverseMass()+b.inverseMass();
+        float pushA = push*a.inverseMass()/inv, pushB = push*b.inverseMass()/inv;
+        return new RigidPairResult(atA,atB,new Pose(atA.x()+nx*pushA,atA.y()+ny*pushA,atA.headingDegrees()),
+                new Pose(atB.x()-nx*pushB,atB.y()-ny*pushB,atB.headingDegrees()), result,f);
+    }
+
+    private record Feature(float normal, float minT, float maxT) {}
+    private static Feature support(Pose p, BodyShape shape, float nx, float ny, boolean maximum) {
+        float a=(float)Math.toRadians(p.headingDegrees());
+        float fx=(float)Math.sin(a)*shape.halfLength(), fy=(float)Math.cos(a)*shape.halfLength();
+        float rx=(float)Math.cos(a)*shape.halfWidth(), ry=-(float)Math.sin(a)*shape.halfWidth();
+        Vec2[] points={new Vec2(p.x()+fx+rx,p.y()+fy+ry),new Vec2(p.x()+fx-rx,p.y()+fy-ry),
+                new Vec2(p.x()-fx+rx,p.y()-fy+ry),new Vec2(p.x()-fx-rx,p.y()-fy-ry)};
+        return support(points,nx,ny,maximum);
+    }
+    private static Feature support(Vec2[] vertices,float nx,float ny,boolean maximum) {
+        float edge=maximum?Float.NEGATIVE_INFINITY:Float.POSITIVE_INFINITY;
+        for(Vec2 v:vertices) {
+            float n=v.x()*nx+v.y()*ny;
+            edge=maximum?Math.max(edge,n):Math.min(edge,n);
+        }
+        float low=Float.POSITIVE_INFINITY, high=Float.NEGATIVE_INFINITY;
+        for(Vec2 v:vertices) {
+            float n=v.x()*nx+v.y()*ny;
+            if(Math.abs(n-edge)<=0.08f) {
+                float t=-v.x()*ny+v.y()*nx;
+                low=Math.min(low,t);high=Math.max(high,t);
+            }
+        }
+        return new Feature(edge,low,high);
+    }
+    private static Vec2 contactPoint(Pose a,BodyShape sa,Pose b,BodyShape sb,float nx,float ny) {
+        return contactPoint(support(a,sa,nx,ny,false),support(b,sb,nx,ny,true),nx,ny);
+    }
+    private static Vec2 contactPoint(Feature a,Feature b,float nx,float ny) {
+        float n=(a.normal()+b.normal())*.5f;
+        float t=(Math.max(a.minT(),b.minT())+Math.min(a.maxT(),b.maxT()))*.5f;
+        return new Vec2(nx*n-ny*t,ny*n+nx*t);
     }
 
     /**
@@ -826,7 +941,7 @@ public final class CollisionSolver {
                     continue;
                 }
                 Overlap withObstacle = new Overlap(obstacle, overlap.normalX(), overlap.normalY(),
-                        overlap.penetration());
+                        overlap.penetration(),piece);
                 if (deepest == null || withObstacle.penetration() > deepest.penetration()) {
                     deepest = withObstacle;
                 }
@@ -889,7 +1004,7 @@ public final class CollisionSolver {
                 minimumNormalY = normal[1];
             }
         }
-        return new Overlap(null, minimumNormalX, minimumNormalY, minimum);
+        return new Overlap(null, minimumNormalX, minimumNormalY, minimum,piece);
     }
 
     /** Minimum push distance along {@code axis} to separate the box interval from the polygon. */
