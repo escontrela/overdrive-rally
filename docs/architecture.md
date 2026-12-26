@@ -572,8 +572,8 @@ pintura y sombra bajo los coches, pórtico estrecho encima; no posee recursos GL
 ni conoce reglas de Training o Race. `TrainingStartLights` avanza en el paso
 fijo y alterna ámbar/oscuro cada 0,5 s de simulación; pausa no altera fase.
 El renderer lee el estado inmutable `StartLightSignal` (aspecto y número de
-lámparas), que también admite rojo y verde para un futuro controlador de Race.
-No se implementa todavía la secuencia de salida competitiva.
+lámparas). La secuencia competitiva de OVE-216 usa el mismo contrato sin
+modificar el parpadeo ámbar de Training libre.
 
 ### OVE-205 — Vueltas del jugador en el HUD
 
@@ -861,3 +861,26 @@ impulso, conservan parte de la dirección del movimiento, frenan, se posan a
 los 0,64 s y se desvanecen hasta los 8 s. El renderer dibuja formas irregulares
 con la pintura de cada coche y un canto claro, sin colisión ni daño de gameplay.
 La simulación física y el cronometraje no dependen de estas marcas.
+
+**OVE-216 · salida competitiva rojo → ámbar → verde.** El reloj compartido
+`RaceStartCountdown` es la única fuente de la cuenta y del aspecto: comienza
+con tres luces rojas de espera; en 1,000 s (número 2) enciende las cinco rojas
+y emite el primer pitido; en 2,000 s (número 1) cambia a cinco ámbar y emite
+el segundo; en 3,000 s (número 0) enciende cinco verdes y emite GO.
+`DuelScore` y `RaceScore` delegan al mismo reloj; `TrackSession` impide
+el avance de coches y vueltas durante rojo y ámbar. `StartCountdownCues`
+deduplica cada fase y se rearma al reiniciar, no al pausar. Se conservan
+los tres sonidos originales y el ámbar intermitente de Training libre.
+`HeadlessStartSignalEvidence.java` captura la pantalla real en cada
+pitido. Las pruebas verifican las transiciones, retención y sincronización
+a 30, 60 y 120 FPS en duelo, clasificación y carrera simple.
+
+En las últimas plazas de Monza, la cámara cercana no llega al pórtico.
+`StartGridRenderer.signalFullyVisible` comprueba las cinco lentes (no la
+pintura de parrilla). `StartSignalRenderer` reutiliza su paleta para un
+repetidor temporal junto a la cuenta atrás únicamente si quedan fuera de
+cámara, y hasta 0,75 s de tiempo de carrera tras el verde. No crea otro
+reloj ni modifica la cámara. Las lentes encendidas se componen también
+como emisores después de la iluminación nocturna, manteniendo sus colores.
+`HeadlessRearGridStartEvidence` captura P1/P6 con cámara de jugador, de día
+y de noche; el repetidor no aparece si el pórtico ya es visible.

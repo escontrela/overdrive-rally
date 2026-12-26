@@ -27,11 +27,7 @@ public final class StartGridRenderer {
   private static final Color EDGE = new Color(.34f, .40f, .47f, 1f);
   private static final Color TRIM = new Color(.10f, .52f, .68f, 1f);
   private static final Color HOUSING = new Color(.035f, .05f, .075f, 1f);
-  private static final Color LENS_RIM = new Color(.22f, .25f, .29f, 1f);
-  private static final Color DARK_LENS = new Color(.09f, .10f, .11f, 1f);
-  private static final Color AMBER = new Color(1f, .65f, .06f, 1f);
-  private static final Color RED = new Color(1f, .12f, .08f, 1f);
-  private static final Color GREEN = new Color(.13f, .93f, .32f, 1f);
+
 
   private final List<Quad> ground;
   private final List<Quad> overhead;
@@ -115,6 +111,36 @@ public final class StartGridRenderer {
     draw(shapes, camera, overhead, signal);
   }
 
+  /** True only when all five lenses (not just some grid paint) fit the world viewport. */
+  public boolean signalFullyVisible(OrthographicCamera camera) {
+    return signalFullyVisible(camera.position.x, camera.position.y,
+        camera.viewportWidth * camera.zoom / 2f, camera.viewportHeight * camera.zoom / 2f);
+  }
+
+  public boolean signalFullyVisible(float x, float y, float halfWidth, float halfHeight) {
+    return !lamps.isEmpty() && lamps.stream().allMatch(lens ->
+        Math.abs(lens.x() - x) + StartSignalRenderer.RIM_RADIUS <= halfWidth
+            && Math.abs(lens.y() - y) + StartSignalRenderer.RIM_RADIUS <= halfHeight);
+  }
+
+  /** Lit lenses are emitters, not surfaces lit by the night compositor. */
+  public void drawNightEmitters(ShapeRenderer shapes, OrthographicCamera camera, StartLightSignal signal) {
+    if (!visible(camera) || signal.litCount() == 0) return;
+    shapes.setProjectionMatrix(camera.combined);
+    Color old = shapes.getColor();
+    float r = old.r, g = old.g, b = old.b, a = old.a;
+    shapes.begin(ShapeRenderer.ShapeType.Filled);
+    try {
+      for (int i = 0; i < signal.litCount() && i < lamps.size(); i++) {
+        TrackPoint lens = lamps.get(i);
+        StartSignalRenderer.drawLitLens(shapes, lens.x(), lens.y(), signal);
+      }
+    } finally {
+      shapes.end();
+      shapes.setColor(r, g, b, a);
+    }
+  }
+
   private int read(GL20 gl, int pname) {
     blendState.clear();
     gl.glGetIntegerv(pname, blendState);
@@ -138,18 +164,9 @@ public final class StartGridRenderer {
     try {
       for (int i = 0; i < quads.size(); i++) quads.get(i).draw(shapes);
       if (signal != null) {
-        Color active = switch (signal.aspect()) {
-          case AMBER -> AMBER;
-          case RED -> RED;
-          case GREEN -> GREEN;
-          case DARK -> DARK_LENS;
-        };
         for (int i = 0; i < lamps.size(); i++) {
           TrackPoint lens = lamps.get(i);
-          shapes.setColor(LENS_RIM);
-          shapes.circle(lens.x(), lens.y(), 9.5f, 16);
-          shapes.setColor(i < signal.litCount() ? active : DARK_LENS);
-          shapes.circle(lens.x(), lens.y(), 7.3f, 16);
+          StartSignalRenderer.drawLens(shapes, lens.x(), lens.y(), signal, i);
         }
       }
     } finally {
