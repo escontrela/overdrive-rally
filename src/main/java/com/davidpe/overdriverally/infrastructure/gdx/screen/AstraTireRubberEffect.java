@@ -4,9 +4,11 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.davidpe.overdriverally.domain.effect.TireRubberTrail;
+import com.davidpe.overdriverally.domain.effect.GroundMarkPool;
+import com.davidpe.overdriverally.application.ImpactCue;
 import com.davidpe.overdriverally.domain.player.Astra;
 
-/** World-space LibGDX adapter for the bounded tire-rubber particle pool. */
+/** World-space LibGDX adapter for the shared rubber/bodywork mark pool. */
 final class AstraTireRubberEffect {
 
   private final TireRubberTrail trail = new TireRubberTrail();
@@ -33,10 +35,13 @@ final class AstraTireRubberEffect {
       float oldB = shapes.getColor().b;
       float oldA = shapes.getColor().a;
       try {
-        for (int index = 0; index < trail.particleCount(); index++) {
-          TireRubberTrail.Particle particle = trail.particle(index);
-          shapes.setColor(particle.shade(), particle.shade(), particle.shade(), particle.alpha());
-          shapes.circle(particle.x(), particle.y(), particle.radius(), 6);
+        for (int index = 0; index < trail.capacity(); index++) {
+          GroundMarkPool.Particle particle = trail.slot(index);
+          if(!particle.active())continue;
+          if(particle.kind()==GroundMarkPool.Kind.RUBBER) {
+            shapes.setColor(particle.shade(), particle.shade(), particle.shade(), particle.alpha());
+            shapes.circle(particle.x(), particle.y(), particle.radius(), 6);
+          } else drawFragment(shapes,particle);
         }
       } finally {
         shapes.setColor(oldR, oldG, oldB, oldA);
@@ -47,7 +52,28 @@ final class AstraTireRubberEffect {
     }
   }
 
+  private static void drawFragment(ShapeRenderer shapes, GroundMarkPool.Particle p) {
+    float x=p.x(),y=p.y(),r=p.radius();
+    float ux=(float)Math.cos(p.angle()),uy=(float)Math.sin(p.angle());
+    float ax=x+ux*r,ay=y+uy*r;
+    float bx=x-ux*r*.75f-uy*r*.62f,by=y-uy*r*.75f+ux*r*.62f;
+    float cx=x-ux*r*.25f+uy*r*.75f,cy=y-uy*r*.25f-ux*r*.75f;
+    float rgbR=((p.rgb()>>16)&255)/255f,rgbG=((p.rgb()>>8)&255)/255f,rgbB=(p.rgb()&255)/255f;
+    // Ground shadow and a narrow exposed edge keep dark liveries visible on asphalt.
+    shapes.setColor(.08f,.08f,.08f,p.alpha()*.65f);
+    shapes.triangle(ax+.8f,ay-.8f,bx+.8f,by-.8f,cx+.8f,cy-.8f);
+    shapes.setColor(rgbR*p.shade(),rgbG*p.shade(),rgbB*p.shade(),p.alpha());
+    shapes.triangle(ax,ay,bx,by,cx,cy);
+    shapes.setColor(rgbR*.55f+.45f,rgbG*.55f+.45f,rgbB*.55f+.45f,p.alpha()*.85f);
+    shapes.triangle(ax,ay,bx,by,x,y);
+  }
+
+  void emitImpactFragments(ImpactCue cue,ImpactCue.Source source,int rgb) {
+    trail.emitFragments(cue.x(),cue.y(),source.velocityX(),source.velocityY(),
+        source.deltaVelocityX(),source.deltaVelocityY(),cue.strength(),rgb);
+  }
+
   void reset() { trail.clear(); }
   int particleCount() { return trail.particleCount(); }
-  TireRubberTrail.Particle particle(int index) { return trail.particle(index); }
+  GroundMarkPool.Particle particle(int index) { return trail.particle(index); }
 }

@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.davidpe.overdriverally.application.TrackSession;
+import com.davidpe.overdriverally.application.ImpactCue;
 import com.davidpe.overdriverally.domain.effect.TireRubberTrail;
 import com.davidpe.overdriverally.domain.effect.TireSlipFeedback;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
@@ -54,6 +55,15 @@ final class RivalSlideEffects {
 
   void draw(GL20 gl, ShapeRenderer shapes, OrthographicCamera camera) {
     for (Effects effects : active.values()) effects.draw(gl, shapes, camera);
+  }
+
+  void emitImpactFragments(ImpactCue cue,ImpactCue.Source source,int rgb) {
+    Effects effects=active.get(source.driverId());
+    if(effects!=null)effects.rubber.emitImpactFragments(cue,source,rgb);
+  }
+  int groundMarkCount(String id) { return active.containsKey(id)?active.get(id).rubber.particleCount():0; }
+  com.davidpe.overdriverally.domain.effect.GroundMarkPool.Particle groundMark(String id,int index) {
+    return active.get(id).rubber.particle(index);
   }
 
   void reset() { active.clear(); }

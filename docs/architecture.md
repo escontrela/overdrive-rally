@@ -848,3 +848,16 @@ audible, modula volumen, tono y paneo por intensidad y distancia y limita
 microcontactos. Pausa, cambio de pantalla y dispose detienen las voces.
 Las dos muestras PCM originales de chapa y plástico se reproducen con
 scripts/prepare-impact-sounds.py; la presentación no cambia la física.
+
+**Restos de carrocería.** El mismo ImpactCue incorpora los identificadores de los
+coches implicados, el punto real de contacto y el cambio de velocidad resuelto
+de cada cuerpo. TrackScreen usa la paleta TeamLivery del catálogo de coche
+seleccionado o del rival correspondiente. Los impactos fuertes contra sólidos y
+entre coches (impulso normal por masa ≥95 u/s) producen un abanico de 5–14
+fragmentos de cada carrocería; conos y roces no producen chapa. El
+GroundMarkPool de cada vehículo reutiliza las mismas ranuras para goma y
+fragmentos (384, antes 256); los fragmentos se dispersan en la dirección del
+impulso, conservan parte de la dirección del movimiento, frenan, se posan a
+los 0,64 s y se desvanecen hasta los 8 s. El renderer dibuja formas irregulares
+con la pintura de cada coche y un canto claro, sin colisión ni daño de gameplay.
+La simulación física y el cronometraje no dependen de estas marcas.

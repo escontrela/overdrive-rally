@@ -22,7 +22,15 @@ class ImpactCueIntegrationTest {
     assertFalse(pair.isEmpty());
     assertTrue(pair.size()<=session.carPairImpulseCount());
     assertEquals(0,session.trainingRivalImpulseCount());
-    for(var cue:pair)assertTrue(Math.hypot(cue.x()-session.astra().x(),cue.y()-session.astra().y())>1000);
+    for(var cue:pair){
+      assertTrue(Math.hypot(cue.x()-session.astra().x(),cue.y()-session.astra().y())>1000);
+      assertEquals(2,cue.sources().size());
+      assertEquals(java.util.Set.of("maya-costa","luca-moretti"),
+          cue.sources().stream().map(ImpactCue.Source::driverId).collect(java.util.stream.Collectors.toSet()));
+      var a=cue.sources().get(0);var b=cue.sources().get(1);
+      assertEquals(-a.deltaVelocityX(),b.deltaVelocityX(),.01f);
+      assertEquals(-a.deltaVelocityY(),b.deltaVelocityY(),.01f);
+    }
   }
 
   @Test void barrierEventsFollowPhysicalImpulseAndStrongHitIsLouder() {
@@ -41,7 +49,12 @@ class ImpactCueIntegrationTest {
     for(int tick=0;tick<60;tick++){
       session.step(DrivingActions.neutral().withStabilityControl(true),STEP);
       var hit=session.drainImpactCues().stream().filter(e->e.kind()==ImpactCue.Kind.SOLID).findFirst();
-      if(hit.isPresent()) { session.pause(); assertTrue(session.drainImpactCues().isEmpty());return hit.get().strength(); }
+      if(hit.isPresent()) {
+        assertEquals(1,hit.get().sources().size());
+        assertEquals("player",hit.get().sources().getFirst().driverId());
+        session.pause();
+        assertTrue(session.drainImpactCues().isEmpty());return hit.get().strength();
+      }
     }
     fail("expected a real barrier impact");
     return 0f;

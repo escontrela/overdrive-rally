@@ -208,7 +208,8 @@ public final class CollisionSolver {
     /** Physical rigid contact evidence; local coordinates use the actual oriented footprint. */
     public record RigidContactEvent(String obstacleId, float timeFraction, Pose impactPose,
             float pointX, float pointY, float localForward, float localRight,
-            float normalImpulse, float yawBefore, float yawAfter) {}
+            float normalImpulse, float yawBefore, float yawAfter,
+            float velocityX, float velocityY, float deltaVelocityX, float deltaVelocityY) {}
 
     public record RigidStaticResult(Result motion, float yaw, boolean impulseApplied,
             List<RigidContactEvent> impacts) {
@@ -251,7 +252,8 @@ public final class CollisionSolver {
                 double fx=Math.sin(h),fy=Math.cos(h),rightX=Math.cos(h),rightY=-Math.sin(h);
                 impacts.add(new RigidContactEvent(overlap.obstacle().id(),fraction,pose,point.x(),point.y(),
                         (float)((rx*fx+ry*fy)/shape.halfLength()),
-                        (float)((rx*rightX+ry*rightY)/shape.halfWidth()),r.normalImpulse(),yaw,r.a().yaw()));
+                        (float)((rx*rightX+ry*rightY)/shape.halfWidth()),r.normalImpulse(),yaw,r.a().yaw(),
+                        r.a().x(),r.a().y(),r.a().x()-vx,r.a().y()-vy));
             }
             yaw=r.a().yaw();impulse|=r.impulseApplied();
             return new float[]{r.a().x(),r.a().y()};
@@ -641,7 +643,7 @@ public final class CollisionSolver {
     /** Pair of rigid vehicles. Actual candidates (including previous static response) are
      * used for both sweeps. The result separates projected impact positions from impulses. */
     public record RigidPairResult(Pose impactA, Pose impactB, Pose contactA, Pose contactB, RigidImpact.Result response,
-            float timeFraction) {}
+            float timeFraction, float pointX, float pointY) {}
 
     public RigidPairResult resolveRigidPair(Pose startA, Pose endA, RigidImpact.Body a, BodyShape shapeA,
             Pose startB, Pose endB, RigidImpact.Body b, BodyShape shapeB, ObstacleMaterial material,
@@ -666,7 +668,7 @@ public final class CollisionSolver {
         float inv = a.inverseMass()+b.inverseMass();
         float pushA = push*a.inverseMass()/inv, pushB = push*b.inverseMass()/inv;
         return new RigidPairResult(atA,atB,new Pose(atA.x()+nx*pushA,atA.y()+ny*pushA,atA.headingDegrees()),
-                new Pose(atB.x()-nx*pushB,atB.y()-ny*pushB,atB.headingDegrees()), result,f);
+                new Pose(atB.x()-nx*pushB,atB.y()-ny*pushB,atB.headingDegrees()), result,f,point.x(),point.y());
     }
 
     private record Feature(float normal, float minT, float maxT) {}

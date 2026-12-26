@@ -10,6 +10,8 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.application.garage.CarCatalog;
 import com.davidpe.overdriverally.application.garage.CarDescriptor;
+import com.davidpe.overdriverally.application.race.RaceDriver;
+import com.davidpe.overdriverally.application.ImpactCue;
 import com.davidpe.overdriverally.application.race.TrainingNotificationCoordinator;
 import com.davidpe.overdriverally.domain.ambient.BirdSnapshot;
 import com.davidpe.overdriverally.domain.effect.BrakingFeedback;
@@ -685,6 +687,17 @@ public final class TrackScreen extends ScreenBase {
     } else {
       rivalSlideEffects.update(delta, session.rivalEffectViews(),
           id -> raceArt == null ? rivalSprites.layout() : raceArt.layout(id));
+      for(var impact:impactCues) {
+        if(impact.kind()==ImpactCue.Kind.CONE)continue;
+        for(var source:impact.sources()) {
+          if(RaceDriver.PLAYER_ID.equals(source.driverId())) {
+            tireRubberEffect.emitImpactFragments(impact,source,selectedCar.livery().rgb());
+          } else {
+            var livery=raceArt==null?rivalCar.livery():raceArt.livery(source.driverId());
+            rivalSlideEffects.emitImpactFragments(impact,source,livery.rgb());
+          }
+        }
+      }
     }
     var fieldLights = new java.util.ArrayList<NightLightingRenderer.VehicleLights>();
     NightLightingRenderer.VehicleLights playerLights = null, rivalLights = null;

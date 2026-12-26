@@ -1,6 +1,7 @@
 package com.davidpe.overdriverally.application;
 
 import com.davidpe.overdriverally.domain.collision.CollisionSolver;
+import com.davidpe.overdriverally.application.race.RaceDriver;
 import com.davidpe.overdriverally.domain.collision.DynamicBody;
 import com.davidpe.overdriverally.domain.collision.ObstacleMaterial;
 import com.davidpe.overdriverally.domain.collision.RigidImpact;
@@ -54,10 +55,10 @@ final class TrackContactResolver {
     return snapshot;
   }
 
-  private void observeImpact(ImpactCue.Kind kind,float x,float y,float strength) {
+  private void observeImpact(ImpactCue.Kind kind,float x,float y,float strength,ImpactCue.Source... sources) {
     // Reject persistent tiny contacts; retain the strongest events in a crowded frame.
     if (strength < (kind == ImpactCue.Kind.CONE ? 12f : 8f)) return;
-    var cue=new ImpactCue(kind,x,y,strength);
+    var cue=new ImpactCue(kind,x,y,strength,List.of(sources));
     if (impactCues.size()==MAX_IMPACT_CUES) {
       int weakest=0;
       for(int i=1;i<impactCues.size();i++)
@@ -67,10 +68,11 @@ final class TrackContactResolver {
     } else impactCues.add(cue);
   }
 
-  private void observeStaticImpactCues(List<CollisionSolver.RigidContactEvent> impacts) {
+  private void observeStaticImpactCues(Motion motion,List<CollisionSolver.RigidContactEvent> impacts) {
     for(var impact:impacts)
       observeImpact(ImpactCue.Kind.SOLID,impact.pointX(),impact.pointY(),
-          impact.normalImpulse()/ASTRA_MASS);
+          impact.normalImpulse()/ASTRA_MASS,new ImpactCue.Source(motion.driverId,impact.velocityX(),
+              impact.velocityY(),impact.deltaVelocityX(),impact.deltaVelocityY()));
   }
 
   TrackContactResolver(List<TrackObstacle> obstacles, List<ConeBody> cones) {
@@ -100,9 +102,10 @@ final class TrackContactResolver {
     float fraction=contact.timeFraction(), remaining=dt*(1f-fraction);
     var va=contact.response().a();var vb=contact.response().b();
     if(contact.response().impulseApplied()) {
-      observeImpact(ImpactCue.Kind.CAR,(contact.impactA().x()+contact.impactB().x())*.5f,
-          (contact.impactA().y()+contact.impactB().y())*.5f,
-          contact.response().normalImpulse()/ASTRA_MASS);
+      observeImpact(ImpactCue.Kind.CAR,contact.pointX(),contact.pointY(),
+          contact.response().normalImpulse()/ASTRA_MASS,
+          new ImpactCue.Source(a.driverId,va.x(),va.y(),va.x()-a.car.velocityX(),va.y()-a.car.velocityY()),
+          new ImpactCue.Source(b.driverId,vb.x(),vb.y(),vb.x()-b.car.velocityX(),vb.y()-b.car.velocityY()));
       a.car.applyRigidImpact(va.x(),va.y(),va.yaw());
       b.car.applyRigidImpact(vb.x(),vb.y(),vb.yaw());
     }
@@ -140,7 +143,7 @@ final class TrackContactResolver {
       if(resolved.collided()) {
         motion.staticContacts+=resolved.contacts().size();
         motion.observeStaticImpacts(wall.impacts());
-        observeStaticImpactCues(wall.impacts());
+        observeStaticImpactCues(motion,wall.impacts());
         end=resolved.pose();
         if(wall.impulseApplied()) car.applyRigidImpact(resolved.velocityX(),resolved.velocityY(),wall.yaw());
         for(var point:resolved.path().subList(1,resolved.path().size())) {
@@ -195,6 +198,7 @@ final class TrackContactResolver {
 
   /** One fixed-step participant trajectory. Contacts change the car and this same path. */
   static final class Motion {
+    final String driverId;
     final Astra car;
     final SurfaceSampler surface;
     final Astra.Snapshot before;
@@ -211,7 +215,8 @@ final class TrackContactResolver {
         staticImpacts=List.copyOf(combined);
       }
     }
-    Motion(Astra car, SurfaceSampler surface, Astra.Snapshot before) {
+    Motion(String driverId,Astra car, SurfaceSampler surface, Astra.Snapshot before) {
+      this.driverId=driverId;
       this.car = car;
       this.surface = surface;
       this.before = before;
@@ -225,7 +230,10 @@ final class TrackContactResolver {
   }
 
   Motion resolveStatics(Astra car, SurfaceSampler surface, Astra.Snapshot before, float dt) {
-    Motion motion = new Motion(car, surface, before);
+    return resolveStatics(RaceDriver.PLAYER_ID,car,surface,before,dt);
+  }
+  Motion resolveStatics(String driverId,Astra car,SurfaceSampler surface,Astra.Snapshot before,float dt) {
+    Motion motion = new Motion(driverId,car, surface, before);
     if (obstacles.isEmpty()) return motion;
     var candidate = car.snapshot();
     var impact = collisions.resolveRigidStatics(pose(before),pose(candidate),ASTRA_FOOTPRINT,
@@ -235,7 +243,7 @@ final class TrackContactResolver {
     if (resolved.collided()) {
       motion.staticContacts += resolved.contacts().size();
       motion.observeStaticImpacts(impact.impacts());
-      observeStaticImpactCues(impact.impacts());
+      observeStaticImpactCues(motion,impact.impacts());
       car.setHeadingDegrees(resolved.pose().headingDegrees());
       projectPosition(motion,resolved.pose().x(),resolved.pose().y());
       if(impact.impulseApplied()) car.applyRigidImpact(resolved.velocityX(),resolved.velocityY(),impact.yaw());

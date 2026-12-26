@@ -892,7 +892,7 @@ public final class TrackSession {
           before.speed() <= 2f && rival.pit.isParkedInBay(before.x(), before.y(), before.headingDegrees()),
           rival.vehicle.fuelSnapshot(), traffic, obstacles, cones, dt, rival.vehicle.slipstream.snapshot()));
       rival.vehicle.advance(dt);
-      motions.add(contacts.resolveStatics(rival.vehicle.astra, rival.vehicle.sampler, before, dt));
+      motions.add(contacts.resolveStatics(rival.id, rival.vehicle.astra, rival.vehicle.sampler, before, dt));
     }
     int n = motions.size();
     var pairs = new TrackContactResolver.PairContact[n][n];
