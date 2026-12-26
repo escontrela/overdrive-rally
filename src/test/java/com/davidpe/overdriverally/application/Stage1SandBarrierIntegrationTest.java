@@ -58,10 +58,13 @@ class Stage1SandBarrierIntegrationTest {
         // Heading north (0 deg) straight at the left rail, starting in the sand band.
         TrackSession session = sessionAt(30_000f, 130f, 0f, 0f, 600f);
         float maxLateral = -Float.MAX_VALUE;
+        boolean contactedFromShoulder = false;
         for (int frame = 0; frame < 180; frame++) {
             session.step(DrivingActions.neutral(), 1d / 60d);
             float lateral = lateralOf(session.astra());
             maxLateral = Math.max(maxLateral, lateral);
+            if (lateral > BARRIER_LATERAL - CAR_HALF_LENGTH - 3.5f - 2f)
+                contactedFromShoulder |= session.sandFraction() > 0f || session.asphaltFraction() < 1f;
             assertTrue(lateral <= BARRIER_LATERAL - 3f,
                     "car centre never passes the rail inner face at frame " + frame);
             assertTrue(Float.isFinite(session.astra().x()) && Float.isFinite(session.astra().y()));
@@ -70,8 +73,9 @@ class Stage1SandBarrierIntegrationTest {
                 "the car actually reached the barrier: max centre lateral " + maxLateral);
         assertTrue(session.astra().speed() < 120f,
                 "frontal impact dissipated the approach speed: " + session.astra().speed());
-        assertTrue(session.sandFraction() > 0f || session.asphaltFraction() < 1f,
-                "contact happened from the sand/kerb shoulder, sampler=" + session.sandFraction());
+        assertTrue(contactedFromShoulder, "contact happened from the sand/kerb shoulder");
+        assertTrue(Math.abs(Math.IEEEremainder(session.astra().headingDegrees(), 360)) < 1f,
+                "a centred flat-face collision must never create a seam-induced spin");
         assertEquals(0, session.lapTimer().completedLaps());
     }
 

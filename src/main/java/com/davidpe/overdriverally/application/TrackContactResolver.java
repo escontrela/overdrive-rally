@@ -53,7 +53,7 @@ final class TrackContactResolver {
   private static RigidImpact.Body rigid(Astra car) {
     return RigidImpact.Body.rectangular(
         new RigidImpact.Velocity(car.velocityX(),car.velocityY(),car.yawRateRadPerSecond()),
-        ASTRA_MASS,ASTRA_FOOTPRINT,DrivingTuning.VEHICLE_CONTACT_INERTIA_MULTIPLIER);
+        ASTRA_MASS,ASTRA_FOOTPRINT,DrivingTuning.contactInertiaMultiplier(car.speed()));
   }
 
   PairContact resolvePair(Motion a, Motion b, float dt) {

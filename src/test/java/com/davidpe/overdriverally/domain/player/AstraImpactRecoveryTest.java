@@ -26,6 +26,26 @@ class AstraImpactRecoveryTest {
     }
   }
 
+  @Test void strongImpactRotatesChassisEvenWithOppositeFullSteering() {
+    for (boolean assisted : new boolean[]{true,false}) {
+      float neutralHeading = 0f;
+      for (float steering : new float[]{0f,-1f,1f}) {
+        var car = new Astra(0,0);
+        car.setVelocity(0,650);
+        // Same initial resolved world velocity and angular speed as a hard oblique impact.
+        car.applyRigidImpact(170,610,4.9f);
+        var actions = new DrivingActions(.4f,0,steering,false,assisted);
+        for (int i=0;i<30;i++) car.advance(actions,H);
+        assertTrue(car.headingDegrees()>60, "chassis rotates over 60 degrees in 250 ms");
+        assertTrue(car.yawRateRadPerSecond()>3.8, "wheel alignment must not absorb the impact");
+        assertTrue(car.yawRateRadPerSecond()<4.9, "angular response dissipates rather than injecting energy");
+        if (steering == 0) neutralHeading = car.headingDegrees();
+        else assertEquals(neutralHeading,car.headingDegrees(),2.0,
+            "steering has little authority during the initial ballistic slide");
+      }
+    }
+  }
+
   @Test void resetClearsImpactRecoveryWithoutChangingNormalDriving() {
     var a=new Astra(0,0);var b=new Astra(0,0);
     a.applyRigidImpact(150,0,2);a.resetDynamics();a.setVelocity(0,0);

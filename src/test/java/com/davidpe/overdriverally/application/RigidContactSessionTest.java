@@ -73,9 +73,9 @@ class RigidContactSessionTest {
   @Test void strongQuarterImpactProducesMoreYawAndSeparationThanLightRoce() throws Exception {
     var light=run(120,2);
     var strong=run(120,strongFixture());
-    assertTrue(strong.maxYaw>1.8f && strong.maxYaw>light.maxYaw+.2f,
+    assertTrue(strong.maxYaw>4f && strong.maxYaw>light.maxYaw+.2f,
         "stronger offset impact should turn more, not merely stop");
-    assertTrue(strong.maxRivalYaw>.9f && strong.maxRivalYaw>light.maxRivalYaw+.2f,
+    assertTrue(strong.maxRivalYaw>2f && strong.maxRivalYaw>light.maxRivalYaw+.2f,
         "the other car also physically rotates");
     // Previously measured at 55.64 u and 38 contacts within 1 s. The same fixture
     // must separate perceptibly rather than sticking, without synthetic nudges.

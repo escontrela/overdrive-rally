@@ -750,7 +750,8 @@ no conceden premios ni modifican el Hall of Fame.
   geometrías recortadas en la tangente de contacto: frente centrado sin giro artificial,
   contacto excéntrico con torque. Proyecta penetraciones por separado sin añadir
   velocidad. Los parámetros arcade están en DrivingTuning: masa 1150, inercia efectiva
-  3 veces la caja desnuda (resistencia de neumáticos/chasis), restitución .58 y fricción
+  2 veces la caja desnuda a ritmo de carrera, con transición continua a 3 en maniobras lentas
+  (resistencia efectiva de neumáticos/chasis), restitución .58 y fricción
   .22 para coche-coche. El contacto rígido con un sólido mezcla simétricamente las
   propiedades del coche y del obstáculo; la barrera tiene fricción tangencial baja (.10, metal que permite deslizar),
   y el rebote efectivo del coche en un impacto fuerte es .35. A baja velocidad
@@ -765,9 +766,12 @@ no conceden premios ni modifican el Hall of Fame.
   consumen tiempo ni conceden cruces de meta.
 - **Astra** mantiene el yaw del impacto y la velocidad lateral en sus dos modelos
   (asistencia T y deportivo). La asistencia recupera agarre de modo exponencial
-  (0,80 s de constante de tiempo, hasta 76 % de reducción transitoria del agarre
-  lateral asistido, 43 % en deportivo y 35 % de pérdida transitoria de tracción
-  asistida; el giro relaja hacia el neumático según intensidad y superficie). En condiciones
+  (0,80 s de constante de tiempo para un roce, hasta 1,15 s para un impacto fuerte;
+  la reducción lateral aumenta de 76 a 92 % en modo asistido y de 43 a 80 % en
+  deportivo, con hasta 35 % de pérdida transitoria de tracción asistida).
+  La severidad del impulso lineal/angular determina cuánto cede la autoridad de
+  la dirección y de las asistencias: tras un choque fuerte domina el momento
+  angular del chasis y el neumático recupera control gradualmente. En condiciones
   normales, sin contacto, el modelo histórico es el mismo. En un bloqueo real contra
   un obstáculo sigue disponible la recuperación del piloto OVE-208; no debe ser
   necesaria para separar dos coches tras un choque ordinario.
@@ -813,3 +817,15 @@ primer golpe 3,72 rad/s que el golpe de atrás reduce a 1,51 rad/s; termina a 16
 con el morro hacia la pista y el centro de vuelta al asfalto (lateral −76,6). Al subir
 velocidad aumenta tanto el impulso del primer contacto como el pico angular. No hay
 una secuencia guionizada: emerge del barrido y la forma del coche y la valla.
+
+**Momento angular de chasis tras el impacto.** El golpe oblicuo de referencia de
+154 km/h ahora gira inicialmente a 4,93 rad/s, frente a 3,72, con golpe de trasera
+en tick 23 (16 ticks, 0,133 s después del primero) y salida hacia asfalto.
+En la prueba de dos coches el máximo yaw es 4,43/2,25 rad/s, con separación
+111,6 u tras 1 s. Una prueba independiente con velocidad angular de 4,9 rad/s
+verifica más de 60° de giro en 250 ms, con o sin control de estabilidad y con
+dirección a tope en ambos sentidos (diferencia inferior a 2°). El mecanismo
+es pasivo: no se añade un giro artificial. En las vallas y demás sólidos,
+las caras coplanares adyacentes del mismo material forman una huella continua;
+una unión de piezas no puede convertir un choque centrado en un golpe de esquina.
+Las maniobras de boxes mantienen su menor respuesta angular efectiva.

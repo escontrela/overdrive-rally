@@ -170,14 +170,27 @@ public final class DrivingTuning {
 
   /** Vehicle contact parameters in world units. Shared by player and rivals. */
   public static final float VEHICLE_CONTACT_MASS = 1_150f;
-  public static final float VEHICLE_CONTACT_INERTIA_MULTIPLIER = 3.0f;
+  public static final float VEHICLE_CONTACT_INERTIA_MULTIPLIER = 2.0f;
+  public static final float VEHICLE_ROLLING_CONTACT_INERTIA_MULTIPLIER = 3.0f;
+
+  /** Effective angular compliance during the very short impact: rolling tyres
+   * resist the rotation of a crawling car; at speed the chassis is freer to slide.
+   * Continuous and identical for all cars and every contact material. */
+  public static float contactInertiaMultiplier(float speed) {
+    float blend=Math.max(0f,Math.min(1f,(speed-140f)/180f));
+    blend=blend*blend*(3f-2f*blend);
+    return VEHICLE_ROLLING_CONTACT_INERTIA_MULTIPLIER +
+        (VEHICLE_CONTACT_INERTIA_MULTIPLIER-VEHICLE_ROLLING_CONTACT_INERTIA_MULTIPLIER)*blend;
+  }
   public static final float VEHICLE_CONTACT_RESTITUTION = .58f;
   public static final float VEHICLE_CONTACT_FRICTION = .22f;
 
   /** Contact recovery constants, common to every vehicle. The normal steering baseline
    * remains unchanged; stability assistance yields progressively to contact-induced slip. */
   public static final float IMPACT_RECOVERY_TAU = 0.80f;
+  public static final float IMPACT_HARD_RECOVERY_TAU = 1.15f;
   public static final float IMPACT_YAW_DAMPING = 1.65f;
+  public static final float IMPACT_HARD_YAW_DAMPING = 0.48f;
   public static final float IMPACT_STABLE_GRIP_LOSS = 0.76f;
 
   /** Transient grip reduction of the full tyre model and traction loss in assisted mode. */

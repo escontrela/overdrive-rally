@@ -224,11 +224,16 @@ public final class CollisionSolver {
             this.body=body; this.bodyMaterial=Objects.requireNonNull(bodyMaterial);
             yaw=body.velocity().yaw();
         }
-        private float[] respond(float vx,float vy,Pose pose,BodyShape shape,Overlap overlap,float fraction) {
+        private float[] respond(float vx,float vy,Pose pose,BodyShape shape,Overlap overlap,float fraction,List<TrackObstacle> candidates) {
             float nx=overlap.normalX(),ny=overlap.normalY();
             // The common normal support feature of the particular convex obstacle piece.
-            Vec2 point=contactPoint(support(pose,shape,nx,ny,false),
-                    support(overlap.piece().vertices().toArray(Vec2[]::new),nx,ny,true),nx,ny);
+            Feature carFace=support(pose,shape,nx,ny,false);
+            Feature obstacleFace=support(overlap.piece().vertices().toArray(Vec2[]::new),nx,ny,true);
+            // A flat rail split into convex pieces is one physical surface, not a row
+            // of independent corner colliders. Join touching coplanar support intervals.
+            if (carFace.maxT()-carFace.minT()>.1f)
+                obstacleFace=continuousSupport(obstacleFace,carFace,overlap,candidates,nx,ny);
+            Vec2 point=contactPoint(carFace,obstacleFace,nx,ny);
             float rx=point.x()-pose.x(),ry=point.y()-pose.y();
             // Soft low-speed bumper/parking contact keeps the obstacle's original response.
             // As closing speed rises the chassis contributes to elasticity and friction.
@@ -305,7 +310,7 @@ public final class CollisionSolver {
             x += overlap.normalX() * push;
             y += overlap.normalY() * push;
             float[] nextVelocity = rigid == null ? respond(vx, vy, overlap)
-                    : rigid.respond(vx,vy,new Pose(x-overlap.normalX()*push,y-overlap.normalY()*push,heading),body,overlap,0f);
+                    : rigid.respond(vx,vy,new Pose(x-overlap.normalX()*push,y-overlap.normalY()*push,heading),body,overlap,0f,candidates);
             vx = nextVelocity[0];
             vy = nextVelocity[1];
             contacts.add(new Contact(overlap.obstacle().id(), overlap.normalX(),
@@ -359,7 +364,7 @@ public final class CollisionSolver {
                 x += overlap.normalX() * push;
                 y += overlap.normalY() * push;
                 float[] nextVelocity = rigid == null ? respond(vx, vy, overlap)
-                        : rigid.respond(vx,vy,new Pose(x-overlap.normalX()*push,y-overlap.normalY()*push,contactHeading),body,overlap,contactFraction);
+                        : rigid.respond(vx,vy,new Pose(x-overlap.normalX()*push,y-overlap.normalY()*push,contactHeading),body,overlap,contactFraction,candidates);
                 vx = nextVelocity[0];
                 vy = nextVelocity[1];
                 contacts.add(new Contact(overlap.obstacle().id(), overlap.normalX(),
@@ -689,6 +694,27 @@ public final class CollisionSolver {
         }
         return new Feature(edge,low,high);
     }
+    private static Feature continuousSupport(Feature face,Feature car,Overlap hit,
+            List<TrackObstacle> candidates,float nx,float ny) {
+        float low=face.minT(),high=face.maxT();
+        boolean growing=true;
+        while (growing && (low>car.minT() || high<car.maxT())) {
+            growing=false;
+            for (TrackObstacle obstacle:candidates) {
+                if (!obstacle.material().equals(hit.obstacle().material())) continue;
+                for (ConvexPolygon piece:obstacle.pieces()) {
+                    Feature f=support(piece.vertices().toArray(Vec2[]::new),nx,ny,true);
+                    if (Math.abs(f.normal()-face.normal())>.08f || f.maxT()<low-.08f || f.minT()>high+.08f)
+                        continue;
+                    float nextLow=Math.min(low,f.minT()),nextHigh=Math.max(high,f.maxT());
+                    growing|=nextLow<low || nextHigh>high;
+                    low=nextLow;high=nextHigh;
+                }
+            }
+        }
+        return new Feature(face.normal(),low,high);
+    }
+
     private static Vec2 contactPoint(Pose a,BodyShape sa,Pose b,BodyShape sb,float nx,float ny) {
         return contactPoint(support(a,sa,nx,ny,false),support(b,sb,nx,ny,true),nx,ny);
     }

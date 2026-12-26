@@ -57,10 +57,10 @@ class BarrierContactSequenceTest {
     assertTrue(first.impact.obstacleId().startsWith("BARRIER"));
     assertTrue(first.impact.localForward()>.8f&&first.impact.localRight()<-.8f,
         "the first point is the front-left corner of the actual rectangle");
-    assertTrue(first.impact.yawAfter()>2.5f,"front impulse turns the nose clockwise");
+    assertTrue(first.impact.yawAfter()>4.5f,"front impulse turns the nose clockwise");
     var rear=s.impacts.stream().filter(e->e.tick>first.tick&&e.impact.localForward()<-.8f
         &&e.impact.obstacleId().startsWith("BARRIER")).findFirst().orElseThrow();
-    assertTrue(rear.tick-first.tick>=5,"rear contact is a later physical sweep, not duplicate projection");
+    assertTrue(rear.tick-first.tick>=5 && rear.tick-first.tick<=20,"rear contact is a later physical sweep, not duplicate projection");
     assertTrue(rear.impact.yawBefore()>rear.impact.yawAfter(),"rear hit counteracts the initial rotation");
     assertTrue(s.endHeading>100&&s.endHeading<180,"nose turned back toward the track");
     assertTrue(Math.abs(s.endLateral)<97,"car returns to the asphalt");
