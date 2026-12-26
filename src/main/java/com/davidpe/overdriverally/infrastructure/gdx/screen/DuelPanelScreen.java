@@ -6,11 +6,14 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.Align;
+import com.davidpe.overdriverally.domain.race.TimeOfDay;
 
 /** Consistent high-resolution arcade typography and panel resources for duel menus. */
 abstract class DuelPanelScreen extends ScreenBase {
   protected static final Color BG = Color.valueOf("10161f");
   protected static final Color PANEL = Color.valueOf("1a2330");
+  protected static final Color SELECTED = Color.valueOf("254052");
+  private static final Color MOON = Color.valueOf("d6e5f8");
   protected static final Color CYAN = Color.valueOf("63d7ed");
   protected static final Color AMBER = Color.valueOf("f4bb63");
   protected static final Color MUTED = Color.valueOf("9fb0c2");
@@ -47,6 +50,22 @@ abstract class DuelPanelScreen extends ScreenBase {
     float left = alignment == Align.right ? x - layout.width
         : alignment == Align.center ? x - layout.width / 2f : x;
     duelFont.draw(batch, layout, left, y);
+  }
+
+  /** Same sun and crescent for any race/duel menu, cut out using that row's background. */
+  protected final void drawTimeIcon(TimeOfDay time, float x, float y, boolean selected) {
+    if (time == TimeOfDay.DAY) {
+      shapes.setColor(AMBER); shapes.circle(x,y,10,24);
+      for (int i=0;i<8;i++) {
+        float a=(float)(i*Math.PI/4), c=(float)Math.cos(a), s=(float)Math.sin(a);
+        shapes.rectLine(x+c*14,y+s*14,x+c*20,y+s*20,2);
+      }
+    } else {
+      shapes.setColor(MOON); shapes.circle(x,y,15,32);
+      shapes.setColor(selected ? SELECTED : PANEL);
+      shapes.circle(x+7,y+6,13,32);
+      shapes.setColor(CYAN); shapes.circle(x+19,y+8,2,12);
+    }
   }
 
   protected void disposePanelExtra() {}

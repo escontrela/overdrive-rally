@@ -19,9 +19,13 @@ public final class CircuitScenery {
     public enum Mode { FREE_TRAINING, ONE_TO_ONE, COMPETITION }
 
     /** Slots and people are counts, rather than a random occupancy every frame/session. */
-    public record Density(int parkedCars, int spectatorsPerZone) {
+    public record Density(int parkedCars, int spectatorsPerZone, int grandstandPercent, int fenceGroups) {
+        public Density(int parkedCars, int spectatorsPerZone) {
+            this(parkedCars, spectatorsPerZone, 0, 0);
+        }
         public Density {
-            if (parkedCars < 0 || parkedCars > PARKING_CAPACITY || spectatorsPerZone < 0 || spectatorsPerZone > 6) {
+            if (parkedCars < 0 || parkedCars > PARKING_CAPACITY || spectatorsPerZone < 0 || spectatorsPerZone > 6
+                    || grandstandPercent < 0 || grandstandPercent > 100 || fenceGroups < 0 || fenceGroups > 64) {
                 throw new IllegalArgumentException("Invalid scenery density");
             }
         }
@@ -174,6 +178,16 @@ public final class CircuitScenery {
     }
 
     public List<Zone> zones() { return zones; }
+
+    public Density density(Mode mode) { return configuration.density(Objects.requireNonNull(mode)); }
+
+    /** The same immutable visual plan is consumed by gameplay and panoramas. */
+    public List<SceneryPlacement> scene(TrackDefinition circuit, CircuitLandscape landscape, Mode mode) {
+        var result = new ArrayList<>(placements(mode));
+        result.addAll(landscape.furniture());
+        result.addAll(CircuitAudience.plan(circuit, this, landscape, mode).placements());
+        return List.copyOf(result);
+    }
 
     /** World positions and variants are stable; only populated slots vary with the mode profile. */
     public List<SceneryPlacement> placements(Mode mode) {

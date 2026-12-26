@@ -55,7 +55,6 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.StartGridRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.StartSignalRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.CircuitSceneryRenderer;
-import com.davidpe.overdriverally.domain.track.CircuitScenery;
 import com.davidpe.overdriverally.domain.track.CircuitLandscape;
 import com.davidpe.overdriverally.domain.track.CircuitLighting;
 import com.davidpe.overdriverally.domain.race.TimeOfDay;
@@ -323,10 +322,7 @@ public final class TrackScreen extends ScreenBase {
           1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f));
       createdBirds = new BirdRenderer();
       createdTrees = new TreeRenderer();
-      var placements = new java.util.ArrayList<>(sceneryPlan.placements(session.racePhase() == com.davidpe.overdriverally.domain.race.RaceScore.Phase.RACE
-          ? CircuitScenery.Mode.COMPETITION : session.isDuel() || session.isRace()
-          ? CircuitScenery.Mode.ONE_TO_ONE : CircuitScenery.Mode.FREE_TRAINING));
-      placements.addAll(landscapePlan.furniture());
+      var placements = sceneryPlan.scene(circuit, landscapePlan, session.sceneryMode());
       createdScenery = new CircuitSceneryRenderer(placements);
       if (session.timeOfDay() == TimeOfDay.NIGHT) {
         createdNightLighting = new NightLightingRenderer(
@@ -603,6 +599,7 @@ public final class TrackScreen extends ScreenBase {
           session.lapTimer().lastSeconds(), session.lapTimer().lastLapInvalid());
     }
     trainerCard.update(Math.max(0f, Math.min(delta, 0.1f)), notificationsActive);
+    scenery.advanceIdle(delta, notificationsActive);
     if (startSignalAudio != null) {
       if (!notificationsActive) startSignalAudio.stop();
       else startSignalAudio.play(startCountdownCues.observe(session.competitiveCountdownNumber(),

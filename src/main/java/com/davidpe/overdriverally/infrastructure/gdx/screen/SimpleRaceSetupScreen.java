@@ -7,7 +7,6 @@ import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 
 /** Presentation of a catalog-backed race selection. */
 public final class SimpleRaceSetupScreen extends DuelPanelScreen {
-  private static final Color SELECTED = Color.valueOf("254052");
   private final GameInput input;
   private final ScreenTransitionHandler transitions;
   private final SimpleRaceSetup setup;
@@ -40,6 +39,8 @@ public final class SimpleRaceSetupScreen extends DuelPanelScreen {
       if (row == setup.row()) { shapes.setColor(CYAN); shapes.rect(58, rowY(row), 4, 64); }
     }
     DuelPreviewArt.drawCircuit(shapes, selected.circuit().definition(), 375, rowY(SimpleRaceSetup.Row.CIRCUIT)+32);
+    drawTimeIcon(selected.timeOfDay(), 375f, rowY(SimpleRaceSetup.Row.TIME_OF_DAY)+32,
+        setup.row() == SimpleRaceSetup.Row.TIME_OF_DAY);
     shapes.end();
     batch.begin();
     duelLeft(true, "SIMPLE RACE", 78, 572, Color.WHITE);
