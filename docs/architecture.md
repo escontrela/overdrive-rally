@@ -743,16 +743,17 @@ no conceden premios ni modifican el Hall of Fame.
   tangencial se limita por Coulomb y no deshace la separación normal ni crea energía.
   Una normal ya separándose no genera otro impulso. Para un contacto coche-barrera
   el segundo cuerpo tiene masa e inercia infinitas. Una caja orientada aproxima la
-  huella actual; se conservan los conos ligeros y su anterior transferencia de impulso.
+  huella actual; los conos ligeros usan ese mismo impulso con yaw restringido en el contacto horizontal;
+  su propia física de lanzamiento y volteo sigue siendo un grado de libertad del prop.
 - **CollisionSolver** reutiliza SAT, detección barrida y búsqueda de tiempo de impacto.
   Obtiene el brazo de palanca a partir de las características de soporte de las dos
   geometrías recortadas en la tangente de contacto: frente centrado sin giro artificial,
   contacto excéntrico con torque. Proyecta penetraciones por separado sin añadir
   velocidad. Los parámetros arcade están en DrivingTuning: masa 1150, inercia efectiva
-  4,5 veces la caja desnuda (resistencia de neumáticos/chasis), restitución .58 y fricción
+  3 veces la caja desnuda (resistencia de neumáticos/chasis), restitución .58 y fricción
   .22 para coche-coche. El contacto rígido con un sólido mezcla simétricamente las
-  propiedades del coche y del obstáculo; la barrera mantiene su material original,
-  pero el rebote efectivo del coche en un impacto fuerte es .35. A baja velocidad
+  propiedades del coche y del obstáculo; la barrera tiene fricción tangencial baja (.10, metal que permite deslizar),
+  y el rebote efectivo del coche en un impacto fuerte es .35. A baja velocidad
   conserva el material del obstáculo; entre 140 y 320 unidades/s se mezcla progresivamente
   con el coche, protegiendo la maniobra de parking. La restitución aumenta suavemente con la
   velocidad de cierre hasta 80 unidades/s y es prácticamente nula en reposo.
@@ -789,3 +790,26 @@ la misma operación de impulso y conservan sus diferencias; los conos mantienen 
 masa ligera. El renderer observa el derrape y las máscaras de rueda de los rivales y
 reutiliza los efectos de humo, goma, arena y césped; esto es presentación, no física.
 El script HeadlessImpactEvidence añade un rebote oblicuo en el guardarraíl de Monza.
+
+**Generalización de contactos.** El núcleo matemático RigidImpact se comparte también
+con la interfaz lineal de cuerpos móviles ligeros y sólidos de CollisionSolver: se
+representa el caso con yaw restringido mediante inercia angular inversa cero. No hay
+una segunda ecuación de rebote para conos o el player. Contacto rígido completo para
+cada par de automóviles y vehículo-sólido; las masas, inercias, materiales y grados de
+libertad describen el cuerpo. El contacto con un cono no borra el yaw existente del
+coche. Un ensayo independiente de dos NPC con jugador distante verifica impulso real,
+giro de ambos, separación y cero impactos del player. Se mantiene la misma física para
+toda la parrilla sin mostrar telemetría interna al usuario.
+
+**Geometría de la carrocería contra la valla.** Tras la observación del PO no basta
+con cambiar un coeficiente de rebote. CollisionSolver proyecta solapes en la pose
+real del contacto y barre la geometría ya rotada durante la fracción de tick que resta,
+integrando tanto la traslación como el yaw de cada nuevo impacto. TrackContactResolver
+aplica esa orientación autoritativa al Astra, no solo el vector de velocidad. Las
+trazas de prueba identifican la posición local (longitudinal y lateral) del punto de
+contacto y los impulsos. En Monza, aproximación oblicua a 154 km/h, primer contacto
+delantero izquierdo en tick 7, contacto posterior de la trasera en tick 33, yaw del
+primer golpe 3,72 rad/s que el golpe de atrás reduce a 1,51 rad/s; termina a 163,7°
+con el morro hacia la pista y el centro de vuelta al asfalto (lateral −76,6). Al subir
+velocidad aumenta tanto el impulso del primer contacto como el pico angular. No hay
+una secuencia guionizada: emerge del barrido y la forma del coche y la valla.

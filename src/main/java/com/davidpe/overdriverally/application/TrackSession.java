@@ -114,6 +114,7 @@ public final class TrackSession {
   private CheckpointLapTracker rivalLaps;
   private long trainingRivalContactCount;
   private long trainingRivalImpulseCount;
+  private long carPairImpulseCount;
   private long trainingRivalConeContactCount;
   private long trainingRivalConeImpulseCount;
   private long trainingRivalStaticContactCount;
@@ -550,6 +551,8 @@ public final class TrackSession {
 
   public long trainingRivalContactCount() { return trainingRivalContactCount; }
   public long trainingRivalImpulseCount() { return trainingRivalImpulseCount; }
+  /** Physical car-pair impulses, independent of which participant is the player. */
+  long carPairImpulseCount() { return carPairImpulseCount; }
   public long trainingRivalConeContactCount() { return trainingRivalConeContactCount; }
   public long trainingRivalConeImpulseCount() { return trainingRivalConeImpulseCount; }
   public long trainingRivalStaticContactCount() { return trainingRivalStaticContactCount; }
@@ -902,7 +905,10 @@ public final class TrackSession {
         rivals.get(b-1).vehicle.slipstream.reset();
         if (a == 0 && b == 1) trainingRivalContactCount++;
       }
-      if (a == 0 && b == 1 && (pair.impulse() || finalPair.impulse())) trainingRivalImpulseCount++;
+      if (pair.impulse() || finalPair.impulse()) {
+        carPairImpulseCount++;
+        if (a == 0 && b == 1) trainingRivalImpulseCount++;
+      }
     }
     for (int pass = 0; pass < 6; pass++) {
       boolean corrected = false;
@@ -986,6 +992,7 @@ public final class TrackSession {
    * for a real restart.
    */
   public void reset() {
+    carPairImpulseCount = 0;
     playerSlipstream.reset();
     if (practiceGhost != null) practiceGhost.discardRecording();
     for (ConeBody cone : cones) {

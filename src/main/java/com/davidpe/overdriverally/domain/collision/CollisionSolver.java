@@ -205,17 +205,26 @@ public final class CollisionSolver {
         return resolveStaticMotion(start,candidate,velocityX,velocityY,body,obstacles,dtSeconds,null);
     }
 
-    public record RigidStaticResult(Result motion, float yaw, boolean impulseApplied) {}
+    /** Physical rigid contact evidence; local coordinates use the actual oriented footprint. */
+    public record RigidContactEvent(String obstacleId, float timeFraction, Pose impactPose,
+            float pointX, float pointY, float localForward, float localRight,
+            float normalImpulse, float yawBefore, float yawAfter) {}
+
+    public record RigidStaticResult(Result motion, float yaw, boolean impulseApplied,
+            List<RigidContactEvent> impacts) {
+        public RigidStaticResult { impacts=List.copyOf(impacts); }
+    }
     private static final class RigidStaticResponse {
         private final RigidImpact.Body body;
         private final ObstacleMaterial bodyMaterial;
         private float yaw;
         private boolean impulse;
+        private final List<RigidContactEvent> impacts=new ArrayList<>();
         private RigidStaticResponse(RigidImpact.Body body, ObstacleMaterial bodyMaterial) {
             this.body=body; this.bodyMaterial=Objects.requireNonNull(bodyMaterial);
             yaw=body.velocity().yaw();
         }
-        private float[] respond(float vx,float vy,Pose pose,BodyShape shape,Overlap overlap) {
+        private float[] respond(float vx,float vy,Pose pose,BodyShape shape,Overlap overlap,float fraction) {
             float nx=overlap.normalX(),ny=overlap.normalY();
             // The common normal support feature of the particular convex obstacle piece.
             Vec2 point=contactPoint(support(pose,shape,nx,ny,false),
@@ -232,6 +241,13 @@ public final class CollisionSolver {
             RigidImpact.Result r=RigidImpact.resolve(new RigidImpact.Body(new RigidImpact.Velocity(vx,vy,yaw),
                     body.inverseMass(),body.inverseInertia()),RigidImpact.Body.fixed(),nx,ny,
                     rx,ry,0,0,effective);
+            if(r.impulseApplied()) {
+                double h=Math.toRadians(pose.headingDegrees());
+                double fx=Math.sin(h),fy=Math.cos(h),rightX=Math.cos(h),rightY=-Math.sin(h);
+                impacts.add(new RigidContactEvent(overlap.obstacle().id(),fraction,pose,point.x(),point.y(),
+                        (float)((rx*fx+ry*fy)/shape.halfLength()),
+                        (float)((rx*rightX+ry*rightY)/shape.halfWidth()),r.normalImpulse(),yaw,r.a().yaw()));
+            }
             yaw=r.a().yaw();impulse|=r.impulseApplied();
             return new float[]{r.a().x(),r.a().y()};
         }
@@ -242,7 +258,7 @@ public final class CollisionSolver {
         RigidStaticResponse response=new RigidStaticResponse(body,bodyMaterial);
         Result resolved=resolveStaticMotion(start,candidate,body.velocity().x(),body.velocity().y(),
                 shape,obstacles,dt,response);
-        return new RigidStaticResult(resolved,response.yaw,response.impulse);
+        return new RigidStaticResult(resolved,response.yaw,response.impulse,response.impacts);
     }
 
     private Result resolveStaticMotion(Pose start,Pose candidate,float velocityX,float velocityY,
@@ -289,7 +305,7 @@ public final class CollisionSolver {
             x += overlap.normalX() * push;
             y += overlap.normalY() * push;
             float[] nextVelocity = rigid == null ? respond(vx, vy, overlap)
-                    : rigid.respond(vx,vy,new Pose(x-overlap.normalX()*push,y-overlap.normalY()*push,heading),body,overlap);
+                    : rigid.respond(vx,vy,new Pose(x-overlap.normalX()*push,y-overlap.normalY()*push,heading),body,overlap,0f);
             vx = nextVelocity[0];
             vy = nextVelocity[1];
             contacts.add(new Contact(overlap.obstacle().id(), overlap.normalX(),
@@ -298,7 +314,11 @@ public final class CollisionSolver {
             iterations++;
         }
 
-        float targetHeading = candidate.headingDegrees();
+        // The pre-contact candidate already integrated its steering over the tick.
+        // Once an actual impulse has occurred, only remaining time may use the new yaw.
+        // Positional-only projection must not replace the angular state.
+        float targetHeading = rigid!=null && rigid.impulse
+                ? heading+(float)Math.toDegrees(rigid.yaw)*timeLeft : candidate.headingDegrees();
         while (timeLeft > TIME_EPSILON && iterations < MAX_ITERATIONS) {
             float speed = (float) Math.hypot(vx, vy);
             if (speed < 1e-5f && (rigid == null
@@ -330,7 +350,8 @@ public final class CollisionSolver {
 
             // Resolve every overlap at the contact pose, including a second face of a corner.
             for (int pass = 0; pass < MAX_PENETRATION_PASSES; pass++) {
-                Overlap overlap = deepestOverlap(x, y, targetHeading, body, candidates);
+                float contactHeading = rigid == null ? targetHeading : heading;
+                Overlap overlap = deepestOverlap(x, y, contactHeading, body, candidates);
                 if (overlap == null) {
                     break;
                 }
@@ -338,7 +359,7 @@ public final class CollisionSolver {
                 x += overlap.normalX() * push;
                 y += overlap.normalY() * push;
                 float[] nextVelocity = rigid == null ? respond(vx, vy, overlap)
-                        : rigid.respond(vx,vy,new Pose(x-overlap.normalX()*push,y-overlap.normalY()*push,targetHeading),body,overlap);
+                        : rigid.respond(vx,vy,new Pose(x-overlap.normalX()*push,y-overlap.normalY()*push,contactHeading),body,overlap,contactFraction);
                 vx = nextVelocity[0];
                 vy = nextVelocity[1];
                 contacts.add(new Contact(overlap.obstacle().id(), overlap.normalX(),
@@ -346,9 +367,14 @@ public final class CollisionSolver {
                 path.add(new PathPoint(x, y, contactFraction));
                 iterations++;
             }
-            heading = targetHeading;
-            // Heading is integrated by the vehicle. The contact returns the solved yaw for
-            // its next fixed step rather than rotating the rendered sprite independently.
+            if (rigid == null) {
+                heading = targetHeading;
+            } else {
+                // Sweep the actual rotated rectangle through only the remaining time. If
+                // the rear now swings into the rail it creates a second distinct contact.
+                // This directly integrates angular velocity at the same clock as translation.
+                targetHeading = heading+(float)Math.toDegrees(rigid.yaw)*timeLeft;
+            }
         }
 
         if (!collided) {
@@ -358,7 +384,7 @@ public final class CollisionSolver {
         if (lastFraction < 1f) {
             path.add(new PathPoint(x, y, 1f));
         }
-        return new Result(new Pose(x, y, targetHeading), vx, vy, contacts, path, iterations);
+        return new Result(new Pose(x, y, rigid == null ? targetHeading : heading), vx, vy, contacts, path, iterations);
     }
 
     /**
@@ -529,43 +555,16 @@ public final class CollisionSolver {
 
         float nx = contact.normalX();
         float ny = contact.normalY();
-        float vx = velocityX;
-        float vy = velocityY;
-        float relativeNormal = (vx - bodyB.velocityX()) * nx
-                + (vy - bodyB.velocityY()) * ny;
-        boolean impulseApplied = false;
-        float impulse = 0f;
-        if (relativeNormal < 0f) {
-            float restitution = clamp01((materialA.restitution()
-                    + bodyB.material().restitution()) * 0.5f);
-            if (-relativeNormal < REST_NORMAL_SPEED) {
-                restitution = 0f;
-            }
-            float friction = clamp01((materialA.friction()
-                    + bodyB.material().friction()) * 0.5f);
-            float inverseMassA = 1f / massA;
-            float inverseMassB = bodyB.inverseMass();
-            float inverseMassSum = inverseMassA + inverseMassB;
-            impulse = -(1f + restitution) * relativeNormal / inverseMassSum;
-            vx += nx * impulse * inverseMassA;
-            vy += ny * impulse * inverseMassA;
-            bodyB.applyVelocityChange(-nx * impulse * inverseMassB,
-                    -ny * impulse * inverseMassB);
-
-            float tangentX = -ny;
-            float tangentY = nx;
-            float relativeTangent = (vx - bodyB.velocityX()) * tangentX
-                    + (vy - bodyB.velocityY()) * tangentY;
-            float maximumReduction = friction * Math.abs(impulse);
-            float tangentAfter = Math.signum(relativeTangent)
-                    * Math.max(0f, Math.abs(relativeTangent) - maximumReduction);
-            float tangentDelta = (tangentAfter - relativeTangent) / inverseMassSum;
-            vx += tangentX * tangentDelta * inverseMassA;
-            vy += tangentY * tangentDelta * inverseMassA;
-            bodyB.applyVelocityChange(-tangentX * tangentDelta * inverseMassB,
-                    -tangentY * tangentDelta * inverseMassB);
-            impulseApplied = true;
-        }
+        // A constrained light/centred contact is the same rigid impulse with yaw locked.
+        // The general rigid-car path supplies the actual angular degrees of freedom.
+        RigidImpact.Result response=RigidImpact.resolve(
+                RigidImpact.Body.translational(velocityX,velocityY,1f/massA),
+                RigidImpact.Body.translational(bodyB.velocityX(),bodyB.velocityY(),bodyB.inverseMass()),
+                nx,ny,0,0,0,0,materialA.mixedWith(bodyB.material()));
+        float vx=response.a().x(),vy=response.a().y();
+        float impulse=response.normalImpulse();
+        boolean impulseApplied=response.impulseApplied();
+        if (impulseApplied) bodyB.setVelocity(response.b().x(),response.b().y());
 
         float inverseMassA = 1f / massA;
         float inverseMassB = bodyB.inverseMass();
@@ -1060,30 +1059,13 @@ public final class CollisionSolver {
     }
 
     private static float[] respond(float vx, float vy, Overlap overlap) {
-        float normalX = overlap.normalX();
-        float normalY = overlap.normalY();
-        float normalSpeed = vx * normalX + vy * normalY;
-        if (normalSpeed >= 0f) {
-            return new float[] {vx, vy}; // already separating: never add an impulse
-        }
-        float restitution = overlap.obstacle().material().restitution();
-        if (-normalSpeed < REST_NORMAL_SPEED) {
-            restitution = 0f;
-        }
-        float normalAfter = -restitution * normalSpeed;
-        float tangentX = vx - normalSpeed * normalX;
-        float tangentY = vy - normalSpeed * normalY;
-        float tangentSpeed = (float) Math.hypot(tangentX, tangentY);
-        if (tangentSpeed < 1e-6f) {
-            return new float[] {normalAfter * normalX, normalAfter * normalY};
-        }
-        float maximumReduction = overlap.obstacle().material().friction()
-                * (-normalSpeed) * (1f + restitution);
-        float tangentAfter = Math.max(0f, tangentSpeed - maximumReduction);
-        return new float[] {
-            normalAfter * normalX + tangentX / tangentSpeed * tangentAfter,
-            normalAfter * normalY + tangentY / tangentSpeed * tangentAfter
-        };
+        // Legacy linear-only/ground-prop route is a constrained rigid contact, not a
+        // different physical impulse equation. Infinite mass obstacle and locked yaw
+        // give precisely the linear special case of the common solver.
+        var response=RigidImpact.resolve(RigidImpact.Body.translational(vx,vy,1),
+                RigidImpact.Body.fixed(),overlap.normalX(),overlap.normalY(),
+                0,0,0,0,overlap.obstacle().material());
+        return new float[]{response.a().x(),response.a().y()};
     }
 
     private static Pose interpolate(Pose start, Pose target, float fraction) {

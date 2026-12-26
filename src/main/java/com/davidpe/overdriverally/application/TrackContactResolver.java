@@ -101,12 +101,14 @@ final class TrackContactResolver {
     path.add(new CollisionSolver.PathPoint(impact.x(),impact.y(),fraction));
     path.add(new CollisionSolver.PathPoint(projected.x(),projected.y(),fraction));
     var end=new CollisionSolver.Pose(projected.x()+car.velocityX()*remaining,
-        projected.y()+car.velocityY()*remaining,car.headingDegrees());
+        projected.y()+car.velocityY()*remaining,projected.headingDegrees()
+            +(float)Math.toDegrees(car.yawRateRadPerSecond())*remaining);
     if(remaining>1e-6f && !obstacles.isEmpty()) {
       var wall=collisions.resolveRigidStatics(projected,end,ASTRA_FOOTPRINT,rigid(car),VEHICLE_BODY_MATERIAL,obstacles,remaining);
       var resolved=wall.motion();
       if(resolved.collided()) {
         motion.staticContacts+=resolved.contacts().size();
+        motion.observeStaticImpacts(wall.impacts());
         end=resolved.pose();
         if(wall.impulseApplied()) car.applyRigidImpact(resolved.velocityX(),resolved.velocityY(),wall.yaw());
         for(var point:resolved.path().subList(1,resolved.path().size())) {
@@ -115,6 +117,8 @@ final class TrackContactResolver {
         }
       }
     }
+    // Integrate orientation along with translation on the resolved remainder.
+    motion.car.setHeadingDegrees(end.headingDegrees());
     projectPosition(motion,end.x(),end.y());
     if(path.getLast().timeFraction()<1f) path.add(new CollisionSolver.PathPoint(end.x(),end.y(),1));
     motion.path=path;
@@ -165,7 +169,16 @@ final class TrackContactResolver {
     List<CollisionSolver.PathPoint> path;
     boolean changed;
     int staticContacts, coneContacts, coneImpulses;
+    List<CollisionSolver.RigidContactEvent> staticImpacts = List.of();
     float coneVelocityChange;
+    void observeStaticImpacts(List<CollisionSolver.RigidContactEvent> impacts) {
+      if(impacts.isEmpty())return;
+      if(staticImpacts.isEmpty())staticImpacts=impacts;
+      else {
+        var combined=new ArrayList<>(staticImpacts);combined.addAll(impacts);
+        staticImpacts=List.copyOf(combined);
+      }
+    }
     Motion(Astra car, SurfaceSampler surface, Astra.Snapshot before) {
       this.car = car;
       this.surface = surface;
@@ -189,6 +202,8 @@ final class TrackContactResolver {
     motion.path = resolved.path();
     if (resolved.collided()) {
       motion.staticContacts += resolved.contacts().size();
+      motion.observeStaticImpacts(impact.impacts());
+      car.setHeadingDegrees(resolved.pose().headingDegrees());
       projectPosition(motion,resolved.pose().x(),resolved.pose().y());
       if(impact.impulseApplied()) car.applyRigidImpact(resolved.velocityX(),resolved.velocityY(),impact.yaw());
     }
@@ -210,16 +225,13 @@ final class TrackContactResolver {
       }
       // Preserve the established player response: after impact the next fixed step
       // continues from the corrected pose with the resolved velocity.
-      applyContact(motion, contact.pose().x(), contact.pose().y(),
-          contact.velocityX(), contact.velocityY());
+      projectPosition(motion, contact.pose().x(), contact.pose().y());
+      // The light prop's grounded/topple adapter has constrained yaw. Its linear
+      // impulse must not erase the car's genuine chassis rotation from another hit.
+      if (contact.impulseApplied()) motion.car.setVelocity(contact.velocityX(),contact.velocityY());
       motion.path = splicePath(motion.path, contact.timeFraction(), contact.pose().x(),
           contact.pose().y(), motion.car.x(), motion.car.y());
     }
-  }
-
-  private static void applyContact(Motion motion, float x, float y, float vx, float vy) {
-    projectPosition(motion, x, y);
-    motion.car.applyCollisionVelocity(vx, vy);
   }
 
   private static void projectPosition(Motion motion, float x, float y) {

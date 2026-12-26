@@ -86,6 +86,41 @@ class RigidContactSessionTest {
     assertFrameEquivalent(strong,run(30,strongFixture()));
   }
 
+  static Fixture rivalOnlyFixture() throws ReflectiveOperationException {
+    var f=fixture(3);
+    var session=f.session;var cars=f.cars;
+    var track=session.definition().track();var c=track.pointAt(PROGRESS);var t=track.tangentAt(PROGRESS);
+    float h=(float)Math.toDegrees(Math.atan2(t.x(),t.y()));
+    float fx=t.x(),fy=t.y(),rx=fy,ry=-fx;
+    var player=track.pointAt(PROGRESS-1800);
+    place(cars.get(0),player.x(),player.y(),h,0,0);
+    place(cars.get(1),c.x()-fx*40-rx*60,c.y()-fy*40-ry*60,h+25,
+        fx*800+rx*450,fy*800+ry*450);
+    place(cars.get(2),c.x(),c.y(),h,fx*600,fy*600);
+    session.pause();
+    return f;
+  }
+
+  @Test void rivalsCollideWithEachOtherWhileThePlayerIsFarAway() throws Exception {
+    var f=rivalOnlyFixture();
+    var session=f.session;var cars=f.cars;
+    var player=cars.get(0).snapshot();
+    float yawA=0,yawB=0;
+    for(int tick=0;tick<120;tick++) {
+      session.step(DrivingActions.neutral().withStabilityControl(true),STEP);
+      yawA=Math.max(yawA,Math.abs(cars.get(1).yawRateRadPerSecond()));
+      yawB=Math.max(yawB,Math.abs(cars.get(2).yawRateRadPerSecond()));
+      assertFalse(GEOMETRY.overlaps(pose(cars.get(1)),TrackContactResolver.vehicleFootprint(),
+          pose(cars.get(2)),TrackContactResolver.vehicleFootprint()));
+    }
+    assertTrue(session.carPairImpulseCount()>0,"actual rival-rival impulse");
+    assertEquals(0,session.trainingRivalImpulseCount(),"player has no part in this impact");
+    assertEquals(player.x(),session.astra().x(),.01);
+    assertEquals(player.y(),session.astra().y(),.01);
+    assertTrue(yawA>.8f&&yawB>.5f,"both NPCs receive physical angular velocity");
+    assertTrue(dist(cars.get(1).snapshot(),cars.get(2).snapshot())>50);
+  }
+
   static void place(Astra car,float x,float y,float h,float vx,float vy) {
     car.setPosition(x,y);car.setHeadingDegrees(h);car.setVelocity(vx,vy);
   }

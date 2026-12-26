@@ -124,7 +124,7 @@ class Stage1SandBarrierIntegrationTest {
             assertFalse(session.astra().reverseEngaged(), "rebounding does not select reverse");
         }
         assertTrue(rebounded, "the rail sends the car back into the runoff, not a dead stop");
-        assertTrue(Math.abs(180f - session.astra().headingDegrees()) < 30f,
+        assertTrue(Math.abs(180f - session.astra().headingDegrees()) < 45f,
                 "near-central rear contact may yaw at a rail seam but must not reverse orientation");
         assertTrue(session.astra().speed() < 120f);
     }

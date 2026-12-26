@@ -170,7 +170,7 @@ public final class DrivingTuning {
 
   /** Vehicle contact parameters in world units. Shared by player and rivals. */
   public static final float VEHICLE_CONTACT_MASS = 1_150f;
-  public static final float VEHICLE_CONTACT_INERTIA_MULTIPLIER = 4.5f;
+  public static final float VEHICLE_CONTACT_INERTIA_MULTIPLIER = 3.0f;
   public static final float VEHICLE_CONTACT_RESTITUTION = .58f;
   public static final float VEHICLE_CONTACT_FRICTION = .22f;
 

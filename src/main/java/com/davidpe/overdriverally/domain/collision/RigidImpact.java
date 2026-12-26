@@ -30,6 +30,11 @@ public final class RigidImpact {
           + shape.halfWidth() * shape.halfWidth()) * inertiaMultiplier / 3f;
       return new Body(v, 1f / mass, 1f / inertia);
     }
+    /** Constrained rotational degree of freedom: the same impulse law, with an
+     * infinite yaw inertia for objects whose orientation/toppling is owned separately. */
+    public static Body translational(float x, float y, float inverseMass) {
+      return new Body(new Velocity(x,y,0),inverseMass,0);
+    }
     public static Body fixed() { return new Body(new Velocity(0, 0, 0), 0, 0); }
   }
 

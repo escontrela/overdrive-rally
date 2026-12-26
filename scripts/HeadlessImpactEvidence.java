@@ -23,18 +23,21 @@ public final class HeadlessImpactEvidence extends HeadlessSimpleRaceEvidence {
     long[] egl=initializeGraphics();
     try {
       boolean all = args.length<2;
-      if(all || args[1].equals("light")) captureIncident(2,false);
-      if(all || args[1].equals("field")) captureIncident(6,false);
-      if(all || args[1].equals("strong")) captureIncident(2,true);
+      if(all || args[1].equals("light")) captureIncident(2,false,false);
+      if(all || args[1].equals("field")) captureIncident(6,false,false);
+      if(all || args[1].equals("strong")) captureIncident(2,true,false);
       if(all || args[1].equals("barrier")) captureBarrier();
+      if(all || args[1].equals("rivals")) captureIncident(3,false,true);
     } finally { closeGraphics(egl); }
   }
   @SuppressWarnings("unchecked")
-  private static void captureIncident(int count,boolean strong) throws Exception {
+  private static void captureIncident(int count,boolean strong,boolean rivalsOnly) throws Exception {
     Class<?> fixtureType=Class.forName("com.davidpe.overdriverally.application.RigidContactSessionTest");
-    var create=strong?fixtureType.getDeclaredMethod("strongFixture"):fixtureType.getDeclaredMethod("fixture",int.class);create.setAccessible(true);
-    Object fixture=strong?create.invoke(null):create.invoke(null,count);
-    String name=strong?"incident-strong":"incident-"+count;
+    var create=rivalsOnly?fixtureType.getDeclaredMethod("rivalOnlyFixture"):
+        strong?fixtureType.getDeclaredMethod("strongFixture"):fixtureType.getDeclaredMethod("fixture",int.class);
+    create.setAccessible(true);
+    Object fixture=strong||rivalsOnly?create.invoke(null):create.invoke(null,count);
+    String name=rivalsOnly?"incident-rivals":strong?"incident-strong":"incident-"+count;
     var sessionAccessor=fixture.getClass().getDeclaredMethod("session");sessionAccessor.setAccessible(true);
     var carsAccessor=fixture.getClass().getDeclaredMethod("cars");carsAccessor.setAccessible(true);
     var session=(TrackSession)sessionAccessor.invoke(fixture);
@@ -49,8 +52,8 @@ public final class HeadlessImpactEvidence extends HeadlessSimpleRaceEvidence {
       var camera=(FollowCamera)field.get(screen);
       // 30 real frames per simulated second, playback can be slowed without changing physics.
       for(int frame=0;frame<60;frame++) {
-        if(frame>0) session.step(new DrivingActions(1,0,0,false,true),1d/30);
-        var p=cars.get(0);var q=cars.get(1);
+        if(frame>0) session.step(new DrivingActions(rivalsOnly?0:1,0,0,false,true),1d/30);
+        var p=cars.get(rivalsOnly?1:0);var q=cars.get(rivalsOnly?2:1);
         camera.reset((p.x()+q.x())*.5f,(p.y()+q.y())*.5f);
         input.poll();
         screen.render(frame==0?0f:1f/30f);
@@ -62,7 +65,12 @@ public final class HeadlessImpactEvidence extends HeadlessSimpleRaceEvidence {
               a.headingDegrees(),session.trainingRivalImpulseCount()));
         }
       }
-      if(session.trainingRivalImpulseCount()==0)throw new IllegalStateException("no physical impact");
+      if(rivalsOnly) {
+        var metric=TrackSession.class.getDeclaredMethod("carPairImpulseCount");
+        metric.setAccessible(true);
+        if((long)metric.invoke(session)==0 || session.trainingRivalImpulseCount()!=0)
+          throw new IllegalStateException("no isolated rival-rival physical impact");
+      } else if(session.trainingRivalImpulseCount()==0)throw new IllegalStateException("no physical impact");
     } finally { screen.dispose(); }
   }
 
@@ -71,7 +79,11 @@ public final class HeadlessImpactEvidence extends HeadlessSimpleRaceEvidence {
     var type=Class.forName("com.davidpe.overdriverally.application.Stage1SandBarrierIntegrationTest");
     var create=type.getDeclaredMethod("sessionAt",float.class,float.class,float.class,float.class,float.class);
     create.setAccessible(true);
-    var session=(TrackSession)create.invoke(null,30000f,115f,45f,620f,620f);
+    // Shallow oblique at 154 km/h. The first front-left corner turns the
+    // rectangle; the rear then hits the same rail before the nose returns.
+    float h=65f,speed=700f;
+    var session=(TrackSession)create.invoke(null,30000f,140f,h,
+        (float)Math.sin(Math.toRadians(h))*speed,(float)Math.cos(Math.toRadians(h))*speed);
     var input=input();
     var screen=new TrackScreen(input,r->{},new CameraDistanceState(CameraDistance.CERCANA),
         session,d->{},()->false,d->{},null,null,CarCatalog.astra());
