@@ -575,10 +575,9 @@ public final class TrackSession {
   public TrackDefinition definition() { return definition; }
 
   public StartLightSignal startLightSignal() {
-    if (race != null) return new StartLightSignal(race.starting() ? StartLightSignal.Aspect.RED : StartLightSignal.Aspect.GREEN, StartLightSignal.LAMP_COUNT);
+    if (race != null) return race.startLightSignal();
     if (duel == null) return startLights.signal();
-    return new StartLightSignal(duel.starting() ? StartLightSignal.Aspect.RED
-        : StartLightSignal.Aspect.GREEN, StartLightSignal.LAMP_COUNT);
+    return duel.startLightSignal();
   }
 
   /** Authoritative mutable cone states for tests and diagnostics; never for rendering. */

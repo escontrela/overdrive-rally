@@ -21,6 +21,7 @@ public final class DuelScore {
   public int target() { return target; }
   public boolean starting() { return countdown.starting(); }
   public int countdownNumber() { return countdown.number(); }
+  public StartLightSignal startLightSignal() { return countdown.signal(); }
   public void waitAtStart(double seconds) {
     countdown.waitAtStart(seconds);
   }
