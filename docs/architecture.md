@@ -766,7 +766,7 @@ no conceden premios ni modifican el Hall of Fame.
   consumen tiempo ni conceden cruces de meta.
 - **Astra** mantiene el yaw del impacto y la velocidad lateral en sus dos modelos
   (asistencia T y deportivo). La asistencia recupera agarre de modo exponencial
-  (0,80 s de constante de tiempo para un roce, hasta 1,15 s para un impacto fuerte;
+  (0,80 s de constante de tiempo para un roce, hasta 1,65 s para un impacto fuerte;
   la reducción lateral aumenta de 76 a 92 % en modo asistido y de 43 a 80 % en
   deportivo, con hasta 35 % de pérdida transitoria de tracción asistida).
   La severidad del impulso lineal/angular determina cuánto cede la autoridad de
@@ -822,10 +822,29 @@ una secuencia guionizada: emerge del barrido y la forma del coche y la valla.
 154 km/h ahora gira inicialmente a 4,93 rad/s, frente a 3,72, con golpe de trasera
 en tick 23 (16 ticks, 0,133 s después del primero) y salida hacia asfalto.
 En la prueba de dos coches el máximo yaw es 4,43/2,25 rad/s, con separación
-111,6 u tras 1 s. Una prueba independiente con velocidad angular de 4,9 rad/s
+111,6 u tras 1 s en la calibración anterior. Una prueba independiente con velocidad angular de 4,9 rad/s
 verifica más de 60° de giro en 250 ms, con o sin control de estabilidad y con
 dirección a tope en ambos sentidos (diferencia inferior a 2°). El mecanismo
 es pasivo: no se añade un giro artificial. En las vallas y demás sólidos,
 las caras coplanares adyacentes del mismo material forman una huella continua;
 una unión de piezas no puede convertir un choque centrado en un golpe de esquina.
 Las maniobras de boxes mantienen su menor respuesta angular efectiva.
+
+**Trompo y recuperación posimpacto.** Los choques violentos recuperan la
+autoridad de los neumáticos más despacio (constante de tiempo fuerte de
+1,65 s, amortiguación angular inicial 0,34/s). No se regenera el agarre por
+cruzar el límite del asfalto: depende del estado físico transitorio del coche.
+La prueba en asfalto con un impulso angular de 5,8 rad/s verifica giro
+acumulado superior a 180° en un segundo, deslizamiento superior a 100°,
+escasa diferencia entre direcciones opuestas y recuperación posterior con
+dirección neutra, con y sin asistencia. Los roces suaves conservan su respuesta.
+
+**Sonido de impacto.** TrackContactResolver observa impulsos reales contra
+sólidos, entre cualquier pareja de coches y con conos. Expone ImpactCue
+(tipo, posición, intensidad por masa) en una colección acotada del frame;
+una proyección de solape no emite un evento. TrackSession entrega y vacía
+los eventos, y TrackScreen los pasa a ImpactAudio, que elige el sonido más
+audible, modula volumen, tono y paneo por intensidad y distancia y limita
+microcontactos. Pausa, cambio de pantalla y dispose detienen las voces.
+Las dos muestras PCM originales de chapa y plástico se reproducen con
+scripts/prepare-impact-sounds.py; la presentación no cambia la física.

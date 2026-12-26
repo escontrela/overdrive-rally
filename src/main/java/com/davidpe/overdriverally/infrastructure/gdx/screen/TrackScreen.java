@@ -29,6 +29,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.CameraDistance;
 import com.davidpe.overdriverally.infrastructure.gdx.CameraDistanceState;
 import com.davidpe.overdriverally.infrastructure.gdx.FollowCamera;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.EngineAudio;
+import com.davidpe.overdriverally.infrastructure.gdx.audio.ImpactAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.RaceRadioAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.StartSignalAudio;
@@ -104,6 +105,7 @@ public final class TrackScreen extends ScreenBase {
   private final DoubleConsumer driving;
   private final BooleanSupplier sessionSuspended;
   private final EngineAudio engineAudio;
+  private final ImpactAudio impactAudio;
 
   /** World camera (north up, top-down); separate from the untouched text/HUD camera. */
   private final OrthographicCamera worldCamera = new OrthographicCamera();
@@ -432,6 +434,7 @@ public final class TrackScreen extends ScreenBase {
     this.smokeEffect = createdSmokeEffect;
     this.grassEffect = createdGrassEffect;
     this.engineAudio = createdEngineAudio;
+    this.impactAudio = new ImpactAudio();
     this.brakingAudio = new AstraBrakingAudio();
     this.lastLapAnnouncement = session.isRace() ? new LastLapAnnouncement() : null;
     this.raceRadio = session.isRace() ? new RaceRadioAudio() : null;
@@ -518,6 +521,7 @@ public final class TrackScreen extends ScreenBase {
   /** Immediate lifecycle bridge; avoids waiting for another render when a window loses focus. */
   public void setSessionAudioSuspended(boolean suspended) {
     engineAudio.update(session.engineSnapshot(), 0f, !suspended && !session.playerFuel().empty());
+    if (suspended) { impactAudio.stop(); session.drainImpactCues(); }
     if (suspended && raceRadio != null) raceRadio.stop();
     if (suspended && startSignalAudio != null) startSignalAudio.stop();
   }
@@ -529,6 +533,8 @@ public final class TrackScreen extends ScreenBase {
     sandDustEffect.reset();
     rivalSlideEffects.reset();
     engineAudio.stop();
+    impactAudio.stop();
+    session.drainImpactCues();
     if (raceRadio != null) raceRadio.stop();
     if (startSignalAudio != null) startSignalAudio.stop();
     resetBrakingFeedback();
@@ -537,6 +543,8 @@ public final class TrackScreen extends ScreenBase {
   /** Stops one-shot effects on a lifecycle pause; focus loss is handled by neutralized input. */
   @Override
   public void pause() {
+    impactAudio.stop();
+    session.drainImpactCues();
     if (raceRadio != null) raceRadio.stop();
     if (startSignalAudio != null) startSignalAudio.stop();
     resetBrakingFeedback();
@@ -564,6 +572,8 @@ public final class TrackScreen extends ScreenBase {
       if (session.raceResult() != null) {
         transitions.onTransitionRequested(ScreenTransitionRequest.SHOW_SIMPLE_RACE_RESULT);
         engineAudio.stop();
+        impactAudio.stop();
+        session.drainImpactCues();
         if (raceRadio != null) raceRadio.stop();
         if (startSignalAudio != null) startSignalAudio.stop();
         return;
@@ -571,6 +581,8 @@ public final class TrackScreen extends ScreenBase {
       if (session.duelResult() != null) {
         transitions.onTransitionRequested(ScreenTransitionRequest.SHOW_DUEL_RESULT);
         engineAudio.stop();
+        impactAudio.stop();
+        session.drainImpactCues();
         if (startSignalAudio != null) startSignalAudio.stop();
         return;
       }
@@ -608,6 +620,10 @@ public final class TrackScreen extends ScreenBase {
     } else {
       engineAudio.update(engineSnapshot, delta, !sessionSuspended.getAsBoolean() && !playerFuel.empty());
     }
+
+    var impactCues=session.drainImpactCues();
+    if (notificationsActive) impactAudio.update(delta,impactCues,snapshot.x(),snapshot.y());
+    else impactAudio.stop();
 
     // North-fixed camera follow, then clear once.
     followCamera.update(snapshot, delta);
@@ -838,6 +854,7 @@ public final class TrackScreen extends ScreenBase {
     }
     if (raceRadio != null) raceRadio.dispose();
     if (startSignalAudio != null) startSignalAudio.dispose();
+    impactAudio.dispose();
     if (brakingAudio != null) {
       try {
         brakingAudio.dispose();

@@ -38,6 +38,18 @@ class Stage1ConeIntegrationTest {
     }
 
     @Test
+    void coneImpactProducesDistinctLightPropCue() {
+        TrackSession session=approach(600f);
+        boolean heardCone=false;
+        for(int tick=0;tick<40;tick++){
+            session.step(DrivingActions.neutral(),H);
+            heardCone|=session.drainImpactCues().stream().anyMatch(c->c.kind()==ImpactCue.Kind.CONE);
+        }
+        assertTrue(heardCone);
+        assertTrue(session.drainImpactCues().isEmpty());
+    }
+
+    @Test
     void firstImpactFallsAndASecondImpactRollsToRest() {
         TrackSession session = approach(600f);
         for (int step = 0; step < 600; step++) {

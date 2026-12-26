@@ -787,8 +787,12 @@ public final class TrackSession {
    * Advances the session by one frame with the held input snapshot {@code actions}. The same actions
    * apply to every fixed step of this frame.
    */
+  /** Consume this frame's contact cues once; no presentation state feeds back to simulation. */
+  public List<ImpactCue> drainImpactCues() { return contacts.drainImpactCues(); }
+
   public void step(DrivingActions actions, double deltaSeconds) {
     Objects.requireNonNull(actions, "actions");
+    contacts.clearImpactCues();
     if (duelResult() != null || raceResult() != null) return;
     if (!Double.isFinite(deltaSeconds) || deltaSeconds <= 0.0) {
       return; // zero, negative and non-finite deltas do not advance
@@ -992,6 +996,7 @@ public final class TrackSession {
    * for a real restart.
    */
   public void reset() {
+    contacts.clearImpactCues();
     carPairImpulseCount = 0;
     playerSlipstream.reset();
     if (practiceGhost != null) practiceGhost.discardRecording();
@@ -1046,6 +1051,7 @@ public final class TrackSession {
    * in place and continues its flight after resuming.
    */
   public void pause() {
+    contacts.clearImpactCues();
     astra.cancelTransientReverseRequests();
     if (secondaryVehicle != null) {
       secondaryVehicle.pause();

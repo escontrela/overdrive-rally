@@ -46,6 +46,37 @@ class AstraImpactRecoveryTest {
     }
   }
 
+  @Test void highEnergySpinPersistsOnAsphaltBeforeSteeringRegainsAuthority() {
+    for (boolean assisted : new boolean[]{true,false}) {
+      var angles = new float[3];
+      for (int i=0;i<3;i++) {
+        float steering=i-1;
+        var car=new Astra(0,0);
+        car.setVelocity(0,700);
+        car.applyRigidImpact(170,660,5.8f);
+        var actions=new DrivingActions(.4f,0,steering,false,assisted);
+        float angle=0;
+        for(int tick=0;tick<120;tick++) {
+          float before=car.headingDegrees();
+          car.advance(actions,H); // default asphalt, no barrier injecting more rotation
+          angle+=(float)Math.IEEEremainder(car.headingDegrees()-before,360);
+        }
+        angles[i]=angle;
+        assertTrue(angle>180,"high energy hit sends the car into a half spin or more");
+        assertTrue(Math.abs(car.snapshot().slipAngle())>100,
+            "returning to asphalt does not immediately align velocity with the nose");
+        // Neutral steering eventually arrests rotation and restores propulsion.
+        for(int tick=0;tick<480;tick++) car.advance(
+            new DrivingActions(.4f,0,0,false,assisted),H);
+        assertTrue(Math.abs(car.yawRateRadPerSecond())<.2f);
+        assertTrue(Math.abs(car.snapshot().slipAngle())<5);
+        assertTrue(car.speed()>130);
+      }
+      assertTrue(Math.abs(angles[0]-angles[2])<10,
+          "opposite full steering cannot instantly regain normal cornering authority");
+    }
+  }
+
   @Test void resetClearsImpactRecoveryWithoutChangingNormalDriving() {
     var a=new Astra(0,0);var b=new Astra(0,0);
     a.applyRigidImpact(150,0,2);a.resetDynamics();a.setVelocity(0,0);

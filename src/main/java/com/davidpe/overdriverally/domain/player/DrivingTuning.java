@@ -188,9 +188,9 @@ public final class DrivingTuning {
   /** Contact recovery constants, common to every vehicle. The normal steering baseline
    * remains unchanged; stability assistance yields progressively to contact-induced slip. */
   public static final float IMPACT_RECOVERY_TAU = 0.80f;
-  public static final float IMPACT_HARD_RECOVERY_TAU = 1.15f;
+  public static final float IMPACT_HARD_RECOVERY_TAU = 1.65f;
   public static final float IMPACT_YAW_DAMPING = 1.65f;
-  public static final float IMPACT_HARD_YAW_DAMPING = 0.48f;
+  public static final float IMPACT_HARD_YAW_DAMPING = 0.34f;
   public static final float IMPACT_STABLE_GRIP_LOSS = 0.76f;
 
   /** Transient grip reduction of the full tyre model and traction loss in assisted mode. */

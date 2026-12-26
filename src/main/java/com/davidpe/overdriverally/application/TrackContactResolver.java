@@ -44,6 +44,34 @@ final class TrackContactResolver {
       VEHICLE_BODY_MATERIAL, ASTRA_MASS, 750_000f, 0f, 0f, 0f);
   private final List<TrackObstacle> obstacles;
   private final List<ConeBody> cones;
+  private static final int MAX_IMPACT_CUES = 32;
+  private final List<ImpactCue> impactCues = new ArrayList<>();
+
+  void clearImpactCues() { impactCues.clear(); }
+  List<ImpactCue> drainImpactCues() {
+    var snapshot=List.copyOf(impactCues);
+    clearImpactCues();
+    return snapshot;
+  }
+
+  private void observeImpact(ImpactCue.Kind kind,float x,float y,float strength) {
+    // Reject persistent tiny contacts; retain the strongest events in a crowded frame.
+    if (strength < (kind == ImpactCue.Kind.CONE ? 12f : 8f)) return;
+    var cue=new ImpactCue(kind,x,y,strength);
+    if (impactCues.size()==MAX_IMPACT_CUES) {
+      int weakest=0;
+      for(int i=1;i<impactCues.size();i++)
+        if(impactCues.get(i).strength()<impactCues.get(weakest).strength()) weakest=i;
+      if(impactCues.get(weakest).strength()>=strength) return;
+      impactCues.set(weakest,cue);
+    } else impactCues.add(cue);
+  }
+
+  private void observeStaticImpactCues(List<CollisionSolver.RigidContactEvent> impacts) {
+    for(var impact:impacts)
+      observeImpact(ImpactCue.Kind.SOLID,impact.pointX(),impact.pointY(),
+          impact.normalImpulse()/ASTRA_MASS);
+  }
 
   TrackContactResolver(List<TrackObstacle> obstacles, List<ConeBody> cones) {
     this.obstacles = obstacles;
@@ -72,6 +100,9 @@ final class TrackContactResolver {
     float fraction=contact.timeFraction(), remaining=dt*(1f-fraction);
     var va=contact.response().a();var vb=contact.response().b();
     if(contact.response().impulseApplied()) {
+      observeImpact(ImpactCue.Kind.CAR,(contact.impactA().x()+contact.impactB().x())*.5f,
+          (contact.impactA().y()+contact.impactB().y())*.5f,
+          contact.response().normalImpulse()/ASTRA_MASS);
       a.car.applyRigidImpact(va.x(),va.y(),va.yaw());
       b.car.applyRigidImpact(vb.x(),vb.y(),vb.yaw());
     }
@@ -109,6 +140,7 @@ final class TrackContactResolver {
       if(resolved.collided()) {
         motion.staticContacts+=resolved.contacts().size();
         motion.observeStaticImpacts(wall.impacts());
+        observeStaticImpactCues(wall.impacts());
         end=resolved.pose();
         if(wall.impulseApplied()) car.applyRigidImpact(resolved.velocityX(),resolved.velocityY(),wall.yaw());
         for(var point:resolved.path().subList(1,resolved.path().size())) {
@@ -203,6 +235,7 @@ final class TrackContactResolver {
     if (resolved.collided()) {
       motion.staticContacts += resolved.contacts().size();
       motion.observeStaticImpacts(impact.impacts());
+      observeStaticImpactCues(impact.impacts());
       car.setHeadingDegrees(resolved.pose().headingDegrees());
       projectPosition(motion,resolved.pose().x(),resolved.pose().y());
       if(impact.impulseApplied()) car.applyRigidImpact(resolved.velocityX(),resolved.velocityY(),impact.yaw());
@@ -219,6 +252,7 @@ final class TrackContactResolver {
       if (contact == null || !contact.collided()) continue;
       motion.coneContacts++;
       if (contact.impulseApplied()) {
+        observeImpact(ImpactCue.Kind.CONE,cone.x(),cone.y(),contact.impulse()/ConeBody.MASS);
         motion.coneImpulses++;
         motion.coneVelocityChange += (float) Math.hypot(
             contact.velocityX() - candidate.velocityX(), contact.velocityY() - candidate.velocityY());
