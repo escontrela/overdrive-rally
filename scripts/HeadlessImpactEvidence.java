@@ -56,7 +56,10 @@ public final class HeadlessImpactEvidence extends HeadlessSimpleRaceEvidence {
         var p=cars.get(rivalsOnly?1:0);var q=cars.get(rivalsOnly?2:1);
         camera.reset((p.x()+q.x())*.5f,(p.y()+q.y())*.5f);
         input.poll();
-        screen.render(frame==0?0f:1f/30f);
+        // An observer camera is intentionally not pulled back toward the parked
+        // player by the gameplay safe zone. The simulation itself still advances
+        // normally, and both NPC poses are production snapshots.
+        screen.render(rivalsOnly||frame==0?0f:1f/30f);
         save(String.format(Locale.ROOT,"%s-%03d",name,frame));
         for(int i=0;i<cars.size();i++) {
           var a=cars.get(i);
