@@ -30,7 +30,8 @@ public final class HeadlessAudienceEvidence extends HeadlessSimpleRaceEvidence {
             var landscape=c.landscape();
             var audience=CircuitAudience.plan(c,scenery,landscape,CircuitScenery.Mode.COMPETITION);
             var stand=c.grandstands().getFirst().bounds();
-            var group=audience.clusters().get(6).anchor();
+            var group=audience.clusters().stream().min(java.util.Comparator.comparingDouble(g ->
+                    Math.abs(g.anchor().progress()-c.track().centerlineLength()*.42f))).orElseThrow().anchor();
             var lot=scenery.zones().stream().filter(z->z.kind()==CircuitScenery.ZoneKind.PARKING).findFirst().orElseThrow();
             for(var time:TimeOfDay.values()){
                 // The day comparison shows all three areas; the event night view checks crowd lighting.

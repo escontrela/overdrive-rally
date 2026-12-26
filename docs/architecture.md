@@ -907,3 +907,7 @@ cuatro variantes de sprites de público y su atlas, y descarta los sprites
 fuera de cámara; la iluminación nocturna se aplica al mismo mundo. No se crean
 recursos de textura por espectador. `HeadlessAudienceEvidence` captura la
 pantalla real a escala de conducción en gradas, valla y parking.
+La revisión visual de OVE-217 amplía la asistencia de carrera a 30 puntos
+objetivo de valla y permite grupos de 12–17 columnas y hasta cinco filas,
+con un contorno irregular. Monza logra 25 grupos seguros y 873 espectadores
+tras la valla (antes 16 y 350); no aumenta la asistencia de Training.

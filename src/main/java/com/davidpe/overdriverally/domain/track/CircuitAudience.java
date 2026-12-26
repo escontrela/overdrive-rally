@@ -10,7 +10,7 @@ import java.util.Random;
 public final class CircuitAudience {
     private static final float SEAT_PITCH = 9f, SEAT_MARGIN = 9f, AISLE_HALF = 9.5f;
     private static final float STANDING_SIZE = 20f, STANDING_PITCH = 16f;
-    private static final int COLUMNS = 10, ROWS = 4;
+    private static final int MIN_COLUMNS = 12, MAX_COLUMNS = 17, ROWS = 5;
 
     public record Cluster(GuardBarrier.Point anchor, TrackSide side, List<SceneryPlacement> people) {
         public Cluster { people = List.copyOf(people); }
@@ -173,15 +173,13 @@ public final class CircuitAudience {
 
     private static List<SceneryPlacement> cluster(Candidate c,float thickness,TrackSurface surface,
             List<Aabb> blocked,CircuitLandscape landscape,Random random){
-        var p=c.point();
         var people=new ArrayList<SceneryPlacement>();
-        // Tangent from the normal; each row follows the same local rail, with a shorter third row.
-        for(int row=0;row<ROWS;row++)for(int col=0;col<COLUMNS;col++){
-            // Taper at the sides and leave small irregular openings in the crowd.
-            if (row>=2 && (col==0 || col==COLUMNS-1)
-                    || row==3 && (col==1 || col==COLUMNS-2)
-                    || random.nextInt(10)==0) continue;
-            float along=(col-(COLUMNS-1)/2f)*STANDING_PITCH+(row%2)*7f+(random.nextFloat()-.5f)*6f;
+        // Vary group width, taper the rows furthest from the rail and leave natural openings.
+        int columns=MIN_COLUMNS+random.nextInt(MAX_COLUMNS-MIN_COLUMNS+1);
+        for(int row=0;row<ROWS;row++)for(int col=0;col<columns;col++){
+            int taper=row/2;
+            if (col<taper || col>=columns-taper || random.nextInt(10)==0) continue;
+            float along=(col-(columns-1)/2f)*STANDING_PITCH+(row%2)*7f+(random.nextFloat()-.5f)*6f;
             float back=thickness/2+19f+row*STANDING_PITCH+(random.nextFloat()-.5f)*6f;
             var rail=sampleAlong(c,along);
             if(rail==null)continue;

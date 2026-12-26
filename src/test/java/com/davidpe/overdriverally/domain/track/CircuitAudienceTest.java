@@ -34,8 +34,8 @@ class CircuitAudienceTest {
         assertEquals(crowd,CircuitAudience.plan(MONZA,SCENE,LAND,COMPETITION));
         assertTrue(crowd.seated().size()>=2000);
         assertEquals(crowd.seatCapacity()*94/100,crowd.seated().size());
-        assertTrue(crowd.clusters().size()>=12);
-        assertTrue(crowd.clusters().stream().mapToInt(g->g.people().size()).sum()>250);
+        assertTrue(crowd.clusters().size()>=24);
+        assertTrue(crowd.clusters().stream().mapToInt(g->g.people().size()).sum()>800);
         assertEquals(crowd.placements().size(),crowd.placements().stream().map(SceneryPlacement::center).distinct().count());
         assertEquals(220,SCENE.placements(COMPETITION).stream().filter(p->
             p.kind()==SceneryPlacement.Kind.CAR||p.kind()==SceneryPlacement.Kind.SUV).count());
