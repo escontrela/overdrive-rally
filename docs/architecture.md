@@ -884,3 +884,26 @@ reloj ni modifica la cámara. Las lentes encendidas se componen también
 como emisores después de la iluminación nocturna, manteniendo sus colores.
 `HeadlessRearGridStartEvidence` captura P1/P6 con cámara de jugador, de día
 y de noche; el repetidor no aparece si el pórtico ya es visible.
+
+### OVE-217 — Ambiente de evento
+
+`CircuitScenery.Density` configura ocupación de parking, terrazas/campamentos,
+porcentaje de asientos y número objetivo de grupos junto al guardarraíl.
+`TrackSession.sceneryMode()` asigna COMPETITION a clasificación y carrera;
+Training libre y One to One conservan la misma baja asistencia. El perfil
+COMPETITION también queda disponible para futuros campeonatos. En Monza, por
+ejemplo, las diez zonas de parking pasan de 4 a 22 coches por zona y los
+puntos de restauración/campamentos de 2 a 6 espectadores.
+
+`CircuitAudience` construye un plan determinista de gente cenital sobre gradas
+rectas, curvas y decorativas, respetando los pasillos; busca grupos a lo largo
+de los segmentos reales de valla, con separación, orientación a la pista y
+huellas sobre hierba libres de obstáculos, árboles, agua, accesos, arena y
+boxes. Si una zona no es segura se omite, sin inventar espectadores sobre
+asfalto. El público es exclusivamente visual: no altera cuerpos de colisión,
+relojes, IA ni conducción. `CircuitScenery.scene` unifica el mobiliario y la
+asistencia para TrackScreen y para las panorámicas. El renderer reutiliza las
+cuatro variantes de sprites de público y su atlas, y descarta los sprites
+fuera de cámara; la iluminación nocturna se aplica al mismo mundo. No se crean
+recursos de textura por espectador. `HeadlessAudienceEvidence` captura la
+pantalla real a escala de conducción en gradas, valla y parking.

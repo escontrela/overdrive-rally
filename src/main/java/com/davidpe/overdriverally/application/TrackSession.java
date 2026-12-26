@@ -3,6 +3,7 @@ package com.davidpe.overdriverally.application;
 import com.davidpe.overdriverally.application.race.PracticeGhost;
 import com.davidpe.overdriverally.application.race.RaceDriver;
 import com.davidpe.overdriverally.domain.race.RaceScore;
+import com.davidpe.overdriverally.domain.track.CircuitScenery;
 import com.davidpe.overdriverally.domain.track.PitStall;
 import com.davidpe.overdriverally.domain.ambient.AmbientBirdFlock;
 import com.davidpe.overdriverally.domain.ambient.BirdConfig;
@@ -358,6 +359,12 @@ public final class TrackSession {
     synchroniseInterpolation();
   }
   public boolean isRace() { return race != null; }
+
+  /** Qualifying and race belong to the same event; future championships use COMPETITION too. */
+  public CircuitScenery.Mode sceneryMode() {
+    return isRace() ? CircuitScenery.Mode.COMPETITION
+        : isDuel() ? CircuitScenery.Mode.ONE_TO_ONE : CircuitScenery.Mode.FREE_TRAINING;
+  }
   public boolean raceStarting() { return race != null && race.starting(); }
   public int raceCountdownNumber() { return race == null ? 0 : race.countdownNumber(); }
   public RaceScore.Phase racePhase() { return race == null ? null : race.phase(); }

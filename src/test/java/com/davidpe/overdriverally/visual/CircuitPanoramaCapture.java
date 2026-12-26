@@ -45,8 +45,8 @@ public final class CircuitPanoramaCapture {
         for (var obstacle : definition.obstacles()) result = result.union(obstacle.bounds());
         for (var tree : definition.trees()) result = result.union(tree.visualBounds());
         for (var cone : definition.cones()) result = result.union(cone.bounds());
-        for (var placement : definition.scenery().placements(mode)) result = result.union(placement.bounds());
         var landscape = definition.landscape();
+        for (var placement : definition.scenery().scene(definition, landscape, mode)) result = result.union(placement.bounds());
         for (var ground : landscape.ground()) result=result.union(ground.bounds());
         for (var tree : landscape.trees()) result=result.union(tree.visualBounds());
         for (var item : landscape.furniture()) result=result.union(item.bounds());
@@ -73,8 +73,7 @@ public final class CircuitPanoramaCapture {
         camera.update();
         var scene = definition.scenery();
         var landscape = definition.landscape();
-        var placements = new ArrayList<>(scene.placements(mode));
-        placements.addAll(landscape.furniture());
+        var placements = scene.scene(definition, landscape, mode);
         var allTrees = java.util.stream.Stream.concat(definition.trees().stream(),landscape.trees().stream()).toList();
         var landscapeRenderer = new CircuitLandscapeRenderer(landscape);
         var session = new TrackSession(definition);

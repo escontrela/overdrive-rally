@@ -26,8 +26,8 @@ class CircuitSceneryTest {
         assertEquals(40, count(free, SceneryPlacement.Kind.CAR) + count(free, SceneryPlacement.Kind.SUV));
         assertEquals(10, count(free, SceneryPlacement.Kind.PARKING));
         var future = SCENERY.placements(COMPETITION);
-        assertEquals(60, count(future, SceneryPlacement.Kind.SPECTATOR));
-        assertEquals(160, count(future, SceneryPlacement.Kind.CAR) + count(future, SceneryPlacement.Kind.SUV));
+        assertEquals(72, count(future, SceneryPlacement.Kind.SPECTATOR));
+        assertEquals(220, count(future, SceneryPlacement.Kind.CAR) + count(future, SceneryPlacement.Kind.SUV));
         assertThrows(UnsupportedOperationException.class, () -> free.clear());
     }
 

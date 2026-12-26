@@ -69,5 +69,5 @@ final class PracticeTrackScenery {
                     new CircuitScenery.ZoneRequest(CAMP, .57f, LEFT_OF_TRAVEL, 1),
                     new CircuitScenery.ZoneRequest(CAMP, .87f, LEFT_OF_TRAVEL, 3)),
             CircuitScenery.Density.TRAINING, CircuitScenery.Density.TRAINING,
-            new CircuitScenery.Density(16, 5), zones(), landscape());
+            new CircuitScenery.Density(22, 6, 94, 18), zones(), landscape());
 }
