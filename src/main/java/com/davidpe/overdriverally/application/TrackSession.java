@@ -373,6 +373,13 @@ public final class TrackSession {
   public List<RivalView> raceRivalViews() {
     return raceRivals.stream().map(r -> new RivalView(r.id, r.vehicle.snapshot())).toList();
   }
+  /** Read-only presentation snapshot of every active physical opponent, including Training.
+   * Wheel masks are already sampled by the common physics; effects never sample or move cars. */
+  public record RivalEffectView(String id, Astra.Snapshot pose, int grassMask, int sandMask) {}
+  public List<RivalEffectView> rivalEffectViews() {
+    return activeRivals().stream().map(r -> new RivalEffectView(r.id,r.vehicle.snapshot(),
+        r.vehicle.sampler.grassMask(),r.vehicle.sampler.sandMask())).toList();
+  }
   private RaceScore.Observation raceObservation(String id, CheckpointLapTracker tracker, Astra car) {
     var timer = tracker.timer();
     float progress = sampler.trackSurface().canonicalProgressAt(car.x(), car.y());

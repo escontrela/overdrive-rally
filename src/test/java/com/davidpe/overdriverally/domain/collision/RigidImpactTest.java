@@ -66,7 +66,7 @@ class RigidImpactTest {
     var a=car(500,500,0);
     var start=new CollisionSolver.Pose(-40,-20,35);
     var end=new CollisionSolver.Pose(-30,-10,35);
-    var hit=SOLVER.resolveRigidStatics(start,end,CAR,a,List.of(wall),.02f);
+    var hit=SOLVER.resolveRigidStatics(start,end,CAR,a,CAR_CONTACT,List.of(wall),.02f);
     assertTrue(hit.motion().collided());assertTrue(hit.impulseApplied());
     assertTrue(hit.motion().velocityX()<500);
     assertTrue(Math.abs(hit.yaw())>.1);
@@ -80,7 +80,7 @@ class RigidImpactTest {
     var a=car(0,0,16);
     var start=new CollisionSolver.Pose(-25,0,0);
     var end=new CollisionSolver.Pose(-25,0,35);
-    var hit=SOLVER.resolveRigidStatics(start,end,CAR,a,List.of(wall),.04f);
+    var hit=SOLVER.resolveRigidStatics(start,end,CAR,a,CAR_CONTACT,List.of(wall),.04f);
     assertTrue(hit.motion().collided());assertTrue(hit.impulseApplied());
     assertTrue(Math.abs(hit.yaw())<Math.abs(a.velocity().yaw()));
     assertFalse(SOLVER.overlaps(hit.motion().pose(),CAR,wall));
@@ -99,6 +99,32 @@ class RigidImpactTest {
       double before=energy(a,a.velocity())+energy(b,b.velocity());
       double after=energy(a,hit.a())+energy(b,hit.b());
       assertTrue(after<=before+before*1e-6+1,"energy growth at case "+i);
+    }
+  }
+
+  @Test void allProductionSolidMaterialsReflectAHighSpeedCentreContact() {
+    var roadMaterials=List.of(
+        com.davidpe.overdriverally.domain.track.GuardBarrier.MATERIAL,
+        com.davidpe.overdriverally.domain.track.PitBuilding.MATERIAL,
+        com.davidpe.overdriverally.domain.track.PracticeTrackGrandstands.MATERIAL,
+        com.davidpe.overdriverally.domain.track.PitSeparationBlock.MATERIAL,
+        com.davidpe.overdriverally.domain.track.TreePlacement.MATERIAL,
+        com.davidpe.overdriverally.domain.track.ControlTowerPlacement.MATERIAL);
+    var chassis = new ObstacleMaterial(
+        com.davidpe.overdriverally.domain.player.DrivingTuning.VEHICLE_CONTACT_RESTITUTION,
+        com.davidpe.overdriverally.domain.player.DrivingTuning.VEHICLE_CONTACT_FRICTION);
+    for(var actual:roadMaterials) {
+      // The material comes from real track obstacles; a controlled centred wall isolates
+      // material physics from curved/chunked geometry, which integration tests cover.
+      var wall=StaticObstacle.rectangle("solid",actual,0,0,0,500,2);
+      var start=new CollisionSolver.Pose(-44,0,90);
+      var end=new CollisionSolver.Pose(-28,0,90);
+      var hit=SOLVER.resolveRigidStatics(start,end,CAR,car(800,0,0),chassis,List.of(wall),.02f);
+      assertTrue(hit.impulseApplied());
+      assertEquals(-800*chassis.mixedWith(actual).restitution(),hit.motion().velocityX(),.05);
+      assertEquals(0,hit.yaw(),.001,"centred hit must not invent yaw");
+      assertFalse(SOLVER.overlaps(hit.motion().pose(),CAR,wall));
+      assertTrue(hit.motion().pose().x()< -33.01f);
     }
   }
 }

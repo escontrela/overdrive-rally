@@ -110,13 +110,22 @@ class Stage1SandBarrierIntegrationTest {
         // Car noses south (180 deg) but travels north: the rear meets the rail first. This is
         // the geometry of reversing toward the barrier; an almost central rear impact must not flip heading.
         TrackSession session = sessionAt(30_000f, 120f, 180f, 0f, 380f);
+        float maxLateral = lateralOf(session.astra());
+        boolean rebounded = false;
         for (int frame = 0; frame < 150; frame++) {
+            float heading = session.astra().headingDegrees();
             session.step(DrivingActions.neutral(), 1d / 60d);
             assertTrue(lateralOf(session.astra()) <= BARRIER_LATERAL - 20f,
                     "rear-first contact must not cross the rail");
+            maxLateral = Math.max(maxLateral, lateralOf(session.astra()));
+            rebounded |= maxLateral - lateralOf(session.astra()) > 10f;
+            assertTrue(Math.abs(Math.IEEEremainder(session.astra().headingDegrees() - heading, 360)) < 8,
+                    "rotation is integrated continuously, never an instant sprite flip");
+            assertFalse(session.astra().reverseEngaged(), "rebounding does not select reverse");
         }
-        assertTrue(Math.abs(180f - session.astra().headingDegrees()) < 20f,
-                "near-central rear contact can rotate slightly but cannot flip heading");
+        assertTrue(rebounded, "the rail sends the car back into the runoff, not a dead stop");
+        assertTrue(Math.abs(180f - session.astra().headingDegrees()) < 30f,
+                "near-central rear contact may yaw at a rail seam but must not reverse orientation");
         assertTrue(session.astra().speed() < 120f);
     }
 

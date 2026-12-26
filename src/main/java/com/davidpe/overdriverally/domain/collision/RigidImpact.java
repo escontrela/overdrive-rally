@@ -50,7 +50,11 @@ public final class RigidImpact {
     float k = a.inverseMass() + b.inverseMass()
         + rnA * rnA * a.inverseInertia() + rnB * rnB * b.inverseInertia();
     if (normal >= 0f || k <= 0f) return new Result(va, vb, 0);
-    float e = -normal < CollisionSolver.REST_NORMAL_SPEED ? 0f : material.restitution();
+    // Resting or crawling contact has a nearly inelastic response, while a genuine
+    // racing-speed hit receives the authored restitution. This avoids repeated bouncing
+    // when two cars are parked or gently touching while preserving a stronger impact.
+    float severity = clamp((-normal - CollisionSolver.REST_NORMAL_SPEED) / (80f - CollisionSolver.REST_NORMAL_SPEED), 0f, 1f);
+    float e = material.restitution() * severity * severity * (3f - 2f * severity);
     float j = -(1f + e) * normal / k;
     va = apply(a, va, rax, ray, nx * j, ny * j);
     vb = apply(b, vb, rbx, rby, -nx * j, -ny * j);

@@ -22,9 +22,11 @@ public final class HeadlessImpactEvidence extends HeadlessSimpleRaceEvidence {
     width=1280;height=720;
     long[] egl=initializeGraphics();
     try {
-      captureIncident(2,false);
-      captureIncident(6,false);
-      captureIncident(2,true);
+      boolean all = args.length<2;
+      if(all || args[1].equals("light")) captureIncident(2,false);
+      if(all || args[1].equals("field")) captureIncident(6,false);
+      if(all || args[1].equals("strong")) captureIncident(2,true);
+      if(all || args[1].equals("barrier")) captureBarrier();
     } finally { closeGraphics(egl); }
   }
   @SuppressWarnings("unchecked")
@@ -62,5 +64,38 @@ public final class HeadlessImpactEvidence extends HeadlessSimpleRaceEvidence {
       }
       if(session.trainingRivalImpulseCount()==0)throw new IllegalStateException("no physical impact");
     } finally { screen.dispose(); }
+  }
+
+  /** Actual Monza guardrail and real production contact/surface pipeline. */
+  private static void captureBarrier() throws Exception {
+    var type=Class.forName("com.davidpe.overdriverally.application.Stage1SandBarrierIntegrationTest");
+    var create=type.getDeclaredMethod("sessionAt",float.class,float.class,float.class,float.class,float.class);
+    create.setAccessible(true);
+    var session=(TrackSession)create.invoke(null,30000f,115f,45f,620f,620f);
+    var input=input();
+    var screen=new TrackScreen(input,r->{},new CameraDistanceState(CameraDistance.CERCANA),
+        session,d->{},()->false,d->{},null,null,CarCatalog.astra());
+    try(var csv=Files.newBufferedWriter(Path.of(output,"incident-barrier.csv"))) {
+      csv.write("time,x,y,vx,vy,yawRadPerSecond,heading,lateral\n");
+      screen.show();screen.resize(width,height);
+      var field=TrackScreen.class.getDeclaredField("followCamera");field.setAccessible(true);
+      var camera=(FollowCamera)field.get(screen);
+      float maxLateral=-Float.MAX_VALUE;boolean rebounded=false;
+      for(int frame=0;frame<60;frame++) {
+        if(frame>0)session.step(DrivingActions.neutral().withStabilityControl(true),1d/30);
+        var car=session.astra();
+        float lateral=session.definition().track().lateralDistanceAt(car.x(),car.y());
+        maxLateral=Math.max(maxLateral,lateral);
+        rebounded|=maxLateral-lateral>10 && frame>5;
+        if(lateral>187)throw new IllegalStateException("guardrail crossed");
+        camera.reset(car.x(),car.y());
+        input.poll();screen.render(frame==0?0:1f/30);
+        save(String.format(Locale.ROOT,"incident-barrier-%03d",frame));
+        csv.write(String.format(Locale.ROOT,"%.6f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f%n",
+            frame/30d,car.x(),car.y(),car.velocityX(),car.velocityY(),car.yawRateRadPerSecond(),
+            car.headingDegrees(),lateral));
+      }
+      if(!rebounded)throw new IllegalStateException("no measured rebound from wall");
+    } finally {screen.dispose();}
   }
 }

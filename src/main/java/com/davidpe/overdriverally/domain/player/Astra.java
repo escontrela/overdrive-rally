@@ -490,6 +490,8 @@ public final class Astra {
     float loadL = clamp(0.5f + filteredAy * DrivingTuning.LAT_LOAD_TRANSFER_GAIN,
         DrivingTuning.MIN_SIDE_LOAD_FRACTION, 1f - DrivingTuning.MIN_SIDE_LOAD_FRACTION);
     float surfaceScale = lateralGrip / DrivingTuning.ASPHALT_LATERAL_GRIP;
+    if (impactRecovery > 0f)
+      surfaceScale *= 1f - DrivingTuning.IMPACT_SPORT_GRIP_LOSS * impactRecovery;
 
     // Handbrake grip factor smoothed toward its target (rear axle only, OVE-149).
     float handbrakeTarget = actions.handbrake() ? DrivingTuning.HANDBRAKE_GRIP_MULTIPLIER : 1f;
@@ -802,7 +804,8 @@ public final class Astra {
     float effectiveThrottle = hasFuel ? engineThrottle(actions, driveMode) : 0f;
     float nextVLong = hasFuel
         ? stepLongitudinal(vLong, actions, driveMode, dtSeconds, coastResistance,
-            engineSpeedLimit, engine.driveForceMultiplier() * forwardAssist)
+            engineSpeedLimit, engine.driveForceMultiplier() * forwardAssist
+            * (1f - DrivingTuning.IMPACT_STABLE_DRIVE_LOSS * impactRecovery))
         : unpoweredLongitudinal(vLong, actions, driveMode, dtSeconds, coastResistance);
 
     // 4. Smooth the handbrake grip factor toward its target (no jump on activate/release).
@@ -835,8 +838,9 @@ public final class Astra {
     if (impactRecovery > 0f) {
       // Exponential relaxation toward the tyre/steering target. The lower surface grip of
       // sand/grass also makes angular recovery slower, instead of snapping to heading.
-      float damping = DrivingTuning.IMPACT_YAW_DAMPING
-          * clamp(lateralGrip / DrivingTuning.ASPHALT_LATERAL_GRIP, .25f, 1f);
+      float damping = (DrivingTuning.IMPACT_YAW_RECOVERED_DAMPING
+          + (DrivingTuning.IMPACT_YAW_DAMPING - DrivingTuning.IMPACT_YAW_RECOVERED_DAMPING)
+              * impactRecovery) * clamp(lateralGrip / DrivingTuning.ASPHALT_LATERAL_GRIP, .25f, 1f);
       nextYawRate += (yawRateRadPerSecond - nextYawRate) * (float)Math.exp(-damping * dtSeconds);
       nextHeading = headingDegrees() + (float)Math.toDegrees(nextYawRate) * dtSeconds;
     }

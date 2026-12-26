@@ -33,7 +33,7 @@ final class TrackContactResolver {
   private static final ObstacleMaterial ASTRA_CONE_MATERIAL = new ObstacleMaterial(0f, 0.1f);
   /** Tuned arcade rigid contact, not a velocity override. Effective yaw inertia is larger
    * than the bare box to represent tyres/chassis resistance and avoid pinball spins. */
-  private static final ObstacleMaterial ASTRA_RIVAL_MATERIAL = new ObstacleMaterial(
+  private static final ObstacleMaterial VEHICLE_BODY_MATERIAL = new ObstacleMaterial(
       DrivingTuning.VEHICLE_CONTACT_RESTITUTION,DrivingTuning.VEHICLE_CONTACT_FRICTION);
 
   record PairContact(boolean contacted, boolean impulse) {
@@ -41,7 +41,7 @@ final class TrackContactResolver {
   }
   private final CollisionSolver collisions = new CollisionSolver();
   private final DynamicBody bodyB = new DynamicBody("participant", ASTRA_FOOTPRINT,
-      ASTRA_RIVAL_MATERIAL, ASTRA_MASS, 750_000f, 0f, 0f, 0f);
+      VEHICLE_BODY_MATERIAL, ASTRA_MASS, 750_000f, 0f, 0f, 0f);
   private final List<TrackObstacle> obstacles;
   private final List<ConeBody> cones;
 
@@ -67,7 +67,7 @@ final class TrackContactResolver {
     var endA=pose(a.car.snapshot());
     var endB=pose(b.car.snapshot());
     var contact=collisions.resolveRigidPair(pose(a.before),endA,rigid(a.car),ASTRA_FOOTPRINT,
-        pose(b.before),endB,rigid(b.car),ASTRA_FOOTPRINT,ASTRA_RIVAL_MATERIAL,endpointOnly);
+        pose(b.before),endB,rigid(b.car),ASTRA_FOOTPRINT,VEHICLE_BODY_MATERIAL,endpointOnly);
     if(contact==null) return PairContact.NONE;
     float fraction=contact.timeFraction(), remaining=dt*(1f-fraction);
     var va=contact.response().a();var vb=contact.response().b();
@@ -103,7 +103,7 @@ final class TrackContactResolver {
     var end=new CollisionSolver.Pose(projected.x()+car.velocityX()*remaining,
         projected.y()+car.velocityY()*remaining,car.headingDegrees());
     if(remaining>1e-6f && !obstacles.isEmpty()) {
-      var wall=collisions.resolveRigidStatics(projected,end,ASTRA_FOOTPRINT,rigid(car),obstacles,remaining);
+      var wall=collisions.resolveRigidStatics(projected,end,ASTRA_FOOTPRINT,rigid(car),VEHICLE_BODY_MATERIAL,obstacles,remaining);
       var resolved=wall.motion();
       if(resolved.collided()) {
         motion.staticContacts+=resolved.contacts().size();
@@ -184,7 +184,7 @@ final class TrackContactResolver {
     if (obstacles.isEmpty()) return motion;
     var candidate = car.snapshot();
     var impact = collisions.resolveRigidStatics(pose(before),pose(candidate),ASTRA_FOOTPRINT,
-        rigid(car),obstacles,dt);
+        rigid(car),VEHICLE_BODY_MATERIAL,obstacles,dt);
     var resolved = impact.motion();
     motion.path = resolved.path();
     if (resolved.collided()) {

@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
  * {@code 3836b8ac17aa7717b94013d5381f5fb7791830ff}. The final phase uses the logical T input
  * ({@link DrivingActions#withStabilityControl(boolean)}); this test does not verify the physical
  * keyboard binding, rendering, or a completed lap. OVE-214 deliberately changes the
- * contact response near tick 322; the post-contact rows were re-measured on the same
+ * contact response near tick 321; the post-contact rows were re-measured on the same
  * input sequence, keeping the original tolerances, gear/reverse transition and real timing
  * crossing. No pre-contact baseline value was changed.
  */
@@ -33,26 +33,26 @@ class Stage1DrivingRegressionTest {
           3, 5689.419921875, false, false, 0, 0.0),
       new Row(240, 3024.82421875, -4036.72802734375, 360.1466064453125,
           4, 5251.96630859375, false, false, 0, 0.0),
-      new Row(322, 2807.894287109375, -3939.131591796875, 86.44430541992188,
-          4, 1670.1875, false, true, 0, 7.283677657445272E-4),
-      new Row(360, 2784.016357421875, -3939.718505859375, 8.137404441833496,
-          4, 1000.0, false, true, 0, 0.3173950344324112),
-      new Row(420, 2782.033447265625, -3940.346435546875, -9.146332740783691E-4,
-          2, 1000.0, false, true, 0, 0.8173950344324106),
-      new Row(465, 2781.695556640625, -3940.50244140625, -2.1940696239471436,
-          1, 1000.0, true, true, 0, 1.1923950344324092),
-      new Row(480, 2781.890380859375, -3941.3037109375, -10.419301986694336,
-          1, 1000.0, true, true, 0, 1.3173950344324088),
-      new Row(540, 2786.53173828125, -3954.076416015625, -43.257080078125,
-          1, 1375.13916015625, true, true, 0, 1.817395034432407),
-      new Row(570, 2787.172119140625, -3955.872802734375, 2.2716820240020752E-5,
-          1, 1000.0, true, true, 0, 2.067395034432406),
-      new Row(660, 2781.73828125, -3939.082275390625, -0.0022769570350646973,
-          1, 1141.945068359375, false, true, 0, 2.8173950344324035),
-      new Row(720, 2781.2587890625, -3939.18603515625, -9.28640365600586E-5,
-          1, 1000.0, false, true, 0, 3.3173950344324017),
-      new Row(960, 2780.25390625, -3938.06640625, -3.773346543312073E-5,
-          1, 1000.0, false, true, 0, 5.317395034432464));
+      new Row(321, 2806.877685546875, -3944.239501953125, 84.58207702636719,
+          4, 1399.4488525390625, false, true, 0, 0.006098110973834991),
+      new Row(360, 2760.3564453125, -3946.48876953125, 78.96199035644531,
+          4, 1594.3502197265625, false, true, 0, 0.3310981109738352),
+      new Row(420, 2745.068359375, -3940.4306640625, -0.004927396774291992,
+          2, 1000.0, false, true, 0, 0.8310981109738346),
+      new Row(465, 2744.407958984375, -3940.72998046875, -2.1965105533599854,
+          1, 1000.0, true, true, 0, 1.2060981109738333),
+      new Row(480, 2744.601806640625, -3941.53564453125, -10.425334930419922,
+          1, 1000.0, true, true, 0, 1.331098110973833),
+      new Row(540, 2749.753173828125, -3954.115234375, -43.2655029296875,
+          1, 1375.407470703125, true, true, 0, 1.8310981109738311),
+      new Row(570, 2750.4736328125, -3955.884765625, 2.5931745767593384E-5,
+          1, 1000.0, true, true, 0, 2.0810981109738305),
+      new Row(660, 2743.9140625, -3939.556884765625, -0.005810260772705078,
+          1, 1227.5865478515625, false, true, 0, 2.831098110973828),
+      new Row(720, 2743.080810546875, -3939.748779296875, -3.598257899284363E-4,
+          1, 1000.0, false, true, 0, 3.331098110973826),
+      new Row(960, 2742.959716796875, -3939.7685546875, -6.366462912410498E-10,
+          1, 1000.0, false, true, 0, 5.3310981109738895));
 
   @Test
   void fixedInputSequenceMatchesMeasuredBaselineAndRepeats() {
@@ -79,7 +79,7 @@ class Stage1DrivingRegressionTest {
           "simulation timer at tick " + expected.tick());
     }
 
-    assertEquals(322, first.firstTimingTick(), "the production finish crossing arms timing");
+    assertEquals(321, first.firstTimingTick(), "the production finish crossing arms timing");
     assertTrue(first.reverseWasEngaged(), "brake phase must engage reverse");
     assertTrue(first.forwardWasRestored(), "throttle phase must return to forward");
     assertTrue(first.rows().stream().noneMatch(row -> row.laps() != 0),

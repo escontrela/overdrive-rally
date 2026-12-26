@@ -148,6 +148,7 @@ public final class TrackScreen extends ScreenBase {
   private final AstraGrassEffect grassEffect;
   private final AstraSandDustEffect sandDustEffect = new AstraSandDustEffect();
   private final AstraTireRubberEffect tireRubberEffect = new AstraTireRubberEffect();
+  private final RivalSlideEffects rivalSlideEffects = new RivalSlideEffects();
   private final BrakingFeedback brakingFeedback = new BrakingFeedback();
   private float slipWarningSeconds;
   private boolean slipWarningLit;
@@ -526,6 +527,7 @@ public final class TrackScreen extends ScreenBase {
   public void hide() {
     smokeEffect.reset();
     sandDustEffect.reset();
+    rivalSlideEffects.reset();
     engineAudio.stop();
     if (raceRadio != null) raceRadio.stop();
     if (startSignalAudio != null) startSignalAudio.stop();
@@ -662,6 +664,12 @@ public final class TrackScreen extends ScreenBase {
 
     var rival = session.trainingRivalSnapshot();
     var fieldViews = session.raceRivalViews();
+    if (exitRequested || sessionSuspended.getAsBoolean() || input.neutralRequired()) {
+      rivalSlideEffects.reset();
+    } else {
+      rivalSlideEffects.update(delta, session.rivalEffectViews(),
+          id -> raceArt == null ? rivalSprites.layout() : raceArt.layout(id));
+    }
     var fieldLights = new java.util.ArrayList<NightLightingRenderer.VehicleLights>();
     NightLightingRenderer.VehicleLights playerLights = null, rivalLights = null;
     if (nightLighting != null) {
@@ -708,6 +716,7 @@ public final class TrackScreen extends ScreenBase {
     sandDustEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     smokeEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
     tireRubberEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
+    rivalSlideEffects.draw(Gdx.gl, smokeShapes, worldCamera);
     // Keep Astra's shadow visible over the effects when the car is sliding with stability off.
     drawSuspensionShadow(snapshot);
     batch.setProjectionMatrix(worldCamera.combined);
@@ -802,6 +811,7 @@ public final class TrackScreen extends ScreenBase {
       smokeEffect.reset(); // no puff survives into another session
     }
     sandDustEffect.reset(); // no sand puff survives into another session
+    rivalSlideEffects.reset();
     if (engineAudio != null) {
       engineAudio.dispose();
     }

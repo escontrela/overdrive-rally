@@ -208,25 +208,38 @@ public final class CollisionSolver {
     public record RigidStaticResult(Result motion, float yaw, boolean impulseApplied) {}
     private static final class RigidStaticResponse {
         private final RigidImpact.Body body;
+        private final ObstacleMaterial bodyMaterial;
         private float yaw;
         private boolean impulse;
-        private RigidStaticResponse(RigidImpact.Body body) { this.body=body; yaw=body.velocity().yaw(); }
+        private RigidStaticResponse(RigidImpact.Body body, ObstacleMaterial bodyMaterial) {
+            this.body=body; this.bodyMaterial=Objects.requireNonNull(bodyMaterial);
+            yaw=body.velocity().yaw();
+        }
         private float[] respond(float vx,float vy,Pose pose,BodyShape shape,Overlap overlap) {
             float nx=overlap.normalX(),ny=overlap.normalY();
             // The common normal support feature of the particular convex obstacle piece.
             Vec2 point=contactPoint(support(pose,shape,nx,ny,false),
                     support(overlap.piece().vertices().toArray(Vec2[]::new),nx,ny,true),nx,ny);
+            float rx=point.x()-pose.x(),ry=point.y()-pose.y();
+            // Soft low-speed bumper/parking contact keeps the obstacle's original response.
+            // As closing speed rises the chassis contributes to elasticity and friction.
+            // No new energy: the mixed restitution still lies in [0,1].
+            float closing=-((vx+yaw*ry)*nx+(vy-yaw*rx)*ny);
+            float blend=clamp01((closing-140f)/180f);
+            blend=blend*blend*(3f-2f*blend);
+            var fixedMaterial=overlap.obstacle().material();
+            var effective=fixedMaterial.blendToward(bodyMaterial.mixedWith(fixedMaterial),blend);
             RigidImpact.Result r=RigidImpact.resolve(new RigidImpact.Body(new RigidImpact.Velocity(vx,vy,yaw),
                     body.inverseMass(),body.inverseInertia()),RigidImpact.Body.fixed(),nx,ny,
-                    point.x()-pose.x(),point.y()-pose.y(),0,0,overlap.obstacle().material());
+                    rx,ry,0,0,effective);
             yaw=r.a().yaw();impulse|=r.impulseApplied();
             return new float[]{r.a().x(),r.a().y()};
         }
     }
 
     public RigidStaticResult resolveRigidStatics(Pose start,Pose candidate,BodyShape shape,
-            RigidImpact.Body body,List<? extends TrackObstacle> obstacles,float dt) {
-        RigidStaticResponse response=new RigidStaticResponse(body);
+            RigidImpact.Body body,ObstacleMaterial bodyMaterial,List<? extends TrackObstacle> obstacles,float dt) {
+        RigidStaticResponse response=new RigidStaticResponse(body,bodyMaterial);
         Result resolved=resolveStaticMotion(start,candidate,body.velocity().x(),body.velocity().y(),
                 shape,obstacles,dt,response);
         return new RigidStaticResult(resolved,response.yaw,response.impulse);

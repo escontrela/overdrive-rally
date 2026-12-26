@@ -749,8 +749,13 @@ no conceden premios ni modifican el Hall of Fame.
   geometrías recortadas en la tangente de contacto: frente centrado sin giro artificial,
   contacto excéntrico con torque. Proyecta penetraciones por separado sin añadir
   velocidad. Los parámetros arcade están en DrivingTuning: masa 1150, inercia efectiva
-  8 veces la caja desnuda (resistencia de neumáticos/chasis), restitución .30 y fricción
-  .18 para coche-coche; las barreras conservan sus materiales propios.
+  4,5 veces la caja desnuda (resistencia de neumáticos/chasis), restitución .58 y fricción
+  .22 para coche-coche. El contacto rígido con un sólido mezcla simétricamente las
+  propiedades del coche y del obstáculo; la barrera mantiene su material original,
+  pero el rebote efectivo del coche en un impacto fuerte es .35. A baja velocidad
+  conserva el material del obstáculo; entre 140 y 320 unidades/s se mezcla progresivamente
+  con el coche, protegiendo la maniobra de parking. La restitución aumenta suavemente con la
+  velocidad de cierre hasta 80 unidades/s y es prácticamente nula en reposo.
 - **TrackContactResolver** aplica el resultado a cada Astra y consume solo el tiempo
   restante del paso, comprobando también un contacto con barrera nuevo tras el rebote.
   Si el recorrido anterior ya fue redirigido, los contactos siguientes usan el
@@ -759,8 +764,9 @@ no conceden premios ni modifican el Hall of Fame.
   consumen tiempo ni conceden cruces de meta.
 - **Astra** mantiene el yaw del impacto y la velocidad lateral en sus dos modelos
   (asistencia T y deportivo). La asistencia recupera agarre de modo exponencial
-  (0,48 s de constante de tiempo, hasta 55 % de reducción transitoria del agarre
-  lateral; el giro relaja hacia el neumático según superficie). En condiciones
+  (0,80 s de constante de tiempo, hasta 76 % de reducción transitoria del agarre
+  lateral asistido, 43 % en deportivo y 35 % de pérdida transitoria de tracción
+  asistida; el giro relaja hacia el neumático según intensidad y superficie). En condiciones
   normales, sin contacto, el modelo histórico es el mismo. En un bloqueo real contra
   un obstáculo sigue disponible la recuperación del piloto OVE-208; no debe ser
   necesaria para separar dos coches tras un choque ordinario.
@@ -771,3 +777,15 @@ no conceden premios ni modifican el Hall of Fame.
   regresión anteriores al contacto de OVE-193 sin cambio; la parte posterior al choque
   se vuelve a medir con idénticos controles y tolerancias. La prueba de césped usa una
   excursión algo menos agresiva para aislar el fenómeno que prueba (césped, no choque).
+
+**Recalibración tras validación del PO.** Se ha aumentado el dinamismo del sistema de
+contactos sin introducir energía ni una animación independiente. En el mismo impacto
+excéntrico reproducible (202 km/h de entrada del jugador con velocidad lateral), el
+máximo yaw de ambos coches pasa de 1,21/0,64 a 2,30/1,18 rad/s; a 1 s el giro del
+jugador pasa de 33,7° a 52,9°, la separación de centros de 55,64 a 83,52 unidades
+y los impulsos repetidos de 38 a 2. El segundo contacto es una llegada posterior,
+no una corrección de penetración. Los seis materiales sólidos reales participan en
+la misma operación de impulso y conservan sus diferencias; los conos mantienen su
+masa ligera. El renderer observa el derrape y las máscaras de rueda de los rivales y
+reutiliza los efectos de humo, goma, arena y césped; esto es presentación, no física.
+El script HeadlessImpactEvidence añade un rebote oblicuo en el guardarraíl de Monza.
