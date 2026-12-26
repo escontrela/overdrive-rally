@@ -21,8 +21,16 @@ public final class CircuitSceneryRenderer implements Disposable {
     private final List<Drawable> drawables;
     private boolean disposed;
     private int visibleCount;
+    private final SpectatorIdle.Clock idleClock = new SpectatorIdle.Clock();
 
-    private record Drawable(SceneryPlacement placement, Aabb bounds, TextureRegion region) {}
+    private record Drawable(SceneryPlacement placement, Aabb bounds, TextureRegion region,
+            SpectatorIdle.Motion idle) {
+        static Drawable of(SceneryPlacement p, TextureRegion region) {
+            var idle = SpectatorIdle.forPlacement(p);
+            var bounds = idle == null ? p.bounds() : p.bounds().expanded(idle.radius());
+            return new Drawable(p, bounds, region, idle);
+        }
+    }
 
     public CircuitSceneryRenderer(List<SceneryPlacement> placements) {
         if (placements.isEmpty()) {
@@ -40,7 +48,7 @@ public final class CircuitSceneryRenderer implements Disposable {
                 regions[k][v] = new TextureRegion(created, k * CELL_SIZE, v * CELL_SIZE,
                         CELL_SIZE, CELL_SIZE);
             }
-            drawables = placements.stream().map(p -> new Drawable(p, p.bounds(),
+            drawables = placements.stream().map(p -> Drawable.of(p,
                     regions[p.kind().ordinal()][p.variant()])).toList();
             texture = created;
         } catch (RuntimeException | Error failure) {
@@ -48,6 +56,9 @@ public final class CircuitSceneryRenderer implements Disposable {
             throw failure;
         }
     }
+
+    /** Advance only presentation time; paused and hidden sessions do not move spectators. */
+    public void advanceIdle(float delta, boolean active) { idleClock.advance(delta, active); }
 
     public void render(SpriteBatch batch, OrthographicCamera camera) {
         if (disposed) throw new IllegalStateException("Scenery renderer disposed");
@@ -66,7 +77,13 @@ public final class CircuitSceneryRenderer implements Disposable {
                 if (!intersects(d.bounds(), left, bottom, right, top)) continue;
                 SceneryPlacement p = d.placement();
                 float w = p.width(), h = p.height();
-                batch.draw(d.region(), p.center().x() - w / 2, p.center().y() - h / 2,
+                float x = p.center().x(), y = p.center().y();
+                if (d.idle() != null) {
+                    float shift = d.idle().displacement(idleClock.seconds());
+                    x += d.idle().dx() * shift;
+                    y += d.idle().dy() * shift;
+                }
+                batch.draw(d.region(), x - w / 2, y - h / 2,
                         w / 2, h / 2, w, h, 1, 1, p.rotationDegrees());
             }
         } finally {

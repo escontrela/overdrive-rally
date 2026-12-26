@@ -917,3 +917,11 @@ tras la valla (antes 16 y 350); no aumenta la asistencia de Training.
 `DuelSetupScreen` y `SimpleRaceSetupScreen`, con el fondo de la fila
 (seleccionada o no). Los modelos de configuración siguen siendo independientes;
 el cambio es exclusivamente de presentación.
+
+**OVE-219 (misma PR): idle de público.** `CircuitSceneryRenderer` cachea
+para cada espectador una fase, periodo (1,8–4 s) y dirección estables.
+`SpectatorIdle` limita el desplazamiento a 0,95 unidades en gradas y 2,6
+en espectadores de pie; los vehículos estacionados y mobiliario no se
+animan. La cámara descarta usando el límite ampliado, y TrackScreen
+avanza el reloj visual solo en frames activos. No se toca el plan
+inmutable ni la física; al pausar, el público conserva su pose.

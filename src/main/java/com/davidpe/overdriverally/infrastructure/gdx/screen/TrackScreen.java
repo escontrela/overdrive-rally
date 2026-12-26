@@ -599,6 +599,7 @@ public final class TrackScreen extends ScreenBase {
           session.lapTimer().lastSeconds(), session.lapTimer().lastLapInvalid());
     }
     trainerCard.update(Math.max(0f, Math.min(delta, 0.1f)), notificationsActive);
+    scenery.advanceIdle(delta, notificationsActive);
     if (startSignalAudio != null) {
       if (!notificationsActive) startSignalAudio.stop();
       else startSignalAudio.play(startCountdownCues.observe(session.competitiveCountdownNumber(),
