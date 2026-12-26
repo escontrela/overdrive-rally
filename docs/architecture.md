@@ -911,3 +911,9 @@ La revisión visual de OVE-217 amplía la asistencia de carrera a 30 puntos
 objetivo de valla y permite grupos de 12–17 columnas y hasta cinco filas,
 con un contorno irregular. Monza logra 25 grupos seguros y 873 espectadores
 tras la valla (antes 16 y 350); no aumenta la asistencia de Training.
+
+**OVE-218 (misma PR): coherencia de los selectores de hora.**
+`DuelPanelScreen.drawTimeIcon` dibuja el mismo sol y la misma luna en
+`DuelSetupScreen` y `SimpleRaceSetupScreen`, con el fondo de la fila
+(seleccionada o no). Los modelos de configuración siguen siendo independientes;
+el cambio es exclusivamente de presentación.
