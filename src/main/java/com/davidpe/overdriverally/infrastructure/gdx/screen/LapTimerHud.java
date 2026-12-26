@@ -32,9 +32,11 @@ final class LapTimerHud {
   private static final float SECTOR_FIRST_ROW_OFFSET = 94f;
   private static final float SECTOR_ROW_SPACING = 19f;
   private static final float COMPETITION_ROW_OFFSET = 151f;
-  private static final int LEADERBOARD_COLUMNS = 3;
-  private static final float LEADERBOARD_ROW_HEIGHT = 18f;
-  private static final float LEADERBOARD_COLUMN_WIDTH = 47f;
+  private static final float RACE_PHASE_OFFSET = SECTOR_FIRST_ROW_OFFSET;
+  private static final int LEADERBOARD_COLUMNS = 2;
+  private static final float LEADERBOARD_ROW_HEIGHT = 20f;
+  private static final float LEADERBOARD_COLUMN_WIDTH = 75f;
+  private static final float RACE_BOTTOM_PADDING = 17f;
 
   private final GlyphLayout layout = new GlyphLayout();
   private final StringBuilder gapText = new StringBuilder(20);
@@ -79,7 +81,7 @@ final class LapTimerHud {
       if (Double.compare(previousBest, timer.bestSeconds()) != 0) bestPulse = BLINK_SECONDS;
       previousBest = timer.bestSeconds();
     }
-    boolean showRacePosition = racePhase != null;
+    boolean showRacePosition = !showsSectors(racePhase);
     float height = showRacePosition ? racePanelHeight(leaderboard.size()) : panelHeight(showGap);
     Gdx.gl.glEnable(GL20.GL_BLEND);
     Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -104,7 +106,8 @@ final class LapTimerHud {
     shapes.rect(x + 10f, top - 83f, 2f, 12f);
     if (showRacePosition || showGap) {
       shapes.setColor(showRacePosition ? BEST_ACCENT : gapColor(gap));
-      shapes.rect(x + 10f, competitionBaseline(top) - 8f, 2f, 12f);
+      float baseline = showRacePosition ? racePhaseBaseline(top) : competitionBaseline(top);
+      shapes.rect(x + 10f, baseline - 8f, 2f, 12f);
     }
     shapes.end();
     shapes.begin(ShapeRenderer.ShapeType.Line);
@@ -157,26 +160,28 @@ final class LapTimerHud {
     text(batch, font, "BEST", x + 19, top - 72, 0.65f, Color.WHITE);
     text(batch, font, best, x + 73, top - 72, 0.77f, blinkColor(bestPulse));
 
-    appendSectorValue(sector1, sectors, 0);
-    appendSectorValue(sector2, sectors, 1);
-    appendSectorValue(sector3, sectors, 2);
-    text(batch, font, "S1", x + 19, sectorBaseline(top, 0), 0.65f, Color.WHITE);
-    text(batch, font, sector1, x + 73, sectorBaseline(top, 0), 0.77f, sectorColor(sectors, 0));
-    text(batch, font, "S2", x + 19, sectorBaseline(top, 1), 0.65f, Color.WHITE);
-    text(batch, font, sector2, x + 73, sectorBaseline(top, 1), 0.77f, sectorColor(sectors, 1));
-    text(batch, font, "S3", x + 19, sectorBaseline(top, 2), 0.65f, Color.WHITE);
-    text(batch, font, sector3, x + 73, sectorBaseline(top, 2), 0.77f, sectorColor(sectors, 2));
+    if (showsSectors(racePhase)) {
+      appendSectorValue(sector1, sectors, 0);
+      appendSectorValue(sector2, sectors, 1);
+      appendSectorValue(sector3, sectors, 2);
+      text(batch, font, "S1", x + 19, sectorBaseline(top, 0), 0.65f, Color.WHITE);
+      text(batch, font, sector1, x + 73, sectorBaseline(top, 0), 0.77f, sectorColor(sectors, 0));
+      text(batch, font, "S2", x + 19, sectorBaseline(top, 1), 0.65f, Color.WHITE);
+      text(batch, font, sector2, x + 73, sectorBaseline(top, 1), 0.77f, sectorColor(sectors, 1));
+      text(batch, font, "S3", x + 19, sectorBaseline(top, 2), 0.65f, Color.WHITE);
+      text(batch, font, sector3, x + 73, sectorBaseline(top, 2), 0.77f, sectorColor(sectors, 2));
+    }
     if (showRacePosition) {
       int racePosition = leaderboard.stream().filter(RaceLeaderboard.Entry::player)
           .mapToInt(RaceLeaderboard.Entry::position).findFirst().orElse(0);
       appendRacePosition(positionText, racePosition, leaderboard.size());
-      text(batch, font, racePhase.name(), x + 19, competitionBaseline(top), 0.65f, Color.WHITE);
-      text(batch, font, positionText, x + 100, competitionBaseline(top), 0.88f, LAPS_ACCENT);
+      text(batch, font, racePhase.name(), x + 19, racePhaseBaseline(top), 0.65f, Color.WHITE);
+      text(batch, font, positionText, x + 100, racePhaseBaseline(top), 0.88f, LAPS_ACCENT);
       for (int i = 0; i < leaderboard.size(); i++) {
         var entry = leaderboard.get(i);
         appendLeaderboardEntry(leaderboardText, entry);
         text(batch, font, leaderboardText, leaderboardX(x, i), leaderboardBaseline(top, i),
-            0.65f, entry.player() ? LAPS_ACCENT : Color.WHITE);
+            0.77f, entry.player() ? LAPS_ACCENT : Color.WHITE);
       }
     } else if (showGap) {
       appendGap(gapText, gap);
@@ -222,13 +227,18 @@ final class LapTimerHud {
 
   static float competitionBaseline(float top) { return top - COMPETITION_ROW_OFFSET; }
 
+  /** Race and qualifying use the live standings in place of sector rows. Timing is still recorded. */
+  static boolean showsSectors(RaceScore.Phase racePhase) { return racePhase == null; }
+
+  static float racePhaseBaseline(float top) { return top - RACE_PHASE_OFFSET; }
+
   static float racePanelHeight(int participants) {
-    return panelHeight(true) + ((participants + LEADERBOARD_COLUMNS - 1) / LEADERBOARD_COLUMNS)
-        * LEADERBOARD_ROW_HEIGHT;
+    return RACE_PHASE_OFFSET + ((participants + LEADERBOARD_COLUMNS - 1) / LEADERBOARD_COLUMNS)
+        * LEADERBOARD_ROW_HEIGHT + RACE_BOTTOM_PADDING;
   }
 
   static float leaderboardBaseline(float top, int index) {
-    return competitionBaseline(top) - (1 + index / LEADERBOARD_COLUMNS) * LEADERBOARD_ROW_HEIGHT;
+    return racePhaseBaseline(top) - (1 + index / LEADERBOARD_COLUMNS) * LEADERBOARD_ROW_HEIGHT;
   }
 
   static float leaderboardX(float x, int index) {

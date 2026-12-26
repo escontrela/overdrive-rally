@@ -48,7 +48,9 @@ también para el jugador en el ensayo determinista, para producir las estadísti
 QUALIFYING y RACE muestran la posición Pn/N dentro de LAPS, con su misma tipografía y
 sin texto suelto en el circuito. La tabla de seis participantes (MC, LM, AV, NF, HV y
 YOU resaltado en cian) se actualiza directamente según las posiciones reales de RaceScore,
-con dos filas de tres columnas dentro del mismo panel. El GAP de duelos continúa
+con tres filas de dos columnas, letras de mayor tamaño y sin mostrar S1/S2/S3
+en clasificación ni carrera. Los parciales siguen calculándose; Training libre y
+One to One conservan sus sectores. El GAP de duelos continúa
 si el rival ya acabó, midiendo el retraso respecto de su primera llegada.
 `race-live-standings` captura la sesión real en marcha; `race-abandoned-prizes` es una
 reproducción del caso de abandono sobre las cinco llegadas medidas y las dos primeras
