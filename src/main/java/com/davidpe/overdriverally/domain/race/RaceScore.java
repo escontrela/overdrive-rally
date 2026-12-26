@@ -31,6 +31,7 @@ public final class RaceScore {
   private final Phase phase;
   private final int target;
   private final double timeout;
+  private final String requiredFinisher;
   private final Map<String, Observation> latest = new LinkedHashMap<>();
   private final Map<String, Observation> finished = new LinkedHashMap<>();
   private final RaceStartCountdown countdown = new RaceStartCountdown();
@@ -38,16 +39,23 @@ public final class RaceScore {
   private Result result;
 
   public RaceScore(Phase phase, List<String> grid, int targetLaps) {
-    this(phase, grid, targetLaps, phase == Phase.QUALIFYING ? 360 : Math.max(360, targetLaps * 240.0));
+    this(phase, grid, targetLaps, (String)null);
+  }
+  public RaceScore(Phase phase, List<String> grid, int targetLaps, String requiredFinisher) {
+    this(phase, grid, targetLaps, phase == Phase.QUALIFYING ? 360 : Math.max(360, targetLaps * 240.0), requiredFinisher);
   }
   public RaceScore(Phase phase, List<String> grid, int targetLaps, double timeout) {
+    this(phase, grid, targetLaps, timeout, null);
+  }
+  public RaceScore(Phase phase, List<String> grid, int targetLaps, double timeout, String requiredFinisher) {
     this.phase = Objects.requireNonNull(phase);
     this.grid = List.copyOf(grid);
     if (grid.size() < 2 || grid.stream().distinct().count() != grid.size() ||
         grid.stream().anyMatch(String::isBlank) || targetLaps < 1 ||
-        !Double.isFinite(timeout) || timeout <= 0) throw new IllegalArgumentException("Invalid race");
+        !Double.isFinite(timeout) || timeout <= 0 || (requiredFinisher != null && !grid.contains(requiredFinisher))) throw new IllegalArgumentException("Invalid race");
     target = phase == Phase.QUALIFYING ? 1 : targetLaps;
     this.timeout = timeout;
+    this.requiredFinisher = requiredFinisher;
     for (int i = 0; i < grid.size(); i++)
       latest.put(grid.get(i), new Observation(grid.get(i), 0, Double.NaN, -i, Double.NaN, List.of()));
   }
@@ -76,7 +84,9 @@ public final class RaceScore {
       if (o.completedLaps() >= target && Double.isFinite(o.finishSeconds()) &&
           Double.isFinite(o.bestLap())) finished.putIfAbsent(o.id(), o);
     }
-    if (finished.size() == grid.size() || elapsed >= timeout) freeze(false);
+    // A race may time out waiting for other cars, never while the local driver still needs laps.
+    if (finished.size() == grid.size() || (elapsed >= timeout
+        && (requiredFinisher == null || finished.containsKey(requiredFinisher)))) freeze(false);
   }
 
   public List<Standing> standings() { return result != null ? result.standings() : classify(false); }

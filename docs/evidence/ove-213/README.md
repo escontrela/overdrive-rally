@@ -11,6 +11,11 @@
   Carrera nocturna configurada a tres vueltas: todos completaron, ganador 2:52.832,
   último 2:58.768. Pruebas de llegadas simultáneas (orden por timestamp exacto), llegada
   posterior del jugador, DNF y abandono; no hay premio por clasificar o abandonar.
+  En carrera y clasificación el timeout no termina una sesión con el jugador aún en pista;
+  en duelo, si llega primero el rival, se conserva su instante de llegada y se sigue
+  cronometrando al jugador hasta acabar sus vueltas. Reporte limitado a las vueltas
+  objetivo de cada participante. Prueba real de duelo con jugador que sale después de
+  finalizar el rival; ambos completan y el ganador no cambia.
 - Cinco rivales con cajas propias más el jugador. Prueba específica con dos coches de depósito
   pequeño: ambos se desviaron al fork, llegaron a sus propias plazas y repusieron combustible;
   no aceptaron la plaza ajena. El rebufo mantiene el HUD amarillo anterior y se comparte
@@ -27,7 +32,9 @@
   WAV mono PCM 16 bit, 22.05 kHz, 1.22 s; pruebas de recurso, ciclo de vida de audio
   y cruce real en clasificación y carrera de seis vehículos.
 - Premios virtuales 1000/600/400/200/100/0 EUR por posición, saldo persistente visible en
-  Garage, prueba de crédito idempotente al recrear el store.
+  Garage, prueba de crédito idempotente al recrear el store. Si el usuario abandona,
+  conserva cero premio y no se modifica su saldo, pero los rivales que completaron
+  su carrera muestran el premio de su posición. Los DNF reciben cero.
 - Cuatro nuevos modelos generados a partir de una hoja cenital. Los atlas, giro, luces,
   suspensión y paleta se comprobaron con las clases reales. Regeneración:
   `python3 scripts/prepare-race-classics.py docs/art/race-classics-source-v1.png src/main/resources/assets/images/vehicles`
@@ -39,7 +46,13 @@ Las imágenes en esta carpeta proceden de la pantalla de producción en Mesa Ope
 no de maquetas. El fixture `scripts/HeadlessSimpleRaceEvidence.java` usa el piloto real
 también para el jugador en el ensayo determinista, para producir las estadísticas sin intervención.
 QUALIFYING y RACE muestran la posición Pn/N dentro de LAPS, con su misma tipografía y
-sin texto suelto en el circuito; el panel se amplía una fila, igual que el GAP en duelos.
+sin texto suelto en el circuito. La tabla de seis participantes (MC, LM, AV, NF, HV y
+YOU resaltado en cian) se actualiza directamente según las posiciones reales de RaceScore,
+con dos filas de tres columnas dentro del mismo panel. El GAP de duelos continúa
+si el rival ya acabó, midiendo el retraso respecto de su primera llegada.
+`race-live-standings` captura la sesión real en marcha; `race-abandoned-prizes` es una
+reproducción del caso de abandono sobre las cinco llegadas medidas y las dos primeras
+vueltas del jugador, para verificar la columna de premios sin modificar datos reales.
 El modo nocturno iluminó los seis vehículos y diez focos dentro del encuadre. El saldo mostrado
 en la captura representa el premio medido del ensayo; el test de store comprueba persistencia
 e idempotencia por separado.
@@ -50,7 +63,7 @@ de salida. Las capturas son de 800×600 y 1280×720. Validación local en Mac an
 
 ## Resultado de pruebas
 
-**1037 tests, 0 fallos, errores u omisiones** en Linux. Compilación con ECJ 3.38 targeting
+**1043 tests, 0 fallos, errores u omisiones** en Linux. Compilación con ECJ 3.38 targeting
 Java 21 y ejecución JUnit Platform 1.10.2 sobre el JRE disponible; los sources y pom
 del juego mantienen Java 22. La ejecución Maven/Java 22 y la validación visual y de
 rendimiento en el Mac de David siguen pendientes.

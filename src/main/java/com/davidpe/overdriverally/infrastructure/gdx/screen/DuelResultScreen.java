@@ -86,7 +86,7 @@ public final class DuelResultScreen extends DuelPanelScreen {
     duelLeft(true, headline, left, 509, winner);
     if (report.hasWinner()) duelLeft(false,
         (result.outcome() == DuelScore.Outcome.PLAYER ? player : rival).label(), left, 468, Color.WHITE);
-    duelRight(false, "DUEL TIME", 718, 503, MUTED);
+    duelRight(false, result.outcome() == DuelScore.Outcome.ABANDONED ? "DUEL TIME" : "WINNING TIME", 718, 503, MUTED);
     duelRight(true, format(result.elapsedSeconds()), 718, 478, Color.WHITE);
     participant("PLAYER", player, report.playerLaps().size(), result.playerFinishSeconds(), 58, PLAYER_TINT);
     participant("RIVAL", rival, report.rivalLaps().size(), result.rivalFinishSeconds(), 406, RIVAL_TINT);

@@ -333,7 +333,7 @@ public final class TrackSession {
         !gridOrder.containsAll(drivers.stream().map(RaceDriver::id).toList()))
       throw new IllegalArgumentException("Invalid grid");
     configureTimeOfDay(day);
-    race = new RaceScore(phase, raceGrid, targetLaps);
+    race = new RaceScore(phase, raceGrid, targetLaps, RaceDriver.PLAYER_ID);
     raceStalls = PracticeTrackPitStalls.createRace(definition.track(), definition.pitLane(), drivers.size());
     var player = drivers.stream().filter(RaceDriver::player).findFirst().orElseThrow();
     configureFuel(player.car().fuelSpec(), FuelTank.TRAINING, infinite);
@@ -417,7 +417,11 @@ public final class TrackSession {
     duelGap = new DuelGap(definition, new TrackPoint(astra.x(), astra.y()),
         new TrackPoint(other.x(), other.y()));
   }
-  public double duelGapSeconds() { return duelGap == null ? Double.NaN : duelGap.seconds(); }
+  public double duelGapSeconds() {
+    if (duel != null && Double.isFinite(duel.rivalFinishSeconds()))
+      return Math.max(0, laps.elapsedSessionSeconds() - duel.rivalFinishSeconds());
+    return duelGap == null ? Double.NaN : duelGap.seconds();
+  }
   public double duelElapsedSeconds() { return laps.elapsedSessionSeconds(); }
   public DuelScore.Result duelResult() { return duel == null ? null : duel.result(); }
   public DuelScore.Result finishOrAbandonDuel() {
@@ -431,7 +435,9 @@ public final class TrackSession {
   public DuelReport duelReport() { return duelReport; }
   private void freezeDuelReport() {
     if (duelReport == null && duelResult() != null) {
-      duelReport = new DuelReport(duelResult(), laps.completedLaps(), rivalLaps.completedLaps());
+      var result = duelResult();
+      duelReport = new DuelReport(result, laps.completedLaps().stream().limit(result.playerLaps()).toList(),
+          rivalLaps.completedLaps().stream().limit(result.rivalLaps()).toList());
     }
   }
 
@@ -982,7 +988,7 @@ public final class TrackSession {
     astra.resetReverseGear();
     astra.resetDynamics();
     if (race != null) {
-      race = new RaceScore(race.phase(), raceGrid, race.target());
+      race = new RaceScore(race.phase(), raceGrid, race.target(), RaceDriver.PLAYER_ID);
       for (var rival : raceRivals) {
         rival.vehicle.reset(); rival.pit.reset(); rival.pilot.reset();
         rival.timing = new CheckpointLapTracker(definition, laps.coverageRequirement());

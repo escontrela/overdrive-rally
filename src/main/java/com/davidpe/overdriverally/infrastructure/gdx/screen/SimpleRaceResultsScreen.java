@@ -21,6 +21,7 @@ public final class SimpleRaceResultsScreen extends DuelPanelScreen {
   private final long reward;
   private final long savings;
   private final DuelPreviewArt previews = new DuelPreviewArt();
+  private final RacePrizes prizes = new RacePrizes();
   public SimpleRaceResultsScreen(GameInput input, ScreenTransitionHandler transitions, RaceScore.Result result,
       List<RaceDriver> drivers, long reward, long savings) {
     this.input=input; this.transitions=transitions; this.result=result;
@@ -68,7 +69,7 @@ public final class SimpleRaceResultsScreen extends DuelPanelScreen {
         duelSmallRight(row.completedLaps()+"/"+result.targetLaps(),444,y+36,ink);
         duelSmallRight(time(row.bestLap()),535,y+36,ink);
         duelSmallRight(row.status()==RaceScore.Status.FINISHED?time(row.lastCompletionAt()):"DNF",645,y+36,ink);
-        long prize=new RacePrizes().award(result,row.id());
+        long prize=driver.player()?reward:prizes.classifiedPrize(result,row.id());
         duelSmallRight(prize+" EUR",742,y+36,ink);
       }
     }

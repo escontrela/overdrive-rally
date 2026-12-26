@@ -98,4 +98,26 @@ class DuelScoreTest {
     assertEquals(DuelScore.Outcome.PLAYER, score.result().outcome());
     assertTrue(Double.isNaN(score.result().rivalFinishSeconds()));
   }
+  @Test void rivalFirstIsLatchedEvenIfItCompletesExtraLapsWhileWaitingForPlayer() {
+    var score = new DuelScore(1); score.waitAtStart(3);
+    var a = tracker(); var b = tracker(); nearFinish(b);
+    drive(b,LENGTH-2,4,1.0/120);
+    double first = b.lastCompletionAt();
+    score.evaluate(a,b);
+    assertNull(score.result());
+    assertEquals(first,score.rivalFinishSeconds());
+    drive(b,2,LENGTH,65);
+    assertEquals(2,b.timer().completedLaps());
+    score.evaluate(a,b);
+    assertNull(score.result());
+    assertEquals(first,score.rivalFinishSeconds());
+    a.step(0,0,0,0,90);
+    nearFinish(a); drive(a,LENGTH-2,4,1.0/120);
+    score.evaluate(a,b);
+    assertEquals(DuelScore.Outcome.RIVAL,score.result().outcome());
+    assertEquals(1,score.result().rivalLaps());
+    assertEquals(first,score.result().rivalFinishSeconds());
+    assertEquals(a.lastCompletionAt(),score.result().playerFinishSeconds());
+  }
+
 }

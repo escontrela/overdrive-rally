@@ -13,7 +13,13 @@ public final class RacePrizes {
       throw new IllegalArgumentException("Invalid prize schedule");
   }
   public long award(RaceScore.Result result, String driverId) {
-    if (result == null || result.abandoned() || result.phase() != RaceScore.Phase.RACE) return 0;
+    if (result == null || result.abandoned()) return 0;
+    return classifiedPrize(result, driverId);
+  }
+
+  /** The earned amount for a classified finisher, including rivals after the player abandons. */
+  public long classifiedPrize(RaceScore.Result result, String driverId) {
+    if (result == null || result.phase() != RaceScore.Phase.RACE) return 0;
     return result.standings().stream().filter(r -> r.id().equals(driverId)
         && r.status() == RaceScore.Status.FINISHED && r.position() <= prizes.size())
         .mapToLong(r -> prizes.get(r.position() - 1)).findFirst().orElse(0);

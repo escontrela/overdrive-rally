@@ -40,23 +40,35 @@ class DuelSessionTest {
     assertEquals(0,session.lapTimer().completedLaps());
   }
 
-  @Test void rivalCanWinWithRealActionsAndNoRandomTrainingStop() {
+  @Test void rivalFinishesFirstButPlayerKeepsDrivingUntilTheirOwnFinish() {
     var session=duel(1);
     session.configureFuel(FuelTank.TRAINING,FuelTank.TRAINING,true);
-    for(int tick=0;tick<24000&&session.duelResult()==null;tick++) {
+    for(int tick=0;tick<24000&&session.trainingRivalLapTelemetry().completedLaps()==0;tick++) {
       session.step(DrivingActions.neutral(),STEP);
       assertNotEquals("RETURNING_TO_BOXES",session.trainingRivalStintState());
+    }
+    assertEquals(1,session.trainingRivalLapTelemetry().completedLaps());
+    assertNull(session.duelResult(),"the rival must not end the player's race");
+    assertNull(session.duelReport());
+    double before = session.duelElapsedSeconds();
+    var pilot = new TrainingRivalPilot();
+    for (int tick=0;tick<36000&&session.duelResult()==null;tick++) {
+      var traffic=java.util.List.of(TrainingTrafficDecision.VehicleView.from(session.trainingRivalSnapshot()));
+      session.step(pilot.actions(session.astra().snapshot(),session.definition().track(),traffic,
+          session.definition().obstacles(),session.playerSlipstream()),STEP);
     }
     assertNotNull(session.duelResult());
     var result=session.duelResult();
     assertEquals(DuelScore.Outcome.RIVAL,result.outcome());
     assertEquals(1,result.rivalLaps());
+    assertEquals(1,result.playerLaps());
     var report=session.duelReport();
     assertEquals(1,report.rivalLaps().size());
-    assertTrue(report.playerLaps().isEmpty());
+    assertEquals(1,report.playerLaps().size());
     assertTrue(report.hasWinner());
-    assertEquals(0,result.playerLaps());
     assertTrue(result.rivalFinishSeconds()>60);
+    assertTrue(result.playerFinishSeconds()>before);
+    assertTrue(result.playerFinishSeconds()>result.rivalFinishSeconds());
     session.step(new DrivingActions(1,0,0,false),1);
     assertSame(result,session.duelResult());
     assertSame(result,session.finishOrAbandonDuel());

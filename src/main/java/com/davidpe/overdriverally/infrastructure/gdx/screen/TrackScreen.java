@@ -33,6 +33,7 @@ import com.davidpe.overdriverally.infrastructure.gdx.audio.AstraBrakingAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.RaceRadioAudio;
 import com.davidpe.overdriverally.infrastructure.gdx.audio.StartSignalAudio;
 import com.davidpe.overdriverally.application.race.StartCountdownCues;
+import com.davidpe.overdriverally.application.race.RaceLeaderboard;
 import com.davidpe.overdriverally.application.race.LastLapAnnouncement;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.BirdRenderer;
@@ -751,7 +752,8 @@ public final class TrackScreen extends ScreenBase {
     lapTimerHud.draw(session.playerLapProgress(), session.lapTimer(), session.sectorTiming(),
         Math.max(0f, delta),
         batch, smokeShapes, hintFont, 20f, WORLD_HEIGHT - 20f, session.isDuel(), session.duelGapSeconds(),
-        session.racePhase(), session.playerRacePosition(), session.raceDrivers().size());
+        session.racePhase(), session.isRace() ? RaceLeaderboard.from(session.raceStandings(), session.raceDrivers())
+            : java.util.List.of());
     // OVE-75: the same interpolated visual snapshot drives the car, camera and minimap marker.
     minimap.updateVehicle(snapshot.x(), snapshot.y(), snapshot.headingDegrees());
     var rivalForMap = session.trainingRivalSnapshot();

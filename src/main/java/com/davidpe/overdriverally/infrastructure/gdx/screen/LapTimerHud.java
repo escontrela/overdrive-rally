@@ -12,6 +12,8 @@ import com.davidpe.overdriverally.domain.race.LapTimer;
 import com.davidpe.overdriverally.domain.race.LapProgress;
 import com.davidpe.overdriverally.domain.race.SectorTiming;
 import com.davidpe.overdriverally.domain.race.RaceScore;
+import com.davidpe.overdriverally.application.race.RaceLeaderboard;
+import java.util.List;
 
 /** Reusable, resource-free timing panel. Borrows renderer/font and restores the font state. */
 final class LapTimerHud {
@@ -30,10 +32,14 @@ final class LapTimerHud {
   private static final float SECTOR_FIRST_ROW_OFFSET = 94f;
   private static final float SECTOR_ROW_SPACING = 19f;
   private static final float COMPETITION_ROW_OFFSET = 151f;
+  private static final int LEADERBOARD_COLUMNS = 3;
+  private static final float LEADERBOARD_ROW_HEIGHT = 18f;
+  private static final float LEADERBOARD_COLUMN_WIDTH = 47f;
 
   private final GlyphLayout layout = new GlyphLayout();
   private final StringBuilder gapText = new StringBuilder(20);
   private final StringBuilder positionText = new StringBuilder(12);
+  private final StringBuilder leaderboardText = new StringBuilder(12);
   private static final Color BEHIND = Color.valueOf("ff8875");
   private final StringBuilder lapProgress = new StringBuilder(24);
   private final StringBuilder current = new StringBuilder(20);
@@ -57,12 +63,12 @@ final class LapTimerHud {
 
   void draw(LapProgress progress, LapTimer timer, SectorTiming sectors, float delta, SpriteBatch batch,
       ShapeRenderer shapes, BitmapFont font, float x, float top, boolean showGap, double gap) {
-    draw(progress, timer, sectors, delta, batch, shapes, font, x, top, showGap, gap, null, 0, 0);
+    draw(progress, timer, sectors, delta, batch, shapes, font, x, top, showGap, gap, null, List.of());
   }
 
   void draw(LapProgress progress, LapTimer timer, SectorTiming sectors, float delta, SpriteBatch batch,
       ShapeRenderer shapes, BitmapFont font, float x, float top, boolean showGap, double gap,
-      RaceScore.Phase racePhase, int racePosition, int fieldSize) {
+      RaceScore.Phase racePhase, List<RaceLeaderboard.Entry> leaderboard) {
     lastPulse = Math.max(0f, lastPulse - delta);
     bestPulse = Math.max(0f, bestPulse - delta);
     boolean invalid = timer.lastLapInvalid();
@@ -74,7 +80,7 @@ final class LapTimerHud {
       previousBest = timer.bestSeconds();
     }
     boolean showRacePosition = racePhase != null;
-    float height = panelHeight(showGap || showRacePosition);
+    float height = showRacePosition ? racePanelHeight(leaderboard.size()) : panelHeight(showGap);
     Gdx.gl.glEnable(GL20.GL_BLEND);
     Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
     shapes.setProjectionMatrix(batch.getProjectionMatrix());
@@ -161,9 +167,17 @@ final class LapTimerHud {
     text(batch, font, "S3", x + 19, sectorBaseline(top, 2), 0.65f, Color.WHITE);
     text(batch, font, sector3, x + 73, sectorBaseline(top, 2), 0.77f, sectorColor(sectors, 2));
     if (showRacePosition) {
-      appendRacePosition(positionText, racePosition, fieldSize);
+      int racePosition = leaderboard.stream().filter(RaceLeaderboard.Entry::player)
+          .mapToInt(RaceLeaderboard.Entry::position).findFirst().orElse(0);
+      appendRacePosition(positionText, racePosition, leaderboard.size());
       text(batch, font, racePhase.name(), x + 19, competitionBaseline(top), 0.65f, Color.WHITE);
-      text(batch, font, positionText, x + 100, competitionBaseline(top), 0.88f, BEST_ACCENT);
+      text(batch, font, positionText, x + 100, competitionBaseline(top), 0.88f, LAPS_ACCENT);
+      for (int i = 0; i < leaderboard.size(); i++) {
+        var entry = leaderboard.get(i);
+        appendLeaderboardEntry(leaderboardText, entry);
+        text(batch, font, leaderboardText, leaderboardX(x, i), leaderboardBaseline(top, i),
+            0.65f, entry.player() ? LAPS_ACCENT : Color.WHITE);
+      }
     } else if (showGap) {
       appendGap(gapText, gap);
       text(batch, font, "GAP", x + 19, competitionBaseline(top), 0.65f, Color.WHITE);
@@ -207,6 +221,24 @@ final class LapTimerHud {
   static float panelHeight(boolean competitionRow) { return PANEL_HEIGHT + (competitionRow ? 20f : 0f); }
 
   static float competitionBaseline(float top) { return top - COMPETITION_ROW_OFFSET; }
+
+  static float racePanelHeight(int participants) {
+    return panelHeight(true) + ((participants + LEADERBOARD_COLUMNS - 1) / LEADERBOARD_COLUMNS)
+        * LEADERBOARD_ROW_HEIGHT;
+  }
+
+  static float leaderboardBaseline(float top, int index) {
+    return competitionBaseline(top) - (1 + index / LEADERBOARD_COLUMNS) * LEADERBOARD_ROW_HEIGHT;
+  }
+
+  static float leaderboardX(float x, int index) {
+    return x + 19f + (index % LEADERBOARD_COLUMNS) * LEADERBOARD_COLUMN_WIDTH;
+  }
+
+  static void appendLeaderboardEntry(StringBuilder target, RaceLeaderboard.Entry entry) {
+    target.setLength(0);
+    target.append(entry.position()).append(' ').append(entry.code());
+  }
 
   static void appendRacePosition(StringBuilder target, int position, int fieldSize) {
     target.setLength(0);

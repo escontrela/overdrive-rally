@@ -148,4 +148,19 @@ class LapTimerHudTest {
     assertTrue(top - LapTimerHud.panelHeight(true) > Stage1HudLayout.BOTTOM + Stage1HudLayout.HEIGHT);
   }
 
+  @Test void allSixLiveStandingsFitInsideThePanelInTwoRows() {
+    float top = VirtualScreenSize.HEIGHT - 20f;
+    float left = 20f;
+    float bottom = top - LapTimerHud.racePanelHeight(6);
+    assertTrue(bottom > Stage1HudLayout.BOTTOM + Stage1HudLayout.HEIGHT);
+    assertTrue(LapTimerHud.leaderboardBaseline(top, 0) < LapTimerHud.competitionBaseline(top));
+    assertTrue(LapTimerHud.leaderboardBaseline(top, 5) - 8f > bottom);
+    assertEquals(LapTimerHud.leaderboardBaseline(top, 0), LapTimerHud.leaderboardBaseline(top, 2));
+    assertTrue(LapTimerHud.leaderboardBaseline(top, 3) < LapTimerHud.leaderboardBaseline(top, 2));
+    assertTrue(LapTimerHud.leaderboardX(left, 2) + 35 < left + LapTimerHud.panelWidth());
+    var text = new StringBuilder();
+    LapTimerHud.appendLeaderboardEntry(text, new com.davidpe.overdriverally.application.race.RaceLeaderboard.Entry(6,"YOU",true));
+    assertEquals("6 YOU",text.toString());
+  }
+
 }

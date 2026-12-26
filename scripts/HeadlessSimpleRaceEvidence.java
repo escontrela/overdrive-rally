@@ -114,6 +114,26 @@ public class HeadlessSimpleRaceEvidence {
       captureScreen(new SimpleRaceResultsScreen(input(),r->{},race.raceResult(),drivers,reward,reward),"race-results");
       captureScreen(new WorkshopScreen(input(),r->{},catalog,selection.player(),id->{},()->reward),"garage-savings");
     }
+    // Actual live running grid with player last, then a results replay of an abandoned player.
+    var live=new TrackSession(definition);
+    var lastGrid=new ArrayList<>(ranked);lastGrid.remove(RaceDriver.PLAYER_ID);lastGrid.add(RaceDriver.PLAYER_ID);
+    live.configureRace(RaceScore.Phase.RACE,drivers,lastGrid,3,TimeOfDay.DAY,true);
+    for(int tick=0;tick<5*120;tick++) live.step(DrivingActions.neutral(),1.0/120);
+    width=1280;height=720;
+    capture(live,selection.player(),"race-live-standings",live.astra().snapshot());
+    // Replay the five measured rival results with the player's actual first two laps only.
+    var replay=new RaceScore(RaceScore.Phase.RACE,ranked,3,RaceDriver.PLAYER_ID);
+    replay.waitAtStart(3);
+    var observed=new ArrayList<RaceScore.Observation>();
+    for(var row:race.raceResult().standings()) {
+      var player=row.id().equals(RaceDriver.PLAYER_ID);
+      var completed=player?row.laps().subList(0,2):row.laps();
+      var best=completed.stream().mapToDouble(com.davidpe.overdriverally.domain.race.CompletedLap::seconds).min().orElseThrow();
+      observed.add(new RaceScore.Observation(row.id(),completed.size(),player?Double.NaN:row.lastCompletionAt(),0,best,completed));
+    }
+    replay.observe(observed,1);
+    var abandonedResult=replay.abandon();
+    captureScreen(new SimpleRaceResultsScreen(input(),r->{},abandonedResult,drivers,0,0),"race-abandoned-prizes");
     System.out.println("QUALIFIED="+qualifying.raceResult().standings().stream().filter(row->row.status()==RaceScore.Status.FINISHED).count());
     System.out.println("FINISHED="+race.raceResult().standings().stream().filter(row->row.status()==RaceScore.Status.FINISHED).count()+" REWARD="+reward);
     eglMakeCurrent(display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
