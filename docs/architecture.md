@@ -960,3 +960,9 @@ de física, contactos, cronometraje y combustible de `TrackSession`; un piloto e
 también debe respetar el servicio de boxes y la inmovilización durante éste.
 El mapa de fuentes y los comandos simulados localmente son la frontera de entrada:
 no hay sockets, lobby, autoridad online ni sincronización de red implementados.
+
+La fuente de comandos es un adaptador local y confiable, síncrono, ejecutado en el hilo de
+simulación: debe devolver de inmediato un comando válido o vacío, sin bloquear, lanzar
+excepciones ni efectuar I/O. Un futuro transporte deberá autenticar al participante,
+validar y almacenar temporalmente las órdenes fuera de ese hilo, y entregar al simulador
+solo los comandos disponibles para el tick correspondiente.
