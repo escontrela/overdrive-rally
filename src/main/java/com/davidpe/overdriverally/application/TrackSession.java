@@ -12,6 +12,8 @@ import com.davidpe.overdriverally.domain.collision.CollisionSolver;
 import com.davidpe.overdriverally.domain.collision.TrackObstacle;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
+import com.davidpe.overdriverally.domain.player.DrivingCommand;
+import com.davidpe.overdriverally.domain.player.DrivingCommandSource;
 import com.davidpe.overdriverally.domain.player.FuelTank;
 import com.davidpe.overdriverally.domain.player.DrivingTuning;
 import com.davidpe.overdriverally.domain.player.EngineTransmission;
@@ -42,6 +44,8 @@ import com.davidpe.overdriverally.domain.track.TrackSurface;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 import java.util.Objects;
 import java.util.SplittableRandom;
 import java.util.random.RandomGenerator;
@@ -69,6 +73,9 @@ public final class TrackSession {
 
   /** Exact fixed step in double ({@code 1/120}s); the accumulator runs in double precision. */
   private static final double STEP_SECONDS = 1.0 / 120.0;
+  public static final String TRAINING_RIVAL_ID = "training-rival";
+  public static final String SECONDARY_ID = "secondary";
+  private long nextCommandTick;
 
   private final TrackDefinition definition;
   private final RandomGenerator trainingRivalRandom;
@@ -96,7 +103,7 @@ public final class TrackSession {
   private List<RivalParticipant> activeRivals() {
     if (race != null) return raceRivals;
     return rivalStint == null || secondaryVehicle == null ? List.of()
-        : List.of(new RivalParticipant("training-rival", secondaryVehicle, rivalStint, rivalPitService, rivalLaps));
+        : List.of(new RivalParticipant(TRAINING_RIVAL_ID, secondaryVehicle, rivalStint, rivalPitService, rivalLaps));
   }
 
   private TimeOfDay timeOfDay = TimeOfDay.DAY;
@@ -541,7 +548,7 @@ public final class TrackSession {
     public PitServiceRenderState(PitServiceSession.State state,float x,float y,float headingDegrees,
         float stallX,float stallY,float stallHeadingDegrees,float apronSideSign,float phaseProgress,Owner owner) {
       this(state,x,y,headingDegrees,stallX,stallY,stallHeadingDegrees,apronSideSign,phaseProgress,owner,
-          owner == Owner.PLAYER ? RaceDriver.PLAYER_ID : "training-rival");
+          owner == Owner.PLAYER ? RaceDriver.PLAYER_ID : TRAINING_RIVAL_ID);
     }
     public enum Owner { PLAYER, RIVAL }
   }
@@ -699,7 +706,9 @@ public final class TrackSession {
       actions = DrivingActions.neutral();
     }
 
-    private void advance(float dt) { advanceVehicle(astra, sampler, actions, dt, slipstream.charge()); }
+    private void advance(DrivingActions command, float dt) {
+      advanceVehicle(astra, sampler, command, dt, slipstream.charge());
+    }
   }
 
   /** Last fixed-step wheel grass mask; bit 0 is front-left, bit 3 rear-right. */
@@ -794,15 +803,42 @@ public final class TrackSession {
         from, to, progress, cooldown, after.limiterActive(), after.reverse());
   }
 
+  /** Consume this frame's contact cues once; no presentation state feeds back to simulation. */
+  public List<ImpactCue> drainImpactCues() { return contacts.drainImpactCues(); }
+
   /**
    * Advances the session by one frame with the held input snapshot {@code actions}. The same actions
    * apply to every fixed step of this frame.
    */
-  /** Consume this frame's contact cues once; no presentation state feeds back to simulation. */
-  public List<ImpactCue> drainImpactCues() { return contacts.drainImpactCues(); }
-
   public void step(DrivingActions actions, double deltaSeconds) {
-    Objects.requireNonNull(actions, "actions");
+    stepCommands(Map.of(RaceDriver.PLAYER_ID, DrivingCommandSource.held(actions)), deltaSeconds);
+  }
+
+  /** Next session-local fixed tick, including non-driving start-countdown ticks. */
+  public long nextCommandTick() { return nextCommandTick; }
+
+  /** Stable IDs, independent of grid order, display name, paint and device. */
+  public List<String> participantIds() {
+    var ids = new ArrayList<String>();
+    ids.add(RaceDriver.PLAYER_ID);
+    for (var rival : activeRivals()) ids.add(rival.id);
+    if (secondaryVehicle != null && rivalStint == null) ids.add(SECONDARY_ID);
+    return List.copyOf(ids);
+  }
+
+  /**
+   * Advances the existing fixed-step simulation. Participants present in sources use only
+   * their supplied commands; a missing/misaddressed command is neutral. Unassigned rivals
+   * retain their existing AI; the unassigned player is neutral. The optional standalone
+   * SecondaryVehicle retains its legacy held controls. Sources are sampled on the session
+   * thread, once per driving tick, not at render cadence; no input is sampled during countdown.
+   * Bindings live only for this invocation; neither reset nor a later frame retains a source.
+   */
+  public void stepCommands(Map<String, DrivingCommandSource> sources, double deltaSeconds) {
+    sources = Map.copyOf(sources);
+    if (!participantIds().containsAll(sources.keySet())) {
+      throw new IllegalArgumentException("Unknown driving participant");
+    }
     contacts.clearImpactCues();
     if (duelResult() != null || raceResult() != null) return;
     if (!Double.isFinite(deltaSeconds) || deltaSeconds <= 0.0) {
@@ -819,6 +855,7 @@ public final class TrackSession {
     while (accumulator >= STEP_SECONDS && steps < DrivingTuning.MAX_STEPS_PER_FRAME) {
       if (duelStarting() || raceStarting()) {
         if (raceStarting()) race.waitAtStart(STEP_SECONDS); else duel.waitAtStart(STEP_SECONDS);
+        nextCommandTick++;
         accumulator -= STEP_SECONDS;
         steps++;
         continue;
@@ -830,8 +867,11 @@ public final class TrackSession {
       currentConeSnapshots = previousConeSnapshots;
       previousConeSnapshots = oldCurrentCones;
 
+      long tick = nextCommandTick++;
+      DrivingActions playerIntent = commandActions(sources, RaceDriver.PLAYER_ID, tick,
+          DrivingActions::neutral);
       DrivingActions playerActions = playerPitService != null && playerPitService.blocksDeparture()
-          ? new DrivingActions(0f, 0f, 0f, true, true) : actions;
+          ? new DrivingActions(0f, 0f, 0f, true, true) : playerIntent;
       // Resolve both wakes from the same authoritative pre-step poses. Neither participant's
       // already-integrated pose may give the other an ordering advantage.
       stepSlipstreams(dt);
@@ -849,7 +889,7 @@ public final class TrackSession {
       startLights.step(STEP_SECONDS);
 
       currentEngineState = astra.engineSnapshot();
-      advanceRivals(player, dt);
+      advanceRivals(player, dt, sources, tick);
       // Both participants' timing consumes their resolved trajectories exactly once, after
       // static, cone and inter-car contacts. The ghost observes the same player segments.
       advanceTiming(laps, player.path, before, currentState, practiceGhost);
@@ -864,7 +904,8 @@ public final class TrackSession {
       stepPitService(playerPitService, astra, dt, playerActions.throttle() <= 0.02f);
       for (var rival : activeRivals())
         stepPitService(rival.pit, rival.vehicle.astra, dt,
-            rival.pilot.state() == TrainingRivalStint.State.BOXED);
+            sources.containsKey(rival.id) ? rival.vehicle.actions.throttle() <= 0.02f
+                : rival.pilot.state() == TrainingRivalStint.State.BOXED);
       for (int index = 0; index < cones.size(); index++) {
         currentConeSnapshots[index].capture(cones.get(index));
       }
@@ -880,12 +921,27 @@ public final class TrackSession {
     alpha = (float) (accumulator / STEP_SECONDS);
   }
 
+  /** Exactly one addressed command is consumed for a participant at a driving tick. */
+  private static DrivingActions commandActions(Map<String, DrivingCommandSource> sources,
+      String participantId, long tick, Supplier<DrivingActions> fallback) {
+    var source = sources.get(participantId);
+    DrivingCommand command = source == null
+        ? new DrivingCommand(participantId, tick, fallback.get())
+        : Objects.requireNonNull(source.commandFor(participantId, tick), "command result")
+            .orElseGet(() -> DrivingCommand.neutral(participantId, tick));
+    return command.actionsFor(participantId, tick);
+  }
+
   /** One path for every controlled rival. With a single rival, contact order is unchanged.
    * Each unordered pair has at most one swept impulse and one final overlap resolution. */
-  private void advanceRivals(TrackContactResolver.Motion player, float dt) {
+  private void advanceRivals(TrackContactResolver.Motion player, float dt,
+      Map<String, DrivingCommandSource> sources, long tick) {
     var rivals = activeRivals();
     if (rivals.isEmpty()) {
-      if (secondaryVehicle != null && rivalStint == null) secondaryVehicle.advance(dt);
+      if (secondaryVehicle != null && rivalStint == null) {
+        var actions = commandActions(sources, SECONDARY_ID, tick, () -> secondaryVehicle.actions);
+        secondaryVehicle.advance(actions, dt);
+      }
       return;
     }
     var poses = rivals.stream().map(r -> r.vehicle.snapshot()).toList();
@@ -898,11 +954,17 @@ public final class TrackSession {
       traffic.add(TrainingTrafficDecision.VehicleView.from(astra.snapshot()));
       for (int j = 0; j < poses.size(); j++) if (i != j)
         traffic.add(TrainingTrafficDecision.VehicleView.from(poses.get(j)));
-      rival.vehicle.setActions(rival.pilot.actions(before, rival.timing.timer().completedLaps(),
-          rival.pit.state() == PitServiceSession.State.RELEASED,
-          before.speed() <= 2f && rival.pit.isParkedInBay(before.x(), before.y(), before.headingDegrees()),
-          rival.vehicle.fuelSnapshot(), traffic, obstacles, cones, dt, rival.vehicle.slipstream.snapshot()));
-      rival.vehicle.advance(dt);
+      var intent = commandActions(sources, rival.id, tick,
+          () -> rival.pilot.actions(before, rival.timing.timer().completedLaps(),
+              rival.pit.state() == PitServiceSession.State.RELEASED,
+              before.speed() <= 2f && rival.pit.isParkedInBay(before.x(), before.y(), before.headingDegrees()),
+              rival.vehicle.fuelSnapshot(), traffic, obstacles, cones, dt, rival.vehicle.slipstream.snapshot()));
+      // AI already holds its own BOXED state. An external driver must observe the same
+      // physical service restriction as the player, irrespective of the selected source.
+      var actions = sources.containsKey(rival.id) && rival.pit.blocksDeparture()
+          ? new DrivingActions(0f, 0f, 0f, true, true) : intent;
+      rival.vehicle.setActions(actions);
+      rival.vehicle.advance(actions, dt);
       motions.add(contacts.resolveStatics(rival.id, rival.vehicle.astra, rival.vehicle.sampler, before, dt));
     }
     int n = motions.size();
@@ -1007,6 +1069,7 @@ public final class TrackSession {
    * for a real restart.
    */
   public void reset() {
+    nextCommandTick = 0L;
     contacts.clearImpactCues();
     carPairImpulseCount = 0;
     playerSlipstream.reset();
