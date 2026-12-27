@@ -61,7 +61,7 @@ public final class CircuitLandscape {
 
     public static CircuitLandscape plan(TrackDefinition circuit, List<CircuitScenery.Zone> zones) {
         var config = circuit.sceneryConfiguration().landscape();
-        if (config.equals(Configuration.EMPTY)) return new CircuitLandscape(List.of(), List.of(), List.of(), config.theme());
+        if (config.equals(Configuration.EMPTY) && zones.stream().noneMatch(z->z.kind()==CircuitScenery.ZoneKind.SERVICE)) return new CircuitLandscape(List.of(), List.of(), List.of(), config.theme());
         var surface = new TrackSurface(circuit.track(), circuit.runoff().sand(), circuit.pitLane());
         for (var ground : config.ground()) {
             if (!safeGround(ground, surface)) throw new IllegalArgumentException("Landscape ground overlaps racing surface: " + ground.kind());
@@ -92,7 +92,25 @@ public final class CircuitLandscape {
                 }
             }
         }
-        return new CircuitLandscape(config.ground(), trees, config.furniture(), config.theme());
+        List<Ground> grounds=new ArrayList<>(config.ground());
+        int parkIndex=0;
+        for(var zone:zones) {
+            if(zone.kind()!=CircuitScenery.ZoneKind.SERVICE) continue;
+            // Precinct garden uses the reserved far side of the same approved zone;
+            // the building/pedestrian plan in CircuitScenery occupies the other side.
+            var corners=List.of(zone.point(85,-92),zone.point(225,-92),
+                    zone.point(225,92),zone.point(85,92));
+            var park=new Ground(GroundKind.PARK,corners,0);
+            if(!safeGround(park,surface)) throw new IllegalStateException("Service garden overlaps racing surface");
+            grounds.add(park);
+            String id="service-garden-"+parkIndex++;
+            for(int j=0;j<2;j++) {
+                var center=zone.point(155,j==0?-43:43);
+                trees.add(new TreePlacement(id+"-"+j,TreeVariant.values()[(zone.variant()+j)%TreeVariant.values().length],
+                    id,center.x(),center.y(),zone.rotation(),80));
+            }
+        }
+        return new CircuitLandscape(grounds, trees, config.furniture(), config.theme());
     }
 
     public static boolean inside(List<TrackPoint> polygon, float x, float y) {

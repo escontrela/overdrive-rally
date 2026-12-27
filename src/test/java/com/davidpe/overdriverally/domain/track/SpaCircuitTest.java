@@ -46,7 +46,15 @@ class SpaCircuitTest {
         var scene=spa.scenery();var land=spa.landscape();
         assertEquals(CircuitLandscape.GroundTheme.PAVED,land.theme());
         assertEquals(CircuitLandscape.GroundTheme.GRASS,TrackDefinition.FIRST_CIRCUIT.landscape().theme());
-        assertEquals(7,land.ground().stream().filter(g->g.kind()==CircuitLandscape.GroundKind.PARK).count());assertTrue(land.trees().size()<100);
+        long services=scene.zones().stream().filter(z->z.kind()==CircuitScenery.ZoneKind.SERVICE).count();
+        assertTrue(services>=20);
+        assertTrue(scene.zones().stream().filter(z->z.kind()==CircuitScenery.ZoneKind.SERVICE)
+            .filter(z->Math.abs(spa.track().lateralDistanceAt(z.center().x(),z.center().y()))<450).count()>=15);
+        assertEquals(7+services,land.ground().stream().filter(g->g.kind()==CircuitLandscape.GroundKind.PARK).count());
+        assertTrue(land.trees().size()<120);
+        var props=scene.scene(spa,land,CircuitScenery.Mode.COMPETITION);
+        assertTrue(props.stream().filter(p->p.kind()==SceneryPlacement.Kind.BUILDING).count()>=25);
+        assertTrue(TrackDefinition.FIRST_CIRCUIT.scenery().zones().stream().noneMatch(z->z.kind()==CircuitScenery.ZoneKind.SERVICE));
         assertTrue(scene.zones().size()>=12);
         var event=CircuitAudience.plan(spa,scene,land,CircuitScenery.Mode.COMPETITION);
         assertTrue(event.seated().size()>2000);assertTrue(event.clusters().size()>20);

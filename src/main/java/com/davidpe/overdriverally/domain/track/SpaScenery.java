@@ -49,7 +49,7 @@ final class SpaScenery {
             building(350,651,450,230,0),building(280,510,490,250,1),
             building(1050,1185,440,230,2),building(220,1300,410,220,3),
             building(650,825,420,210,1)),CircuitLandscape.GroundTheme.PAVED);
-        return new CircuitScenery.Configuration(List.of(
+        var requests=new ArrayList<>(List.of(
             request(PARKING,.11f,LEFT_OF_TRAVEL,0),request(BAR,.115f,LEFT_OF_TRAVEL,1),
             request(PARKING,.22f,LEFT_OF_TRAVEL,2),request(BAR,.245f,RIGHT_OF_TRAVEL,3),
             request(PARKING,.32f,LEFT_OF_TRAVEL,1),request(BAR,.34f,RIGHT_OF_TRAVEL,0),
@@ -57,7 +57,15 @@ final class SpaScenery {
             request(PARKING,.57f,RIGHT_OF_TRAVEL,3),request(BAR,.59f,LEFT_OF_TRAVEL,2),
             request(PARKING,.73f,LEFT_OF_TRAVEL,0),request(BAR,.77f,RIGHT_OF_TRAVEL,3),
             request(PARKING,.87f,LEFT_OF_TRAVEL,1),request(BAR,.89f,RIGHT_OF_TRAVEL,2)
-        ),CircuitScenery.Density.TRAINING,CircuitScenery.Density.TRAINING,
+        ));
+        // Service buildings and their garden islands are deliberately visual landmarks
+        // spread around the circuit. Alternating the side avoids an unbroken wall of buildings.
+        float[] serviceFractions={.062f,.092f,.145f,.185f,.255f,.285f,.345f,.373f,
+            .405f,.475f,.505f,.535f,.565f,.615f,.645f,.685f,.715f,.765f,
+            .805f,.845f,.905f,.932f,.955f};
+        for(int n=0;n<serviceFractions.length;n++)
+            requests.add(request(SERVICE,serviceFractions[n],n%2==0?LEFT_OF_TRAVEL:RIGHT_OF_TRAVEL,n%4));
+        return new CircuitScenery.Configuration(requests,CircuitScenery.Density.TRAINING,CircuitScenery.Density.TRAINING,
         new CircuitScenery.Density(22,6,94,48),List.of(
             zone(PARKING,-1500,2100,0),zone(BAR,-450,1980,1),
             zone(PARKING,450,2100,2),zone(BAR,1450,1900,3)),landscape);
