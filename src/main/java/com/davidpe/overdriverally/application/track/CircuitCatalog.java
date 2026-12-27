@@ -11,8 +11,7 @@ import java.util.Set;
 
 /**
  * Injectable, ordered catalog of selectable circuits. It contains product metadata only and never
- * opens files, reads devices or draws. The Training records catalog registers exactly Monza; Simple Race registers playable definitions
- * separately in PlayableCircuit. Tests may inject independent product metadata.
+ * opens files, reads devices or draws. The production catalog registers the two circuits offered in free practice and Simple Race; playable definitions live in PlayableCircuit. Tests may inject independent product metadata.
  *
  * <p>The first descriptor is the fallback for an unknown selection. Production constructs the
  * catalog with Monza first, so an unknown id always resolves back to the active Monza layout while
@@ -47,9 +46,9 @@ public final class CircuitCatalog {
     this.circuits = List.copyOf(circuits);
   }
 
-  /** Training catalog: Monza, pointing at its current layout revision and records file. */
+  /** Both current circuits; stable track IDs isolate their records files. */
   public static CircuitCatalog production() {
-    return new CircuitCatalog(List.of(monza()));
+    return new CircuitCatalog(List.of(monza(), spa()));
   }
 
   public static CircuitDescriptor monza() {

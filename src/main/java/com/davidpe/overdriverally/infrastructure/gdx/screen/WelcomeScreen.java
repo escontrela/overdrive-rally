@@ -82,7 +82,7 @@ public final class WelcomeScreen extends ScreenBase {
       return;
     }
     if (input.justPressed(GameInput.KEY_START)) {
-      transitions.onTransitionRequested(ScreenTransitionRequest.START_STAGE_ONE);
+      transitions.onTransitionRequested(ScreenTransitionRequest.OPEN_PRACTICE_SETUP);
       return;
     }
     if (input.justPressed(GameInput.KEY_UP)) {
@@ -92,7 +92,7 @@ public final class WelcomeScreen extends ScreenBase {
     } else if (input.justPressed(GameInput.KEY_CONFIRM)) {
       String selectedId = menu.apply(MenuAction.CONFIRM).selectedId();
       ScreenTransitionRequest request = switch (selectedId) {
-        case "practice" -> ScreenTransitionRequest.START_STAGE_ONE;
+        case "practice" -> ScreenTransitionRequest.OPEN_PRACTICE_SETUP;
         case "duel" -> ScreenTransitionRequest.OPEN_DUEL_SETUP;
         case "race" -> ScreenTransitionRequest.OPEN_SIMPLE_RACE_SETUP;
         case "workshop" -> ScreenTransitionRequest.OPEN_WORKSHOP;

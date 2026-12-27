@@ -6,12 +6,12 @@ import java.util.Objects;
 
 /** Selectable timing-capable circuit, independent of competitive mode or screen. */
 public record PlayableCircuit(CircuitDescriptor descriptor, TrackDefinition definition) {
-  /** Production selection for Simple Race, independent of Training records. */
-  public static java.util.List<PlayableCircuit> simpleRaceProduction() {
-    return Registry.RACE;
-  }
+  /** Single registry of production track definitions for practice and race. */
+  public static java.util.List<PlayableCircuit> production() { return Registry.CIRCUITS; }
+  /** Compatibility name for existing evidence scripts. */
+  public static java.util.List<PlayableCircuit> simpleRaceProduction() { return production(); }
   private static final class Registry {
-    static final java.util.List<PlayableCircuit> RACE = java.util.List.of(
+    static final java.util.List<PlayableCircuit> CIRCUITS = java.util.List.of(
         new PlayableCircuit(CircuitCatalog.monza(), TrackDefinition.FIRST_CIRCUIT),
         new PlayableCircuit(CircuitCatalog.spa(), com.davidpe.overdriverally.domain.track.SpaCircuit.create()));
   }

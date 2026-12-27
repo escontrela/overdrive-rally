@@ -6,8 +6,12 @@ package com.davidpe.overdriverally.infrastructure.gdx.screen;
  */
 public enum ScreenTransitionRequest {
 
-  /** Start key on Welcome or Hall of Fame: open Stage 1. */
+  /** Open the practice car/circuit selector before creating a session. */
+  OPEN_PRACTICE_SETUP,
+
+  /** Confirm the selector and enter free practice. */
   START_STAGE_ONE,
+  EXIT_PRACTICE_SETUP,
 
   /** Welcome F1 -> video Settings. */
   OPEN_SETTINGS,

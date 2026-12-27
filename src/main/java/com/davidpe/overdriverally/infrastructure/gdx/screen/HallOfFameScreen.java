@@ -237,7 +237,12 @@ public final class HallOfFameScreen extends ScreenBase {
       boolean focused = navigation.isFocused(option.id());
       Color color = selected ? CYAN : focused ? WHITE : MUTED;
       if (selected) drawCrispLeft(hintFont, ">", SIDEBAR_X + 12f, baseline, CYAN);
-      drawCrispLeft(hintFont, option.label(), SIDEBAR_X + 26f, baseline, color);
+      // Long circuit names are fitted to the side row; the table heading retains the full name.
+      hintFont.setColor(color);
+      String label=option.label();
+      layout.setText(hintFont,label,0,label.length(),color,SIDEBAR_WIDTH-42f,
+          com.badlogic.gdx.utils.Align.left,false,"...");
+      hintFont.draw(batch,layout,Math.round(SIDEBAR_X + 26f),Math.round(baseline));
     }
     String window = (start + 1) + "-" + end + " / " + options.size();
     drawCrispCentered(hintFont, window, SIDEBAR_X + SIDEBAR_WIDTH / 2f,

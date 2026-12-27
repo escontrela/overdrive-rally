@@ -8,6 +8,7 @@ import com.davidpe.overdriverally.domain.effect.GroundMarkPool;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import java.util.List;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import org.junit.jupiter.api.Test;
 
 class RivalSlideEffectsTest {
@@ -27,6 +28,25 @@ class RivalSlideEffectsTest {
     assertEquals(TeamLivery.TOYOTA.rgb(),effects.groundMark("red",0).rgb());
     assertEquals(GroundMarkPool.Kind.BODYWORK,effects.groundMark("blue",0).kind());
     effects.reset();assertEquals(0,effects.groundMarkCount("blue"));
+  }
+
+  @Test void everyRivalUsesConfiguredCircuitDustEvenAfterReset() {
+    var effects = new RivalSlideEffects(TerrainMaterial.GRAVEL_DUST);
+    var moving = new Astra(0,0);
+    moving.setVelocity(0,120);
+    var views = List.of(new TrackSession.RivalEffectView("blue",moving.snapshot(),15,15),
+        new TrackSession.RivalEffectView("red",moving.snapshot(),15,15));
+    effects.update(.01f, views, id->AstraSpriteLayout.measured());
+    assertTrue(effects.sandPuffs("blue")>0);
+    assertTrue(effects.sandPuffs("red")>0);
+    assertEquals(TerrainMaterial.GRAVEL_DUST, effects.sandDustColor("blue"));
+    assertEquals(TerrainMaterial.GRAVEL_DUST, effects.sandDustColor("red"));
+    effects.reset();
+    effects.update(.01f, views, id->AstraSpriteLayout.measured());
+    assertEquals(TerrainMaterial.GRAVEL_DUST, effects.sandDustColor("blue"));
+    var original = new RivalSlideEffects();
+    original.update(.01f, views, id->AstraSpriteLayout.measured());
+    assertEquals(TerrainMaterial.SAND_DUST, original.sandDustColor("blue"));
   }
 
   @Test void onlyActualSlipAndContactSurfacesEmitAndEachCarHasItsOwnTrail() {

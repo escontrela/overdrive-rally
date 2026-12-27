@@ -8,6 +8,7 @@ import com.davidpe.overdriverally.application.ImpactCue;
 import com.davidpe.overdriverally.domain.effect.TireRubberTrail;
 import com.davidpe.overdriverally.domain.effect.TireSlipFeedback;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,10 +21,13 @@ final class RivalSlideEffects {
   private static final class Effects {
     final AstraSmokeEffect smoke;
     final AstraTireRubberEffect rubber = new AstraTireRubberEffect();
-    final AstraSandDustEffect sand = new AstraSandDustEffect();
+    final AstraSandDustEffect sand;
     final AstraGrassEffect grass = new AstraGrassEffect();
 
-    Effects(AstraSpriteLayout layout) { smoke = new AstraSmokeEffect(layout); }
+    Effects(AstraSpriteLayout layout, TerrainMaterial.DustColor dustColor) {
+      smoke = new AstraSmokeEffect(layout);
+      sand = new AstraSandDustEffect(dustColor);
+    }
 
     void update(float dt, TrackSession.RivalEffectView view) {
       var pose = view.pose();
@@ -44,12 +48,21 @@ final class RivalSlideEffects {
   }
 
   private final Map<String, Effects> active = new LinkedHashMap<>();
+  private final TerrainMaterial.DustColor dustColor;
+
+  RivalSlideEffects() {
+    this(TerrainMaterial.SAND_DUST);
+  }
+
+  RivalSlideEffects(TerrainMaterial.DustColor dustColor) {
+    this.dustColor = java.util.Objects.requireNonNull(dustColor);
+  }
 
   void update(float dt, List<TrackSession.RivalEffectView> views,
       Function<String, AstraSpriteLayout> layout) {
     active.keySet().removeIf(id -> views.stream().noneMatch(view -> view.id().equals(id)));
     for (var view : views) {
-      active.computeIfAbsent(view.id(), id -> new Effects(layout.apply(id))).update(dt, view);
+      active.computeIfAbsent(view.id(), id -> new Effects(layout.apply(id), dustColor)).update(dt, view);
     }
   }
 
@@ -69,5 +82,6 @@ final class RivalSlideEffects {
   void reset() { active.clear(); }
   boolean emitting(String id) { return active.containsKey(id) && active.get(id).smoke.isEmitting(); }
   int smokeSamples(String id) { return active.containsKey(id) ? active.get(id).smoke.sampleCount() : 0; }
+  TerrainMaterial.DustColor sandDustColor(String id) { return active.get(id).sand.dustColor(); }
   int sandPuffs(String id) { return active.containsKey(id) ? active.get(id).sand.puffCount() : 0; }
 }

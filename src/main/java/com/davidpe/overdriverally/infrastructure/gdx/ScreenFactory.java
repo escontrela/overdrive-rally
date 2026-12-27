@@ -16,6 +16,8 @@ import com.davidpe.overdriverally.infrastructure.gdx.screen.DuelResultScreen;
 import java.util.List;
 import com.davidpe.overdriverally.domain.race.LapCoverageRequirement;
 import com.davidpe.overdriverally.application.race.PracticeGhost;
+import com.davidpe.overdriverally.application.race.PracticeSetup;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.PracticeSetupScreen;
 import com.davidpe.overdriverally.infrastructure.persistence.LocalPracticeGhostStore;
 import com.davidpe.overdriverally.application.TrackSession;
 import com.davidpe.overdriverally.application.race.HallOfFameQuery;
@@ -73,6 +75,7 @@ public class ScreenFactory {
    * #restoreCarSelection()} startup (missing/stale values fall back to Astra).
    */
   private CarDescriptor activeCar;
+  private PracticeSetup practiceSetup;
   private DuelSetup duelSetup;
   private DuelSetup.Selection activeDuel;
   private SimpleRaceSetup simpleRaceSetup;
@@ -248,16 +251,44 @@ public class ScreenFactory {
         activeDuel.player(), activeDuel.rival(), activeDuel.circuit().descriptor().displayName());
   }
 
-  /** Training duels currently use the existing Training catalog; Race has its own playable catalog. */
-  private List<PlayableCircuit> duelPlayableCircuits() {
-    return List.of(TrackDefinition.FIRST_CIRCUIT).stream()
-        .map(definition -> circuitCatalog.findByTrackId(definition.id())
-            .map(descriptor -> new PlayableCircuit(descriptor, definition)))
+  /** Registered definitions paired with the injected product catalog. One registry, no hardcoded
+   * Spa/Monza definitions in sessions or menus. Duels retain the existing Monza-only scope. */
+  private List<PlayableCircuit> playableCircuits() {
+    return PlayableCircuit.production().stream()
+        .map(c -> circuitCatalog.findByTrackId(c.definition().id())
+            .map(descriptor -> new PlayableCircuit(descriptor,c.definition())))
         .flatMap(java.util.Optional::stream).toList();
   }
 
+  private List<PlayableCircuit> duelPlayableCircuits() {
+    return playableCircuits().stream().filter(c->c.definition()==TrackDefinition.FIRST_CIRCUIT).toList();
+  }
+
+  /** Opening the menu freezes a session-local selector; the Garage selection is never written. */
+  public PracticeSetup newPracticeSetup() {
+    practiceSetup=new PracticeSetup(carCatalog.cars(),selectedCar().id(),playableCircuits());
+    return practiceSetup;
+  }
+
+  public Screen createPracticeSetupScreen() {
+    return new PracticeSetupScreen(input,transitions,newPracticeSetup());
+  }
+
+  public void cancelPracticeSetup() { practiceSetup=null; }
+
+  /** Create the selected circuit and bind the chosen car to this specific entry. */
+  public TrackSession createPracticeSession() {
+    var selected=practiceSetup==null
+        ? new PracticeSetup.Selection(selectedCar(),new PlayableCircuit(CircuitCatalog.monza(),TrackDefinition.FIRST_CIRCUIT))
+        : practiceSetup.selection();
+    practiceSetup=null;
+    var session=new TrackSession(selected.circuit().definition(),restoreLapCoverageRequirement());
+    noteRaceEntryCar(session,selected.player().id());
+    return session;
+  }
+
   public SimpleRaceSetup newSimpleRaceSetup() {
-    return new SimpleRaceSetup(carCatalog.cars(),selectedCar().id(),PlayableCircuit.simpleRaceProduction(),RaceRivalCatalog.production());
+    return new SimpleRaceSetup(carCatalog.cars(),selectedCar().id(),playableCircuits(),RaceRivalCatalog.production());
   }
   public Screen createSimpleRaceSetupScreen() {
     simpleRaceSetup=newSimpleRaceSetup();return new SimpleRaceSetupScreen(input,transitions,simpleRaceSetup);
@@ -345,13 +376,12 @@ public class ScreenFactory {
 
   /** Stage 1; injects the per-entry session plus the shared camera state and driving step. */
   public Screen createTrackScreen(TrackSession session) {
+    CarDescriptor car=practiceEntryCar(session);
     prepareTrainingRival(session);
     prepareTrainingFuel(session);
-    // OVE-177: actual race session entry. Freeze the confirmed car now, together with the
-    // descriptor passed to the screen below, before any later Workshop change can occur.
-    noteRaceEntryCar(session, activeCar != null ? activeCar.id() : null);
-    session.attachPracticeGhost(new PracticeGhost(session.definition().id(),
-        (activeCar != null ? activeCar : carCatalog.defaultCar()).id(), new LocalPracticeGhostStore()));
+    // Entry selection, rendering, fuel, ghost and ranking share the same frozen identity.
+    noteRaceEntryCar(session,car.id());
+    preparePracticeGhost(session,new LocalPracticeGhostStore());
     prepareStage1CameraDistance();
     // OVE-171: a new session starts with fresh lap references and no stale message, unless the
     // previous message was frozen by the initials modal — then it resumes on this entry instead
@@ -365,7 +395,11 @@ public class ScreenFactory {
     TrainingNotificationCoordinator lapNotifications = new TrainingNotificationCoordinator(
         hallOfFame.bestDurationMillis(session.definition().id()), trainerNotifications::show);
     return new TrackScreen(input, transitions, cameraDistance, session, driving, sessionSuspended,
-        this::saveCameraDistanceDefault, trainerNotifications, lapNotifications, activeCar);
+        this::saveCameraDistanceDefault, trainerNotifications, lapNotifications, car);
+  }
+
+  void preparePracticeGhost(TrackSession session,PracticeGhost.Store store) {
+    session.attachPracticeGhost(new PracticeGhost(session.definition().id(),practiceEntryCar(session).id(),store));
   }
 
   void prepareTrainingRival(TrackSession session) {
@@ -375,8 +409,15 @@ public class ScreenFactory {
 
   void prepareTrainingFuel(TrackSession session) {
     restoreFuelSettings();
-    CarDescriptor car = activeCar != null ? activeCar : carCatalog.defaultCar();
-    session.configureFuel(car.fuelSpec(), CarCatalog.trainingRival().fuelSpec(), infiniteFuel);
+    session.configureFuel(practiceEntryCar(session).fuelSpec(), CarCatalog.trainingRival().fuelSpec(), infiniteFuel);
+  }
+
+  private CarDescriptor practiceEntryCar(TrackSession session) {
+    if(session==raceEntrySession && raceEntryCarId!=null) {
+      var car=carCatalog.find(raceEntryCarId);
+      if(car.isPresent()) return car.get();
+    }
+    return activeCar!=null?activeCar:carCatalog.defaultCar();
   }
 
   public boolean restoreFuelSettings() {
@@ -522,9 +563,7 @@ public class ScreenFactory {
 
   /** Freeze only the player history before the active driving screen is disposed. */
   public Screen createTrainingSummaryScreen(TrackSession session) {
-    String entryId = session == raceEntrySession ? raceEntryCarId : null;
-    CarDescriptor car = entryId == null ? activeCar : carCatalog.find(entryId).orElse(activeCar);
-    String carLabel = car == null ? carCatalog.defaultCar().label() : car.label();
+    String carLabel = practiceEntryCar(session).label();
     String circuit = circuitCatalog.circuits().stream()
         .filter(c -> c.trackId().equals(session.definition().id()))
         .map(c -> c.displayName()).findFirst().orElse(session.definition().id());
@@ -550,7 +589,7 @@ public class ScreenFactory {
   /** Hall of Fame query coordinator shared by the rest screen and Stage 1 exit capture. */
   public HallOfFameQuery hallOfFameQuery() { return hallOfFame; }
 
-  /** Production catalog (Monza) or the injected test catalog. */
+  /** Production circuit catalog or the injected test catalog. */
   public CircuitCatalog circuitCatalog() { return circuitCatalog; }
 
   /** The single session camera-distance state injected into every Stage 1 entry. */
