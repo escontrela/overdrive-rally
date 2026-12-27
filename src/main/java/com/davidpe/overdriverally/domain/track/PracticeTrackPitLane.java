@@ -44,35 +44,44 @@ public final class PracticeTrackPitLane {
     private PracticeTrackPitLane() {
     }
 
+    /** Circuit-owned canonical anchors, independent of geometry generation. */
+    public record Anchors(float fork, float fullFrom, float fullTo, float merge, float buildingRowStart) {}
+
     /** Builds the validated pit-lane layout of the active Practice Track. */
     public static PitLaneLayout create(PracticeTrack track) {
+        return create(track, PitLaneConfig.defaults(), new Anchors(FORK_PROGRESS, FULL_FROM_PROGRESS,
+                FULL_TO_PROGRESS, MERGE_PROGRESS, BUILDING_ROW_START_PROGRESS));
+    }
+
+    public static PitLaneLayout create(PracticeTrack track, PitLaneConfig config, Anchors anchors) {
         Objects.requireNonNull(track, "track");
-        PitLaneConfig config = PitLaneConfig.defaults();
+        Objects.requireNonNull(config, "config");
+        Objects.requireNonNull(anchors, "anchors");
         float length = track.centerlineLength();
         ProgressInterval reserved = PracticeTrackRunoffs.metaStraightInterval(track);
-        for (float anchor : new float[] {FORK_PROGRESS, FULL_FROM_PROGRESS, FULL_TO_PROGRESS,
-                MERGE_PROGRESS, BUILDING_ROW_START_PROGRESS}) {
+        for (float anchor : new float[] {anchors.fork(), anchors.fullFrom(), anchors.fullTo(),
+                anchors.merge(), anchors.buildingRowStart()}) {
             if (!reserved.contains(anchor)) {
                 throw new IllegalStateException(
                         "pit anchor " + anchor + " leaves the reserved finish straight");
             }
         }
-        List<PitBuilding> buildings = buildings(track, config, length);
-        List<PitSeparationBlock> blocks = separationBlocks(track, config, length);
-        PitLaneLayout layout = PitLaneLayout.of(track, config, FORK_PROGRESS, FULL_FROM_PROGRESS,
-                FULL_TO_PROGRESS, MERGE_PROGRESS, buildings, blocks);
+        List<PitBuilding> buildings = buildings(track, config, length, anchors);
+        List<PitSeparationBlock> blocks = separationBlocks(track, config, length, anchors);
+        PitLaneLayout layout = PitLaneLayout.of(track, config, anchors.fork(), anchors.fullFrom(),
+                anchors.fullTo(), anchors.merge(), buildings, blocks);
         validate(track, layout);
         return layout;
     }
 
     private static List<PitBuilding> buildings(PracticeTrack track, PitLaneConfig config,
-            float length) {
+            float length, Anchors anchors) {
         float side = config.sideSign();
         float outerEdge = config.laneCentreLateral() + side * config.laneOuterHalfWidth();
         float centreLateral = outerEdge + side * config.buildingDepthAcross() / 2f;
         List<PitBuilding> buildings = new ArrayList<>(config.buildingCount());
         for (int index = 0; index < config.buildingCount(); index++) {
-            float centreProgress = wrap(BUILDING_ROW_START_PROGRESS
+            float centreProgress = wrap(anchors.buildingRowStart()
                     + index * config.buildingPitch() + config.buildingWidthAlong() / 2f, length);
             TrackPoint centre = track.pointAt(centreProgress);
             TrackPoint tangent = track.tangentAt(centreProgress);
@@ -89,15 +98,15 @@ public final class PracticeTrackPitLane {
     }
 
     private static List<PitSeparationBlock> separationBlocks(PracticeTrack track,
-            PitLaneConfig config, float length) {
+            PitLaneConfig config, float length, Anchors anchors) {
         List<PitSeparationBlock> blocks = new ArrayList<>();
-        float from = forwardDistance(FORK_PROGRESS, FULL_FROM_PROGRESS, length)
+        float from = forwardDistance(anchors.fork(), anchors.fullFrom(), length)
                 + BLOCK_RAMP_MARGIN;
-        float to = forwardDistance(FORK_PROGRESS, FULL_TO_PROGRESS, length)
+        float to = forwardDistance(anchors.fork(), anchors.fullTo(), length)
                 - BLOCK_RAMP_MARGIN;
         int index = 0;
         for (float along = from; along <= to; along += config.separationBlockPitch()) {
-            float progress = wrap(FORK_PROGRESS + along, length);
+            float progress = wrap(anchors.fork() + along, length);
             TrackPoint centre = track.pointAt(progress);
             TrackPoint tangent = track.tangentAt(progress);
             float leftX = -tangent.y();

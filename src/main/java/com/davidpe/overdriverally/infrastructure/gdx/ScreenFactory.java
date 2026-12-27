@@ -218,7 +218,7 @@ public class ScreenFactory {
 
   /** Register playable definitions with their existing product catalog descriptors. */
   public DuelSetup newDuelSetup() {
-    return new DuelSetup(carCatalog.cars(), selectedCar().id(), List.of(CarCatalog.trainingRival()), playableCircuits().stream()
+    return new DuelSetup(carCatalog.cars(), selectedCar().id(), List.of(CarCatalog.trainingRival()), duelPlayableCircuits().stream()
         .map(c -> new DuelSetup.CircuitChoice(c.descriptor(),c.definition())).toList());
   }
 
@@ -248,8 +248,8 @@ public class ScreenFactory {
         activeDuel.player(), activeDuel.rival(), activeDuel.circuit().descriptor().displayName());
   }
 
-  /** Single playable definition registry for both competitive selectors. New circuits enter here once. */
-  private List<PlayableCircuit> playableCircuits() {
+  /** Training duels currently use the existing Training catalog; Race has its own playable catalog. */
+  private List<PlayableCircuit> duelPlayableCircuits() {
     return List.of(TrackDefinition.FIRST_CIRCUIT).stream()
         .map(definition -> circuitCatalog.findByTrackId(definition.id())
             .map(descriptor -> new PlayableCircuit(descriptor, definition)))
@@ -257,7 +257,7 @@ public class ScreenFactory {
   }
 
   public SimpleRaceSetup newSimpleRaceSetup() {
-    return new SimpleRaceSetup(carCatalog.cars(),selectedCar().id(),playableCircuits(),RaceRivalCatalog.production());
+    return new SimpleRaceSetup(carCatalog.cars(),selectedCar().id(),PlayableCircuit.simpleRaceProduction(),RaceRivalCatalog.production());
   }
   public Screen createSimpleRaceSetupScreen() {
     simpleRaceSetup=newSimpleRaceSetup();return new SimpleRaceSetupScreen(input,transitions,simpleRaceSetup);

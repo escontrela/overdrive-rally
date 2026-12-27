@@ -306,7 +306,7 @@ public final class TrackScreen extends ScreenBase {
         createdRivalSuspension = AstraSuspensionSheet.tryLoad(rivalArt);
       }
       if(session.isRace()) raceArt=new RaceFieldArt(session.raceDrivers());
-      createdRenderer = new PracticeTrackTerrainRenderer(circuit, TerrainMaterial.RALLY_FINE);
+      createdRenderer = new PracticeTrackTerrainRenderer(circuit, TerrainMaterial.forCircuit(circuit));
       createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
       createdGuardBarrier = new GuardBarrierRenderer(circuit.runoff().barrier());

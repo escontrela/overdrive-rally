@@ -26,6 +26,16 @@ public record TerrainMaterial(String grassPath, String asphaltPath, float tileSi
       "assets/images/terrain/sand-yellow-fine-v1.png",
       DEFAULT_SAND_TILE_SIZE);
 
+  /** Visual paving outside the race surface, using the same asphalt and sand elsewhere. */
+  public static final TerrainMaterial PAVED = new TerrainMaterial(
+      "assets/images/terrain/concrete-fine-v1.png", RALLY_FINE.asphaltPath(),
+      DEFAULT_TILE_SIZE, "assets/images/terrain/gravel-grey-fine-v1.png", DEFAULT_SAND_TILE_SIZE);
+
+  public static TerrainMaterial forCircuit(com.davidpe.overdriverally.domain.track.TrackDefinition circuit) {
+    return circuit.sceneryConfiguration().landscape().theme()
+        == com.davidpe.overdriverally.domain.track.CircuitLandscape.GroundTheme.PAVED
+        ? PAVED : RALLY_FINE;
+  }
   public TerrainMaterial {
     grassPath = requirePath(grassPath, "grassPath");
     asphaltPath = requirePath(asphaltPath, "asphaltPath");

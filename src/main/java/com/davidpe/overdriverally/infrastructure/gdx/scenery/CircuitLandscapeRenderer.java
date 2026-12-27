@@ -17,14 +17,18 @@ public final class CircuitLandscapeRenderer {
     private static final Color WATER = Color.valueOf("497d91");
     private static final Color TRACK_EDGE = Color.valueOf("95875d");
     private static final Color TRACK_FILL = Color.valueOf("c2b080");
+    private static final Color PAVED_PATH_EDGE = Color.valueOf("5e6267");
+    private static final Color PAVED_PATH_FILL = Color.valueOf("96948a");
     private record Layer(Color color, float[] vertices, short[] triangles, Aabb bounds) {}
     private record Ripple(float x,float y,float length) {}
     private record Road(float[] points, float width, Aabb bounds) {}
     private final List<Layer> water = new ArrayList<>();
     private final List<Road> roads = new ArrayList<>();
     private final List<Ripple> ripples = new ArrayList<>();
+    private final boolean paved;
 
     public CircuitLandscapeRenderer(CircuitLandscape plan) {
+        paved=plan.theme()==CircuitLandscape.GroundTheme.PAVED;
         for (var ground : plan.ground()) {
             if (ground.kind() == CircuitLandscape.GroundKind.WATER) {
                 var outline = smooth(ground.points());
@@ -42,6 +46,10 @@ public final class CircuitLandscapeRenderer {
                             ripples.add(new Ripple(px,py,length));
                     }
                 }
+            } else if (ground.kind() == CircuitLandscape.GroundKind.PARK) {
+                var outline=smooth(ground.points());
+                layer(outline,1f,Color.valueOf("525a47"));
+                layer(outline,.96f,Color.valueOf("7d8956"));
             } else {
                 float[] vertices = new float[ground.points().size()*2];
                 for(int i=0;i<ground.points().size();i++) {
@@ -113,8 +121,8 @@ public final class CircuitLandscapeRenderer {
             }
             for(var road:roads) {
                 if(!visible(road.bounds(),camera)) continue;
-                drawRoad(shapes,road,road.width(),TRACK_EDGE);
-                drawRoad(shapes,road,road.width()*.8f,TRACK_FILL);
+                drawRoad(shapes,road,road.width(),paved ? PAVED_PATH_EDGE : TRACK_EDGE);
+                drawRoad(shapes,road,road.width()*.8f,paved ? PAVED_PATH_FILL : TRACK_FILL);
             }
         } finally { shapes.end(); }
     }

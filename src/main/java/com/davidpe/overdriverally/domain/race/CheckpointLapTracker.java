@@ -56,8 +56,6 @@ import java.util.Objects;
  */
 public final class CheckpointLapTracker {
 
-    private static final String SECTOR_1_END_GATE_ID = "CP-S03-EXIT";
-    private static final String SECTOR_2_END_GATE_ID = "CP-S07-EXIT";
     private static final int COVERAGE_CELLS = 1000;
     private static final int FINISH = -1;
 
@@ -94,8 +92,8 @@ public final class CheckpointLapTracker {
         this.gates = definition.track().checkpoints();
         this.track = definition.track();
         this.surface = new TrackSurface(track, definition.runoff().sand(), definition.pitLane());
-        this.sector1EndGate = gateIndex(gates, SECTOR_1_END_GATE_ID);
-        this.sector2EndGate = gateIndex(gates, SECTOR_2_END_GATE_ID);
+        this.sector1EndGate = gateIndex(gates, track.sector1EndGateId());
+        this.sector2EndGate = gateIndex(gates, track.sector2EndGateId());
         if (sector1EndGate >= sector2EndGate) {
             throw new IllegalArgumentException("Sector boundaries must follow the driving order");
         }

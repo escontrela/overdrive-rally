@@ -8,12 +8,13 @@ import java.util.Random;
 
 /** Circuit-specific landscape art. All its elements are visual-only and excluded from physics. */
 public final class CircuitLandscape {
-    public enum GroundKind { WATER, ACCESS }
+    public enum GroundKind { WATER, ACCESS, PARK }
+    public enum GroundTheme { GRASS, PAVED }
     public record Ground(GroundKind kind, List<TrackPoint> points, float width) {
         public Ground {
             Objects.requireNonNull(kind);
             points = List.copyOf(points);
-            if (points.size() < (kind == GroundKind.WATER ? 3 : 2)
+            if (points.size() < (kind == GroundKind.ACCESS ? 2 : 3)
                     || !Float.isFinite(width) || width < 0 || (kind == GroundKind.ACCESS && width == 0))
                 throw new IllegalArgumentException("Invalid landscape ground");
         }
@@ -33,8 +34,12 @@ public final class CircuitLandscape {
         }
     }
     public record Configuration(List<Ground> ground, List<Grove> groves,
-            List<SceneryPlacement> furniture) {
+            List<SceneryPlacement> furniture, GroundTheme theme) {
+        public Configuration(List<Ground> ground, List<Grove> groves, List<SceneryPlacement> furniture) {
+            this(ground,groves,furniture,GroundTheme.GRASS);
+        }
         public Configuration {
+            Objects.requireNonNull(theme);
             ground = List.copyOf(ground);
             groves = List.copyOf(groves);
             furniture = List.copyOf(furniture);
@@ -43,10 +48,12 @@ public final class CircuitLandscape {
     }
 
     private final List<Ground> ground;
+    private final GroundTheme theme;
     private final List<TreePlacement> trees;
     private final List<SceneryPlacement> furniture;
 
-    private CircuitLandscape(List<Ground> ground, List<TreePlacement> trees, List<SceneryPlacement> furniture) {
+    private CircuitLandscape(List<Ground> ground, List<TreePlacement> trees, List<SceneryPlacement> furniture, GroundTheme theme) {
+        this.theme=theme;
         this.ground = List.copyOf(ground);
         this.trees = List.copyOf(trees);
         this.furniture = List.copyOf(furniture);
@@ -54,7 +61,7 @@ public final class CircuitLandscape {
 
     public static CircuitLandscape plan(TrackDefinition circuit, List<CircuitScenery.Zone> zones) {
         var config = circuit.sceneryConfiguration().landscape();
-        if (config.equals(Configuration.EMPTY)) return new CircuitLandscape(List.of(), List.of(), List.of());
+        if (config.equals(Configuration.EMPTY)) return new CircuitLandscape(List.of(), List.of(), List.of(), config.theme());
         var surface = new TrackSurface(circuit.track(), circuit.runoff().sand(), circuit.pitLane());
         for (var ground : config.ground()) {
             if (!safeGround(ground, surface)) throw new IllegalArgumentException("Landscape ground overlaps racing surface: " + ground.kind());
@@ -85,7 +92,7 @@ public final class CircuitLandscape {
                 }
             }
         }
-        return new CircuitLandscape(config.ground(), trees, config.furniture());
+        return new CircuitLandscape(config.ground(), trees, config.furniture(), config.theme());
     }
 
     public static boolean inside(List<TrackPoint> polygon, float x, float y) {
@@ -99,7 +106,7 @@ public final class CircuitLandscape {
 
     /** Sample the authored water polygon or complete path strip, including its rounded joins. */
     static boolean safeGround(Ground ground, TrackSurface surface) {
-        if (ground.kind() == GroundKind.WATER) {
+        if (ground.kind() != GroundKind.ACCESS) {
             var b=ground.bounds();
             for(float x=b.minX(); x<=b.maxX(); x+=24)
                 for(float y=b.minY(); y<=b.maxY(); y+=24)
@@ -136,6 +143,7 @@ public final class CircuitLandscape {
         }
         return true;
     }
+    public GroundTheme theme() { return theme; }
     public List<Ground> ground() { return ground; }
     public List<TreePlacement> trees() { return trees; }
     public List<SceneryPlacement> furniture() { return furniture; }
