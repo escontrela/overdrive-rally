@@ -6,12 +6,13 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.davidpe.overdriverally.domain.effect.SandDustTrail;
 import com.davidpe.overdriverally.domain.player.Astra;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 
 /**
  * LibGDX adapter for {@link SandDustTrail} (OVE-141). It owns no native resource: TrackScreen
  * supplies its already-owned {@link ShapeRenderer}. Puffs are drawn in world space after the
- * terrain and before the car (above the grass marks, below the engine smoke), so the yellow
- * cloud stays fixed to the sand while the camera follows.
+ * terrain and before the car (above the grass marks, below the engine smoke), so the runoff-colored
+ * cloud stays fixed to the sand or gravel while the camera follows.
  *
  * <p>Emission needs only real sand-wheel contact plus real motion: unlike the engine smoke it
  * does not require throttle, so coasting, braking and reversing on sand all raise dust, while a
@@ -19,13 +20,18 @@ import com.davidpe.overdriverally.domain.player.Astra;
  */
 final class AstraSandDustEffect {
 
-  /**
-   * Warm tan dust, deliberately a shade darker than the light sand texture so the cloud stays
-   * legible against the band it was kicked from (checked in the OVE-139 GL evidence).
-   */
-  static final Color DUST_COLOR = new Color(0.74f, 0.56f, 0.30f, 1f);
-
+  private final TerrainMaterial.DustColor dustColor;
   private final SandDustTrail trail = new SandDustTrail();
+
+  AstraSandDustEffect() {
+    this(TerrainMaterial.SAND_DUST);
+  }
+
+  AstraSandDustEffect(TerrainMaterial.DustColor dustColor) {
+    this.dustColor = java.util.Objects.requireNonNull(dustColor);
+  }
+
+  TerrainMaterial.DustColor dustColor() { return dustColor; }
 
   void update(float deltaSeconds, int sandMask, Astra.Snapshot snapshot) {
     if (snapshot == null) {
@@ -57,11 +63,11 @@ final class AstraSandDustEffect {
       try {
         for (int index = 0; index < trail.puffCount(); index++) {
           SandDustTrail.Puff puff = trail.puff(index);
-          float puffAlpha = puff.alpha();
+          float puffAlpha = dustColor.renderedAlpha(puff.alpha());
           if (puffAlpha <= 0f) {
             continue;
           }
-          shapes.setColor(DUST_COLOR.r, DUST_COLOR.g, DUST_COLOR.b, puffAlpha);
+          shapes.setColor(dustColor.red(), dustColor.green(), dustColor.blue(), puffAlpha);
           shapes.circle(puff.x(), puff.y(), puff.radius(), 10);
         }
       } finally {

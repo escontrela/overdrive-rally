@@ -150,9 +150,9 @@ public final class TrackScreen extends ScreenBase {
   private final ShapeRenderer smokeShapes;
   private final AstraSmokeEffect smokeEffect;
   private final AstraGrassEffect grassEffect;
-  private final AstraSandDustEffect sandDustEffect = new AstraSandDustEffect();
+  private final AstraSandDustEffect sandDustEffect;
   private final AstraTireRubberEffect tireRubberEffect = new AstraTireRubberEffect();
-  private final RivalSlideEffects rivalSlideEffects = new RivalSlideEffects();
+  private final RivalSlideEffects rivalSlideEffects;
   private final BrakingFeedback brakingFeedback = new BrakingFeedback();
   private float slipWarningSeconds;
   private boolean slipWarningLit;
@@ -265,6 +265,9 @@ public final class TrackScreen extends ScreenBase {
     this.worldCamera.zoom = this.cameraDistance.current().zoomFactor();
     this.worldViewport = new FitViewport(WORLD_WIDTH, WORLD_HEIGHT, worldCamera);
     TrackDefinition circuit = session.definition();
+    TerrainMaterial terrainMaterial = TerrainMaterial.forCircuit(circuit);
+    this.sandDustEffect = new AstraSandDustEffect(terrainMaterial.runoffDust());
+    this.rivalSlideEffects = new RivalSlideEffects(terrainMaterial.runoffDust());
     this.startGrid = new StartGridRenderer(circuit.startGrid());
     var spawn = session.astra().snapshot();
     this.followCamera = new FollowCamera(worldCamera, spawn.x(), spawn.y(),
@@ -306,7 +309,7 @@ public final class TrackScreen extends ScreenBase {
         createdRivalSuspension = AstraSuspensionSheet.tryLoad(rivalArt);
       }
       if(session.isRace()) raceArt=new RaceFieldArt(session.raceDrivers());
-      createdRenderer = new PracticeTrackTerrainRenderer(circuit, TerrainMaterial.RALLY_FINE);
+      createdRenderer = new PracticeTrackTerrainRenderer(circuit, terrainMaterial);
       createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
       createdGuardBarrier = new GuardBarrierRenderer(circuit.runoff().barrier());
@@ -631,7 +634,7 @@ public final class TrackScreen extends ScreenBase {
     // OVE-28: actual wheel grass contacts create persistent motes and volatile particles.
     grassEffect.update(delta, session.grassMask() & ~session.sandMask(), snapshot);
 
-    // OVE-141: moving sand-wheel contacts raise the persistent yellow dust cloud; a stopped
+    // OVE-141: moving sand-wheel contacts raise the persistent material-colored dust cloud; a stopped
     // car or a wheel off the sand lays nothing, and live puffs keep dissipating in the world.
     sandDustEffect.update(delta, session.sandMask(), snapshot);
 

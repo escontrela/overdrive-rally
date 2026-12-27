@@ -50,7 +50,7 @@ public class HeadlessCircuitPanorama {
     int panoramaWidth=args.length>1 ? Integer.parseInt(args[1]) : CircuitPanoramaCapture.DEFAULT_WIDTH;
     var mode=args.length>2 ? CircuitScenery.Mode.valueOf(args[2]) : CircuitScenery.Mode.FREE_TRAINING;
     var time=args.length>3?TimeOfDay.valueOf(args[3]):TimeOfDay.DAY;
-    Pixmap pixmap=CircuitPanoramaCapture.capture(TrackDefinition.FIRST_CIRCUIT,mode,panoramaWidth,time);
+    Pixmap pixmap=CircuitPanoramaCapture.capture(CircuitPanoramaCapture.circuit(args.length>4?args[4]:"monza"),mode,panoramaWidth,time);
     try {
       FileHandle file=new FileHandle(output);
       file.parent().mkdirs();

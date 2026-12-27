@@ -13,9 +13,11 @@ import org.junit.jupiter.api.Test;
 class CircuitCatalogTest {
 
   @Test
-  void productionContainsExactlyMonzaAndPreservesTheActiveTrackRevision() {
+  void productionContainsMonzaAndSpaAndPreservesTheActiveTrackRevision() {
     CircuitCatalog catalog = CircuitCatalog.production();
-    assertEquals(1, catalog.circuits().size());
+    assertEquals(2, catalog.circuits().size());
+    assertEquals("spa",catalog.circuits().getLast().id());
+    assertEquals("spa-francorchamps-v1",catalog.circuits().getLast().trackId());
     CircuitDescriptor monza = catalog.circuits().get(0);
     assertEquals(CircuitCatalog.MONZA_ID, monza.id());
     assertEquals("MONZA", monza.displayName());

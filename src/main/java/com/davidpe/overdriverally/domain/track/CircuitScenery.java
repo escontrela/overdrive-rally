@@ -12,7 +12,7 @@ import java.util.Objects;
  * render camera, random session state, or vehicle physics.
  */
 public final class CircuitScenery {
-    public enum ZoneKind { CAMP, PARKING, BAR }
+    public enum ZoneKind { CAMP, PARKING, BAR, SERVICE }
     public static final int PARKING_COLUMNS = 12;
     public static final int PARKING_CAPACITY = 2 * PARKING_COLUMNS;
     private static final float PARKING_SLOT_PITCH = 52f;
@@ -85,6 +85,7 @@ public final class CircuitScenery {
     private static final float CAMP_WIDTH = 300f, CAMP_HEIGHT = 178f;
     private static final float PARKING_WIDTH = 680f, PARKING_HEIGHT = 272f;
     private static final float BAR_WIDTH = 340f, BAR_HEIGHT = 236f;
+    private static final float SERVICE_WIDTH = 500f, SERVICE_HEIGHT = 236f;
     private static final float MAX_ANCHOR_SHIFT = 1800f;
     private final List<Zone> zones;
     private final Configuration configuration;
@@ -117,6 +118,10 @@ public final class CircuitScenery {
             }
             zones.add(zone);
         }
+        // Service precincts must also stay away from landscape authored separately.
+        List<Aabb> landscapeBlocked = new ArrayList<>();
+        for (var item : configuration.landscape().furniture()) landscapeBlocked.add(item.bounds().expanded(CLEARANCE));
+        for (var ground : configuration.landscape().ground()) landscapeBlocked.add(ground.bounds().expanded(CLEARANCE));
         float length = circuit.track().centerlineLength();
         for (ZoneRequest request : configuration.requests()) {
             float target = length * request.lapFraction();
@@ -132,11 +137,13 @@ public final class CircuitScenery {
                     case CAMP -> CAMP_WIDTH;
                     case PARKING -> PARKING_WIDTH;
                     case BAR -> BAR_WIDTH;
+                    case SERVICE -> SERVICE_WIDTH;
                 };
                 float height = switch (request.kind()) {
                     case CAMP -> CAMP_HEIGHT;
                     case PARKING -> PARKING_HEIGHT;
                     case BAR -> BAR_HEIGHT;
+                    case SERVICE -> SERVICE_HEIGHT;
                 };
                 float rotation = (float)Math.toDegrees(Math.atan2(fence.normalTowardTrackX(),
                         -fence.normalTowardTrackY()));
@@ -146,7 +153,9 @@ public final class CircuitScenery {
                     TrackPoint center = new TrackPoint(fence.x() - fence.normalTowardTrackX() * offset,
                             fence.y() - fence.normalTowardTrackY() * offset);
                     Zone zone = new Zone(request.kind(), center, rotation, width, height, request.variant());
-                    if (clear(zone, surface, obstacles, zones)) {
+                    boolean clearLandscape=request.kind()!=ZoneKind.SERVICE ||
+                        landscapeBlocked.stream().noneMatch(b->b.intersects(zone.bounds()));
+                    if (clearLandscape && clear(zone, surface, obstacles, zones)) {
                         zones.add(zone); placed = true; break;
                     }
                 }
@@ -163,7 +172,10 @@ public final class CircuitScenery {
 
     private static boolean clear(Zone zone, TrackSurface surface, List<Aabb> obstacles, List<Zone> zones) {
         Aabb bounds = zone.bounds();
-        for (Aabb obstacle : obstacles) if (bounds.intersects(obstacle)) return false;
+        for (Aabb obstacle : obstacles) {
+            if (bounds.intersects(obstacle) &&
+                    (zone.kind()!=ZoneKind.SERVICE || overlapsOriented(zone,obstacle))) return false;
+        }
         for (Zone other : zones) if (bounds.expanded(72).intersects(other.bounds())) return false;
         // Sample both edges and interior of the rotated footprint, including the margin.
         int nx = (int)Math.ceil((zone.width() + 2 * CLEARANCE) / 20);
@@ -175,6 +187,18 @@ public final class CircuitScenery {
                     || surface.isPitLane(p.x(), p.y())) return false;
         }
         return true;
+    }
+
+    /** Exact rectangle-vs-AABB separating axes: keep large rotated visitor precincts close to
+     * the fence without falsely rejecting their empty AABB corners. Physical bounds remain
+     * conservative; road/sand clearance is independently sampled below. */
+    private static boolean overlapsOriented(Zone zone,Aabb box) {
+        double angle=Math.toRadians(zone.rotation());
+        float ux=(float)Math.cos(angle),uy=(float)Math.sin(angle);
+        float dx=box.centerX()-zone.center().x(),dy=box.centerY()-zone.center().y();
+        float hx=box.width()/2,hy=box.height()/2;
+        return Math.abs(dx*ux+dy*uy)<=zone.width()/2+hx*Math.abs(ux)+hy*Math.abs(uy)
+            && Math.abs(-dx*uy+dy*ux)<=zone.height()/2+hx*Math.abs(uy)+hy*Math.abs(ux);
     }
 
     public List<Zone> zones() { return zones; }
@@ -207,6 +231,8 @@ public final class CircuitScenery {
                 }
             } else if (zone.kind() == ZoneKind.BAR) {
                 addBar(out, zone, density);
+            } else if (zone.kind() == ZoneKind.SERVICE) {
+                addService(out, zone, density);
             } else {
                 add(out, zone, SceneryPlacement.Kind.CARAVAN, -82, -39, 0, 112, 52, zone.variant());
                 add(out, zone, SceneryPlacement.Kind.AWNING, -82, 13, 0, 95, 50, zone.variant());
@@ -220,6 +246,21 @@ public final class CircuitScenery {
             }
         }
         return List.copyOf(out);
+    }
+
+    /** Roadside visitor service/maintenance precinct. Its garden is planned as ground in
+     * CircuitLandscape using this same validated zone; only furniture is emitted here. */
+    private static void addService(List<SceneryPlacement> out, Zone zone, Density density) {
+        int v=zone.variant();
+        add(out,zone,SceneryPlacement.Kind.BUILDING,-124,26,0,210,148,v);
+        if (v%2==0) add(out,zone,SceneryPlacement.Kind.BUILDING,29,48,0,88,82,(v+1)%4);
+        else add(out,zone,SceneryPlacement.Kind.BAR_KIOSK,29,47,0,86,74,(v+1)%4);
+        add(out,zone,SceneryPlacement.Kind.VAN,-145,-79,90,88,42,(v+2)%4);
+        add(out,zone,SceneryPlacement.Kind.CAR, -43,-80,90,65,34,(v+3)%4);
+        add(out,zone,SceneryPlacement.Kind.TABLE,29,-45,10,40,26,v);
+        float[][] people={{-195,-54},{-91,-56},{-16,-53},{44,-19},{61,-77},{-238,-55}};
+        for(int i=0;i<density.spectatorsPerZone();i++)
+            add(out,zone,SceneryPlacement.Kind.SPECTATOR,people[i][0],people[i][1],i*63,17,18,(v+i)%4);
     }
 
     /** A terrace and its contents share the validated zone and use the same local transform. */

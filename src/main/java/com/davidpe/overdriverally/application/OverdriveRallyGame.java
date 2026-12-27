@@ -3,7 +3,6 @@ package com.davidpe.overdriverally.application;
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
-import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
@@ -200,7 +199,11 @@ public final class OverdriveRallyGame extends Game {
       return false;
     }
     switch (request) {
-      // Welcome / Hall of Fame start key -> Stage 1; timer stops counting.
+      case OPEN_PRACTICE_SETUP -> {
+        restPage = null;
+        showScreen(screenFactory.createPracticeSetupScreen());
+      }
+      case EXIT_PRACTICE_SETUP -> { screenFactory.cancelPracticeSetup(); showWelcomeScreen(); }
       case START_STAGE_ONE -> showStage1Screen();
       case OPEN_DUEL_SETUP -> {
         restPage = null;
@@ -284,8 +287,7 @@ public final class OverdriveRallyGame extends Game {
   /** Shows Stage 1 with a fresh session; the rest timer neither counts nor rotates until Esc. */
   private void showStage1Screen() {
     restPage = null;
-    session = new TrackSession(TrackDefinition.FIRST_CIRCUIT,
-        screenFactory.restoreLapCoverageRequirement());
+    session = screenFactory.createPracticeSession();
     showScreen(screenFactory.createTrackScreen(session));
   }
 

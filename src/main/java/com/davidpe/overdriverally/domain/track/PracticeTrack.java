@@ -73,10 +73,6 @@ public final class PracticeTrack {
     private static final float META_DESIGN_U = 680f;
     private static final float META_DESIGN_V = 560f;
 
-    /** Finish-line point in world units; derives from the design point and the route scale. */
-    private static final float META_X = designX(META_DESIGN_U);
-    private static final float META_Y = designY(META_DESIGN_V);
-
     /**
      * Lateral half-span of each checkpoint gate. Derived from the authoritative half width plus the
      * shared kerb width and the recoverable grass margin: 97 + 12 + 18 = 127. No duplicated 80/110
@@ -140,13 +136,27 @@ public final class PracticeTrack {
     private final float[] cumulative; // length n + 1; cumulative[n] == centerlineLength
     private final TrackBounds bounds;
     private final List<TrackGate> checkpoints;
+    private final String sector1EndGateId;
+    private final String sector2EndGateId;
+
+    /** An authored checkpoint anchor in the layout design frame. */
+    record CheckpointAnchor(String id, float u, float v) { }
+
+    public String sector1EndGateId() { return sector1EndGateId; }
+    public String sector2EndGateId() { return sector2EndGateId; }
 
     /**
      * Builds a closed track from a B-spline control polygon expressed in the OVE-64 design frame.
-     * Package-private: the product exposes only {@link #FIRST_CIRCUIT}; this seam exists for the
-     * domain tests of degenerate data.
+     * Package-private Monza-compatible constructor, also used by geometry tests.
      */
     PracticeTrack(float[] controlPointsDesign, float width) {
+        this(controlPointsDesign, width, META_DESIGN_U, META_DESIGN_V, null,
+                "CP-S03-EXIT", "CP-S07-EXIT");
+    }
+
+    /** Other layouts own their finish anchor and ordered checkpoint anchors. */
+    PracticeTrack(float[] controlPointsDesign, float width, float finishU, float finishV,
+            List<CheckpointAnchor> anchors, String sector1, String sector2) {
         if (controlPointsDesign == null) {
             throw new IllegalArgumentException("control points are required");
         }
@@ -194,9 +204,10 @@ public final class PracticeTrack {
         // Rotate so the sample nearest to the finish line becomes index 0 (arc-length origin).
         int start = 0;
         float best = Float.MAX_VALUE;
+        float finishX=designX(finishU), finishY=designY(finishV);
         for (int i = 0; i < samples; i++) {
-            float dx = raw.xs[i] - META_X;
-            float dy = raw.ys[i] - META_Y;
+            float dx = raw.xs[i] - finishX;
+            float dy = raw.ys[i] - finishY;
             float d = dx * dx + dy * dy;
             if (d < best) {
                 best = d;
@@ -233,7 +244,14 @@ public final class PracticeTrack {
         float half = width / 2f;
         bounds = new TrackBounds(minX - half, minY - half, maxX + half, maxY + half);
 
-        checkpoints = List.copyOf(buildCheckpoints());
+        checkpoints = List.copyOf(anchors == null ? buildCheckpoints() : buildLayoutCheckpoints(anchors));
+        sector1EndGateId = sector1;
+        sector2EndGateId = sector2;
+        if (anchors != null) {
+            var ids = checkpoints.stream().map(TrackGate::id).toList();
+            if (ids.indexOf(sector1) < 0 || ids.indexOf(sector2) <= ids.indexOf(sector1))
+                throw new IllegalArgumentException("Invalid sector boundaries");
+        }
     }
 
     /**
@@ -326,6 +344,21 @@ public final class PracticeTrack {
                     new TrackPoint(forwardX, forwardY)));
         }
         return gates;
+    }
+
+    private List<TrackGate> buildLayoutCheckpoints(List<CheckpointAnchor> anchors) {
+        var result = new ArrayList<TrackGate>();
+        float previous=-1, span=width/2+TrackSurface.KERB_WIDTH+GATE_GRASS_MARGIN;
+        var ids = new java.util.HashSet<String>();
+        for (var anchor : anchors) {
+            float p=progressAt(designX(anchor.u()),designY(anchor.v()));
+            if (p<=previous || !ids.add(anchor.id())) throw new IllegalArgumentException("Unordered/duplicate checkpoint "+anchor.id());
+            previous=p;
+            var c=pointAt(p); var t=tangentAt(p);
+            result.add(new TrackGate(anchor.id(),new TrackPoint(c.x()-t.y()*span,c.y()+t.x()*span),
+                    new TrackPoint(c.x()+t.y()*span,c.y()-t.x()*span),t));
+        }
+        return result;
     }
 
     /** Design u to world x: one uniform scale for the whole route. */

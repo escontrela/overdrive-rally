@@ -81,7 +81,7 @@ public final class CircuitPanoramaCapture {
         else session.configureTimeOfDay(time);
         List<Disposable> resources = new ArrayList<>();
         try {
-            var terrain = own(resources,new PracticeTrackTerrainRenderer(definition,TerrainMaterial.RALLY_FINE));
+            var terrain = own(resources,new PracticeTrackTerrainRenderer(definition,TerrainMaterial.forCircuit(definition)));
             var pit = own(resources,new PitLaneRenderer(definition.pitLane(),TerrainMaterial.RALLY_FINE));
             var panels = own(resources,new BrakingPanelRenderer(definition.planBrakingPanels().panels()));
             var stands = own(resources,new GrandstandRenderer(definition.grandstands()));
@@ -163,12 +163,21 @@ public final class CircuitPanoramaCapture {
         disposables.add(item); return item;
     }
 
-    /** Desktop launcher for local use: output PNG, width, mode and time are optional CLI arguments. */
+    /** Resolve a production circuit for both panorama launchers, Monza by default. */
+    public static TrackDefinition circuit(String id) {
+        if(id.equalsIgnoreCase("monza")) return TrackDefinition.FIRST_CIRCUIT;
+        return com.davidpe.overdriverally.application.track.PlayableCircuit.simpleRaceProduction().stream()
+            .filter(c -> c.descriptor().id().equalsIgnoreCase(id)).findFirst().orElseThrow(
+                () -> new IllegalArgumentException("Unknown circuit: "+id)).definition();
+    }
+
+    /** Desktop launcher: output PNG, width, mode, time and circuit id. */
     public static void main(String[] args) {
         String output = args.length>0 ? args[0] : "monza-panorama.png";
         int width = args.length>1 ? Integer.parseInt(args[1]) : DEFAULT_WIDTH;
         var mode = args.length>2 ? CircuitScenery.Mode.valueOf(args[2]) : CircuitScenery.Mode.FREE_TRAINING;
         var time = args.length>3 ? TimeOfDay.valueOf(args[3]) : TimeOfDay.DAY;
+        var definition=circuit(args.length>4?args[4]:"monza");
         var config = new Lwjgl3ApplicationConfiguration();
         config.setTitle("Overdrive Rally panorama capture");
         config.setWindowedMode(640,480);
@@ -177,7 +186,7 @@ public final class CircuitPanoramaCapture {
         new Lwjgl3Application(new ApplicationAdapter() {
             @Override public void create() {
                 try {
-                    Pixmap pixmap = capture(TrackDefinition.FIRST_CIRCUIT,mode,width,time);
+                    Pixmap pixmap = capture(definition,mode,width,time);
                     try {
                         FileHandle file = new FileHandle(output);
                         file.parent().mkdirs();

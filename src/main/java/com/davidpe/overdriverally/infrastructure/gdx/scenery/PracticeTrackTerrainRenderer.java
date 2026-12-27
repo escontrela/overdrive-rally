@@ -92,7 +92,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
      * Builds with the current Practice Track fine material.
      */
     public PracticeTrackTerrainRenderer(TrackDefinition definition) {
-        this(definition, TerrainMaterial.RALLY_FINE);
+        this(definition, TerrainMaterial.forCircuit(definition));
     }
 
     /**
@@ -112,7 +112,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
         float sandInnerVisual = track.halfWidth() + STRAIGHT_EDGE_WIDTH - 2f;
         sand = List.copyOf(PracticeTrackGeometry.sandMeshes(definition.runoff().sand(),
                 material.sandTileSize(), sandInnerVisual, Color.WHITE_FLOAT_BITS));
-        asphalt = PracticeTrackGeometry.asphaltMesh(track, ASPHALT_SEGMENTS,
+        asphalt = PracticeTrackGeometry.asphaltMesh(track, Math.max(ASPHALT_SEGMENTS, (int)Math.ceil(track.centerlineLength()/40f)),
                 material.tileSize(), Color.WHITE_FLOAT_BITS);
         kerbs = List.copyOf(PracticeTrackGeometry.kerbStrips(track, KERB_WIDTH,
                 STRAIGHT_EDGE_WIDTH, KERB_BLOCK_SIZE));

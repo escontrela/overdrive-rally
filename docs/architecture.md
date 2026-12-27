@@ -925,3 +925,12 @@ en espectadores de pie; los vehículos estacionados y mobiliario no se
 animan. La cámara descarta usando el límite ampliado, y TrackScreen
 avanza el reloj visual solo en frames activos. No se toca el plan
 inmutable ni la física; al pausar, el público conserva su pose.
+
+### OVE-221/222/223 — Segundo circuito: Spa (Simple Race y Practice Track)
+
+- `SpaCircuit` es la configuración del segundo trazado; las anclas de meta, checkpoints y sectores son datos de cada circuito. `PracticeTrack` conserva la geometría original de Monza, y `CheckpointLapTracker` consulta sus límites de sector en el trazado configurado.
+- `PracticeTrackPitLane.Anchors` configura el fork, meseta, merge y fila de garajes. El mismo planificador construye las seis plazas; no se añade una lógica de repostaje.
+- `PlayableCircuit.production()` registra los dos circuitos; `PracticeSetup` congela circuito/coche de Garage al iniciar práctica, sin modificar la selección persistente. Welcome abre el selector antes de crear `TrackSession`; `ScreenFactory` usa esa entrada para modelo/art, fuel, ghost, cronometraje, resumen y Hall of Fame. Las tablas de Monza y Spa tienen IDs de trazado y ficheros separados. One to One conserva Monza. Simple Race reutiliza TrackSession, RaceScore, IA, colisiones y premios.
+- `CircuitLandscape.GroundTheme` distingue el césped de Monza del pavimento y parques pequeños de Spa; `TerrainMaterial.forCircuit()` se usa tanto en juego como panorámicas. El pavimento y mobiliario son presentación, no rutas válidas adicionales. `CircuitLighting.Profile.visitorPrecincts` añade luz de gradas, parques y accesos al perfil de Spa sin modificar Monza.
+
+OVE-222: `TerrainMaterial.runoffDust` aporta paleta al efecto de jugador y rivales; Monza conserva su color original, Spa usa gris neutro sin alterar física ni generación de partículas.

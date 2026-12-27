@@ -23,7 +23,10 @@ public final class CircuitLighting {
 
   /** Tunable per layout, independent from day/night selection and from competition rules. */
   public record Profile(float poleSpacing, float roadRadius, float pitRadius,
-      float visitorRadius) {
+      float visitorRadius, boolean visitorPrecincts) {
+    public Profile(float poleSpacing,float roadRadius,float pitRadius,float visitorRadius) {
+      this(poleSpacing,roadRadius,pitRadius,visitorRadius,false);
+    }
     public static final Profile STANDARD = new Profile(330f, 275f, 245f, 145f);
     public Profile {
       if (!positive(poleSpacing)||!positive(roadRadius)||!positive(pitRadius)||!positive(visitorRadius))
@@ -89,6 +92,34 @@ public final class CircuitLighting {
         ||item.kind()==SceneryPlacement.Kind.GRANDSTAND) {
       var p=new TrackPoint(item.center().x(),item.center().y()-item.height()/2);
       result.add(new Light(Kind.BUILDING,item.center(),p,p,profile.visitorRadius()*1.25f));
+    }
+    if (profile.visitorPrecincts()) {
+      // Public concourses and roof-side lighting are visual and independent of occupancy.
+      for (var stand : circuit.grandstands()) if (stand instanceof StraightGrandstand s) {
+        double heading=Math.toRadians(s.headingDegrees());
+        float fx=(float)Math.sin(heading), fy=(float)Math.cos(heading);
+        for (float fraction : new float[]{-.33f,0,.33f}) {
+          var p=new TrackPoint(s.centerX()+fx*s.length()*fraction,s.centerY()+fy*s.length()*fraction);
+          result.add(new Light(Kind.VISITOR,p,p,p,profile.visitorRadius()*1.25f));
+        }
+      }
+      for (var ground:circuit.sceneryConfiguration().landscape().ground()) {
+        if (ground.kind()==CircuitLandscape.GroundKind.ACCESS) {
+          for (int i=1;i<ground.points().size();i++) {
+            var a=ground.points().get(i-1);var b=ground.points().get(i);
+            int steps=Math.max(1,(int)Math.ceil(Math.hypot(b.x()-a.x(),b.y()-a.y())/380));
+            for(int j=0;j<steps;j++) {
+              float f=(j+.5f)/steps;
+              var p=new TrackPoint(a.x()+(b.x()-a.x())*f,a.y()+(b.y()-a.y())*f);
+              result.add(new Light(Kind.VISITOR,p,p,p,profile.visitorRadius()*.65f));
+            }
+          }
+        } else if (ground.kind()==CircuitLandscape.GroundKind.PARK) {
+          var box=ground.bounds();
+          var p=new TrackPoint(box.centerX(),box.centerY());
+          result.add(new Light(Kind.VISITOR,p,p,p,profile.visitorRadius()*1.35f));
+        }
+      }
     }
     return List.copyOf(result);
   }

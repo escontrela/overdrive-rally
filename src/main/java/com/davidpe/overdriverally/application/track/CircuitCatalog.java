@@ -11,8 +11,7 @@ import java.util.Set;
 
 /**
  * Injectable, ordered catalog of selectable circuits. It contains product metadata only and never
- * opens files, reads devices or draws. Production registers exactly Monza; tests may inject a small
- * multi-circuit catalog without adding playable production circuits or a second track geometry.
+ * opens files, reads devices or draws. The production catalog registers the two circuits offered in free practice and Simple Race; playable definitions live in PlayableCircuit. Tests may inject independent product metadata.
  *
  * <p>The first descriptor is the fallback for an unknown selection. Production constructs the
  * catalog with Monza first, so an unknown id always resolves back to the active Monza layout while
@@ -22,6 +21,11 @@ public final class CircuitCatalog {
 
   public static final String MONZA_ID = "monza";
   public static final String MONZA_NAME = "MONZA";
+
+  public static CircuitDescriptor spa() {
+    return new CircuitDescriptor("spa", "SPA-FRANCORCHAMPS",
+        com.davidpe.overdriverally.domain.track.SpaCircuit.ID);
+  }
 
   private final List<CircuitDescriptor> circuits;
 
@@ -42,9 +46,9 @@ public final class CircuitCatalog {
     this.circuits = List.copyOf(circuits);
   }
 
-  /** Production catalog: only Monza, pointing at the current layout revision and records file. */
+  /** Both current circuits; stable track IDs isolate their records files. */
   public static CircuitCatalog production() {
-    return new CircuitCatalog(List.of(monza()));
+    return new CircuitCatalog(List.of(monza(), spa()));
   }
 
   public static CircuitDescriptor monza() {

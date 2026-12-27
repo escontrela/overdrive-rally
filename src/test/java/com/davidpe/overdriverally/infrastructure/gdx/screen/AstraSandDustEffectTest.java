@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.davidpe.overdriverally.domain.effect.SandDustTrail;
 import com.davidpe.overdriverally.domain.player.Astra;
 import org.junit.jupiter.api.Test;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 
 /**
  * OVE-141: the graphics adapter forwards real sand contacts and real motion to the trail without
@@ -35,6 +36,27 @@ final class AstraSandDustEffectTest {
     effect.reset();
     assertEquals(0, effect.puffCount());
     assertFalse(effect.hasPuffs());
+  }
+
+  @Test
+  void changingRunoffMaterialOnlyChangesTintAndRenderedOpacityRatherThanDustLifetimeOrEmission() {
+    var sand = new AstraSandDustEffect();
+    var gravel = new AstraSandDustEffect(TerrainMaterial.GRAVEL_DUST);
+    assertEquals(TerrainMaterial.SAND_DUST, sand.dustColor());
+    assertEquals(TerrainMaterial.GRAVEL_DUST, gravel.dustColor());
+    var pose = movingNorth().snapshot();
+    for (int i = 0; i < 120; i++) {
+      int mask = i < 30 ? ALL_WHEELS : 0;
+      sand.update(DT, mask, pose);
+      gravel.update(DT, mask, pose);
+      assertEquals(sand.puffCount(), gravel.puffCount());
+      for (int n = 0; n < sand.puffCount(); n++) {
+        assertEquals(sand.puff(n).alpha(), gravel.puff(n).alpha());
+        assertEquals(sand.puff(n).radius(), gravel.puff(n).radius());
+        assertEquals(sand.puff(n).x(), gravel.puff(n).x());
+        assertEquals(sand.puff(n).y(), gravel.puff(n).y());
+      }
+    }
   }
 
   @Test
