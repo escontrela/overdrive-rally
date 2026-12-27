@@ -934,3 +934,29 @@ inmutable ni la física; al pausar, el público conserva su pose.
 - `CircuitLandscape.GroundTheme` distingue el césped de Monza del pavimento y parques pequeños de Spa; `TerrainMaterial.forCircuit()` se usa tanto en juego como panorámicas. El pavimento y mobiliario son presentación, no rutas válidas adicionales. `CircuitLighting.Profile.visitorPrecincts` añade luz de gradas, parques y accesos al perfil de Spa sin modificar Monza.
 
 OVE-222: `TerrainMaterial.runoffDust` aporta paleta al efecto de jugador y rivales; Monza conserva su color original, Spa usa gris neutro sin alterar física ni generación de partículas.
+
+## Comandos de conducción por participante (OVE-220)
+
+La cadena de entrada de usuario sigue siendo teclado/Joy-Con → `GameInput.poll()` →
+`DrivingActions` (muestra mantenida por frame) → `OverdriveRallyGame.advanceDriving()` →
+`TrackSession.step()`. El paso legado adapta esa muestra a `DrivingCommandSource.held()`,
+de modo que cada integración de 1/120 s consume un comando puro e inmutable
+(`DrivingCommand(participantId, tick, actions)`). No se transmiten posiciones, velocidades ni
+decisiones de colisión: el piloto decide; el coche simula.
+
+`TrackSession.stepCommands()` recibe fuentes por ID estable (`player`, `training-rival`,
+IDs de `RaceDriver` y `secondary` para el vehículo auxiliar). Las fuentes se consultan en el
+hilo de simulación, una vez por tick de conducción, sin depender de LibGDX ni del FPS.
+El tick empieza en cero, incluye la cuenta atrás (sin consultar fuentes durante ésta),
+continúa después de las pausas y vuelve a cero en un reinicio. IDs desconocidos en el mapa
+se rechazan antes de simular; un comando ausente, futuro, antiguo o dirigido a otro
+participante usa neutral, nunca la última orden. `DrivingActions` conserva la saturación de
+valores finitos y el rechazo de NaN/infinito.
+
+Las fuentes explícitas sustituyen únicamente la decisión del participante correspondiente;
+los demás rivales mantienen `TrainingRivalStint` y su piloto IA (tráfico, recuperación,
+rebufo y estrategia de boxes). Se conserva el orden de integración y el mismo pipeline
+de física, contactos, cronometraje y combustible de `TrackSession`; un piloto externo
+también debe respetar el servicio de boxes y la inmovilización durante éste.
+El mapa de fuentes y los comandos simulados localmente son la frontera de entrada:
+no hay sockets, lobby, autoridad online ni sincronización de red implementados.

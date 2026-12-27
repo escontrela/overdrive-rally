@@ -11,6 +11,7 @@ import com.davidpe.overdriverally.domain.collision.StaticObstacle;
 import com.davidpe.overdriverally.domain.player.Astra;
 import com.davidpe.overdriverally.domain.player.AstraSpriteLayout;
 import com.davidpe.overdriverally.domain.player.DrivingActions;
+import com.davidpe.overdriverally.domain.player.DrivingCommandSource;
 import com.davidpe.overdriverally.domain.player.SurfaceSampler;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import com.davidpe.overdriverally.domain.track.PracticeTrackPitStalls;
@@ -21,6 +22,7 @@ import com.davidpe.overdriverally.domain.track.ConeState;
 import com.davidpe.overdriverally.domain.race.CheckpointLapTracker;
 import java.util.SplittableRandom;
 import java.util.ArrayList;
+import java.util.Map;
 import java.lang.reflect.Field;
 import org.junit.jupiter.api.Test;
 
@@ -180,6 +182,24 @@ class TrainingRivalCollisionTest {
     assertTrue(DEFINITION.track().progressAt(impact.trainingRivalSnapshot().x(),
         impact.trainingRivalSnapshot().y()) > DEFINITION.track().centerlineLength() - 20f,
         "the final resolved rival pose remains before the finish");
+  }
+
+  @Test
+  void externallyCommandedRivalCannotClaimFinishThroughSharedCollision() {
+    var sources = Map.of(TrackSession.TRAINING_RIVAL_ID,
+        DrivingCommandSource.held(DrivingActions.neutral()));
+
+    TrackSession control = sessionNearFinishCheckpoint(false);
+    control.stepCommands(sources, STEP);
+    assertTrue(control.trainingRivalLapTelemetry().completedLaps() == 1,
+        "an external command still earns legitimate checkpoint credit");
+
+    TrackSession impact = sessionNearFinishCheckpoint(true);
+    impact.stepCommands(sources, STEP);
+    assertTrue(impact.trainingRivalImpulseCount() > 0,
+        "commands from an external driver still meet the shared physical contact solver");
+    assertTrue(impact.trainingRivalLapTelemetry().completedLaps() == 0,
+        "an impact that backs out of the finish must not create lap credit");
   }
 
   private static TrackSession sessionNearFinishCheckpoint(boolean impact) {
