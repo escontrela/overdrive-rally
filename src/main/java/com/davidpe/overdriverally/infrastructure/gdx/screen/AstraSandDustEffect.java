@@ -63,7 +63,7 @@ final class AstraSandDustEffect {
       try {
         for (int index = 0; index < trail.puffCount(); index++) {
           SandDustTrail.Puff puff = trail.puff(index);
-          float puffAlpha = puff.alpha();
+          float puffAlpha = dustColor.renderedAlpha(puff.alpha());
           if (puffAlpha <= 0f) {
             continue;
           }

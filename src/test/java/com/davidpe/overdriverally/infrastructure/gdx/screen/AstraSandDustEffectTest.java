@@ -39,7 +39,7 @@ final class AstraSandDustEffectTest {
   }
 
   @Test
-  void changingRunoffMaterialOnlyChangesColorRatherThanDustLifetimeOrEmission() {
+  void changingRunoffMaterialOnlyChangesTintAndRenderedOpacityRatherThanDustLifetimeOrEmission() {
     var sand = new AstraSandDustEffect();
     var gravel = new AstraSandDustEffect(TerrainMaterial.GRAVEL_DUST);
     assertEquals(TerrainMaterial.SAND_DUST, sand.dustColor());

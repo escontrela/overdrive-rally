@@ -18,12 +18,19 @@ public record TerrainMaterial(String grassPath, String asphaltPath, float tileSi
   /** World size of one sand texture tile, in world units (OVE-133 starting point). */
   public static final float DEFAULT_SAND_TILE_SIZE = 96f;
 
-  /** Immutable RGB palette; opacity is controlled by the existing dust trail lifetime. */
-  public record DustColor(float red, float green, float blue) {
+  /** Immutable dust tint and opacity scale; the trail still controls the lifetime fade. */
+  public record DustColor(float red, float green, float blue, float opacityScale) {
+    public DustColor(float red, float green, float blue) {
+      this(red, green, blue, 1f);
+    }
     public DustColor {
-      if (!validChannel(red) || !validChannel(green) || !validChannel(blue)) {
-        throw new IllegalArgumentException("Invalid runoff dust color");
+      if (!validChannel(red) || !validChannel(green) || !validChannel(blue) || !validChannel(opacityScale)) {
+        throw new IllegalArgumentException("Invalid runoff dust color or opacity");
       }
+    }
+
+    public float renderedAlpha(float trailAlpha) {
+      return trailAlpha * opacityScale;
     }
 
     private static boolean validChannel(float value) {
@@ -33,7 +40,7 @@ public record TerrainMaterial(String grassPath, String asphaltPath, float tileSi
 
   /** Preserve OVE-141's warm Monza dust exactly; gravel uses a cooler neutral shade. */
   public static final DustColor SAND_DUST = new DustColor(0.74f, 0.56f, 0.30f);
-  public static final DustColor GRAVEL_DUST = new DustColor(0.43f, 0.44f, 0.45f);
+  public static final DustColor GRAVEL_DUST = new DustColor(0.43f, 0.44f, 0.45f, 0.65f);
 
   /** Current Practice Track material: fine grass and asphalt textures plus fine yellow sand. */
   public static final TerrainMaterial RALLY_FINE = new TerrainMaterial(

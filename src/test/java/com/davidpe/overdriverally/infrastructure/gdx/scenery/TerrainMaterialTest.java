@@ -39,6 +39,9 @@ class TerrainMaterialTest {
     assertTrue(Math.abs(gravel.red()-gravel.green()) < .03f
         && Math.abs(gravel.red()-gravel.blue()) < .03f, "grey dust, no yellow cast");
     assertEquals(TerrainMaterial.GRAVEL_DUST, gravel);
+    assertEquals(.5f, monza.runoffDust().renderedAlpha(.5f), 0f);
+    assertEquals(.325f, gravel.renderedAlpha(.5f), .00001f);
+    assertEquals(0f, gravel.renderedAlpha(0f), 0f);
     assertEquals(monza.runoffDust(),
         new TerrainMaterial("grass.png","asphalt.png",512f,"sand.png",96f).runoffDust(),
         "legacy construction preserves Monza dust");
@@ -49,6 +52,8 @@ class TerrainMaterialTest {
     assertThrows(IllegalArgumentException.class, () -> new TerrainMaterial.DustColor(-.01f,0f,0f));
     assertThrows(IllegalArgumentException.class, () -> new TerrainMaterial.DustColor(0f,1.01f,0f));
     assertThrows(IllegalArgumentException.class, () -> new TerrainMaterial.DustColor(0f,0f,Float.NaN));
+    assertThrows(IllegalArgumentException.class, () -> new TerrainMaterial.DustColor(0f,0f,0f,1.01f));
+    assertThrows(IllegalArgumentException.class, () -> new TerrainMaterial.DustColor(0f,0f,0f,Float.NaN));
     assertThrows(NullPointerException.class,
         () -> new TerrainMaterial("grass.png","asphalt.png",512f,"sand.png",96f,null));
   }
