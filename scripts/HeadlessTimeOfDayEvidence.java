@@ -24,7 +24,7 @@ public final class HeadlessTimeOfDayEvidence extends HeadlessSimpleRaceEvidence 
       var def=TrackDefinition.FIRST_CIRCUIT;
       var race=new SimpleRaceSetup(catalog.cars(),CarCatalog.ASTRA_ID,
           List.of(new PlayableCircuit(CircuitCatalog.monza(),def)),RaceRivalCatalog.production());
-      var duel=new DuelSetup(catalog.cars(),CarCatalog.ASTRA_ID,List.of(CarCatalog.trainingRival()),
+      var duel=new DuelSetup(catalog.cars(),CarCatalog.ASTRA_ID,com.davidpe.overdriverally.application.race.RaceRivalCatalog.production(),
           List.of(new DuelSetup.CircuitChoice(CircuitCatalog.monza(),def)));
       for(int night=0;night<2;night++){
         race.move(SimpleRaceSetup.Row.TIME_OF_DAY.ordinal());

@@ -24,7 +24,7 @@ public final class SimpleRaceSetupScreen extends DuelPanelScreen {
     else if (input.justPressed(GameInput.KEY_RIGHT)) setup.change(1);
     else if (input.justPressed(GameInput.KEY_CONFIRM)) {
       if (setup.row() == SimpleRaceSetup.Row.START) {
-        transitions.onTransitionRequested(ScreenTransitionRequest.START_QUALIFYING); return;
+        transitions.onTransitionRequested(ScreenTransitionRequest.OPEN_RACE_BRIEFING); return;
       }
       setup.move(1);
     }
@@ -45,7 +45,7 @@ public final class SimpleRaceSetupScreen extends DuelPanelScreen {
     batch.begin();
     duelLeft(true, "SIMPLE RACE", 78, 572, Color.WHITE);
     previews.drawCar(batch, selected.player(), 375, rowY(SimpleRaceSetup.Row.CAR)+32, 90);
-    String[] labels = {"PLAYER", "CIRCUIT", "TIME OF DAY", "RACE LAPS", "QUALIFYING"};
+    String[] labels = {"PLAYER", "CIRCUIT", "TIME OF DAY", "RACE LAPS", "BRIEFING"};
     String[] values = {selected.player().label(), selected.circuit().descriptor().displayName(),
         selected.timeOfDay().name(), Integer.toString(selected.laps()), "ENTER  >"};
     for (var row : SimpleRaceSetup.Row.values()) {

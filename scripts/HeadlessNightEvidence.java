@@ -68,7 +68,7 @@ public class HeadlessNightEvidence {
     new java.io.File(output).mkdirs();
     var definition = TrackDefinition.FIRST_CIRCUIT;
     var setup = new DuelSetup(CarCatalog.production().cars(), CarCatalog.PORSCHE_ID,
-        List.of(CarCatalog.trainingRival()),
+        com.davidpe.overdriverally.application.race.RaceRivalCatalog.production(),
         List.of(new DuelSetup.CircuitChoice(CircuitCatalog.monza(), definition)));
     setup.move(4); // focus the new Time of Day row
     for (var size : new int[][]{{800,600},{1280,720}}) {

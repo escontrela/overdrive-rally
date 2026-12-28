@@ -1,6 +1,9 @@
 package com.davidpe.overdriverally.application.track;
 
 import com.davidpe.overdriverally.domain.track.CircuitDescriptor;
+import com.davidpe.overdriverally.domain.track.CircuitVenue;
+import com.davidpe.overdriverally.domain.geography.Country;
+import com.davidpe.overdriverally.domain.geography.GeoLocation;
 import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import java.util.Collection;
 import java.util.HashSet;
@@ -24,7 +27,9 @@ public final class CircuitCatalog {
 
   public static CircuitDescriptor spa() {
     return new CircuitDescriptor("spa", "SPA-FRANCORCHAMPS",
-        com.davidpe.overdriverally.domain.track.SpaCircuit.ID);
+        com.davidpe.overdriverally.domain.track.SpaCircuit.ID,
+        new CircuitVenue(new GeoLocation(Country.BELGIUM, "Francorchamps", 50.44, 5.97),
+            7004, "Fast sweeps and technical corners"));
   }
 
   private final List<CircuitDescriptor> circuits;
@@ -52,7 +57,9 @@ public final class CircuitCatalog {
   }
 
   public static CircuitDescriptor monza() {
-    return new CircuitDescriptor(MONZA_ID, MONZA_NAME, TrackDefinition.FIRST_CIRCUIT_ID);
+    return new CircuitDescriptor(MONZA_ID, MONZA_NAME, TrackDefinition.FIRST_CIRCUIT_ID,
+        new CircuitVenue(new GeoLocation(Country.ITALY, "Monza", 45.62, 9.28),
+            5793, "High speed and heavy braking"));
   }
 
   public List<CircuitDescriptor> circuits() { return circuits; }

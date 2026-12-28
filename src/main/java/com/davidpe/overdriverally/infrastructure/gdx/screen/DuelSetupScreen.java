@@ -30,7 +30,7 @@ public final class DuelSetupScreen extends DuelPanelScreen {
     else if (input.justPressed(GameInput.KEY_RIGHT)) setup.change(1);
     else if (input.justPressed(GameInput.KEY_CONFIRM)) {
       if (setup.row() == DuelSetup.Row.START) {
-        transitions.onTransitionRequested(ScreenTransitionRequest.START_DUEL);
+        transitions.onTransitionRequested(ScreenTransitionRequest.OPEN_DUEL_BRIEFING);
         return;
       }
       setup.move(1);
@@ -58,7 +58,7 @@ public final class DuelSetupScreen extends DuelPanelScreen {
     duelLeft(true, "TRAINING ONE TO ONE", 78, 572, Color.WHITE);
     previews.drawCar(batch, selected.player(), 378f, rowY(DuelSetup.Row.PLAYER) + rowHeight(DuelSetup.Row.PLAYER)/2f);
     previews.drawCar(batch, selected.rival(), 378f, rowY(DuelSetup.Row.RIVAL) + rowHeight(DuelSetup.Row.RIVAL)/2f);
-    String[] labels = {"PLAYER", "RIVAL", "CIRCUIT", "VALID LAPS", "TIME OF DAY", "START DUEL"};
+    String[] labels = {"PLAYER", "RIVAL", "CIRCUIT", "VALID LAPS", "TIME OF DAY", "BRIEFING"};
     String[] values = {selected.player().label(), selected.rival().label(), selected.circuit().descriptor().displayName(),
         Integer.toString(selected.laps()), selected.timeOfDay().name(), "ENTER  >"};
     for (DuelSetup.Row row : DuelSetup.Row.values()) {
@@ -66,8 +66,12 @@ public final class DuelSetupScreen extends DuelPanelScreen {
       Color ink = row == setup.row() ? CYAN : Color.WHITE;
       duelLeft(false, labels[row.ordinal()], 82, y + rowHeight(row)/2f + 9f, ink);
       String value = values[row.ordinal()];
+      if (row == DuelSetup.Row.RIVAL) {
+        duelRight(false, selected.rivalDriver().name(), 718, y + rowHeight(row)/2f + 25f, ink);
+      }
       if (row == setup.row() && setup.canChange()) value = "<  " + value + "  >";
-      duelRight(false, value, 718, y + rowHeight(row)/2f + 9f, ink);
+      if (row == DuelSetup.Row.RIVAL) duelSmallRight(value, 718, y + rowHeight(row)/2f, ink);
+      else duelRight(false, value, 718, y + rowHeight(row)/2f + 9f, ink);
     }
     duelCentered(false, "ENTER  CONFIRM     ESC  BACK", 400, 31, MUTED);
     endFrame();

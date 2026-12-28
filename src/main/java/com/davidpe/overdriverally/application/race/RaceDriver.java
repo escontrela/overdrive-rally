@@ -1,14 +1,29 @@
 package com.davidpe.overdriverally.application.race;
 
 import com.davidpe.overdriverally.application.garage.CarDescriptor;
+import com.davidpe.overdriverally.domain.race.DriverProfile;
 import java.util.Objects;
+import java.util.Optional;
 
-/** Driver identity and vehicle selection frozen when the race event starts. */
-public record RaceDriver(String id, String name, CarDescriptor car) {
-  public static final String PLAYER_ID = "player";
+/** A driver profile paired with their chosen car for this event only. */
+public record RaceDriver(DriverProfile profile, CarDescriptor car) {
+  public static final String PLAYER_ID = DriverProfile.PLAYER_ID;
   public RaceDriver {
-    if (id == null || id.isBlank() || name == null || name.isBlank()) throw new IllegalArgumentException("Invalid driver");
+    Objects.requireNonNull(profile);
     Objects.requireNonNull(car);
   }
-  public boolean player() { return PLAYER_ID.equals(id); }
+
+  /** Compatibility for simulations injecting arbitrary drivers without geography. */
+  public RaceDriver(String id, String name, CarDescriptor car) {
+    this(PLAYER_ID.equals(id) ? DriverProfile.local(name) :
+        new DriverProfile(id, name, Optional.empty()), car);
+  }
+
+  public static RaceDriver local(CarDescriptor car) {
+    return new RaceDriver(DriverProfile.local("PLAYER"), car);
+  }
+
+  public String id() { return profile.id(); }
+  public String name() { return profile.name(); }
+  public boolean player() { return profile.player(); }
 }

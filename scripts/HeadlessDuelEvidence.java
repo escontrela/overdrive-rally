@@ -68,7 +68,7 @@ public class HeadlessDuelEvidence {
     new java.io.File(output).mkdirs();
     var definition = TrackDefinition.FIRST_CIRCUIT;
     var setup = new DuelSetup(CarCatalog.production().cars(), CarCatalog.PORSCHE_ID,
-        List.of(CarCatalog.trainingRival()),
+        com.davidpe.overdriverally.application.race.RaceRivalCatalog.production(),
         List.of(new DuelSetup.CircuitChoice(CircuitCatalog.monza(), definition)));
     // Show one actual configured lap for the same selected cars throughout the fixture.
     setup.move(3); setup.change(-1); setup.change(-1); setup.move(-3);
@@ -86,7 +86,7 @@ public class HeadlessDuelEvidence {
     width=800;height=600;
     for (var car:CarCatalog.production().cars()) {
       var variant = new DuelSetup(CarCatalog.production().cars(), car.id(),
-          List.of(CarCatalog.trainingRival()),
+          com.davidpe.overdriverally.application.race.RaceRivalCatalog.production(),
           List.of(new DuelSetup.CircuitChoice(CircuitCatalog.monza(), definition)));
       captureScreen(new DuelSetupScreen(input(),r->{},variant), "select-"+car.id());
     }

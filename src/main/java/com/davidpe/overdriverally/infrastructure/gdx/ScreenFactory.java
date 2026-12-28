@@ -2,6 +2,9 @@ package com.davidpe.overdriverally.infrastructure.gdx;
 
 import com.badlogic.gdx.Screen;
 import com.davidpe.overdriverally.application.race.DuelSetup;
+import com.davidpe.overdriverally.application.race.RaceBriefing;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.RaceBriefingScreen;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.ScreenTransitionRequest;
 import com.davidpe.overdriverally.application.race.SimpleRaceSetup;
 import com.davidpe.overdriverally.application.track.PlayableCircuit;
 import com.davidpe.overdriverally.application.race.RaceDriver;
@@ -77,8 +80,10 @@ public class ScreenFactory {
   private CarDescriptor activeCar;
   private PracticeSetup practiceSetup;
   private DuelSetup duelSetup;
+  private DuelSetup.Selection pendingDuel;
   private DuelSetup.Selection activeDuel;
   private SimpleRaceSetup simpleRaceSetup;
+  private SimpleRaceSetup.Selection pendingRace;
   private SimpleRaceSetup.Selection activeRace;
   private RaceScore.Result qualifyingResult;
   private String raceEventId;
@@ -221,19 +226,38 @@ public class ScreenFactory {
 
   /** Register playable definitions with their existing product catalog descriptors. */
   public DuelSetup newDuelSetup() {
-    return new DuelSetup(carCatalog.cars(), selectedCar().id(), List.of(CarCatalog.trainingRival()), duelPlayableCircuits().stream()
+    pendingDuel = null;
+    duelSetup = new DuelSetup(carCatalog.cars(), selectedCar().id(), RaceRivalCatalog.production(), duelPlayableCircuits().stream()
         .map(c -> new DuelSetup.CircuitChoice(c.descriptor(),c.definition())).toList());
+    return duelSetup;
   }
 
   public Screen createDuelSetupScreen() {
-    duelSetup = newDuelSetup();
-    return new DuelSetupScreen(input, transitions, duelSetup);
+    return new DuelSetupScreen(input, transitions, newDuelSetup());
+  }
+
+  public RaceBriefing prepareDuelBriefing() {
+    pendingDuel = java.util.Objects.requireNonNull(duelSetup, "Duel configuration").selection();
+    return RaceBriefing.from(pendingDuel);
+  }
+
+  public Screen createDuelBriefingScreen() {
+    return new RaceBriefingScreen(input, transitions, prepareDuelBriefing(),
+        ScreenTransitionRequest.START_DUEL, ScreenTransitionRequest.CANCEL_DUEL_BRIEFING);
+  }
+
+  public void cancelDuelBriefing() { pendingDuel = null; }
+  public Screen resumeDuelSetupScreen() {
+    cancelDuelBriefing();
+    return new DuelSetupScreen(input, transitions, java.util.Objects.requireNonNull(duelSetup));
   }
 
   public TrackSession createDuelSession() {
-    activeDuel = java.util.Objects.requireNonNull(duelSetup, "Duel configuration").selection();
+    if (pendingDuel == null) throw new IllegalStateException("Confirm duel briefing first");
+    activeDuel = pendingDuel;
+    pendingDuel = null;
     var session = new TrackSession(activeDuel.circuit().definition(), restoreLapCoverageRequirement());
-    session.configureDuel(activeDuel.laps(), activeDuel.timeOfDay());
+    session.configureDuel(activeDuel.laps(), activeDuel.timeOfDay(), activeDuel.rivalDriver());
     restoreFuelSettings();
     session.configureFuel(activeDuel.player().fuelSpec(), activeDuel.rival().fuelSpec(), infiniteFuel);
     return session;
@@ -288,13 +312,33 @@ public class ScreenFactory {
   }
 
   public SimpleRaceSetup newSimpleRaceSetup() {
-    return new SimpleRaceSetup(carCatalog.cars(),selectedCar().id(),playableCircuits(),RaceRivalCatalog.production());
+    pendingRace = null;
+    simpleRaceSetup = new SimpleRaceSetup(carCatalog.cars(),selectedCar().id(),playableCircuits(),RaceRivalCatalog.production());
+    return simpleRaceSetup;
   }
   public Screen createSimpleRaceSetupScreen() {
-    simpleRaceSetup=newSimpleRaceSetup();return new SimpleRaceSetupScreen(input,transitions,simpleRaceSetup);
+    return new SimpleRaceSetupScreen(input,transitions,newSimpleRaceSetup());
   }
+  public RaceBriefing prepareRaceBriefing() {
+    pendingRace = java.util.Objects.requireNonNull(simpleRaceSetup, "Race configuration").selection();
+    return RaceBriefing.from(pendingRace);
+  }
+
+  public Screen createRaceBriefingScreen() {
+    return new RaceBriefingScreen(input, transitions, prepareRaceBriefing(),
+        ScreenTransitionRequest.START_QUALIFYING, ScreenTransitionRequest.CANCEL_RACE_BRIEFING);
+  }
+
+  public void cancelRaceBriefing() { pendingRace = null; }
+  public Screen resumeSimpleRaceSetupScreen() {
+    cancelRaceBriefing();
+    return new SimpleRaceSetupScreen(input, transitions, java.util.Objects.requireNonNull(simpleRaceSetup));
+  }
+
   public TrackSession createQualifyingSession() {
-    activeRace=java.util.Objects.requireNonNull(simpleRaceSetup,"Race configuration").selection();
+    if (pendingRace == null) throw new IllegalStateException("Confirm race briefing first");
+    activeRace = pendingRace;
+    pendingRace = null;
     qualifyingResult=null;
     raceEventId=java.util.UUID.randomUUID().toString();
     return createRacePhase(RaceScore.Phase.QUALIFYING,activeRace.drivers().stream().map(RaceDriver::id).toList());

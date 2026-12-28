@@ -31,6 +31,15 @@ class DuelFlowTest {
       assertEquals("setup",factory.page);
       game.endFrame(1000);
       assertEquals("setup",factory.page);
+      transition(game,ScreenTransitionRequest.OPEN_DUEL_BRIEFING);
+      assertEquals("briefing",factory.page);
+      assertNull(game.session());
+      game.endFrame(1000);
+      assertEquals("briefing",factory.page);
+      transition(game,ScreenTransitionRequest.CANCEL_DUEL_BRIEFING);
+      assertEquals("setup",factory.page);
+      assertNull(game.session());
+      transition(game,ScreenTransitionRequest.OPEN_DUEL_BRIEFING);
       transition(game,ScreenTransitionRequest.START_DUEL);
       assertTrue(game.session().isDuel());
       assertEquals("duel",factory.page);
@@ -55,6 +64,8 @@ class DuelFlowTest {
     Screen show(String value){page=value;return new ScreenAdapter(){};}
     @Override public Screen createWelcomeScreen(){return show("welcome");}
     @Override public Screen createDuelSetupScreen(){return show("setup");}
+    @Override public Screen createDuelBriefingScreen(){return show("briefing");}
+    @Override public Screen resumeDuelSetupScreen(){return show("setup");}
     @Override public TrackSession createDuelSession(){
       var s=new TrackSession(TrackDefinition.FIRST_CIRCUIT);s.configureDuel(2);return s;
     }
