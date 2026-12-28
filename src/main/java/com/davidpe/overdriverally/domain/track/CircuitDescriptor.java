@@ -1,6 +1,7 @@
 package com.davidpe.overdriverally.domain.track;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Immutable product identity of a selectable circuit.
@@ -11,12 +12,21 @@ import java.util.Objects;
  * display name never replaces the track id: Monza is shown as {@code MONZA} while its records remain
  * stored under {@code practice-track-monza-v9}.
  */
-public record CircuitDescriptor(String id, String displayName, String trackId) {
+public record CircuitDescriptor(String id, String displayName, String trackId, Optional<CircuitVenue> venue) {
+
+  public CircuitDescriptor(String id, String displayName, String trackId) {
+    this(id, displayName, trackId, Optional.empty());
+  }
+
+  public CircuitDescriptor(String id, String displayName, String trackId, CircuitVenue venue) {
+    this(id, displayName, trackId, Optional.of(venue));
+  }
 
   public CircuitDescriptor {
     requireText(id, "Circuit id");
     requireText(displayName, "Circuit display name");
     requireText(trackId, "Circuit track id");
+    Objects.requireNonNull(venue, "venue");
   }
 
   private static void requireText(String value, String label) {

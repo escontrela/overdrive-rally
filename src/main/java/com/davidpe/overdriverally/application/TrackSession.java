@@ -81,6 +81,7 @@ public final class TrackSession {
   private final RandomGenerator trainingRivalRandom;
   private CheckpointLapTracker laps;
   private DuelScore duel;
+  private String duelRivalId = TRAINING_RIVAL_ID;
   private RaceScore race;
   private List<String> raceGrid = List.of();
   private List<RaceDriver> raceDrivers = List.of();
@@ -103,7 +104,7 @@ public final class TrackSession {
   private List<RivalParticipant> activeRivals() {
     if (race != null) return raceRivals;
     return rivalStint == null || secondaryVehicle == null ? List.of()
-        : List.of(new RivalParticipant(TRAINING_RIVAL_ID, secondaryVehicle, rivalStint, rivalPitService, rivalLaps));
+        : List.of(new RivalParticipant(duel != null ? duelRivalId : TRAINING_RIVAL_ID, secondaryVehicle, rivalStint, rivalPitService, rivalLaps));
   }
 
   private TimeOfDay timeOfDay = TimeOfDay.DAY;
@@ -310,6 +311,16 @@ public final class TrackSession {
   }
 
   public void configureDuel(int targetLaps, TimeOfDay timeOfDay) {
+    configureDuel(targetLaps, timeOfDay, TRAINING_RIVAL_ID);
+  }
+
+  public void configureDuel(int targetLaps, TimeOfDay timeOfDay, RaceDriver rival) {
+    Objects.requireNonNull(rival);
+    if (rival.player()) throw new IllegalArgumentException("Duel rival cannot be the player");
+    configureDuel(targetLaps, timeOfDay, rival.id());
+  }
+
+  private void configureDuel(int targetLaps, TimeOfDay timeOfDay, String rivalId) {
     if (duel != null || secondaryVehicle != null || laps.elapsedSessionSeconds() != 0) {
       throw new IllegalStateException("Duel requires a fresh session");
     }
@@ -317,6 +328,7 @@ public final class TrackSession {
     if (grid.slots().size() < 2) throw new IllegalArgumentException("Two grid positions required");
     configureTimeOfDay(timeOfDay);
     duel = new DuelScore(targetLaps);
+    duelRivalId = rivalId;
     cones = createCones(DuelConeLayout.placements(definition));
     contacts = new TrackContactResolver(obstacles, cones);
     playerGrid = grid.slots().get(0).frame();

@@ -55,7 +55,7 @@ public final class SimpleRaceSetup {
   }
   public Selection selection() {
     var drivers = new ArrayList<RaceDriver>();
-    drivers.add(new RaceDriver(RaceDriver.PLAYER_ID, "PLAYER", players.get(car)));
+    drivers.add(RaceDriver.local(players.get(car)));
     drivers.addAll(rivals);
     return new Selection(players.get(car), circuits.get(circuit), time, LAP_OPTIONS[laps], drivers);
   }

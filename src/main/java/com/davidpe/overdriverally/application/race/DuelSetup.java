@@ -19,24 +19,27 @@ public final class DuelSetup {
     }
   }
 
-  public record Selection(CarDescriptor player, CarDescriptor rival, CircuitChoice circuit, int laps,
+  public record Selection(CarDescriptor player, RaceDriver rivalDriver, CircuitChoice circuit, int laps,
       TimeOfDay timeOfDay) {
-    public Selection(CarDescriptor player, CarDescriptor rival, CircuitChoice circuit, int laps) {
-      this(player, rival, circuit, laps, TimeOfDay.DAY);
+    public Selection(CarDescriptor player, RaceDriver rivalDriver, CircuitChoice circuit, int laps) {
+      this(player, rivalDriver, circuit, laps, TimeOfDay.DAY);
     }
     public Selection {
       Objects.requireNonNull(player);
-      Objects.requireNonNull(rival);
+      Objects.requireNonNull(rivalDriver);
+      if (rivalDriver.player()) throw new IllegalArgumentException("Rival cannot be the local player");
       Objects.requireNonNull(circuit);
       Objects.requireNonNull(timeOfDay);
       if (laps < 1 || laps > MAX_LAPS) throw new IllegalArgumentException("Positive target required");
     }
+    public CarDescriptor rival() { return rivalDriver.car(); }
+    public List<RaceDriver> drivers() { return List.of(RaceDriver.local(player), rivalDriver); }
   }
 
   public enum Row { PLAYER, RIVAL, CIRCUIT, LAPS, TIME_OF_DAY, START }
   public static final int MAX_LAPS = 99;
   private final List<CarDescriptor> players;
-  private final List<CarDescriptor> rivals;
+  private final List<RaceDriver> rivals;
   private int playerIndex;
   private final List<CircuitChoice> circuits;
   private int rivalIndex;
@@ -45,13 +48,16 @@ public final class DuelSetup {
   private TimeOfDay timeOfDay = TimeOfDay.DAY;
   private Row row = Row.PLAYER;
 
-  public DuelSetup(List<CarDescriptor> players, String defaultPlayerId, List<CarDescriptor> rivals,
+  public DuelSetup(List<CarDescriptor> players, String defaultPlayerId, List<RaceDriver> rivals,
       List<CircuitChoice> circuits) {
     this.players = List.copyOf(players);
     this.rivals = List.copyOf(rivals);
     this.circuits = List.copyOf(circuits);
     if (players.isEmpty() || rivals.isEmpty() || circuits.isEmpty())
       throw new IllegalArgumentException("Empty duel catalog");
+    if (this.rivals.stream().anyMatch(RaceDriver::player)
+        || this.rivals.stream().map(RaceDriver::id).distinct().count() != this.rivals.size())
+      throw new IllegalArgumentException("Invalid rival catalog");
     for (int index = 0; index < this.players.size(); index++) {
       if (this.players.get(index).id().equals(defaultPlayerId)) playerIndex = index;
     }

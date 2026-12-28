@@ -209,6 +209,8 @@ public final class OverdriveRallyGame extends Game {
         restPage = null;
         showScreen(screenFactory.createDuelSetupScreen());
       }
+      case OPEN_DUEL_BRIEFING -> showScreen(screenFactory.createDuelBriefingScreen());
+      case CANCEL_DUEL_BRIEFING -> showScreen(screenFactory.resumeDuelSetupScreen());
       case START_DUEL -> {
         restPage = null;
         session = screenFactory.createDuelSession();
@@ -220,6 +222,8 @@ public final class OverdriveRallyGame extends Game {
       }
       case EXIT_DUEL -> showWelcomeScreen();
       case OPEN_SIMPLE_RACE_SETUP -> { restPage = null; showScreen(screenFactory.createSimpleRaceSetupScreen()); }
+      case OPEN_RACE_BRIEFING -> showScreen(screenFactory.createRaceBriefingScreen());
+      case CANCEL_RACE_BRIEFING -> showScreen(screenFactory.resumeSimpleRaceSetupScreen());
       case START_QUALIFYING -> {
         restPage = null; session = screenFactory.createQualifyingSession();
         showScreen(screenFactory.createSimpleRaceTrackScreen(session));
