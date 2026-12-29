@@ -350,5 +350,46 @@
 <rect x="92" y="22" width="2.8" height="24" fill="#48575e"/><rect x="92" y="58" width="2.8" height="24" fill="#48575e"/>
 </g>
 <g transform="translate(768 768) scale(2.56)">
+<polygon points="96.95,4.98 89.65,90.73 29.06,94.96 2.99,52.29 9.91,4.98" fill="#242a2d" opacity=".3" transform="translate(2 3)"/><defs><clipPath id="industrial3"><polygon points="96.95,4.98 89.65,90.73 29.06,94.96 2.99,52.29 9.91,4.98"/></clipPath></defs>
+<polygon points="96.95,4.98 89.65,90.73 29.06,94.96 2.99,52.29 9.91,4.98" fill="#bc714c" stroke="#71878c" stroke-width="1"/>
+<g clip-path="url(#industrial3)">
+<rect x="5" y="4" width="15" height="17" fill="#bc7352" stroke="#72888e" stroke-width=".34"/>
+<rect x="5" y="22" width="15" height="17" fill="#bc7352" stroke="#72888e" stroke-width=".34"/>
+<rect x="5" y="40" width="15" height="17" fill="#bc7352" stroke="#72888e" stroke-width=".34"/>
+<rect x="5" y="58" width="15" height="17" fill="#bc7352" stroke="#72888e" stroke-width=".34"/>
+<rect x="5" y="76" width="15" height="17" fill="#bc7352" stroke="#72888e" stroke-width=".34"/>
+<rect x="5" y="94" width="15" height="17" fill="#bc7352" stroke="#72888e" stroke-width=".34"/>
+<rect x="21" y="4" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="21" y="22" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="21" y="40" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="21" y="58" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="21" y="76" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="21" y="94" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="37" y="4" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="37" y="22" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="37" y="40" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="37" y="58" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="37" y="76" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="37" y="94" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="53" y="4" width="15" height="17" fill="#bc7352" stroke="#72888e" stroke-width=".34"/>
+<rect x="53" y="22" width="15" height="17" fill="#bc7352" stroke="#72888e" stroke-width=".34"/>
+<rect x="53" y="40" width="15" height="17" fill="#bc7352" stroke="#72888e" stroke-width=".34"/>
+<rect x="53" y="58" width="15" height="17" fill="#bc7352" stroke="#72888e" stroke-width=".34"/>
+<rect x="53" y="76" width="15" height="17" fill="#bc7352" stroke="#72888e" stroke-width=".34"/>
+<rect x="53" y="94" width="15" height="17" fill="#bc7352" stroke="#72888e" stroke-width=".34"/>
+<rect x="69" y="4" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="69" y="22" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="69" y="40" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="69" y="58" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="69" y="76" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="69" y="94" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="85" y="4" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="85" y="22" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="85" y="40" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="85" y="58" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="85" y="76" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<rect x="85" y="94" width="15" height="17" fill="#d18968" stroke="#72888e" stroke-width=".34"/>
+<path d="M10 15 L50 49 L91 17 M11 90 L50 49 L91 88" fill="none" stroke="#855039" stroke-width="2"/><rect x="44" y="41" width="9" height="13" fill="#dbb9a2"/>
+</g>
 </g>
 </svg>

@@ -54,7 +54,7 @@ final class ArteixoScenery {
         // Accept a building only if its conservative, rotated drawn bounds are clear. A small
         // adaptation of mapped width/depth accommodates game kerbs and temporary safety fencing.
         for(var r:ArteixoGeography.BUILDINGS){
-            if(ArteixoPonteJunction.replacesRoof(r[0],r[1]) || ArteixoDeputacionJunction.replacesRoof(r[0],r[1]) || ArteixoArsenioJunction.replacesRoof(r[0],r[1]) || ArteixoFigueiroaJunction.replacesRoof(r[0],r[1]))continue;
+            if(ArteixoPonteJunction.replacesRoof(r[0],r[1]) || ArteixoDeputacionJunction.replacesRoof(r[0],r[1]) || ArteixoArsenioJunction.replacesRoof(r[0],r[1]) || ArteixoFigueiroaJunction.replacesRoof(r[0],r[1]) || ArteixoFisterraSouthJunction.replacesRoof(r[0],r[1]))continue;
             for(float scale:new float[]{.90f,.78f,.62f}){
                 boolean industrial=r[2]*r[3]>1600 && (r[5]>=2 || r[2]*r[3]>5000);
                 int variant=industrial?(r[0]>80 && r[1]<-100?1:(int)r[5]):(int)r[5];
@@ -74,6 +74,7 @@ final class ArteixoScenery {
         ArteixoDeputacionJunction.decorate(surface,blocked,furniture,zones,cover,groves);
         ArteixoArsenioJunction.decorate(surface,blocked,furniture,zones,cover,groves);
         ArteixoFigueiroaJunction.decorate(track,surface,blocked,furniture,zones,cover,groves);
+        ArteixoFisterraSouthJunction.decorate(track,surface,blocked,furniture,zones,cover);
         ArteixoPonteJunction.addSurfaces(cover);
         // Original road art on secondary OSM street segments. Keep the raced avenues strictly
         // authoritative: clip at their shoulders, not a second overlapping drivable network.
@@ -98,9 +99,10 @@ final class ArteixoScenery {
         var northJunction=ArteixoDeputacionJunction.plainEdges(track);
         var schoolJunction=ArteixoArsenioJunction.plainEdges(track);
         var westernJunction=ArteixoFigueiroaJunction.plainEdges(track);
+        var southernJunction=ArteixoFisterraSouthJunction.plainEdges(track);
         for(float sign:new float[]{-1,1}) for(float p=0;p<track.centerlineLength();p+=400){
             // The mapped roundabout has its own continuous sidewalk and splitter islands.
-            if(junction.contains(p)||junction.contains(p+200)||junction.contains(p+400)||northJunction.contains(p)||northJunction.contains(p+200)||northJunction.contains(p+400)||schoolJunction.contains(p)||schoolJunction.contains(p+200)||schoolJunction.contains(p+400)||westernJunction.contains(p)||westernJunction.contains(p+200)||westernJunction.contains(p+400))continue;
+            if(junction.contains(p)||junction.contains(p+200)||junction.contains(p+400)||northJunction.contains(p)||northJunction.contains(p+200)||northJunction.contains(p+400)||schoolJunction.contains(p)||schoolJunction.contains(p+200)||schoolJunction.contains(p+400)||westernJunction.contains(p)||westernJunction.contains(p+200)||westernJunction.contains(p+400)||southernJunction.contains(p)||southernJunction.contains(p+200)||southernJunction.contains(p+400))continue;
             var points=new ArrayList<TrackPoint>();
             for(float q=p;q<=Math.min(p+400,track.centerlineLength());q+=50){
                 var c=track.pointAt(q);var t=track.tangentAt(q);float lateral=sign*183;
@@ -110,7 +112,7 @@ final class ArteixoScenery {
                 if(CircuitLandscape.safeGround(g,surface))grounds.add(g);
             }
         }
-        var landscape=new CircuitLandscape.Configuration(grounds,groves,furniture,CircuitLandscape.GroundTheme.URBAN,cover,List.of(junction,northJunction,schoolJunction,westernJunction));
+        var landscape=new CircuitLandscape.Configuration(grounds,groves,furniture,CircuitLandscape.GroundTheme.URBAN,cover,List.of(junction,northJunction,schoolJunction,westernJunction,southernJunction));
         return new CircuitScenery.Configuration(List.of(),CircuitScenery.Density.TRAINING,
             CircuitScenery.Density.TRAINING,new CircuitScenery.Density(22,5,85,32),zones,landscape);
     }

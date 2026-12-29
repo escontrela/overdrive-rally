@@ -230,6 +230,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
             for (TrackMesh wear:asphaltWear)
                 solid.draw(solidPixel,wear.rawVertices(),0,wear.rawVertices().length,
                         wear.rawTriangles(),0,wear.rawTriangles().length);
+            cover.renderMarkings(solid,solidPixel,camera,extent);
             for (KerbStrip kerb : kerbs) {
                 TrackMesh mesh = kerb.mesh();
                 float[] meshVertices = mesh.rawVertices();

@@ -16,7 +16,7 @@ import java.util.List;
  * racing asphalt. No framebuffer, extra screen pass, per-frame triangulation or random noise. */
 final class TerrainCoverRenderer implements Disposable {
     private record Parcel(CircuitLandscape.CoverKind kind, TrackMesh mesh, Aabb bounds) {}
-    private final List<Parcel> parcels;
+    private final List<Parcel> parcels, markings;
     private final Texture green;
 
     TerrainCoverRenderer(List<CircuitLandscape.Cover> cover) {
@@ -34,6 +34,7 @@ final class TerrainCoverRenderer implements Disposable {
                 case SIDEWALK -> Color.toFloatBits(.91f,.91f,.85f,1);
                 case STREET -> Color.WHITE_FLOAT_BITS;
                 case COURT -> Color.toFloatBits(.61f,.28f,.22f,1);
+                case TRACK_MARKING -> Color.toFloatBits(.91f,.90f,.85f,1);
                 case ROAD_MARKING -> Color.toFloatBits(.88f,.88f,.83f,1);
             };
             Aabb bounds=null;
@@ -46,7 +47,8 @@ final class TerrainCoverRenderer implements Disposable {
             }
             result.add(new Parcel(area.kind(),new TrackMesh(vertices,triangulator.computeTriangles(outline).toArray()),bounds));
         }
-        parcels=List.copyOf(result);
+        parcels=result.stream().filter(p->p.kind()!=CircuitLandscape.CoverKind.TRACK_MARKING).toList();
+        markings=result.stream().filter(p->p.kind()==CircuitLandscape.CoverKind.TRACK_MARKING).toList();
         green=parcels.stream().noneMatch(p->p.kind()==CircuitLandscape.CoverKind.GREEN)?null:loadGreen();
     }
     private static Texture loadGreen(){
@@ -66,11 +68,21 @@ final class TerrainCoverRenderer implements Disposable {
                 case GREEN -> green;
                 case PAVING,EARTH,DIRT_TRACK,SIDEWALK -> textures.sand();
                 case STREET -> textures.asphalt();
-                case ROAD_MARKING, COURT -> solidPixel;
+                case ROAD_MARKING, COURT, TRACK_MARKING -> solidPixel;
                 case YARD -> textures.grass();
             };
             var mesh=parcel.mesh();
             batch.draw(texture,mesh.rawVertices(),0,mesh.rawVertices().length,mesh.rawTriangles(),0,mesh.rawTriangles().length);
+        }
+    }
+    /** Painted street lines on the race surface: same cached solid batch after asphalt wear. */
+    void renderMarkings(PolygonSpriteBatch batch,Texture pixel,OrthographicCamera camera,float extent){
+        float x=camera.position.x,y=camera.position.y;
+        for(var parcel:markings){
+            var b=parcel.bounds();
+            if(b.maxX()<x-extent||b.minX()>x+extent||b.maxY()<y-extent||b.minY()>y+extent)continue;
+            var mesh=parcel.mesh();
+            batch.draw(pixel,mesh.rawVertices(),0,mesh.rawVertices().length,mesh.rawTriangles(),0,mesh.rawTriangles().length);
         }
     }
     @Override public void dispose(){if(green!=null)green.dispose();}

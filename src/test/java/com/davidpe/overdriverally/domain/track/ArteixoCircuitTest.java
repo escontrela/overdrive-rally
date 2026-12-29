@@ -151,6 +151,25 @@ class ArteixoCircuitTest {
             .anyMatch(p->CircuitLandscape.inside(p.points(),approach.x(),approach.y())));
     }
 
+    @Test void southernCrossingsAreRealPaintOnTheAsphaltAndTheCornerIsRecognizable(){
+        var track=C.track();var config=C.sceneryConfiguration().landscape();
+        var markings=config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.TRACK_MARKING).toList();
+        assertTrue(markings.size()>=36);
+        for(var mark:markings)for(var v:mark.points())assertTrue(track.isAsphalt(v.x(),v.y()));
+        for(var xy:ArteixoFisterraSouthGeography.CROSSINGS){
+            var x=ArteixoCircuit.point(xy[0],xy[1]);float p=track.projectionAt(x.x(),x.y()).progress();
+            long stripes=markings.stream().filter(m->Math.abs(track.projectionAt(m.points().getFirst().x(),m.points().getFirst().y()).progress()-p)<70).count();
+            assertTrue(stripes>=9,"zebra at "+p+": "+stripes);
+        }
+        var furniture=C.landscape().furniture();
+        assertTrue(furniture.stream().anyMatch(x->x.kind()==SceneryPlacement.Kind.URBAN_CORNER));
+        assertTrue(furniture.stream().anyMatch(x->x.kind()==SceneryPlacement.Kind.URBAN_LANDMARK&&Math.abs(x.center().x()+25.5*TrackDistanceScale.WORLD_UNITS_PER_METRE)<1
+            && Math.abs(x.center().y()+484.5*TrackDistanceScale.WORLD_UNITS_PER_METRE)<1),"white restaurant");
+        var lawn=ArteixoCircuit.point(-179,513);
+        assertTrue(config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.GREEN)
+            .anyMatch(p->CircuitLandscape.inside(p.points(),lawn.x(),lawn.y())));
+    }
+
     private static boolean covers(GuardBarrier.Run run,float q,float length){
         var points=run.points();
         for(int i=1;i<points.size();i++){

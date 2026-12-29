@@ -63,7 +63,7 @@ public final class CircuitSceneryRenderer implements Disposable {
                 urban.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
                 for(int v=0;v<VARIANTS;v++)regions[SceneryPlacement.Kind.URBAN_HOUSE.ordinal()][v]=new TextureRegion(urban,0,v*CELL_SIZE,CELL_SIZE,CELL_SIZE);
             }
-            if(placements.stream().anyMatch(p->p.kind()==SceneryPlacement.Kind.URBAN_LANDMARK||p.kind()==SceneryPlacement.Kind.TRUCK||p.kind()==SceneryPlacement.Kind.URBAN_COMMERCIAL||p.kind()==SceneryPlacement.Kind.URBAN_INDUSTRIAL_CUSTOM)) {
+            if(placements.stream().anyMatch(p->p.kind()==SceneryPlacement.Kind.URBAN_LANDMARK||p.kind()==SceneryPlacement.Kind.TRUCK||p.kind()==SceneryPlacement.Kind.URBAN_COMMERCIAL||p.kind()==SceneryPlacement.Kind.URBAN_INDUSTRIAL_CUSTOM||p.kind()==SceneryPlacement.Kind.URBAN_CORNER)) {
                 landmark=new Texture("assets/images/scenery/circuit/arteixo-industrial-landmarks.png");
                 if(landmark.getWidth()!=CELL_SIZE*4||landmark.getHeight()!=CELL_SIZE*VARIANTS)throw new IllegalStateException("Unexpected industrial landmark atlas dimensions");
                 landmark.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
@@ -72,6 +72,7 @@ public final class CircuitSceneryRenderer implements Disposable {
                     regions[SceneryPlacement.Kind.TRUCK.ordinal()][v]=new TextureRegion(landmark,CELL_SIZE,v*CELL_SIZE,CELL_SIZE,CELL_SIZE);
                     regions[SceneryPlacement.Kind.URBAN_COMMERCIAL.ordinal()][v]=new TextureRegion(landmark,2*CELL_SIZE,v*CELL_SIZE,CELL_SIZE,CELL_SIZE);
                     regions[SceneryPlacement.Kind.URBAN_INDUSTRIAL_CUSTOM.ordinal()][v]=new TextureRegion(landmark,3*CELL_SIZE,v*CELL_SIZE,CELL_SIZE,CELL_SIZE);
+                    regions[SceneryPlacement.Kind.URBAN_CORNER.ordinal()][v]=new TextureRegion(landmark,3*CELL_SIZE,3*CELL_SIZE,CELL_SIZE,CELL_SIZE);
                 }
             }
             drawables = placements.stream().map(p -> Drawable.of(p,
