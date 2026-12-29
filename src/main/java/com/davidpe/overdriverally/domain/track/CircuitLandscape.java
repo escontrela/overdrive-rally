@@ -12,7 +12,7 @@ public final class CircuitLandscape {
     public enum GroundTheme { GRASS, PAVED, URBAN }
     /** Textured land parcels, drawn beneath all physical track geometry. Unlike decorative
      * obstacles or scenery, these may cross the road: they never affect collision or grip. */
-    public enum CoverKind { GREEN, PAVING, YARD, EARTH, DIRT_TRACK, SIDEWALK, STREET, ROAD_MARKING }
+    public enum CoverKind { GREEN, PAVING, YARD, EARTH, DIRT_TRACK, SIDEWALK, STREET, ROAD_MARKING, COURT }
     public record Cover(CoverKind kind,List<TrackPoint> points) {
         public Cover {
             Objects.requireNonNull(kind);

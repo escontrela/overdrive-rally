@@ -24,7 +24,9 @@ class CameraDistanceStateTest {
     assertSame(CameraDistance.LEJANA, state.zoomOut(), "media -> lejana");
     assertSame(CameraDistance.ULTRA_LEJANA, state.zoomOut(), "lejana -> ultra lejana");
     assertSame(CameraDistance.EXTREMA_LEJANA, state.zoomOut(), "ultra lejana -> extrema lejana");
-    assertSame(CameraDistance.EXTREMA_LEJANA, state.zoomOut(), "extrema lejana -> extrema lejana (no wrap)");
+    assertSame(CameraDistance.ULTRA_EXTREMA, state.zoomOut());
+    assertSame(CameraDistance.ULTRA_EXTREMA, state.zoomOut(), "no wrap");
+    assertSame(CameraDistance.EXTREMA_LEJANA, state.zoomIn());
 
     // back (Page Down / zoomIn), no wrap at Cercana
     assertSame(CameraDistance.ULTRA_LEJANA, state.zoomIn(), "extrema lejana -> ultra lejana");

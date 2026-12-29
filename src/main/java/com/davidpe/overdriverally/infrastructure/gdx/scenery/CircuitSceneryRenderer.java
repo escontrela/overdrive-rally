@@ -63,13 +63,14 @@ public final class CircuitSceneryRenderer implements Disposable {
                 urban.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
                 for(int v=0;v<VARIANTS;v++)regions[SceneryPlacement.Kind.URBAN_HOUSE.ordinal()][v]=new TextureRegion(urban,0,v*CELL_SIZE,CELL_SIZE,CELL_SIZE);
             }
-            if(placements.stream().anyMatch(p->p.kind()==SceneryPlacement.Kind.URBAN_LANDMARK||p.kind()==SceneryPlacement.Kind.TRUCK)) {
+            if(placements.stream().anyMatch(p->p.kind()==SceneryPlacement.Kind.URBAN_LANDMARK||p.kind()==SceneryPlacement.Kind.TRUCK||p.kind()==SceneryPlacement.Kind.URBAN_COMMERCIAL)) {
                 landmark=new Texture("assets/images/scenery/circuit/arteixo-industrial-landmarks.png");
-                if(landmark.getWidth()!=CELL_SIZE*2||landmark.getHeight()!=CELL_SIZE*VARIANTS)throw new IllegalStateException("Unexpected industrial landmark atlas dimensions");
+                if(landmark.getWidth()!=CELL_SIZE*3||landmark.getHeight()!=CELL_SIZE*VARIANTS)throw new IllegalStateException("Unexpected industrial landmark atlas dimensions");
                 landmark.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
                 for(int v=0;v<VARIANTS;v++){
                     regions[SceneryPlacement.Kind.URBAN_LANDMARK.ordinal()][v]=new TextureRegion(landmark,0,v*CELL_SIZE,CELL_SIZE,CELL_SIZE);
                     regions[SceneryPlacement.Kind.TRUCK.ordinal()][v]=new TextureRegion(landmark,CELL_SIZE,v*CELL_SIZE,CELL_SIZE,CELL_SIZE);
+                    regions[SceneryPlacement.Kind.URBAN_COMMERCIAL.ordinal()][v]=new TextureRegion(landmark,2*CELL_SIZE,v*CELL_SIZE,CELL_SIZE,CELL_SIZE);
                 }
             }
             drawables = placements.stream().map(p -> Drawable.of(p,

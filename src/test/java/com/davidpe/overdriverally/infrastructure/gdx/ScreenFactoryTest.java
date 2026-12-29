@@ -109,7 +109,7 @@ class ScreenFactoryTest {
   }
 
   @Test
-  void extremaLejanaPersistsThroughStoreAndSurvivesRestartIntoNewSessions() {
+  void ultraExtremaPersistsThroughStoreAndSurvivesRestartIntoNewSessions() {
     // OVE-148: the farthest level round-trips by enum name through the same store boundary
     // Settings and in-game Page Up/Page Down share, and a fresh factory (restart) restores it.
     MemoryCameraStore store = new MemoryCameraStore(null);
@@ -121,24 +121,24 @@ class ScreenFactoryTest {
     ScreenFactory factory = new ScreenFactory(input, request -> {}, session, store);
 
     assertSame(CameraDistance.CERCANA, factory.restoreCameraDistance(), "empty store defaults to Cercana");
-    assertEquals("EXTREMA_LEJANA", CameraDistance.EXTREMA_LEJANA.name(),
+    assertEquals("ULTRA_EXTREMA", CameraDistance.ULTRA_EXTREMA.name(),
         "persisted key is the enum name the LibGDX store writes");
 
     // This is the exact call TrackScreen makes on an effective in-game change.
-    session.resetTo(CameraDistance.ULTRA_LEJANA);
+    session.resetTo(CameraDistance.EXTREMA_LEJANA);
     session.zoomOut();
-    assertSame(CameraDistance.EXTREMA_LEJANA, session.current());
+    assertSame(CameraDistance.ULTRA_EXTREMA, session.current());
     factory.saveCameraDistanceDefault(session.current());
-    assertSame(CameraDistance.EXTREMA_LEJANA, store.load().orElseThrow(), "in-game change persisted");
-    assertSame(CameraDistance.EXTREMA_LEJANA, factory.defaultCameraDistance(),
+    assertSame(CameraDistance.ULTRA_EXTREMA, store.load().orElseThrow(), "in-game change persisted");
+    assertSame(CameraDistance.ULTRA_EXTREMA, factory.defaultCameraDistance(),
         "Settings default stays synchronized with gameplay");
 
-    // Restart: a new factory over the same store restores Extrema and applies it to the entry.
+    // Restart: a new factory over the same store restores Ultra Extrema and applies it to the entry.
     CameraDistanceState restarted = new CameraDistanceState();
     ScreenFactory afterRestart = new ScreenFactory(input, request -> {}, restarted, store);
-    assertSame(CameraDistance.EXTREMA_LEJANA, afterRestart.restoreCameraDistance());
+    assertSame(CameraDistance.ULTRA_EXTREMA, afterRestart.restoreCameraDistance());
     afterRestart.prepareStage1CameraDistance();
-    assertSame(CameraDistance.EXTREMA_LEJANA, restarted.current(), "new session starts at the farthest level");
+    assertSame(CameraDistance.ULTRA_EXTREMA, restarted.current(), "new session starts at the farthest level");
   }
 
   @Test

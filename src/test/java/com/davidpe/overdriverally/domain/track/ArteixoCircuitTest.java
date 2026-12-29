@@ -76,7 +76,7 @@ class ArteixoCircuitTest {
             assertTrue(C.runoff().barrier().runs().stream().filter(r->r.side()==side)
                 .anyMatch(r->r.points().getFirst().progress()<=progress&&r.points().getLast().progress()>=progress));
         }
-        assertEquals(2,land.furniture().stream().filter(p->p.kind()==SceneryPlacement.Kind.URBAN_LANDMARK).count());
+        assertEquals(2,land.furniture().stream().filter(p->p.kind()==SceneryPlacement.Kind.URBAN_LANDMARK && p.center().y()>0).count());
         assertTrue(land.furniture().stream().filter(p->p.kind()==SceneryPlacement.Kind.TRUCK).count()>=10,"truck yard");
         assertTrue(land.trees().stream().anyMatch(p->p.id().contains("deputacion-river-bank")));
         var island=ArteixoCircuit.point(-6.7f,-404.3f);
@@ -87,6 +87,37 @@ class ArteixoCircuitTest {
             .anyMatch(p->CircuitLandscape.inside(p.points(),outgoing.x(),outgoing.y())));
     }
 
+    @Test void arsenioSchoolAndCommercialDistrictStayOutsideTheRaceLane(){
+        var track=C.track();var land=C.landscape();var config=C.sceneryConfiguration().landscape();
+        var plain=config.plainKerbSections().get(2);
+        assertTrue(plain.span()>1000);
+        for(var side:TrackSide.values())for(float q=plain.startProgress()+50;q<plain.endProgress()-50;q+=50){
+            final float progress=q;
+            assertTrue(C.runoff().barrier().runs().stream().filter(r->r.side()==side)
+                .anyMatch(r->covers(r,progress,track.centerlineLength())),side+" at "+q);
+        }
+        var shops=land.furniture().stream().filter(p->p.kind()==SceneryPlacement.Kind.URBAN_COMMERCIAL).toList();
+        assertEquals(4,shops.size());
+        for(int variant=0;variant<4;variant++){
+            final int v=variant;assertTrue(shops.stream().anyMatch(p->p.variant()==v));
+        }
+        assertTrue(land.furniture().stream().filter(p->p.kind()==SceneryPlacement.Kind.URBAN_LANDMARK&&p.center().y()<0).count()>=6);
+        assertTrue(land.furniture().stream().filter(p->p.kind()==SceneryPlacement.Kind.CAR&&p.center().y()<-4500).count()>=35,
+            "supermarket parking");
+        assertTrue(config.cover().stream().anyMatch(p->p.kind()==CircuitLandscape.CoverKind.COURT));
+        var sideStreet=ArteixoCircuit.point(-247,433);
+        assertFalse(track.isAsphalt(sideStreet.x(),sideStreet.y()));
+    }
+
+    private static boolean covers(GuardBarrier.Run run,float q,float length){
+        var points=run.points();
+        for(int i=1;i<points.size();i++){
+            float a=points.get(i-1).progress(),b=points.get(i).progress();
+            if(a<=b ? a<=q&&q<=b : q>=a||q<=b) return true;
+        }
+        return false;
+    }
+
     @Test void realInspiredLandmarksAndNightAudienceStayPresentationOnly(){
         var scene=C.scenery();var land=C.landscape();
         assertEquals(CircuitLandscape.GroundTheme.URBAN,land.theme());
@@ -95,7 +126,8 @@ class ArteixoCircuitTest {
         assertTrue(land.ground().stream().filter(g->g.kind()==CircuitLandscape.GroundKind.CITY_STREET).count()>20);
         assertTrue(land.furniture().size()>100);
         assertTrue(land.furniture().stream().anyMatch(x->x.kind()==SceneryPlacement.Kind.INDUSTRIAL_HALL));
-        assertTrue(scene.zones().size()>=4);
+        // The three commercial lots now use their real individual bays rather than generic event zones.
+        assertTrue(scene.zones().size()>=2);
         assertTrue(CircuitLighting.plan(C,scene.zones(),land.furniture()).size()>100);
         assertTrue(CircuitAudience.plan(C,scene,land,CircuitScenery.Mode.COMPETITION).placements().size()>50);
     }

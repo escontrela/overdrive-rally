@@ -38,7 +38,8 @@ public final class ArteixoCircuit {
             new PracticeTrackPitLane.Anchors(length-1550,length-1000,950,1500,length-760));
         var reserved=new ProgressInterval(length-1575,1525,length);
         var tuning=new RunoffConfig(25,28,22,32,12,120,14,.06f,240,2.1f,7,65,20,14,30,450,12);
-        var runoff=PitPerimeterBarrier.enclose(RunoffPlanner.plan(track,List.of(),List.of(),List.of(),reserved,tuning,true),pit);
+        var runoff=PitPerimeterBarrier.enclose(StreetRailGapClosure.close(
+            RunoffPlanner.plan(track,List.of(),List.of(),List.of(),reserved,tuning,true),pit),pit);
         var obstacles=new ArrayList<TrackObstacle>(runoff.barrier().obstacles());
         obstacles.addAll(pit.buildings());obstacles.addAll(pit.separationBlocks());
         var scenery=ArteixoScenery.configuration(track,runoff,pit,obstacles);

@@ -6,18 +6,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** OVE-50/OVE-148 five bounded camera levels; exact factors; no wrap; Cercana default. */
+/** OVE-50/OVE-148 six bounded camera levels; exact factors; no wrap; Cercana default. */
 class CameraDistanceTest {
 
   @Test
-  void exactlyFiveLevelsOrderedClosestToFarthest() {
+  void exactlySixLevelsOrderedClosestToFarthest() {
     CameraDistance[] values = CameraDistance.values();
-    assertEquals(5, values.length, "exactly five levels (OVE-148 adds Extrema lejana)");
+    assertEquals(6, values.length);
     assertEquals(CameraDistance.CERCANA, values[0]);
     assertEquals(CameraDistance.MEDIA, values[1]);
     assertEquals(CameraDistance.LEJANA, values[2]);
     assertEquals(CameraDistance.ULTRA_LEJANA, values[3]);
     assertEquals(CameraDistance.EXTREMA_LEJANA, values[4]);
+    assertEquals(CameraDistance.ULTRA_EXTREMA, values[5]);
   }
 
   @Test
@@ -27,6 +28,7 @@ class CameraDistanceTest {
     assertEquals(1.25f, CameraDistance.LEJANA.zoomFactor(), 0.0f, "Lejana = 1.25");
     assertEquals(1.375f, CameraDistance.ULTRA_LEJANA.zoomFactor(), 0.0f, "Ultra lejana = 1.375");
     assertEquals(1.5f, CameraDistance.EXTREMA_LEJANA.zoomFactor(), 0.0f, "Extrema lejana = 1.5");
+    assertEquals(2.5f, CameraDistance.ULTRA_EXTREMA.zoomFactor(), 0.0f);
   }
 
   @Test
@@ -51,11 +53,13 @@ class CameraDistanceTest {
     assertSame(CameraDistance.LEJANA, CameraDistance.MEDIA.zoomOut());
     assertSame(CameraDistance.ULTRA_LEJANA, CameraDistance.LEJANA.zoomOut());
     assertSame(CameraDistance.EXTREMA_LEJANA, CameraDistance.ULTRA_LEJANA.zoomOut());
-    assertSame(CameraDistance.EXTREMA_LEJANA, CameraDistance.EXTREMA_LEJANA.zoomOut(), "no wrap at Extrema lejana");
+    assertSame(CameraDistance.ULTRA_EXTREMA, CameraDistance.EXTREMA_LEJANA.zoomOut());
+    assertSame(CameraDistance.ULTRA_EXTREMA, CameraDistance.ULTRA_EXTREMA.zoomOut());
   }
 
   @Test
   void pageDownAcercaOneLevelNoWrap() {
+    assertSame(CameraDistance.EXTREMA_LEJANA, CameraDistance.ULTRA_EXTREMA.zoomIn());
     assertSame(CameraDistance.ULTRA_LEJANA, CameraDistance.EXTREMA_LEJANA.zoomIn());
     assertSame(CameraDistance.LEJANA, CameraDistance.ULTRA_LEJANA.zoomIn());
     assertSame(CameraDistance.MEDIA, CameraDistance.LEJANA.zoomIn());
@@ -69,5 +73,6 @@ class CameraDistanceTest {
     assertTrue(CameraDistance.MEDIA.zoomFactor() < CameraDistance.LEJANA.zoomFactor());
     assertTrue(CameraDistance.LEJANA.zoomFactor() < CameraDistance.ULTRA_LEJANA.zoomFactor());
     assertTrue(CameraDistance.ULTRA_LEJANA.zoomFactor() < CameraDistance.EXTREMA_LEJANA.zoomFactor());
+    assertTrue(CameraDistance.EXTREMA_LEJANA.zoomFactor() < CameraDistance.ULTRA_EXTREMA.zoomFactor());
   }
 }

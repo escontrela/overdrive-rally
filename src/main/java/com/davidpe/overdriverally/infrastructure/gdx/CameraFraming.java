@@ -13,7 +13,7 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
  *
  * <p><b>Framing rule</b> (FitViewport, virtual 800x600 in Stage 1; letterbox bars excluded):
  * <ul>
- *   <li>{@code zoom = distance.zoomFactor()} (1 / 1.125 / 1.25 / 1.375 / 1.5).</li>
+ *   <li>{@code zoom = distance.zoomFactor()} (1 / 1.125 / 1.25 / 1.375 / 1.5 / 2.5).</li>
  *   <li>{@code visibleWidth  = viewportWidth  * zoom}; {@code visibleHeight = viewportHeight * zoom}.</li>
  *   <li>{@code cameraX = spawnX + (HORIZONTAL_FRACTION - 0.5) * visibleWidth}; with
  *       {@link #HORIZONTAL_FRACTION}=0.5 this is {@code cameraX = spawnX}: the car sits at

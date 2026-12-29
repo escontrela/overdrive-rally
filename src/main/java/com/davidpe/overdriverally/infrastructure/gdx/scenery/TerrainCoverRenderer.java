@@ -33,6 +33,7 @@ final class TerrainCoverRenderer implements Disposable {
                 case DIRT_TRACK -> Color.toFloatBits(.99f,.89f,.72f,1);
                 case SIDEWALK -> Color.toFloatBits(.91f,.91f,.85f,1);
                 case STREET -> Color.WHITE_FLOAT_BITS;
+                case COURT -> Color.toFloatBits(.61f,.28f,.22f,1);
                 case ROAD_MARKING -> Color.toFloatBits(.88f,.88f,.83f,1);
             };
             Aabb bounds=null;
@@ -65,7 +66,7 @@ final class TerrainCoverRenderer implements Disposable {
                 case GREEN -> green;
                 case PAVING,EARTH,DIRT_TRACK,SIDEWALK -> textures.sand();
                 case STREET -> textures.asphalt();
-                case ROAD_MARKING -> solidPixel;
+                case ROAD_MARKING, COURT -> solidPixel;
                 case YARD -> textures.grass();
             };
             var mesh=parcel.mesh();

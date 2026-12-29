@@ -37,7 +37,7 @@ public final class VideoSettingsScreen extends ScreenBase {
   private static final float ROW_HEIGHT = 19f;
   private static final float RIGHT_COLUMN_X = 430f;
   private static final float CAMERA_TOP = 400f;
-  private static final float CONTROLS_TOP = 285f;
+  private static final float CONTROLS_TOP = 266f;
   private static final Color PANEL_FILL = new Color(0.01f, 0.02f, 0.04f, 0.68f);
   private static final Color PANEL_EDGE = new Color(0.91f, 0.97f, 1f, 0.76f);
   private static final Color PANEL_ACCENT = new Color(0.02f, 0.82f, 0.91f, 0.92f);
@@ -447,7 +447,7 @@ public final class VideoSettingsScreen extends ScreenBase {
       drawRow(menu.entryLabel(entry), RIGHT_COLUMN_X, CAMERA_TOP - i * ROW_HEIGHT, selected);
     }
     hintFont.setColor(Color.CYAN);
-    hintFont.draw(batch, "PANTALLA", RIGHT_COLUMN_X, 310f);
+    hintFont.draw(batch, "PANTALLA", RIGHT_COLUMN_X, 291f);
     for (int i = 0; i < menu.controlCount(); i++) {
       int entry = controlStart + i;
       boolean selected = menu.selectedEntry() == entry;

@@ -42,6 +42,7 @@ final class ArteixoScenery {
         }
         // Mapped public lots apart from the football parking assigned to pits.
         for(var r:ArteixoGeography.PARKING){
+            if(ArteixoArsenioJunction.replacesParking(r))continue;
             var g=ground(CircuitLandscape.GroundKind.PAVED_AREA,r,.90f);
             if(CircuitLandscape.safeGround(g,surface))grounds.add(g);
             for(int offset=0;offset<2;offset++){
@@ -53,7 +54,7 @@ final class ArteixoScenery {
         // Accept a building only if its conservative, rotated drawn bounds are clear. A small
         // adaptation of mapped width/depth accommodates game kerbs and temporary safety fencing.
         for(var r:ArteixoGeography.BUILDINGS){
-            if(ArteixoPonteJunction.replacesRoof(r[0],r[1]) || ArteixoDeputacionJunction.replacesRoof(r[0],r[1]))continue;
+            if(ArteixoPonteJunction.replacesRoof(r[0],r[1]) || ArteixoDeputacionJunction.replacesRoof(r[0],r[1]) || ArteixoArsenioJunction.replacesRoof(r[0],r[1]))continue;
             for(float scale:new float[]{.90f,.78f,.62f}){
                 boolean industrial=r[2]*r[3]>1600 && (r[5]>=2 || r[2]*r[3]>5000);
                 int variant=industrial?(r[0]>80 && r[1]<-100?1:(int)r[5]):(int)r[5];
@@ -71,11 +72,12 @@ final class ArteixoScenery {
         }
         ArteixoPonteJunction.addHouses(surface,blocked,furniture,zones,cover);
         ArteixoDeputacionJunction.decorate(surface,blocked,furniture,zones,cover,groves);
+        ArteixoArsenioJunction.decorate(surface,blocked,furniture,zones,cover,groves);
         ArteixoPonteJunction.addSurfaces(cover);
         // Original road art on secondary OSM street segments. Keep the raced avenues strictly
         // authoritative: clip at their shoulders, not a second overlapping drivable network.
         for(var r:ArteixoGeography.STREETS){
-            if(ArteixoPonteJunction.replacesStreet(r)||ArteixoDeputacionJunction.replacesStreet(r))continue;
+            if(ArteixoPonteJunction.replacesStreet(r)||ArteixoDeputacionJunction.replacesStreet(r)||ArteixoArsenioJunction.replacesStreet(r))continue;
             var a=ArteixoCircuit.point(r[0],r[1]);var b=ArteixoCircuit.point(r[2],r[3]);
             float width=r[4]*S;
             var g=new CircuitLandscape.Ground(CircuitLandscape.GroundKind.CITY_STREET,List.of(a,b),width);
@@ -93,9 +95,10 @@ final class ArteixoScenery {
         // sharp corner where the sampled strip would enter the actual racing surface.
         var junction=ArteixoPonteJunction.plainEdges(track);
         var northJunction=ArteixoDeputacionJunction.plainEdges(track);
+        var schoolJunction=ArteixoArsenioJunction.plainEdges(track);
         for(float sign:new float[]{-1,1}) for(float p=0;p<track.centerlineLength();p+=400){
             // The mapped roundabout has its own continuous sidewalk and splitter islands.
-            if(junction.contains(p)||junction.contains(p+200)||junction.contains(p+400)||northJunction.contains(p)||northJunction.contains(p+200)||northJunction.contains(p+400))continue;
+            if(junction.contains(p)||junction.contains(p+200)||junction.contains(p+400)||northJunction.contains(p)||northJunction.contains(p+200)||northJunction.contains(p+400)||schoolJunction.contains(p)||schoolJunction.contains(p+200)||schoolJunction.contains(p+400))continue;
             var points=new ArrayList<TrackPoint>();
             for(float q=p;q<=Math.min(p+400,track.centerlineLength());q+=50){
                 var c=track.pointAt(q);var t=track.tangentAt(q);float lateral=sign*183;
@@ -105,7 +108,7 @@ final class ArteixoScenery {
                 if(CircuitLandscape.safeGround(g,surface))grounds.add(g);
             }
         }
-        var landscape=new CircuitLandscape.Configuration(grounds,groves,furniture,CircuitLandscape.GroundTheme.URBAN,cover,List.of(junction,northJunction));
+        var landscape=new CircuitLandscape.Configuration(grounds,groves,furniture,CircuitLandscape.GroundTheme.URBAN,cover,List.of(junction,northJunction,schoolJunction));
         return new CircuitScenery.Configuration(List.of(),CircuitScenery.Density.TRAINING,
             CircuitScenery.Density.TRAINING,new CircuitScenery.Density(22,5,85,32),zones,landscape);
     }
