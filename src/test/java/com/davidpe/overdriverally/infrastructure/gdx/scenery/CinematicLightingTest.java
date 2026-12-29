@@ -13,6 +13,8 @@ class CinematicLightingTest {
         assertTrue(day.foliageScatter()>night.foliageScatter());
         assertTrue(day.contactOpacity()>night.contactOpacity());
         assertEquals(0f,day.atmosphere());
+        assertTrue(day.sunShadowOpacity()>0f);
+        assertEquals(0f,night.sunShadowOpacity());
         assertTrue(night.atmosphere()>0f && night.atmosphere()<1f);
         assertTrue(day.contrast()>1f && night.contrast()>1f);
         assertTrue(day.filmGrain()>0 && day.filmGrain()<.02f);
@@ -40,6 +42,28 @@ class CinematicLightingTest {
             assertEquals(0f,ContactOcclusionRenderer.footprint(
                     new SceneryPlacement(kind,center,0,20,20,0)).weight());
         }
+    }
+
+    @Test void sunDirectionIsWorldFixedAndHeightControlsReach() {
+        var low=SunShadowProjection.project(0,0,30,60,0,10,1,false);
+        var high=SunShadowProjection.project(0,0,30,60,90,30,1,false);
+        var turned=SunShadowProjection.project(0,0,30,60,90,10,1,false);
+        assertEquals(low.x(),turned.x()); assertEquals(low.y(),turned.y());
+        assertTrue(high.x()>low.x() && high.y()<low.y());
+        assertTrue(low.x()>0 && low.y()<0);
+        assertTrue(low.width()>30 && low.height()>60);
+        assertEquals(90,turned.rotation());
+        assertNotEquals(low.width(),turned.width());
+    }
+
+    @Test void daytimeCastersUseTallGeometryAndIgnoreFlatMarkings() {
+        var track=com.davidpe.overdriverally.domain.track.TrackDefinition.FIRST_CIRCUIT;
+        var flat=new SceneryPlacement(SceneryPlacement.Kind.PARKING,new TrackPoint(12,21),0,100,100,0);
+        var raised=new SceneryPlacement(SceneryPlacement.Kind.BUILDING,new TrackPoint(12,21),0,100,100,0);
+        var base=ContactOcclusionRenderer.sunCasters(java.util.List.of(flat),java.util.List.of(),track);
+        var result=ContactOcclusionRenderer.sunCasters(java.util.List.of(flat,raised),java.util.List.of(),track);
+        assertEquals(base.size()+1,result.size());
+        assertTrue(result.getFirst().x()>12 && result.getFirst().y()<21);
     }
 
     @Test void framebufferResolutionIsBoundedWithoutUpscalingOrAspectDistortion() {

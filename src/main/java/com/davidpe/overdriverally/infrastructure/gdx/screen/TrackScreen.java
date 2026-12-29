@@ -338,7 +338,7 @@ public final class TrackScreen extends ScreenBase {
       createdTrees = new TreeRenderer(visualLighting.foliageScatter());
       var placements = sceneryPlan.scene(circuit, landscapePlan, session.sceneryMode());
       createdScenery = new CircuitSceneryRenderer(placements);
-      createdContactOcclusion = new ContactOcclusionRenderer(placements, treePlacements, visualLighting);
+      createdContactOcclusion = new ContactOcclusionRenderer(placements, treePlacements, visualLighting, circuit);
       createdWorldGrade = new WorldColorGrade(visualLighting);
       if (session.timeOfDay() == TimeOfDay.NIGHT) {
         createdNightLighting = new NightLightingRenderer(
@@ -743,6 +743,8 @@ public final class TrackScreen extends ScreenBase {
       startGrid.drawGround(smokeShapes, worldCamera);
       // OVE-91: cached world-space braking signs, under the car and effects, on the grass only.
       brakingPanels.render(worldCamera);
+      // Ground projections before elevated objects; the night pass has no global sun.
+      contactOcclusion.drawSunStatic(worldCamera);
       // OVE-93: empty grandstands derive meshes from the same geometry as their collision pieces.
       grandstands.render(worldCamera);
       // OVE-132: guard barrier drawn from the same runs as its collision pieces.
