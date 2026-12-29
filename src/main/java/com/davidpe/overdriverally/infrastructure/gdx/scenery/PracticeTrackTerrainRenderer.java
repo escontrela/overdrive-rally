@@ -75,6 +75,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
     public static final int FINISH_ROWS = 2;
 
     private final TrackMesh asphalt;
+    private final List<TrackMesh> asphaltWear;
     private final List<TrackMesh> sand;
     private final List<KerbStrip> kerbs;
     private final TrackMesh finish;
@@ -112,8 +113,11 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
         float sandInnerVisual = track.halfWidth() + STRAIGHT_EDGE_WIDTH - 2f;
         sand = List.copyOf(PracticeTrackGeometry.sandMeshes(definition.runoff().sand(),
                 material.sandTileSize(), sandInnerVisual, Color.WHITE_FLOAT_BITS));
-        asphalt = PracticeTrackGeometry.asphaltMesh(track, Math.max(ASPHALT_SEGMENTS, (int)Math.ceil(track.centerlineLength()/40f)),
+        int asphaltSegments=Math.max(ASPHALT_SEGMENTS, (int)Math.ceil(track.centerlineLength()/40f));
+        asphalt = PracticeTrackGeometry.asphaltMesh(track, asphaltSegments,
                 material.tileSize(), Color.WHITE_FLOAT_BITS);
+        asphaltWear=TerrainMaterial.RALLY_FINE.asphaltPath().equals(material.asphaltPath())
+                ? AsphaltWearMesh.build(track,asphaltSegments) : List.of();
         kerbs = List.copyOf(PracticeTrackGeometry.kerbStrips(track, KERB_WIDTH,
                 STRAIGHT_EDGE_WIDTH, KERB_BLOCK_SIZE));
         finish = PracticeTrackGeometry.finishMesh(finishLine, FINISH_DEPTH, FINISH_COLUMNS, FINISH_ROWS);
@@ -213,10 +217,13 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
             road.end();
         }
 
-        // 3) curve kerbs / straight edge lines then 4) finish (drawn after asphalt)
+        // 3) diffuse surface wear, curve kerbs / straight edge lines, then finish.
         solid.setProjectionMatrix(camera.combined);
         solid.begin();
         try {
+            for (TrackMesh wear:asphaltWear)
+                solid.draw(solidPixel,wear.rawVertices(),0,wear.rawVertices().length,
+                        wear.rawTriangles(),0,wear.rawTriangles().length);
             for (KerbStrip kerb : kerbs) {
                 TrackMesh mesh = kerb.mesh();
                 float[] meshVertices = mesh.rawVertices();

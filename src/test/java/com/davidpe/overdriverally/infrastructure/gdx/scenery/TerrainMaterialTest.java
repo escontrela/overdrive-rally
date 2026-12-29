@@ -19,7 +19,7 @@ class TerrainMaterialTest {
   void currentMaterialPointsAtTheFineTexturesWithTheExistingUvScale() {
     assertEquals("assets/images/terrain/grass-rally-fine-v1.png",
         TerrainMaterial.RALLY_FINE.grassPath());
-    assertEquals("assets/images/terrain/asphalt-rally-fine-v1.png",
+    assertEquals("assets/images/terrain/asphalt-rally-dry-v2.png",
         TerrainMaterial.RALLY_FINE.asphaltPath());
     assertEquals(TerrainMaterial.DEFAULT_TILE_SIZE, TerrainMaterial.RALLY_FINE.tileSize(), 0f);
     assertEquals("assets/images/terrain/sand-yellow-fine-v1.png",
@@ -77,6 +77,34 @@ class TerrainMaterialTest {
           assertTrue(r > g && g > b && r > 150, "pixel must be yellow sand at " + x + "," + y);
         }
       }
+    }
+  }
+
+  @Test
+  void newDryAsphaltIsNeutralFineGrainedAndSeamless() throws Exception {
+    assertEquals(TerrainMaterial.RALLY_FINE.asphaltPath(),TerrainMaterial.PAVED.asphaltPath());
+    try(InputStream input=TerrainMaterialTest.class.getClassLoader()
+        .getResourceAsStream(TerrainMaterial.RALLY_FINE.asphaltPath())) {
+      assertNotNull(input);
+      BufferedImage image=ImageIO.read(input);
+      assertEquals(512,image.getWidth());assertEquals(512,image.getHeight());
+      double mean=0, square=0, seams=0, neighbours=0;
+      for(int y=0;y<512;y++)for(int x=0;x<512;x++) {
+        int rgb=image.getRGB(x,y),g=(rgb>>8)&255;
+        assertTrue(Math.abs(((rgb>>16)&255)-g)<=2 && Math.abs((rgb&255)-g)<=2);
+        mean+=g;square+=g*g;
+      }
+      mean/=512*512;square/=512*512;
+      double sigma=Math.sqrt(square-mean*mean);
+      assertTrue(mean>65 && mean<87,"dark asphalt, not black or concrete");
+      assertTrue(sigma>3 && sigma<10,"fine grain and tonal variation without excessive noise");
+      for(int i=0;i<512;i++){
+        seams+=Math.abs(((image.getRGB(0,i)>>8)&255)-((image.getRGB(511,i)>>8)&255));
+        seams+=Math.abs(((image.getRGB(i,0)>>8)&255)-((image.getRGB(i,511)>>8)&255));
+        neighbours+=Math.abs(((image.getRGB(255,i)>>8)&255)-((image.getRGB(256,i)>>8)&255));
+        neighbours+=Math.abs(((image.getRGB(i,255)>>8)&255)-((image.getRGB(i,256)>>8)&255));
+      }
+      assertTrue(seams<=neighbours*1.35,"wrapped boundary no stronger than a typical interior edge");
     }
   }
 

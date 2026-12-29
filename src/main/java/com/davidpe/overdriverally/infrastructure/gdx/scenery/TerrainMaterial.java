@@ -45,7 +45,7 @@ public record TerrainMaterial(String grassPath, String asphaltPath, float tileSi
   /** Current Practice Track material: fine grass and asphalt textures plus fine yellow sand. */
   public static final TerrainMaterial RALLY_FINE = new TerrainMaterial(
       "assets/images/terrain/grass-rally-fine-v1.png",
-      "assets/images/terrain/asphalt-rally-fine-v1.png",
+      "assets/images/terrain/asphalt-rally-dry-v2.png",
       DEFAULT_TILE_SIZE,
       "assets/images/terrain/sand-yellow-fine-v1.png",
       DEFAULT_SAND_TILE_SIZE, SAND_DUST);

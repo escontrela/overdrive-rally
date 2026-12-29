@@ -59,6 +59,9 @@ import com.davidpe.overdriverally.domain.track.CircuitLandscape;
 import com.davidpe.overdriverally.domain.track.CircuitLighting;
 import com.davidpe.overdriverally.domain.race.TimeOfDay;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.NightLightingRenderer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.VisualLightingProfile;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.WorldColorGrade;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.ContactOcclusionRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.CircuitLandscapeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCard;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCardState;
@@ -142,6 +145,9 @@ public final class TrackScreen extends ScreenBase {
   private final CircuitSceneryRenderer scenery;
   private final CircuitLandscapeRenderer landscape;
   private final NightLightingRenderer nightLighting;
+  private final VisualLightingProfile visualLighting;
+  private final WorldColorGrade worldGrade;
+  private final ContactOcclusionRenderer contactOcclusion;
   private final List<TreePlacement> treePlacements;
   private final ControlTowerRenderer controlTowers;
   private final List<ControlTowerPlacement> controlTowerPlacements;
@@ -290,9 +296,14 @@ public final class TrackScreen extends ScreenBase {
     TreeRenderer createdTrees = null;
     CircuitSceneryRenderer createdScenery = null;
     NightLightingRenderer createdNightLighting = null;
+    WorldColorGrade createdWorldGrade = null;
+    ContactOcclusionRenderer createdContactOcclusion = null;
+    this.visualLighting = VisualLightingProfile.forTime(session.timeOfDay());
     var sceneryPlan = circuit.scenery();
     var landscapePlan = CircuitLandscape.plan(circuit, sceneryPlan.zones());
     this.landscape = new CircuitLandscapeRenderer(landscapePlan);
+    this.treePlacements = java.util.stream.Stream.concat(circuit.trees().stream(),
+        landscapePlan.trees().stream()).toList();
     ControlTowerRenderer createdControlTowers = null;
     TrackMinimap createdMinimap = null;
     NotificationCard createdTrainerCard = null;
@@ -324,9 +335,11 @@ public final class TrackScreen extends ScreenBase {
       createdCarShadow = new ProjectedShadowRenderer(new ProjectedShadowStyle(
           1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f));
       createdBirds = new BirdRenderer();
-      createdTrees = new TreeRenderer();
+      createdTrees = new TreeRenderer(visualLighting.foliageScatter());
       var placements = sceneryPlan.scene(circuit, landscapePlan, session.sceneryMode());
       createdScenery = new CircuitSceneryRenderer(placements);
+      createdContactOcclusion = new ContactOcclusionRenderer(placements, treePlacements, visualLighting, circuit);
+      createdWorldGrade = new WorldColorGrade(visualLighting);
       if (session.timeOfDay() == TimeOfDay.NIGHT) {
         createdNightLighting = new NightLightingRenderer(
             CircuitLighting.plan(circuit, sceneryPlan.zones(), landscapePlan.furniture()), 960, 720);
@@ -354,6 +367,12 @@ public final class TrackScreen extends ScreenBase {
       }
       if (createdMinimap != null) {
         try { createdMinimap.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
+      if (createdWorldGrade != null) {
+        try { createdWorldGrade.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
+      if (createdContactOcclusion != null) {
+        try { createdContactOcclusion.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
       if (createdNightLighting != null) {
         try { createdNightLighting.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
@@ -425,7 +444,8 @@ public final class TrackScreen extends ScreenBase {
     this.trees = createdTrees;
     this.scenery = createdScenery;
     this.nightLighting = createdNightLighting;
-    this.treePlacements = java.util.stream.Stream.concat(circuit.trees().stream(), landscapePlan.trees().stream()).toList();
+    this.worldGrade = createdWorldGrade;
+    this.contactOcclusion = createdContactOcclusion;
     this.controlTowers = createdControlTowers;
     this.controlTowerPlacements = circuit.controlTowers();
     this.minimap = createdMinimap;
@@ -705,82 +725,98 @@ public final class TrackScreen extends ScreenBase {
     if (nightLighting != null) {
       playerLights = NightLightingRenderer.VehicleLights.from(snapshot, sprites.layout());
       if (rival != null) rivalLights = NightLightingRenderer.VehicleLights.from(rival, rivalSprites.layout());
-      if (raceArt != null) {
-        fieldLights.add(playerLights);fieldLights.addAll(raceArt.lights(fieldViews));
-        nightLighting.prepareField(worldCamera,fieldLights);
-      } else nightLighting.prepare(worldCamera, playerLights, rivalLights);
+      fieldLights.add(playerLights);
+      if (raceArt != null) fieldLights.addAll(raceArt.lights(fieldViews));
+      else if (rivalLights != null) fieldLights.add(rivalLights);
+      nightLighting.prepareField(worldCamera,fieldLights);
     }
     ScreenUtils.clear(CLEAR_COLOR);
-    // World viewport + terrain + smoke (under the car) + rotated sprite.
+    // The world alone is captured in a color target (night map prepared outside it).
     worldViewport.apply();
-    renderer.render(worldCamera);
-    landscape.render(smokeShapes, worldCamera);
-    // OVE-139: pit lane band, apron, markings, separation blocks and buildings share the
-    // authoritative sampled layout with sampling and lap validation; drawn over the terrain.
-    pitLane.render(worldCamera);
-    startGrid.drawGround(smokeShapes, worldCamera);
-    // OVE-91: cached world-space braking signs, under the car and effects, on the grass only.
-    brakingPanels.render(worldCamera);
-    // OVE-93: empty grandstands derive meshes from the same geometry as their collision pieces.
-    grandstands.render(worldCamera);
-    // OVE-132: guard barrier drawn from the same runs as its collision pieces.
-    guardBarrier.render(worldCamera);
-    scenery.render(batch, worldCamera);
-    if (nightLighting != null) nightLighting.drawFixtures(smokeShapes, worldCamera);
-    // OVE-160–OVE-164: elevated oval control towers derive sprite, rotation and footprint from
-    // the same placements as their collision stadium; ground pass, before cones and the car.
-    controlTowers.render(worldCamera, controlTowerPlacements);
-    // OVE-104: cones read only the session's interpolated views; shadows stay at ground level.
-    cones.render(worldCamera, session.coneRenderStates());
-    // OVE-200: pit crew states are advanced by TrackSession fixed steps and rendered as read-only
-    // silhouettes around their assigned stall, including when the stall is outside the viewport.
-    if (raceArt != null) pitServiceRenderer.render(batch, worldCamera, session.pitServiceRenderStates(),
-        state -> state.owner() == TrackSession.PitServiceRenderState.Owner.PLAYER ? selectedCar.livery() : raceArt.livery(state.driverId()));
-    else pitServiceRenderer.render(batch, worldCamera, session.pitServiceRenderStates(),
-        selectedCar.livery(), rivalCar.livery());
-    // OVE-110: the ambient bird's projected shadow is ground furniture, so it goes under effects
-    // and the car; the elevated sprite is drawn after the car further down this method.
-    BirdSnapshot bird = session.birdRenderState();
-    birds.renderShadow(worldCamera, bird);
-    grassEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
-    sandDustEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
-    smokeEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
-    tireRubberEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
-    rivalSlideEffects.draw(Gdx.gl, smokeShapes, worldCamera);
-    // Keep Astra's shadow visible over the effects when the car is sliding with stability off.
-    drawSuspensionShadow(snapshot);
-    batch.setProjectionMatrix(worldCamera.combined);
-    batch.begin();
-    var ghost = session.practiceGhostPose();
-    if (ghost != null) {
-      float packedColor = batch.getPackedColor();
-      batch.setColor(0.65f, 0.9f, 1f, 0.42f);
-      Astra.drawPose(batch, sprites, Astra.SteeringPose.STRAIGHT,
-          ghost.x(), ghost.y(), new Heading(ghost.heading()).spriteRotationDegrees());
-      batch.setPackedColor(packedColor);
-    }
-    if (rival != null) {
-      float packedColor = batch.getPackedColor();
-      batch.setColor(Color.WHITE);
-      rivalSuspensionPose = rival.draw(batch, rivalSprites, rivalSuspensionSprites,
-          rivalSuspensionPose);
-      batch.setPackedColor(packedColor);
-    }
-    if(raceArt != null) raceArt.draw(batch, fieldViews);
-    suspensionPose = snapshot.draw(batch, sprites, suspensionSprites, suspensionPose);
-    batch.end();
-    startGrid.drawOverhead(smokeShapes, worldCamera, session.startLightSignal());
-    // OVE-138: canopies draw over the car so foliage occludes it when passing under a tree;
-    // placements sit only in deep grass clearings, far from the driving surface.
-    trees.render(worldCamera, treePlacements);
-    // OVE-110: the bird flies above Astra, so its sprite is the last world element.
-    birds.renderSprite(worldCamera, bird);
-    if (nightLighting != null) {
-      nightLighting.composite(worldCamera);
-      if(raceArt != null) nightLighting.drawEmittersField(smokeShapes,worldCamera,fieldLights);
-      else nightLighting.drawEmitters(smokeShapes, worldCamera, playerLights, rivalLights);
-      startGrid.drawNightEmitters(smokeShapes, worldCamera, session.startLightSignal());
-    }
+    worldGrade.begin(worldViewport, CLEAR_COLOR);
+    try {
+      renderer.render(worldCamera);
+      landscape.render(smokeShapes, worldCamera);
+      // OVE-139: pit lane band, apron, markings, separation blocks and buildings share the
+      // authoritative sampled layout with sampling and lap validation; drawn over the terrain.
+      pitLane.render(worldCamera);
+      startGrid.drawGround(smokeShapes, worldCamera);
+      // OVE-91: cached world-space braking signs, under the car and effects, on the grass only.
+      brakingPanels.render(worldCamera);
+      // Ground projections before elevated objects; the night pass has no global sun.
+      contactOcclusion.drawSunStatic(worldCamera);
+      // OVE-93: empty grandstands derive meshes from the same geometry as their collision pieces.
+      grandstands.render(worldCamera);
+      // OVE-132: guard barrier drawn from the same runs as its collision pieces.
+      guardBarrier.render(worldCamera);
+      contactOcclusion.drawStatic(worldCamera);
+      scenery.render(batch, worldCamera);
+      if (nightLighting != null) nightLighting.drawFixtures(smokeShapes, worldCamera);
+      // OVE-160–OVE-164: elevated oval control towers derive sprite, rotation and footprint from
+      // the same placements as their collision stadium; ground pass, before cones and the car.
+      controlTowers.render(worldCamera, controlTowerPlacements);
+      // OVE-104: cones read only the session's interpolated views; shadows stay at ground level.
+      cones.render(worldCamera, session.coneRenderStates());
+      // OVE-200: pit crew states are advanced by TrackSession fixed steps and rendered as read-only
+      // silhouettes around their assigned stall, including when the stall is outside the viewport.
+      if (raceArt != null) pitServiceRenderer.render(batch, worldCamera, session.pitServiceRenderStates(),
+          state -> state.owner() == TrackSession.PitServiceRenderState.Owner.PLAYER ? selectedCar.livery() : raceArt.livery(state.driverId()));
+      else pitServiceRenderer.render(batch, worldCamera, session.pitServiceRenderStates(),
+          selectedCar.livery(), rivalCar.livery());
+      // OVE-110: the ambient bird's projected shadow is ground furniture, so it goes under effects
+      // and the car; the elevated sprite is drawn after the car further down this method.
+      BirdSnapshot bird = session.birdRenderState();
+      birds.renderShadow(worldCamera, bird);
+      grassEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
+      sandDustEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
+      smokeEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
+      tireRubberEffect.drawWorldPass(Gdx.gl, smokeShapes, worldCamera);
+      rivalSlideEffects.draw(Gdx.gl, smokeShapes, worldCamera);
+      // Keep Astra's shadow visible over the effects when the car is sliding with stability off.
+      drawSuspensionShadow(snapshot);
+      contactOcclusion.begin(worldCamera);
+      try {
+        contactOcclusion.drawVehicle(snapshot, sprites.layout());
+        if (rival != null) contactOcclusion.drawVehicle(rival, rivalSprites.layout());
+        if (raceArt != null) for (var view:fieldViews)
+          contactOcclusion.drawVehicle(view.pose(), raceArt.layout(view.id()));
+      } finally { contactOcclusion.end(); }
+      batch.setProjectionMatrix(worldCamera.combined);
+      batch.begin();
+      var ghost = session.practiceGhostPose();
+      if (ghost != null) {
+        float packedColor = batch.getPackedColor();
+        batch.setColor(0.65f, 0.9f, 1f, 0.42f);
+        Astra.drawPose(batch, sprites, Astra.SteeringPose.STRAIGHT,
+            ghost.x(), ghost.y(), new Heading(ghost.heading()).spriteRotationDegrees());
+        batch.setPackedColor(packedColor);
+      }
+      if (rival != null) {
+        float packedColor = batch.getPackedColor();
+        batch.setColor(Color.WHITE);
+        rivalSuspensionPose = rival.draw(batch, rivalSprites, rivalSuspensionSprites,
+            rivalSuspensionPose);
+        batch.setPackedColor(packedColor);
+      }
+      if(raceArt != null) raceArt.draw(batch, fieldViews);
+      suspensionPose = snapshot.draw(batch, sprites, suspensionSprites, suspensionPose);
+      batch.end();
+      startGrid.drawOverhead(smokeShapes, worldCamera, session.startLightSignal());
+      // OVE-138: canopies draw over the car so foliage occludes it when passing under a tree;
+      // placements sit only in deep grass clearings, far from the driving surface.
+      trees.render(worldCamera, treePlacements);
+      // OVE-110: the bird flies above Astra, so its sprite is the last world element.
+      birds.renderSprite(worldCamera, bird);
+      if (nightLighting != null) {
+        nightLighting.composite(worldCamera);
+        nightLighting.drawAtmosphere(worldCamera,fieldLights,visualLighting.atmosphere());
+        nightLighting.drawEmittersField(smokeShapes,worldCamera,fieldLights);
+        startGrid.drawNightEmitters(smokeShapes, worldCamera, session.startLightSignal());
+      }
+
+    } finally { worldGrade.end(); }
+    worldViewport.apply(); // FBO ends on the backbuffer; restore letterbox viewport.
+    worldGrade.draw(worldCamera);
 
     // OVE-51: compact translucent dashboard; navigation and keyboard hints stay off the playfield.
     viewport.apply();
@@ -899,6 +935,12 @@ public final class TrackScreen extends ScreenBase {
           first = e;
         }
       }
+    }
+    if (worldGrade != null) {
+      try { worldGrade.dispose(); } catch (RuntimeException e) { if (first == null) first = e; }
+    }
+    if (contactOcclusion != null) {
+      try { contactOcclusion.dispose(); } catch (RuntimeException e) { if (first == null) first = e; }
     }
     if (nightLighting != null) {
       try { nightLighting.dispose(); } catch (RuntimeException e) { if (first == null) first = e; }
