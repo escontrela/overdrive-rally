@@ -27,6 +27,17 @@ class ArteixoCircuitTest {
             assertFalse(track.isAsphalt(v.x(),v.y()),o.id());assertFalse(lane.isDrivable(v.x(),v.y()),o.id());}
         assertTrue(C.runoff().barrier().segmentCount()>2800);
     }
+    @Test void mappedLandCoverVariesByUrbanDistrictWithoutChangingPhysics(){
+        var cover=C.sceneryConfiguration().landscape().cover();
+        assertTrue(cover.size()>100);
+        for(var kind:CircuitLandscape.CoverKind.values())
+            assertTrue(cover.stream().anyMatch(p->p.kind()==kind),kind.name());
+        assertTrue(TrackDefinition.FIRST_CIRCUIT.sceneryConfiguration().landscape().cover().isEmpty());
+        assertTrue(SpaCircuit.create().sceneryConfiguration().landscape().cover().isEmpty());
+        var pit=C.pitLane();
+        for(var stall:PracticeTrackPitStalls.createRace(C.track(),pit,6))
+            assertTrue(pit.isDrivable(stall.position().x(),stall.position().y()));
+    }
     @Test void realInspiredLandmarksAndNightAudienceStayPresentationOnly(){
         var scene=C.scenery();var land=C.landscape();
         assertEquals(CircuitLandscape.GroundTheme.URBAN,land.theme());

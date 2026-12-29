@@ -82,6 +82,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
     private final TerrainMaterial material;
 
     private final TerrainTextures textures;
+    private final TerrainCoverRenderer cover;
     private final SpriteBatch ground;
     private final PolygonSpriteBatch road;
     private final PolygonSpriteBatch solid;
@@ -124,12 +125,14 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
 
         // GL resources: robust against partial construction failure.
         TerrainTextures createdTextures = null;
+        TerrainCoverRenderer createdCover = null;
         SpriteBatch createdGround = null;
         PolygonSpriteBatch createdRoad = null;
         PolygonSpriteBatch createdSolid = null;
         Texture createdPixel = null;
         try {
             createdTextures = new TerrainTextures(material);
+            createdCover = new TerrainCoverRenderer(definition.sceneryConfiguration().landscape().cover());
             createdGround = new SpriteBatch();
             createdRoad = new PolygonSpriteBatch(BATCH_VERTICES);
             createdPixel = createSolidPixel();
@@ -141,10 +144,12 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
             disposeQuietly(createdPixel);
             disposeQuietly(createdRoad);
             disposeQuietly(createdGround);
+            disposeQuietly(createdCover);
             disposeQuietly(createdTextures);
             throw failure;
         }
         this.textures = createdTextures;
+        this.cover = createdCover;
         this.ground = createdGround;
         this.road = createdRoad;
         this.solid = createdSolid;
@@ -203,6 +208,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
         road.setProjectionMatrix(camera.combined);
         road.begin();
         try {
+            cover.render(road,textures,camera,extent);
             for (TrackMesh chunk : sand) {
                 float[] sandVertices = chunk.rawVertices();   // cached; no per-frame allocation
                 short[] sandTriangles = chunk.rawTriangles();
@@ -274,6 +280,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
         }
         first = disposeCollecting(first, road);
         first = disposeCollecting(first, ground);
+        first = disposeCollecting(first, cover);
         try { textures.dispose(); } catch (RuntimeException e) { if (first == null) first = e; }
         if (first != null) throw first;
     }

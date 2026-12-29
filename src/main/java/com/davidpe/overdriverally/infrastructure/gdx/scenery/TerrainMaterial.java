@@ -55,10 +55,17 @@ public record TerrainMaterial(String grassPath, String asphaltPath, float tileSi
       "assets/images/terrain/concrete-fine-v1.png", RALLY_FINE.asphaltPath(),
       DEFAULT_TILE_SIZE, "assets/images/terrain/gravel-grey-fine-v1.png", DEFAULT_SAND_TILE_SIZE, GRAVEL_DUST);
 
+  /** Arteixo's original warm concrete slab tile; distinct from Spa's existing surface. */
+  public static final TerrainMaterial URBAN = new TerrainMaterial(
+      "assets/images/terrain/urban-concrete-v1.png", RALLY_FINE.asphaltPath(),
+      DEFAULT_TILE_SIZE, PAVED.sandPath(), DEFAULT_SAND_TILE_SIZE, GRAVEL_DUST);
+
   public static TerrainMaterial forCircuit(com.davidpe.overdriverally.domain.track.TrackDefinition circuit) {
-    return circuit.sceneryConfiguration().landscape().theme()
-        == com.davidpe.overdriverally.domain.track.CircuitLandscape.GroundTheme.PAVED
-        ? PAVED : RALLY_FINE;
+    return switch(circuit.sceneryConfiguration().landscape().theme()) {
+      case PAVED -> PAVED;
+      case URBAN -> URBAN;
+      case GRASS -> RALLY_FINE;
+    };
   }
   /** Legacy material constructor defaults to the original warm sand dust. */
   public TerrainMaterial(String grassPath, String asphaltPath, float tileSize,

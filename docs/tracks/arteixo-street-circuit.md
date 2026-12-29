@@ -11,6 +11,8 @@ To regenerate from a saved OpenStreetMap API XML snapshot (bounding box `-8.514,
 ```sh
 python3 scripts/derive-arteixo-route.py area.osm /tmp/route.json
 python3 scripts/generate-arteixo-geodata.py area.osm /tmp/route.json
+python3 scripts/generate-arteixo-cover.py area.osm docs/tracks/arteixo-geodata.json
+python3 scripts/generate-urban-concrete.py
 python3 scripts/generate-circuit-scenery.py  # original SVG + PNG, requires Inkscape
 ```
 
@@ -23,6 +25,10 @@ This produces the local-meter route and source-linked geo dataset; the runtime m
 - Mapped football grounds with original field markings, river, parking, secondary road and sidewalk artwork, generic pitched residential roofs, industrial roof variants inspired by Sabón. Oriented rectangle validation keeps the modeled buildings out of the racing surface and pit lane despite closely packed real footprints. Urban scenery is visual-only; shared track barriers provide the physical boundary. Day/night and crowd mode reuse the existing presentation systems. No extra fullscreen graphics passes.
 
 Visual environment is an initial interpretation, not a survey-perfect urban reconstruction. Additional iterations can refine each landmark with David's zoomed reference images.
+
+## Urban ground materials (second visual iteration)
+
+The neutral concrete terrain replaces the field-like default grass. Seventy-two mapped OSM land-cover polygons retain the actual parks/green belt, school grounds, parking lots, industrial/residential parcels and brownfield soils. Original tiled grass, subtly jointed concrete and gravel textures are applied to the mapped polygons, with additional adapted courtyards around building footprints. These are geographic material regions, not copied satellite pixels. All polygons are triangulated once, culled by viewport and rendered using the existing road batch before racing asphalt, preserving the shared road geometry, grip, lap timing and barriers. No new fullscreen pass or animated noise. Existing Monza and Spa configurations opt out.
 
 ## Verification
 

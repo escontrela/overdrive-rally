@@ -26,6 +26,7 @@ final class ArteixoScenery {
         var surface=new TrackSurface(track,runoff.sand(),pit);
         var blocked=new ArrayList<Aabb>();for(var o:obstacles)for(var piece:o.pieces())blocked.add(piece.bounds());
         var grounds=new ArrayList<CircuitLandscape.Ground>();
+        var cover=new ArrayList<>(ArteixoLandCover.mapped());
         var groves=new ArrayList<CircuitLandscape.Grove>();
         var furniture=new ArrayList<SceneryPlacement>();
         var zones=new ArrayList<CircuitScenery.Zone>();
@@ -59,7 +60,10 @@ final class ArteixoScenery {
                     ArteixoCircuit.point(r[0],r[1]),-r[4],r[2]*S*scale,r[3]*S*scale,variant);
                 if(CircuitLandscape.clearOriented(p,surface,blocked,furniture)&&zones.stream().noneMatch(z->z.bounds().expanded(20).intersects(p.bounds()))){
                     furniture.add(p);
-                    if(industrial){var yard=ground(CircuitLandscape.GroundKind.PAVED_AREA,r,scale*1.12f);if(CircuitLandscape.safeGround(yard,surface))grounds.add(yard);}
+                    // Adapt the building forecourt as a continuous textured parcel, not a floating
+                    // roof surrounded by a lawn. The physical road always draws on top.
+                    cover.add(new CircuitLandscape.Cover(industrial?CircuitLandscape.CoverKind.YARD:CircuitLandscape.CoverKind.PAVING,
+                            rect(r,scale*(industrial?1.32f:1.55f))));
                     break;
                 }
             }
@@ -92,7 +96,7 @@ final class ArteixoScenery {
                 if(CircuitLandscape.safeGround(g,surface))grounds.add(g);
             }
         }
-        var landscape=new CircuitLandscape.Configuration(grounds,groves,furniture,CircuitLandscape.GroundTheme.URBAN);
+        var landscape=new CircuitLandscape.Configuration(grounds,groves,furniture,CircuitLandscape.GroundTheme.URBAN,cover);
         return new CircuitScenery.Configuration(List.of(),CircuitScenery.Density.TRAINING,
             CircuitScenery.Density.TRAINING,new CircuitScenery.Density(22,5,85,32),zones,landscape);
     }

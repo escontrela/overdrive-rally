@@ -20,7 +20,7 @@ public final class CircuitLandscapeRenderer {
     private static final Color PAVED_PATH_EDGE = Color.valueOf("5e6267");
     private static final Color PAVED_PATH_FILL = Color.valueOf("96948a");
     private static final Color CITY_SIDEWALK = Color.valueOf("a9a8a2");
-    private static final Color CITY_STREET = Color.valueOf("60636a");
+    private static final Color CITY_STREET = Color.valueOf("50545a");
     private record Layer(Color color, float[] vertices, short[] triangles, Aabb bounds) {}
     private record Ripple(float x,float y,float length) {}
     private record Road(float[] points, float width, Aabb bounds, CircuitLandscape.GroundKind kind) {}
@@ -29,9 +29,11 @@ public final class CircuitLandscapeRenderer {
     private final List<Ripple> ripples = new ArrayList<>();
     private final List<Layer> pitches = new ArrayList<>();
     private final boolean paved;
+    private final boolean urban;
 
     public CircuitLandscapeRenderer(CircuitLandscape plan) {
         paved=plan.theme()!=CircuitLandscape.GroundTheme.GRASS;
+        urban=plan.theme()==CircuitLandscape.GroundTheme.URBAN;
         for (var ground : plan.ground()) {
             if (ground.kind() == CircuitLandscape.GroundKind.WATER) {
                 var outline = smooth(ground.points());
@@ -135,12 +137,13 @@ public final class CircuitLandscapeRenderer {
             for(var road:roads) if(visible(road.bounds(),camera)) {
                 if(road.kind()==CircuitLandscape.GroundKind.RIVER)drawRoad(shapes,road,road.width(),SHALLOW);
                 else if(road.kind()==CircuitLandscape.GroundKind.CITY_STREET)drawRoad(shapes,road,road.width(),CITY_SIDEWALK);
+                else if(urban)drawRoad(shapes,road,road.width(),PAVED_PATH_EDGE);
             }
             for(var road:roads) if(visible(road.bounds(),camera)) {
                 if(road.kind()==CircuitLandscape.GroundKind.RIVER)drawRoad(shapes,road,road.width()*.78f,WATER);
-                else if(road.kind()==CircuitLandscape.GroundKind.CITY_STREET)drawRoad(shapes,road,road.width()*.80f,CITY_STREET);
+                else if(road.kind()==CircuitLandscape.GroundKind.CITY_STREET)drawRoad(shapes,road,road.width()*.70f,CITY_STREET);
                 else {
-                    drawRoad(shapes,road,road.width(),paved ? PAVED_PATH_EDGE : TRACK_EDGE);
+                    if(!urban)drawRoad(shapes,road,road.width(),paved ? PAVED_PATH_EDGE : TRACK_EDGE);
                     drawRoad(shapes,road,road.width()*.8f,paved ? PAVED_PATH_FILL : TRACK_FILL);
                 }
             }

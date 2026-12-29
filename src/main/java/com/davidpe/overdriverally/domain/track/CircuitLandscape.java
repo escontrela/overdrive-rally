@@ -10,6 +10,16 @@ import java.util.Random;
 public final class CircuitLandscape {
     public enum GroundKind { WATER, ACCESS, PARK, SPORTS_PITCH, PAVED_AREA, RIVER, CITY_STREET }
     public enum GroundTheme { GRASS, PAVED, URBAN }
+    /** Textured land parcels, drawn beneath all physical track geometry. Unlike decorative
+     * obstacles or scenery, these may cross the road: they never affect collision or grip. */
+    public enum CoverKind { GREEN, PAVING, YARD, EARTH }
+    public record Cover(CoverKind kind,List<TrackPoint> points) {
+        public Cover {
+            Objects.requireNonNull(kind);
+            points=List.copyOf(points);
+            if(points.size()<3) throw new IllegalArgumentException("Invalid land cover");
+        }
+    }
     public record Ground(GroundKind kind, List<TrackPoint> points, float width) {
         public Ground {
             Objects.requireNonNull(kind);
@@ -35,7 +45,10 @@ public final class CircuitLandscape {
         }
     }
     public record Configuration(List<Ground> ground, List<Grove> groves,
-            List<SceneryPlacement> furniture, GroundTheme theme) {
+            List<SceneryPlacement> furniture, GroundTheme theme, List<Cover> cover) {
+        public Configuration(List<Ground> ground,List<Grove> groves,List<SceneryPlacement> furniture,GroundTheme theme) {
+            this(ground,groves,furniture,theme,List.of());
+        }
         public Configuration(List<Ground> ground, List<Grove> groves, List<SceneryPlacement> furniture) {
             this(ground,groves,furniture,GroundTheme.GRASS);
         }
@@ -44,6 +57,7 @@ public final class CircuitLandscape {
             ground = List.copyOf(ground);
             groves = List.copyOf(groves);
             furniture = List.copyOf(furniture);
+            cover = List.copyOf(cover);
         }
         public static final Configuration EMPTY = new Configuration(List.of(), List.of(), List.of());
     }
