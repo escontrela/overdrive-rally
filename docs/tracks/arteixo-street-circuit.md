@@ -35,3 +35,7 @@ Urban shoulder contacts now use the same bounded rubber-mark pool as asphalt bra
 ## Verification
 
 Geometry and six pit stalls, checkpoints, all barrier vertices off driving surfaces, sports pitches, river, secondary streets, independent venue metadata and audience are covered by `ArteixoCircuitTest`. The existing pan tool can render `scripts/capture-circuit-panorama.sh /tmp/arteixo.png 2600 COMPETITION DAY arteixo`. `scripts/ArteixoRaceEvidence.java` runs actual qualifying and a three-lap race with normal pilot input and shared physics, no teleportation or timing injection.
+
+## Reusable loading transition
+
+The production game now presents a reusable animated LOADING panel before the first circuit selector and before Practice, Duel, Qualifying or Race entry. A one-shot background task prepares the immutable circuit registry, session and scenery/audience/night-light plan without touching graphics resources. Settings and selection are captured on the render thread; ownership is handed back only at frame end. Texture uploads and native renderers remain on the GL thread. The panel is indeterminate (no invented percent), its title and segments animate while CPU work progresses, and errors offer a return to the menu. Existing synchronous test seams continue to work. `scripts/HeadlessLoadingEvidence.java` exercises the production transition pipeline in EGL, rather than a mock-up.
