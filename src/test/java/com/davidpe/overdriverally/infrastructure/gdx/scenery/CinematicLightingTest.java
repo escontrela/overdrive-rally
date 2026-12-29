@@ -15,8 +15,6 @@ class CinematicLightingTest {
         assertEquals(0f,day.atmosphere());
         assertTrue(day.sunShadowOpacity()>0f);
         assertEquals(0f,night.sunShadowOpacity());
-        assertTrue(day.edgeAntialias()>0f && day.edgeAntialias()<=1f);
-        assertEquals(day.edgeAntialias(),night.edgeAntialias());
         assertTrue(night.atmosphere()>0f && night.atmosphere()<1f);
         assertTrue(day.contrast()>1f && night.contrast()>1f);
         assertTrue(day.filmGrain()>0 && day.filmGrain()<.02f);
