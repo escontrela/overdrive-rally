@@ -30,6 +30,8 @@ Visual environment is an initial interpretation, not a survey-perfect urban reco
 
 The neutral concrete terrain replaces the field-like default grass. Seventy-two mapped OSM land-cover polygons retain the actual parks/green belt, school grounds, parking lots, industrial/residential parcels and brownfield soils. Original tiled grass, subtly jointed concrete and gravel textures are applied to the mapped polygons, with additional adapted courtyards around building footprints. These are geographic material regions, not copied satellite pixels. All polygons are triangulated once, culled by viewport and rendered using the existing road batch before racing asphalt, preserving the shared road geometry, grip, lap timing and barriers. No new fullscreen pass or animated noise. Existing Monza and Spa configurations opt out.
 
+Urban shoulder contacts now use the same bounded rubber-mark pool as asphalt braking/slip, for both player and AI. Grass motes and green particles are suppressed on urban shoulders; normal track rubber still requires braking/slip. Off-track physics, lap validity, and Monza/Spa presentation remain unchanged.
+
 ## Verification
 
 Geometry and six pit stalls, checkpoints, all barrier vertices off driving surfaces, sports pitches, river, secondary streets, independent venue metadata and audience are covered by `ArteixoCircuitTest`. The existing pan tool can render `scripts/capture-circuit-panorama.sh /tmp/arteixo.png 2600 COMPETITION DAY arteixo`. `scripts/ArteixoRaceEvidence.java` runs actual qualifying and a three-lap race with normal pilot input and shared physics, no teleportation or timing injection.

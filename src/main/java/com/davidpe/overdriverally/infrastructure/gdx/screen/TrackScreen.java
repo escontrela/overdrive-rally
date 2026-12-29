@@ -159,6 +159,7 @@ public final class TrackScreen extends ScreenBase {
   private final AstraSandDustEffect sandDustEffect;
   private final AstraTireRubberEffect tireRubberEffect = new AstraTireRubberEffect();
   private final RivalSlideEffects rivalSlideEffects;
+  private final SurfaceTrailPolicy surfaceTrails;
   private final BrakingFeedback brakingFeedback = new BrakingFeedback();
   private float slipWarningSeconds;
   private boolean slipWarningLit;
@@ -273,7 +274,8 @@ public final class TrackScreen extends ScreenBase {
     TrackDefinition circuit = session.definition();
     TerrainMaterial terrainMaterial = TerrainMaterial.forCircuit(circuit);
     this.sandDustEffect = new AstraSandDustEffect(terrainMaterial.runoffDust());
-    this.rivalSlideEffects = new RivalSlideEffects(terrainMaterial.runoffDust());
+    this.surfaceTrails = SurfaceTrailPolicy.forTheme(circuit.sceneryConfiguration().landscape().theme());
+    this.rivalSlideEffects = new RivalSlideEffects(terrainMaterial.runoffDust(), surfaceTrails);
     this.startGrid = new StartGridRenderer(circuit.startGrid());
     var spawn = session.astra().snapshot();
     this.followCamera = new FollowCamera(worldCamera, spawn.x(), spawn.y(),
@@ -652,7 +654,7 @@ public final class TrackScreen extends ScreenBase {
     followCamera.update(snapshot, delta);
 
     // OVE-28: actual wheel grass contacts create persistent motes and volatile particles.
-    grassEffect.update(delta, session.grassMask() & ~session.sandMask(), snapshot);
+    grassEffect.update(delta, surfaceTrails.grassContacts(session.grassMask(), session.sandMask()), snapshot);
 
     // OVE-141: moving sand-wheel contacts raise the persistent material-colored dust cloud; a stopped
     // car or a wheel off the sand lays nothing, and live puffs keep dissipating in the world.
@@ -685,9 +687,9 @@ public final class TrackScreen extends ScreenBase {
       // Require meaningful slip to avoid leaving rubber during ordinary cornering.
       boolean drifting = TireRubberTrail.isDrifting(snapshot.speed(), snapshot.lateralSpeed(),
           snapshot.slipAngle());
-      tireRubberEffect.update(delta, brakingFeedback.isActive() || drifting || tireSlipping
-              || tireSlipFeedback.isActive(),
-          session.grassMask(), snapshot);
+      tireRubberEffect.update(delta, surfaceTrails.rubberContacts(
+          brakingFeedback.isActive() || drifting || tireSlipping || tireSlipFeedback.isActive(),
+          session.grassMask(), session.sandMask()), snapshot);
     }
 
     boolean warnSlip = !input.stabilityControlEnabled() && !exitRequested

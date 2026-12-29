@@ -29,14 +29,14 @@ final class RivalSlideEffects {
       sand = new AstraSandDustEffect(dustColor);
     }
 
-    void update(float dt, TrackSession.RivalEffectView view) {
+    void update(float dt, TrackSession.RivalEffectView view, SurfaceTrailPolicy surfaceTrails) {
       var pose = view.pose();
       boolean slipping = TireSlipFeedback.isSlipping(pose.rearSlipRatio(), pose.slipAngle(), pose.speed());
       boolean drifting = TireRubberTrail.isDrifting(pose.speed(), pose.lateralSpeed(), pose.slipAngle());
       smoke.update(dt, slipping, pose);
-      rubber.update(dt, slipping || drifting, view.grassMask(), pose);
+      rubber.update(dt, surfaceTrails.rubberContacts(slipping || drifting, view.grassMask(), view.sandMask()), pose);
       sand.update(dt, view.sandMask(), pose);
-      grass.update(dt, view.grassMask() & ~view.sandMask(), pose);
+      grass.update(dt, surfaceTrails.grassContacts(view.grassMask(), view.sandMask()), pose);
     }
 
     void draw(GL20 gl, ShapeRenderer shapes, OrthographicCamera camera) {
@@ -49,20 +49,26 @@ final class RivalSlideEffects {
 
   private final Map<String, Effects> active = new LinkedHashMap<>();
   private final TerrainMaterial.DustColor dustColor;
+  private final SurfaceTrailPolicy surfaceTrails;
 
   RivalSlideEffects() {
     this(TerrainMaterial.SAND_DUST);
   }
 
   RivalSlideEffects(TerrainMaterial.DustColor dustColor) {
+    this(dustColor, SurfaceTrailPolicy.NATURAL);
+  }
+
+  RivalSlideEffects(TerrainMaterial.DustColor dustColor, SurfaceTrailPolicy surfaceTrails) {
     this.dustColor = java.util.Objects.requireNonNull(dustColor);
+    this.surfaceTrails = java.util.Objects.requireNonNull(surfaceTrails);
   }
 
   void update(float dt, List<TrackSession.RivalEffectView> views,
       Function<String, AstraSpriteLayout> layout) {
     active.keySet().removeIf(id -> views.stream().noneMatch(view -> view.id().equals(id)));
     for (var view : views) {
-      active.computeIfAbsent(view.id(), id -> new Effects(layout.apply(id), dustColor)).update(dt, view);
+      active.computeIfAbsent(view.id(), id -> new Effects(layout.apply(id), dustColor)).update(dt, view, surfaceTrails);
     }
   }
 
@@ -83,5 +89,7 @@ final class RivalSlideEffects {
   boolean emitting(String id) { return active.containsKey(id) && active.get(id).smoke.isEmitting(); }
   int smokeSamples(String id) { return active.containsKey(id) ? active.get(id).smoke.sampleCount() : 0; }
   TerrainMaterial.DustColor sandDustColor(String id) { return active.get(id).sand.dustColor(); }
+  int grassMotes(String id) { return active.containsKey(id) ? active.get(id).grass.moteCount() : 0; }
+  int grassParticles(String id) { return active.containsKey(id) ? active.get(id).grass.particleCount() : 0; }
   int sandPuffs(String id) { return active.containsKey(id) ? active.get(id).sand.puffCount() : 0; }
 }
