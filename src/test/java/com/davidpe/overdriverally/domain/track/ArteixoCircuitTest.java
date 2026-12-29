@@ -109,6 +109,29 @@ class ArteixoCircuitTest {
         assertFalse(track.isAsphalt(sideStreet.x(),sideStreet.y()));
     }
 
+    @Test void figueiroaRoundaboutAndIndustrialRoofStayOutsideTheRaceLane(){
+        var track=C.track();var land=C.landscape();var config=C.sceneryConfiguration().landscape();
+        var plain=config.plainKerbSections().get(3);
+        assertTrue(plain.span()>1000);
+        for(var side:TrackSide.values())for(float q=plain.startProgress()+25;q<plain.endProgress()-25;q+=25){
+            final float progress=q;
+            assertTrue(C.runoff().barrier().runs().stream().filter(r->r.side()==side)
+                .anyMatch(r->covers(r,progress,track.centerlineLength())),side+" at "+q);
+        }
+        var roofs=land.furniture().stream().filter(p->p.kind()==SceneryPlacement.Kind.URBAN_INDUSTRIAL_CUSTOM).toList();
+        assertTrue(roofs.stream().anyMatch(p->p.variant()==0 && p.width()>2500),"asymmetric blue hall");
+        assertTrue(roofs.stream().anyMatch(p->p.variant()==1),"workshop");
+        assertTrue(land.furniture().stream().filter(p->p.kind()==SceneryPlacement.Kind.CAR&&p.center().x()<-160*TrackDistanceScale.WORLD_UNITS_PER_METRE&&p.center().y()>180*TrackDistanceScale.WORLD_UNITS_PER_METRE).count()>=10,"painted roadside spaces");
+        var island=ArteixoCircuit.point(-210,-292.5f);
+        assertFalse(track.isAsphalt(island.x(),island.y()));
+        assertTrue(config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.GREEN)
+            .anyMatch(p->CircuitLandscape.inside(p.points(),island.x(),island.y())));
+        var approach=ArteixoCircuit.point(-230,-370);
+        assertFalse(track.isAsphalt(approach.x(),approach.y()));
+        assertTrue(config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.STREET)
+            .anyMatch(p->CircuitLandscape.inside(p.points(),approach.x(),approach.y())));
+    }
+
     private static boolean covers(GuardBarrier.Run run,float q,float length){
         var points=run.points();
         for(int i=1;i<points.size();i++){

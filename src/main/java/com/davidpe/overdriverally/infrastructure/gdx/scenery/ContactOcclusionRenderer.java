@@ -40,7 +40,7 @@ public final class ContactOcclusionRenderer implements Disposable {
 
     static Footprint footprint(SceneryPlacement p) {
         float weight = switch (p.kind()) {
-            case CAR, SUV, VAN, CARAVAN, BAR_KIOSK, BUILDING, INDUSTRIAL_HALL, URBAN_HOUSE, URBAN_LANDMARK, URBAN_COMMERCIAL, TRUCK, AWNING -> .72f;
+            case CAR, SUV, VAN, CARAVAN, BAR_KIOSK, BUILDING, INDUSTRIAL_HALL, URBAN_HOUSE, URBAN_LANDMARK, URBAN_COMMERCIAL, URBAN_INDUSTRIAL_CUSTOM, TRUCK, AWNING -> .72f;
             case PARASOL, PATIO_TABLE, TABLE -> .46f;
             // Flat ground markings and sprite-embedded crowded stands already have shading.
             case PARKING, TERRACE, SPECTATOR, GRANDSTAND -> 0f;
@@ -101,7 +101,7 @@ public final class ContactOcclusionRenderer implements Disposable {
         for (var p:placements) {
             float shortSide=Math.min(p.width(),p.height());
             float rise=switch(p.kind()) {
-                case BUILDING, INDUSTRIAL_HALL, URBAN_HOUSE, URBAN_LANDMARK, URBAN_COMMERCIAL -> shortSide*.65f;
+                case BUILDING, INDUSTRIAL_HALL, URBAN_HOUSE, URBAN_LANDMARK, URBAN_COMMERCIAL, URBAN_INDUSTRIAL_CUSTOM -> shortSide*.65f;
                 case BAR_KIOSK, CARAVAN, VAN, AWNING -> shortSide*.42f;
                 case PARASOL -> shortSide*.45f;
                 case CAR, SUV -> shortSide*.24f;

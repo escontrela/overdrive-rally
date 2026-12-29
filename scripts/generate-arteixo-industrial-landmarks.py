@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Original white industrial and inspection roofs plus truck sprite variants."""
 from pathlib import Path
-import subprocess
+import subprocess, json, math
 out=Path(__file__).resolve().parents[1]/'src/main/resources/assets/images/scenery/circuit'
-s=['<svg xmlns="http://www.w3.org/2000/svg" width="768" height="1024" viewBox="0 0 768 1024">']
+geodata=json.loads((Path(__file__).resolve().parents[1]/'docs/tracks/arteixo-figueiroa-junction.json').read_text())
+roofs={b['variant']:b for b in geodata['buildings']}
+s=['<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">']
 for v in range(4):
  s.append(f'<g transform="translate(0 {256*v}) scale(2.56)">')
  if v==1:
@@ -48,5 +50,22 @@ for v in range(4):
   for x in range(8,94,12 if v==2 else 7):
    s.append(f'<path d="M{x} 7 V92" stroke="#8d999a" stroke-width="{1.5 if v==2 else .65}" opacity=".68"/>')
    if v==3:s.append(f'<rect x="{x}" y="22" width="2.8" height="24" fill="#48575e"/><rect x="{x}" y="58" width="2.8" height="24" fill="#48575e"/>')
+ s.append('</g>')
+ # Blue industrial rooftops: draw the actual distinctive outline rather than a rectangular proxy.
+ roof=roofs.get(v)
+ s.append(f'<g transform="translate(768 {256*v}) scale(2.56)">')
+ if roof:
+  cx,cy,w,h,ang=roof['rect'];a=math.radians(ang);c,sn=math.cos(a),math.sin(a)
+  pts=[(50+94*((x-cx)*c+(y-cy)*sn)/w,50+90*(-(x-cx)*sn+(y-cy)*c)/h) for x,y in roof['points']]
+  poly=' '.join(f'{x:.2f},{y:.2f}' for x,y in pts)
+  s.append(f'<polygon points="{poly}" fill="#242a2d" opacity=".3" transform="translate(2 3)"/><defs><clipPath id="industrial{v}"><polygon points="{poly}"/></clipPath></defs>')
+  s.append(f'<polygon points="{poly}" fill="{["#96b6c4","#8baec1","#bd7351"][v]}" stroke="#71878c" stroke-width="1"/>')
+  s.append(f'<g clip-path="url(#industrial{v})">')
+  for x in range(5,100,12 if v==0 else 16):
+   for y in range(4,100,14 if v==0 else 18):
+    color=("#9cbac7" if (x+y)%3 else "#adc4cf") if v<2 else ("#d18968" if (x+y)%3 else "#bc7352")
+    s.append(f'<rect x="{x}" y="{y}" width="{11 if v==0 else 15}" height="{13 if v==0 else 17}" fill="{color}" stroke="#72888e" stroke-width=".34"/>')
+  if v==0:s.append('<path d="M56 0 V100" stroke="#7199aa" stroke-width="5" opacity=".6"/>')
+  s.append('</g>')
  s.append('</g>')
 s.append('</svg>');svg=out/'arteixo-industrial-landmarks.svg';svg.write_text('\n'.join(s));subprocess.run(['inkscape',str(svg),'--export-filename='+str(out/'arteixo-industrial-landmarks.png')],check=True)
