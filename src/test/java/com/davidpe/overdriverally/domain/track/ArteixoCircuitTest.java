@@ -154,7 +154,12 @@ class ArteixoCircuitTest {
     @Test void southernCrossingsAreRealPaintOnTheAsphaltAndTheCornerIsRecognizable(){
         var track=C.track();var config=C.sceneryConfiguration().landscape();
         var markings=config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.TRACK_MARKING).toList();
-        assertTrue(markings.size()>=36);
+        assertTrue(markings.size()>=90);
+        // Marks extend well beyond the restaurant over the mapped river bridge.
+        for(var target:new float[][]{{25,480},{112,425},{180,384}}){
+            var at=ArteixoCircuit.point(target[0],target[1]);float progress=track.projectionAt(at.x(),at.y()).progress();
+            assertTrue(markings.stream().anyMatch(m->Math.abs(track.projectionAt(m.points().getFirst().x(),m.points().getFirst().y()).progress()-progress)<100),"lane paint at "+progress);
+        }
         for(var mark:markings)for(var v:mark.points())assertTrue(track.isAsphalt(v.x(),v.y()));
         for(var xy:ArteixoFisterraSouthGeography.CROSSINGS){
             var x=ArteixoCircuit.point(xy[0],xy[1]);float p=track.projectionAt(x.x(),x.y()).progress();

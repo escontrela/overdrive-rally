@@ -6,7 +6,7 @@ base=Path(__file__).resolve().parents[1]
 g=json.loads((base/'docs/tracks/arteixo-geodata.json').read_text());o=g['origin']
 root=ET.parse(sys.argv[1]).getroot()
 nodes={v.get('id'):((float(v.get('lon'))-o[1])*111195*math.cos(math.radians(o[0])),(o[0]-float(v.get('lat')))*111195) for v in root.findall('node')}
-crosses=['4216212416','4216212412','278363358']
+crosses=['4216212416','4216212412','278363358','5405349215']
 corner='549693652'
 special={'223338970':2,'323655016':0}
 def rect(pts):
@@ -17,7 +17,7 @@ def rect(pts):
   xs=[x*c+y*s for x,y in pts];ys=[-x*s+y*c for x,y in pts];w=max(xs)-min(xs);h=max(ys)-min(ys);xx=(max(xs)+min(xs))/2;yy=(max(ys)+min(ys))/2
   if best is None or w*h<best[0]:best=(w*h,xx*c-yy*s,xx*s+yy*c,w,h,math.degrees(t))
  return [round(x,2) for x in best[1:]]
-data=dict(attribution='© OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright',crossings=[dict(id=id,point=[round(x,2) for x in nodes[id]]) for id in crosses],houses=[],corner=None,restaurant=dict(source="User reference; original approximate visual interpretation, not OSM geometry",rect=[-25.5,484.5,27.5,17.5,-29]))
+data=dict(attribution='© OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright',crossings=[dict(id=id,point=[round(x,2) for x in nodes[id]]) for id in crosses],houses=[],corner=None,painted_avenue=dict(osm_ways=['560501036','863346201','204170112','934030906','934030908','1250300394'],endpoints=[[-78,546],[200.9,369.6]]),restaurant=dict(source="User reference; original approximate visual interpretation, not OSM geometry",rect=[-25.5,484.5,27.5,17.5,-29]))
 for w in root.findall('way'):
  id=w.get('id');t={v.get('k'):v.get('v') for v in w.findall('tag')};pts=[[round(a,2) for a in nodes[v.get('ref')]] for v in w.findall('nd') if v.get('ref') in nodes]
  if len(pts)<4 or 'building' not in t:continue
@@ -36,6 +36,7 @@ for key in ('houses','crossings'):
   vals=r['rect']+[r['variant']] if key=='houses' else r['point']
   out+='        {'+fmt(vals)+'}, // OSM '+r['id']+'\n'
  out+='    };\n'
+out+='    static final float[][] PAINTED_AVENUE={'+', '.join('{'+fmt(x)+'}' for x in data['painted_avenue']['endpoints'])+'};\n'
 out+='    static final float[] RESTAURANT={'+fmt(data['restaurant']['rect'])+'}; // original visual adaptation\n'
 out+='    static final float[] CORNER={'+fmt(data['corner']['rect'])+'}; // OSM '+data['corner']['id']+'\n'
 (base/'src/main/java/com/davidpe/overdriverally/domain/track/ArteixoFisterraSouthGeography.java').write_text(out+'}\n')

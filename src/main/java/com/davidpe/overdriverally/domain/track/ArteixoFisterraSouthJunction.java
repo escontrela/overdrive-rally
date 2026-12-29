@@ -17,7 +17,8 @@ final class ArteixoFisterraSouthJunction {
     }
     private static boolean matches(float[] r,float x,float y){return Math.abs(r[0]-x)<.1f&&Math.abs(r[1]-y)<.1f;}
     static ProgressInterval plainEdges(PracticeTrack t){
-        var a=ArteixoCircuit.point(-45,525);var b=ArteixoCircuit.point(-177,488);
+        var east=ArteixoFisterraSouthGeography.PAINTED_AVENUE[1];
+        var a=ArteixoCircuit.point(east[0],east[1]);var b=ArteixoCircuit.point(-177,488);
         return new ProgressInterval(t.projectionAt(a.x(),a.y()).progress(),t.projectionAt(b.x(),b.y()).progress(),t.centerlineLength());
     }
     static void decorate(PracticeTrack track,TrackSurface surface,List<Aabb> blocked,List<SceneryPlacement> furniture,
@@ -36,7 +37,8 @@ final class ArteixoFisterraSouthJunction {
         // Actual crossing nodes are projected onto the widened local game lane; overlays are
         // rendered after asphalt, not hidden by it. No change to traction, timing or collisions.
         for(var xy:ArteixoFisterraSouthGeography.CROSSINGS)zebra(track,cover,xy[0],xy[1]);
-        var a=ArteixoCircuit.point(-78,546);var b=ArteixoCircuit.point(-9,504);
+        var west=ArteixoFisterraSouthGeography.PAINTED_AVENUE[0];var east=ArteixoFisterraSouthGeography.PAINTED_AVENUE[1];
+        var a=ArteixoCircuit.point(west[0],west[1]);var b=ArteixoCircuit.point(east[0],east[1]);
         float start=track.projectionAt(a.x(),a.y()).progress(),end=track.projectionAt(b.x(),b.y()).progress();
         if(start>end){float swap=start;start=end;end=swap;}
         for(float p=start+65;p<end-40;p+=100){

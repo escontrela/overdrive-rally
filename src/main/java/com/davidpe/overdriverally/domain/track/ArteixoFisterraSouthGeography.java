@@ -29,7 +29,9 @@ final class ArteixoFisterraSouthGeography {
         {-172.95f, 491.58f}, // OSM 4216212416
         {-114.27f, 543.32f}, // OSM 4216212412
         {-80.55f, 547.48f}, // OSM 278363358
+        {25.43f, 479.73f}, // OSM 5405349215
     };
+    static final float[][] PAINTED_AVENUE={{-78.00f, 546.00f}, {200.90f, 369.60f}};
     static final float[] RESTAURANT={-25.50f, 484.50f, 27.50f, 17.50f, -29.00f}; // original visual adaptation
     static final float[] CORNER={-119.35f, 555.18f, 11.76f, 9.24f, -137.12f}; // OSM 549693652
 }
