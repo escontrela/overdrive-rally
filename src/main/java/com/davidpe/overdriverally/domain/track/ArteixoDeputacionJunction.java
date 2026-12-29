@@ -19,7 +19,10 @@ final class ArteixoDeputacionJunction {
     private static boolean near(float x,float y,float[] r){return Math.abs(x-r[0])<.1f&&Math.abs(y-r[1])<.1f;}
     // Only the mapped junction approach network is replaced, not unrelated service streets.
     static boolean replacesStreet(float[] r) {
-        for(var road:ArteixoDeputacionGeography.ROADS)
+        return matchesStreet(r,ArteixoDeputacionGeography.ROADS)||matchesStreet(r,ArteixoDeputacionGeography.PARKING_ACCESS);
+    }
+    private static boolean matchesStreet(float[] r,float[][] roads){
+        for(var road:roads)
             for(int i=1;i<road.length-2;i+=2)
                 if((same(r[0],r[1],road[i],road[i+1])&&same(r[2],r[3],road[i+2],road[i+3]))
                     ||(same(r[2],r[3],road[i],road[i+1])&&same(r[0],r[1],road[i+2],road[i+3])))return true;
@@ -27,7 +30,7 @@ final class ArteixoDeputacionJunction {
     }
     private static boolean same(float x,float y,float a,float b){return Math.abs(x-a)<.03f&&Math.abs(y-b)<.03f;}
     static ProgressInterval plainEdges(PracticeTrack t){
-        var a=ArteixoCircuit.point(-58,-380);var b=ArteixoCircuit.point(26,-340);
+        var a=ArteixoCircuit.point(-58,-380);var b=ArteixoCircuit.point(48,-298);
         return new ProgressInterval(t.projectionAt(a.x(),a.y()).progress(),t.projectionAt(b.x(),b.y()).progress(),t.centerlineLength());
     }
     static void decorate(TrackSurface surface,List<Aabb> blocked,List<SceneryPlacement> furniture,
@@ -69,7 +72,22 @@ final class ArteixoDeputacionJunction {
         cover.add(circle(EARTH,-6.7f,-404.3f,4.05f));
         dashes(cover,5,-410,34,-419);dashes(cover,35,-420,105,-457);
         dashes(cover,-10,-417,-24,-451);dashes(cover,-24,-451,-39,-501);
+        addParkingEntrance(cover);
     }
+    /** Mapped service entrance into the white complex. The curb cut and ramp are underlay
+     * only; the continuous competition guardrail still crosses the mouth, as on a closed street. */
+    private static void addParkingEntrance(List<CircuitLandscape.Cover> cover){
+        for(var r:ArteixoDeputacionGeography.PARKING_ACCESS)stroke(cover,SIDEWALK,r[0]+2.4f,path(r));
+        // Flared curb cut and paved shoulders where the access enters Avenida da Ponte.
+        cover.add(polygon(PAVING,42.4f,-316.3f,48.7f,-318.8f,51.9f,-313f,45.9f,-305.2f));
+        for(var r:ArteixoDeputacionGeography.PARKING_ACCESS)stroke(cover,STREET,r[0],path(r));
+        // Darkened rectangular threshold set into the building's parking ramp; understated
+        // concrete edges suggest the access rather than a road continuing through the roof.
+        cover.add(polygon(YARD,56.5f,-315.5f,61.0f,-318.0f,58.4f,-322.7f,53.8f,-320.1f));
+        stroke(cover,ROAD_MARKING,.17f,49.1f,-318.5f,56.1f,-322.4f);
+        stroke(cover,ROAD_MARKING,.17f,51.9f,-313.5f,58.8f,-317.3f);
+    }
+
     private static float[] path(float[] r){return java.util.Arrays.copyOfRange(r,1,r.length);}
     private static void place(TrackSurface surface,List<Aabb> blocked,List<SceneryPlacement> furniture,List<CircuitScenery.Zone> zones,
             SceneryPlacement.Kind kind,float[] r,int variant){

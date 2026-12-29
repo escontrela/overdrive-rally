@@ -87,6 +87,25 @@ class ArteixoCircuitTest {
             .anyMatch(p->CircuitLandscape.inside(p.points(),outgoing.x(),outgoing.y())));
     }
 
+    @Test void whiteComplexParkingAccessReachesStreetVisuallyButNotTheRaceLane(){
+        var track=C.track();var config=C.sceneryConfiguration().landscape();
+        var mouth=ArteixoCircuit.point(41.96f,-310.83f);
+        var ramp=ArteixoCircuit.point(53.5f,-317.3f);
+        assertTrue(config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.STREET)
+            .anyMatch(p->CircuitLandscape.inside(p.points(),mouth.x(),mouth.y())));
+        assertTrue(config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.STREET)
+            .anyMatch(p->CircuitLandscape.inside(p.points(),ramp.x(),ramp.y())));
+        assertTrue(track.isAsphalt(mouth.x(),mouth.y()));
+        var surface=new TrackSurface(track,C.runoff().sand(),C.pitLane());
+        assertFalse(surface.isDrivableAsphalt(ramp.x(),ramp.y()));
+        float projection=track.projectionAt(mouth.x(),mouth.y()).progress();
+        assertTrue(config.plainKerbSections().get(1).contains(projection));
+        for(var side:TrackSide.values())for(float q=projection-100;q<projection+100;q+=5){
+            final float progress=q;assertTrue(C.runoff().barrier().runs().stream().filter(r->r.side()==side)
+                .anyMatch(r->covers(r,progress,track.centerlineLength())));
+        }
+    }
+
     @Test void arsenioSchoolAndCommercialDistrictStayOutsideTheRaceLane(){
         var track=C.track();var land=C.landscape();var config=C.sceneryConfiguration().landscape();
         var plain=config.plainKerbSections().get(2);
