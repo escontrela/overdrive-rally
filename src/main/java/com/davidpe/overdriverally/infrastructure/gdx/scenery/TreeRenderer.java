@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.utils.BufferUtils;
 import com.badlogic.gdx.utils.Disposable;
 import com.davidpe.overdriverally.domain.track.TreePlacement;
@@ -37,15 +38,50 @@ public final class TreeRenderer implements Disposable {
     private static final float CULL_MARGIN = 32f;
 
     private final Map<TreeVariant, TextureRegion> regions;
+    private static final String SCATTER_FRAGMENT = """
+        #ifdef GL_ES
+        precision mediump float;
+        #endif
+        varying vec4 v_color;
+        varying vec2 v_uv;
+        uniform sampler2D u_texture;
+        uniform float u_scatter;
+        void main() {
+            vec4 source = texture2D(u_texture,v_uv);
+            vec3 c = source.rgb;
+            // Tint only leaf pixels; dark baked shadows and transparent silhouette stay intact.
+            float foliage = smoothstep(0.005,0.12,c.g-max(c.r,c.b))
+                * smoothstep(0.18,0.9,source.a) * smoothstep(0.08,0.42,c.g);
+            vec2 d=vec2(0.009,0.0);
+            vec4 a=texture2D(u_texture,v_uv+d);
+            vec4 b=texture2D(u_texture,v_uv-d);
+            vec4 e=texture2D(u_texture,v_uv+d.yx);
+            vec4 f=texture2D(u_texture,v_uv-d.yx);
+            // Local diffusion with alpha weights so the leaf edge never samples transparent black.
+            vec3 diffuse=(a.rgb*a.a+b.rgb*b.a+e.rgb*e.a+f.rgb*f.a+c*source.a)
+                / max(.001,a.a+b.a+e.a+f.a+source.a);
+            float transmission=clamp(.24+max(0.0,diffuse.g-c.g)*1.8+c.g*.32,0.0,1.0);
+            c=mix(c,diffuse,u_scatter*foliage*.48);
+            c+=u_scatter*foliage*transmission*vec3(.22,.15,.025);
+            gl_FragColor=vec4(clamp(c,0.,1.),source.a)*v_color;
+        }
+        """;
     private final SpriteBatch batch;
+    private final ShaderProgram scatterShader;
+    private final float scatter;
     private final IntBuffer blendState = BufferUtils.newIntBuffer(4);
     private int visibleTrees;
     private int drawnTrees;
     private boolean disposed;
 
-    public TreeRenderer() {
+    public TreeRenderer() { this(0f); }
+
+    /** Optional local canopy light diffusion; no geometry or alpha silhouette change. */
+    public TreeRenderer(float scatter) {
+        this.scatter = scatter;
         Map<TreeVariant, TextureRegion> createdRegions = new EnumMap<>(TreeVariant.class);
         SpriteBatch createdBatch = null;
+        ShaderProgram createdShader = null;
         try {
             for (TreeVariant variant : TreeVariant.values()) {
                 Texture texture = new Texture(variant.texturePath());
@@ -62,16 +98,23 @@ public final class TreeRenderer implements Disposable {
                     throw failure;
                 }
             }
-            createdBatch = new SpriteBatch();
+            if (scatter > 0) {
+                createdShader = new ShaderProgram(WorldColorGrade.VERTEX, SCATTER_FRAGMENT);
+                if (!createdShader.isCompiled())
+                    throw new IllegalStateException("Canopy light shader: " + createdShader.getLog());
+            }
+            createdBatch = createdShader == null ? new SpriteBatch() : new SpriteBatch(1000, createdShader);
         } catch (RuntimeException | Error failure) {
             for (TextureRegion region : createdRegions.values()) {
                 disposeQuietly(region.getTexture());
             }
             disposeQuietly(createdBatch);
+            disposeQuietly(createdShader);
             throw failure;
         }
         this.regions = createdRegions;
         this.batch = createdBatch;
+        this.scatterShader = createdShader;
         this.batch.setColor(Color.WHITE);
     }
 
@@ -109,6 +152,7 @@ public final class TreeRenderer implements Disposable {
                 batch.begin();
                 try {
                     batch.setColor(Color.WHITE);
+                    if (scatterShader != null) scatterShader.setUniformf("u_scatter",scatter);
                     for (TreePlacement tree : trees) {
                         if (!intersects(tree, left, bottom, right, top)) {
                             continue;
@@ -158,6 +202,11 @@ public final class TreeRenderer implements Disposable {
             batch.dispose();
         } catch (RuntimeException failure) {
             first = failure;
+        }
+        if (scatterShader != null) {
+            try { scatterShader.dispose(); } catch (RuntimeException failure) {
+                if (first == null) first = failure;
+            }
         }
         for (TextureRegion region : regions.values()) {
             try {

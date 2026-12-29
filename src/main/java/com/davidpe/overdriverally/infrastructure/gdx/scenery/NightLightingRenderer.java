@@ -213,6 +213,49 @@ public final class NightLightingRenderer implements Disposable {
     }
   }
 
+  /** Local atmospheric scattering: soft additive haze from the same world-space light sources.
+   * Drawn after the illumination multiplication, so beams are visible even on dark asphalt.
+   * This is a 2D light-volume approximation, not volumetric ray marching. */
+  public void drawAtmosphere(OrthographicCamera camera, List<VehicleLights> vehicles, float strength) {
+    assertLive();
+    if (strength <= 0f) return;
+    batch.setProjectionMatrix(camera.combined);
+    batch.setBlendFunctionSeparate(GL20.GL_SRC_ALPHA,GL20.GL_ONE,GL20.GL_ZERO,GL20.GL_ONE);
+    batch.begin();
+    try {
+      for (var light:fixtures) {
+        var p=light.emitter();
+        float radius=Math.min(105f,light.radius()*.52f);
+        if(!visible(camera,p.x(),p.y(),radius))continue;
+        Color tint=switch(light.kind()) {
+          case ROAD -> ROAD;
+          case PIT -> PIT;
+          case VISITOR -> VISITOR;
+          case BUILDING -> BUILDING;
+        };
+        batch.setColor(tint.r,tint.g,tint.b,strength*.46f);
+        batch.draw(radial,p.x()-radius,p.y()-radius,2*radius,2*radius);
+        float halo=radius*.35f;
+        batch.setColor(tint.r,tint.g,tint.b,strength*.70f);
+        batch.draw(radial,p.x()-halo,p.y()-halo,2*halo,2*halo);
+      }
+      for (var car:vehicles) {
+        if (car==null || !visible(camera,car.pose().x(),car.pose().y(),BEAM_LENGTH+car.halfLength()))continue;
+        for(int side=-1;side<=1;side+=2) {
+          float x=car.lampX(side),y=car.lampY(side),w=BEAM_WIDTH*1.35f;
+          batch.setColor(HEADLIGHT.r,HEADLIGHT.g,HEADLIGHT.b,strength*.47f);
+          batch.draw(beamRegion,x-w/2,y,w/2,0,w,BEAM_LENGTH*1.13f,1,1,-car.pose().headingDegrees());
+          batch.setColor(HEADLIGHT.r,HEADLIGHT.g,HEADLIGHT.b,strength*.85f);
+          batch.draw(radial,x-20,y-20,40,40);
+        }
+      }
+    } finally {
+      batch.end();
+      batch.setColor(Color.WHITE);
+      batch.setBlendFunction(GL20.GL_SRC_ALPHA,GL20.GL_ONE_MINUS_SRC_ALPHA);
+    }
+  }
+
   /** Emissive cores are drawn after multiplication, without whitening the entire body of a car. */
   public void drawEmitters(ShapeRenderer shapes,OrthographicCamera camera,VehicleLights player,
       VehicleLights rival) {

@@ -1,0 +1,49 @@
+package com.davidpe.overdriverally.infrastructure.gdx.scenery;
+
+import com.davidpe.overdriverally.domain.race.TimeOfDay;
+import com.davidpe.overdriverally.domain.track.SceneryPlacement;
+import com.davidpe.overdriverally.domain.track.TrackPoint;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class CinematicLightingTest {
+    @Test void dayAndNightUseDistinctVisualProfiles() {
+        var day=VisualLightingProfile.forTime(TimeOfDay.DAY);
+        var night=VisualLightingProfile.forTime(TimeOfDay.NIGHT);
+        assertTrue(day.foliageScatter()>night.foliageScatter());
+        assertTrue(day.contactOpacity()>night.contactOpacity());
+        assertEquals(0f,day.atmosphere());
+        assertTrue(night.atmosphere()>0f && night.atmosphere()<1f);
+        assertTrue(day.contrast()>1f && night.contrast()>1f);
+    }
+
+    @Test void occlusionMaskFallsOffAndDoesNotPaintBeyondItsFootprint() {
+        assertEquals(1f,ContactOcclusionRenderer.maskAlpha(0,0));
+        assertEquals(0f,ContactOcclusionRenderer.maskAlpha(1,0),1e-6f);
+        assertEquals(0f,ContactOcclusionRenderer.maskAlpha(1,1),1e-6f);
+        assertTrue(ContactOcclusionRenderer.maskAlpha(.65f,0)>
+                ContactOcclusionRenderer.maskAlpha(.9f,0));
+        assertEquals(ContactOcclusionRenderer.maskAlpha(.75f,.6f),
+                ContactOcclusionRenderer.maskAlpha(-.75f,-.6f),1e-6f);
+    }
+
+    @Test void staticOcclusionRespectsPlacementAndSkipsFlatSurfaces() {
+        var center=new TrackPoint(30,40);
+        var car=new SceneryPlacement(SceneryPlacement.Kind.CAR,center,70,30,50,1);
+        var f=ContactOcclusionRenderer.footprint(car);
+        assertEquals(30,f.x()); assertEquals(40,f.y()); assertEquals(70,f.rotation());
+        assertTrue(f.width()>car.width() && f.height()>car.height() && f.weight()>0);
+        for (var kind : new SceneryPlacement.Kind[]{SceneryPlacement.Kind.PARKING,
+                SceneryPlacement.Kind.TERRACE,SceneryPlacement.Kind.GRANDSTAND,SceneryPlacement.Kind.SPECTATOR}) {
+            assertEquals(0f,ContactOcclusionRenderer.footprint(
+                    new SceneryPlacement(kind,center,0,20,20,0)).weight());
+        }
+    }
+
+    @Test void framebufferResolutionIsBoundedWithoutUpscalingOrAspectDistortion() {
+        assertEquals(1f,WorldColorGrade.targetScale(800,600));
+        assertEquals(1f,WorldColorGrade.targetScale(1920,1440));
+        assertEquals(.5f,WorldColorGrade.targetScale(3840,2880));
+        assertEquals(.48f,WorldColorGrade.targetScale(4000,1000),1e-6f);
+    }
+}
