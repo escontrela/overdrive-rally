@@ -30,6 +30,10 @@ final class TerrainCoverRenderer implements Disposable {
                 case PAVING -> Color.toFloatBits(.87f,.88f,.87f,1);
                 case YARD -> Color.toFloatBits(.79f,.80f,.82f,1);
                 case EARTH -> Color.toFloatBits(.91f,.80f,.65f,1);
+                case DIRT_TRACK -> Color.toFloatBits(.99f,.89f,.72f,1);
+                case SIDEWALK -> Color.toFloatBits(.91f,.91f,.85f,1);
+                case STREET -> Color.WHITE_FLOAT_BITS;
+                case ROAD_MARKING -> Color.toFloatBits(.88f,.88f,.83f,1);
             };
             Aabb bounds=null;
             for(int i=0;i<n;i++){
@@ -52,14 +56,16 @@ final class TerrainCoverRenderer implements Disposable {
             return texture;
         }catch(RuntimeException|Error failure){texture.dispose();throw failure;}
     }
-    void render(PolygonSpriteBatch batch,TerrainTextures textures,OrthographicCamera camera,float extent){
+    void render(PolygonSpriteBatch batch,TerrainTextures textures,Texture solidPixel,OrthographicCamera camera,float extent){
         float x=camera.position.x,y=camera.position.y;
         for(var parcel:parcels){
             var b=parcel.bounds();
             if(b.maxX()<x-extent||b.minX()>x+extent||b.maxY()<y-extent||b.minY()>y+extent)continue;
             var texture=switch(parcel.kind()){
                 case GREEN -> green;
-                case PAVING,EARTH -> textures.sand();
+                case PAVING,EARTH,DIRT_TRACK,SIDEWALK -> textures.sand();
+                case STREET -> textures.asphalt();
+                case ROAD_MARKING -> solidPixel;
                 case YARD -> textures.grass();
             };
             var mesh=parcel.mesh();

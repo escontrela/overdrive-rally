@@ -347,6 +347,11 @@ final class PracticeTrackGeometry {
      */
     static List<KerbStrip> kerbStrips(PracticeTrack track, float kerbWidth, float straightWidth,
             float blockSize) {
+        return kerbStrips(track,kerbWidth,straightWidth,blockSize,List.of());
+    }
+
+    static List<KerbStrip> kerbStrips(PracticeTrack track,float kerbWidth,float straightWidth,
+            float blockSize,List<com.davidpe.overdriverally.domain.track.ProgressInterval> plainSections) {
         if (!(kerbWidth > 0f) || !Float.isFinite(kerbWidth)) {
             throw new IllegalArgumentException("kerbWidth must be positive finite");
         }
@@ -362,6 +367,10 @@ final class PracticeTrackGeometry {
         int blocks = Math.max(1, Math.round(midBandLength / blockSize));
         float blockLength = length / blocks;
         boolean[] curveBlocks = curveBlocks(track, blocks);
+        for(int k=0;k<blocks;k++){
+            float midpoint=(k+.5f)*blockLength;
+            for(var interval:plainSections)if(interval.contains(midpoint)){curveBlocks[k]=false;break;}
+        }
         List<KerbStrip> strips = new ArrayList<>(2);
         float halfWidth = track.halfWidth();
         for (int side = 0; side < 2; side++) {

@@ -120,7 +120,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
         asphaltWear=TerrainMaterial.RALLY_FINE.asphaltPath().equals(material.asphaltPath())
                 ? AsphaltWearMesh.build(track,asphaltSegments) : List.of();
         kerbs = List.copyOf(PracticeTrackGeometry.kerbStrips(track, KERB_WIDTH,
-                STRAIGHT_EDGE_WIDTH, KERB_BLOCK_SIZE));
+                STRAIGHT_EDGE_WIDTH, KERB_BLOCK_SIZE,definition.sceneryConfiguration().landscape().plainKerbSections()));
         finish = PracticeTrackGeometry.finishMesh(finishLine, FINISH_DEPTH, FINISH_COLUMNS, FINISH_ROWS);
 
         // GL resources: robust against partial construction failure.
@@ -208,7 +208,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
         road.setProjectionMatrix(camera.combined);
         road.begin();
         try {
-            cover.render(road,textures,camera,extent);
+            cover.render(road,textures,solidPixel,camera,extent);
             for (TrackMesh chunk : sand) {
                 float[] sandVertices = chunk.rawVertices();   // cached; no per-frame allocation
                 short[] sandTriangles = chunk.rawTriangles();

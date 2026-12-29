@@ -38,6 +38,35 @@ class ArteixoCircuitTest {
         for(var stall:PracticeTrackPitStalls.createRace(C.track(),pit,6))
             assertTrue(pit.isDrivable(stall.position().x(),stall.position().y()));
     }
+    @Test void mappedPonteJunctionKeepsTheRacingLaneFencedAndHousesOutside(){
+        var track=C.track();var config=C.sceneryConfiguration().landscape();
+        var interval=config.plainKerbSections().getFirst();
+        assertTrue(interval.span()>1200);
+        // Both actual solid guardrail runs span the whole junction without gaps.
+        for(var side:TrackSide.values()){
+            for(float q=interval.startProgress()+50;q<interval.endProgress()-50;q+=50){
+                final float progress=q;
+                assertTrue(C.runoff().barrier().runs().stream().filter(r->r.side()==side)
+                    .anyMatch(r->r.points().getFirst().progress()<=progress
+                        &&r.points().getLast().progress()>=progress),side+" at "+q);
+            }
+        }
+        var houses=C.landscape().furniture().stream().filter(p->p.kind()==SceneryPlacement.Kind.URBAN_HOUSE).toList();
+        assertTrue(houses.size()>=17,"mapped local roofs");
+        var island=ArteixoCircuit.point(264,274);
+        var surface=new TrackSurface(track,C.runoff().sand(),C.pitLane());
+        assertFalse(surface.isAsphaltLike(island.x(),island.y()));
+        assertTrue(config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.SIDEWALK)
+                .anyMatch(p->CircuitLandscape.inside(p.points(),island.x(),island.y())));
+        var dirt=ArteixoCircuit.point(210,245);
+        assertTrue(config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.EARTH)
+                .anyMatch(p->CircuitLandscape.inside(p.points(),dirt.x(),dirt.y())));
+        var continuation=ArteixoCircuit.point(290,242);
+        assertTrue(config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.STREET)
+                .anyMatch(p->CircuitLandscape.inside(p.points(),continuation.x(),continuation.y())));
+        assertFalse(surface.isAsphaltLike(continuation.x(),continuation.y()));
+    }
+
     @Test void realInspiredLandmarksAndNightAudienceStayPresentationOnly(){
         var scene=C.scenery();var land=C.landscape();
         assertEquals(CircuitLandscape.GroundTheme.URBAN,land.theme());

@@ -12,7 +12,7 @@ public final class CircuitLandscape {
     public enum GroundTheme { GRASS, PAVED, URBAN }
     /** Textured land parcels, drawn beneath all physical track geometry. Unlike decorative
      * obstacles or scenery, these may cross the road: they never affect collision or grip. */
-    public enum CoverKind { GREEN, PAVING, YARD, EARTH }
+    public enum CoverKind { GREEN, PAVING, YARD, EARTH, DIRT_TRACK, SIDEWALK, STREET, ROAD_MARKING }
     public record Cover(CoverKind kind,List<TrackPoint> points) {
         public Cover {
             Objects.requireNonNull(kind);
@@ -45,7 +45,10 @@ public final class CircuitLandscape {
         }
     }
     public record Configuration(List<Ground> ground, List<Grove> groves,
-            List<SceneryPlacement> furniture, GroundTheme theme, List<Cover> cover) {
+            List<SceneryPlacement> furniture, GroundTheme theme, List<Cover> cover, List<ProgressInterval> plainKerbSections) {
+        public Configuration(List<Ground> ground,List<Grove> groves,List<SceneryPlacement> furniture,GroundTheme theme,List<Cover> cover) {
+            this(ground,groves,furniture,theme,cover,List.of());
+        }
         public Configuration(List<Ground> ground,List<Grove> groves,List<SceneryPlacement> furniture,GroundTheme theme) {
             this(ground,groves,furniture,theme,List.of());
         }
@@ -58,6 +61,7 @@ public final class CircuitLandscape {
             groves = List.copyOf(groves);
             furniture = List.copyOf(furniture);
             cover = List.copyOf(cover);
+            plainKerbSections = List.copyOf(plainKerbSections);
         }
         public static final Configuration EMPTY = new Configuration(List.of(), List.of(), List.of());
     }
