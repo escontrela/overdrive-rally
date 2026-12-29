@@ -40,9 +40,39 @@ public final class WorldColorGrade implements Disposable {
         uniform sampler2D u_texture;
         uniform vec4 u_grade;
         uniform float u_grain;
+        uniform vec2 u_texel;
+        uniform float u_edge_strength;
+        const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+        // Lightweight spatial FXAA-inspired filter: four diagonal taps determine edge contrast
+        // and direction. Only high contrast edges get two extra bilinear taps along the edge.
+        // Asphalt grain, foliage texture and other low-contrast detail take the early return.
+        vec3 antialias(vec3 center) {
+            if (u_edge_strength <= 0.0) return center;
+            float m = dot(center,LUMA);
+            float nw = dot(texture2D(u_texture,v_uv+u_texel*vec2(-1.0,-1.0)).rgb,LUMA);
+            float ne = dot(texture2D(u_texture,v_uv+u_texel*vec2( 1.0,-1.0)).rgb,LUMA);
+            float sw = dot(texture2D(u_texture,v_uv+u_texel*vec2(-1.0, 1.0)).rgb,LUMA);
+            float se = dot(texture2D(u_texture,v_uv+u_texel*vec2( 1.0, 1.0)).rgb,LUMA);
+            float lo = min(m,min(min(nw,ne),min(sw,se)));
+            float hi = max(m,max(max(nw,ne),max(sw,se)));
+            float range = hi-lo;
+            float threshold = max(0.10,hi*0.22);
+            if (range <= threshold) return center;
+            vec2 direction = vec2((sw+se)-(nw+ne),(nw+sw)-(ne+se));
+            float major = max(abs(direction.x),abs(direction.y));
+            if (major < 0.025) return center;
+            // Fixed sub-texel footprint (no long search or extra render pass); follow the edge,
+            // rather than averaging across both axes and blurring the entire frame.
+            direction *= u_texel*(0.72/major);
+            vec3 along = 0.5*(texture2D(u_texture,v_uv-direction).rgb
+                            + texture2D(u_texture,v_uv+direction).rgb);
+            float confidence = smoothstep(threshold,threshold+0.12,range);
+            return mix(center,along,u_edge_strength*confidence);
+        }
         void main() {
-            vec3 c = texture2D(u_texture, v_uv).rgb;
-            float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            vec3 c = antialias(texture2D(u_texture, v_uv).rgb);
+            float l = dot(c,LUMA);
             c = mix(vec3(l), c, u_grade.y);
             // Contrast anchored at black and white: do not crush black asphalt at night.
             c += (c - vec3(0.5)) * (u_grade.x - 1.0) * (4.0 * c * (1.0 - c));
@@ -124,6 +154,9 @@ public final class WorldColorGrade implements Disposable {
             shader.setUniformf("u_grade", profile.contrast(), profile.saturation(),
                     profile.shadowCool(), profile.highlightWarm());
             shader.setUniformf("u_grain", profile.filmGrain());
+            // Actual fitted world texture dimensions, including HiDPI and target scale.
+            shader.setUniformf("u_texel",1f/target.getWidth(),1f/target.getHeight());
+            shader.setUniformf("u_edge_strength",profile.edgeAntialias());
             batch.draw(region, camera.position.x - w/2, camera.position.y - h/2, w, h);
         } finally {
             batch.end();
