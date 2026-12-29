@@ -36,19 +36,19 @@ public final class LoadingScreen<T> extends DuelPanelScreen {
         beginFrame(BG);endFrame();
         shapes.setProjectionMatrix(camera.combined);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(PANEL);shapes.rect(144,210,512,180);
-        shapes.setColor(failed?MUTED:AMBER);shapes.rect(144,210,5,180);
+        shapes.setColor(PANEL);shapes.rect(210,237,380,126);
+        shapes.setColor(failed?MUTED:AMBER);shapes.rect(210,237,4,126);
         int lit=activeSegment(elapsed);
         for(int i=0;i<8;i++){
             shapes.setColor(failed?SELECTED:i==lit?AMBER:i==(lit+7)%8?CYAN:SELECTED);
-            shapes.rect(240+i*41,245,30,7);
+            shapes.rect(269.5f+i*34,261,23,5);
         }
         shapes.end();
         batch.begin();
-        duelCentered(true,failed?"LOADING FAILED":"LOADING",400,354,
+        duelCentered(false,failed?"LOADING FAILED":"LOADING",400,337,
                 failed?AMBER:blinkOn(elapsed)?Color.WHITE:MUTED);
-        duelCentered(false,failed?"UNABLE TO PREPARE THE REQUEST":detail,400,297,Color.WHITE);
-        if(failed)duelSmallCentered("ESC  BACK",400,180,MUTED);
+        duelSmallCentered(failed?"UNABLE TO PREPARE THE REQUEST":detail,400,298,Color.WHITE);
+        if(failed)duelSmallCentered("ESC  BACK",400,214,MUTED);
         endFrame();
     }
 
