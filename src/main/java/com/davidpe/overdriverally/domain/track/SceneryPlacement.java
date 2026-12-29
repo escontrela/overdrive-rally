@@ -8,7 +8,7 @@ public record SceneryPlacement(Kind kind, TrackPoint center, float rotationDegre
         float height, int variant) {
     public enum Kind {
         PARKING, CARAVAN, VAN, AWNING, CAR, SUV, SPECTATOR, TABLE,
-        TERRACE, BAR_KIOSK, PARASOL, PATIO_TABLE, BUILDING, GRANDSTAND, INDUSTRIAL_HALL, URBAN_HOUSE
+        TERRACE, BAR_KIOSK, PARASOL, PATIO_TABLE, BUILDING, GRANDSTAND, INDUSTRIAL_HALL, URBAN_HOUSE, URBAN_LANDMARK, TRUCK
     }
 
     public SceneryPlacement {

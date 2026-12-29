@@ -67,6 +67,26 @@ class ArteixoCircuitTest {
         assertFalse(surface.isAsphaltLike(continuation.x(),continuation.y()));
     }
 
+    @Test void deputacionHasItsOwnLandmarksAndClosedCompetitionRoute(){
+        var track=C.track();var land=C.landscape();var config=C.sceneryConfiguration().landscape();
+        var plain=config.plainKerbSections().get(1);
+        assertTrue(plain.span()>1000);
+        for(var side:TrackSide.values())for(float q=plain.startProgress()+50;q<plain.endProgress()-50;q+=50){
+            final float progress=q;
+            assertTrue(C.runoff().barrier().runs().stream().filter(r->r.side()==side)
+                .anyMatch(r->r.points().getFirst().progress()<=progress&&r.points().getLast().progress()>=progress));
+        }
+        assertEquals(2,land.furniture().stream().filter(p->p.kind()==SceneryPlacement.Kind.URBAN_LANDMARK).count());
+        assertTrue(land.furniture().stream().filter(p->p.kind()==SceneryPlacement.Kind.TRUCK).count()>=10,"truck yard");
+        assertTrue(land.trees().stream().anyMatch(p->p.id().contains("deputacion-river-bank")));
+        var island=ArteixoCircuit.point(-6.7f,-404.3f);
+        assertFalse(track.isAsphalt(island.x(),island.y()));
+        var outgoing=ArteixoCircuit.point(48,-425);
+        assertFalse(track.isAsphalt(outgoing.x(),outgoing.y()));
+        assertTrue(config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.STREET)
+            .anyMatch(p->CircuitLandscape.inside(p.points(),outgoing.x(),outgoing.y())));
+    }
+
     @Test void realInspiredLandmarksAndNightAudienceStayPresentationOnly(){
         var scene=C.scenery();var land=C.landscape();
         assertEquals(CircuitLandscape.GroundTheme.URBAN,land.theme());
