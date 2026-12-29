@@ -23,7 +23,10 @@ public final class TerrainTextures implements Disposable {
         Texture createdSand = null;
         try {
             createdGrass = load(material.grassPath());
-            createdAsphalt = load(material.asphaltPath());
+            // The new power-of-two dry asphalt tile uses trilinear minification. Keep custom
+            // and legacy textures on the previous filtering path.
+            createdAsphalt = load(material.asphaltPath(),
+                    TerrainMaterial.RALLY_FINE.asphaltPath().equals(material.asphaltPath()));
             createdSand = load(material.sandPath());
         } catch (RuntimeException | Error failure) {
             // release every already-created texture without masking the original failure
@@ -37,12 +40,15 @@ public final class TerrainTextures implements Disposable {
         this.sand = createdSand;
     }
 
-    private static Texture load(String path) {
-        Texture texture = new Texture(path);
+    private static Texture load(String path) { return load(path, false); }
+
+    private static Texture load(String path, boolean mipmapped) {
+        Texture texture = new Texture(com.badlogic.gdx.Gdx.files.internal(path), mipmapped);
         // if configuring the just-created texture fails, dispose it, preserving original failure
         try {
             texture.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat);
-            texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+            texture.setFilter(mipmapped ? Texture.TextureFilter.MipMapLinearLinear : Texture.TextureFilter.Linear,
+                    Texture.TextureFilter.Linear);
             return texture;
         } catch (RuntimeException | Error failure) {
             try {

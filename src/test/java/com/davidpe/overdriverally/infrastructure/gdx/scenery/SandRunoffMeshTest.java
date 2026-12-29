@@ -130,6 +130,8 @@ class SandRunoffMeshTest {
         }
         TerrainTextures textures = new TerrainTextures();
         try {
+            assertEquals(com.badlogic.gdx.graphics.Texture.TextureFilter.MipMapLinearLinear, textures.asphalt().getMinFilter());
+            assertEquals(512, textures.asphalt().getWidth());
             assertEquals(512, textures.sand().getWidth());
             assertEquals(512, textures.sand().getHeight());
             assertEquals(TerrainMaterial.DEFAULT_SAND_TILE_SIZE, textures.sandTileSize(), 0f);

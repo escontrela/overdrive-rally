@@ -22,3 +22,10 @@ EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 java -cp "<classes>:<resources>
 ```
 
 Graphics are intentional sprite-world approximations. The design has no 3D scene, depth/normal information or physical volume model. The same simulation still drives every car. The HUD is drawn after postprocessing and its translucent panels naturally show the updated scene underneath.
+
+## Asphalt and subtle film grain (follow-up)
+The new original 512×512 periodic asphalt tile is generated deterministically by `scripts/generate_asphalt.py` using only the Python standard library. Multiple scales of binder and mineral grain produce small tonal variations without bright glitter. The same asset is selected by both circuit materials and reused in the pit-lane surface; the previous asphalt assets are retained. The new power-of-two asset is minified with trilinear mipmaps at distant camera levels.
+
+AsphaltWearMesh builds a low-opacity, smoothly tapered, closed road wear strip in bounded chunks using the authoritative centerline and width. It is not a racing line, does not change grip, and draws before kerbs/paint. WorldColorGrade adds monochrome pixel-stable grain at only about one intensity level, with no animation and no effect on the HUD. A frozen-camera capture and subpixel pan of actual rendering is provided by `scripts/HeadlessAsphaltTemporalEvidence.java`.
+
+Reproduce the surface art with `python3 scripts/generate_asphalt.py`; test the EGL evidence with the same classpath as above.

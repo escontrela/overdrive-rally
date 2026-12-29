@@ -39,6 +39,7 @@ public final class WorldColorGrade implements Disposable {
         varying vec2 v_uv;
         uniform sampler2D u_texture;
         uniform vec4 u_grade;
+        uniform float u_grain;
         void main() {
             vec3 c = texture2D(u_texture, v_uv).rgb;
             float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -50,6 +51,10 @@ public final class WorldColorGrade implements Disposable {
             float highlight = smoothstep(0.38, 0.9, l) * (1.0 - smoothstep(0.88, 1.0, l));
             c += shadow * u_grade.z * vec3(-0.45, 0.08, 0.85);
             c += highlight * u_grade.w * vec3(0.8, 0.32, -0.5);
+            // Stable fine monochrome grain, bounded to about one intensity level in mid-tones.
+            // No temporal animation, no grain on the HUD or fully black/white markings.
+            float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+            c += vec3(grain * u_grain * 4.0 * l * (1.0-l));
             gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0) * v_color;
         }
         """;
@@ -118,6 +123,7 @@ public final class WorldColorGrade implements Disposable {
         try {
             shader.setUniformf("u_grade", profile.contrast(), profile.saturation(),
                     profile.shadowCool(), profile.highlightWarm());
+            shader.setUniformf("u_grain", profile.filmGrain());
             batch.draw(region, camera.position.x - w/2, camera.position.y - h/2, w, h);
         } finally {
             batch.end();

@@ -15,6 +15,8 @@ class CinematicLightingTest {
         assertEquals(0f,day.atmosphere());
         assertTrue(night.atmosphere()>0f && night.atmosphere()<1f);
         assertTrue(day.contrast()>1f && night.contrast()>1f);
+        assertTrue(day.filmGrain()>0 && day.filmGrain()<.02f);
+        assertTrue(night.filmGrain()>0 && night.filmGrain()<.02f);
     }
 
     @Test void occlusionMaskFallsOffAndDoesNotPaintBeyondItsFootprint() {
