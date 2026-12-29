@@ -274,30 +274,6 @@ public final class NightLightingRenderer implements Disposable {
     } finally { shapes.end(); }
   }
 
-  /** Submit only emitting bulbs, not the already illuminated ground or bright paint. */
-  public void emitBloom(SelectiveBloom bloom,List<VehicleLights> vehicles) {
-    for(var light:fixtures) {
-      var p=light.emitter();
-      bloom.emitter(p.x(),p.y(),light.hasPole()?20f:15f,
-          light.kind()==CircuitLighting.Kind.ROAD?BULB:WARM_BULB,.85f);
-    }
-    emitVehicleBloom(bloom,vehicles,true);
-  }
-
-  public static void emitVehicleBloom(SelectiveBloom bloom,List<VehicleLights> vehicles,boolean night) {
-    for(var car:vehicles) {
-      if(car==null) continue;
-      boolean braking=car.pose().handbrakeHeld()||car.pose().brakingLights();
-      boolean reverse=car.pose().reverseEngaged();
-      for(int side=-1;side<=1;side+=2) {
-        if(night) bloom.emitter(car.lampX(side),car.lampY(side),13f,HEAD_BULB,.85f);
-        if(braking||reverse||night) bloom.emitter(car.tailX(side),car.tailY(side),
-            braking||reverse?11f:7f,braking?BRAKE:reverse?HEAD_BULB:TAIL,
-            braking||reverse?.65f:.20f);
-      }
-    }
-  }
-
   private void drawCarCores(ShapeRenderer shapes,OrthographicCamera camera,VehicleLights car) {
     if(car==null||!visible(camera,car.pose().x(),car.pose().y(),car.halfLength()+8))return;
     shapes.setColor(HEAD_BULB);

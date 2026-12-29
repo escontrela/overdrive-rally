@@ -28,17 +28,13 @@ public final class StartSignalRenderer {
   }
 
   static void drawLitLens(ShapeRenderer shapes, float x, float y, StartLightSignal signal) {
-    shapes.setColor(litColor(signal));
-    shapes.circle(x, y, 7.3f, 16);
-  }
-
-  static Color litColor(StartLightSignal signal) {
-    return switch (signal.aspect()) {
+    shapes.setColor(switch (signal.aspect()) {
       case AMBER -> AMBER;
       case RED -> RED;
       case GREEN -> GREEN;
       case DARK -> DARK;
-    };
+    });
+    shapes.circle(x, y, 7.3f, 16);
   }
 
   /** Temporary visual repeat only if the physical lenses cannot all be seen.
