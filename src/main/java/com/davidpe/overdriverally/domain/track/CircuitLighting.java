@@ -88,7 +88,7 @@ public final class CircuitLighting {
         result.add(new Light(Kind.VISITOR,center,base,base,profile.visitorRadius()));
       }
     }
-    for(var item:furniture) if(item.kind()==SceneryPlacement.Kind.BUILDING
+    for(var item:furniture) if(item.kind()==SceneryPlacement.Kind.BUILDING || item.kind()==SceneryPlacement.Kind.INDUSTRIAL_HALL
         ||item.kind()==SceneryPlacement.Kind.GRANDSTAND) {
       var p=new TrackPoint(item.center().x(),item.center().y()-item.height()/2);
       result.add(new Light(Kind.BUILDING,item.center(),p,p,profile.visitorRadius()*1.25f));

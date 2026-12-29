@@ -58,6 +58,14 @@ public final class RunoffPlanner {
     public static RunoffLayout plan(PracticeTrack track, List<? extends Grandstand> grandstands,
             List<ConePlacement> cones, List<BrakingPanel> panels,
             ProgressInterval pitStraightExclusion, RunoffConfig config) {
+        return plan(track,grandstands,cones,panels,pitStraightExclusion,config,false);
+    }
+
+    /** Street-circuit mode: no loose sand, keep the exterior rail through an infield pit opening.
+     * Existing permanent circuits keep their exact previous surface and barrier geometry. */
+    public static RunoffLayout plan(PracticeTrack track, List<? extends Grandstand> grandstands,
+            List<ConePlacement> cones, List<BrakingPanel> panels, ProgressInterval pitStraightExclusion,
+            RunoffConfig config, boolean streetCircuit) {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(grandstands, "grandstands");
         Objects.requireNonNull(cones, "cones");
@@ -85,12 +93,12 @@ public final class RunoffPlanner {
         float[] outerLeft = new float[count];
         float[] outerRight = new float[count];
         for (int i = 0; i < count; i++) {
-            outerLeft[i] = inner + widths[0][i];
-            outerRight[i] = inner + widths[1][i];
+            outerLeft[i] = inner + (streetCircuit ? 0f : widths[0][i]);
+            outerRight[i] = inner + (streetCircuit ? 0f : widths[1][i]);
         }
         SandRunoff sand = new SandRunoff(track, config, outerLeft, outerRight);
         GuardBarrier barrier = buildBarrier(track, widths, count, step, inner, grandstands,
-                pitStraightExclusion, reference, config);
+                pitStraightExclusion, reference, config,streetCircuit);
 
         validateOnGrass(track, sand, barrier, count, step, inner);
         return new RunoffLayout(sand, barrier, pitStraightExclusion, config);
@@ -356,7 +364,7 @@ public final class RunoffPlanner {
 
     private static GuardBarrier buildBarrier(PracticeTrack track, float[][] widths, int count,
             float step, float inner, List<? extends Grandstand> grandstands,
-            ProgressInterval pitInterval, ReferencePoints reference, RunoffConfig config) {
+            ProgressInterval pitInterval, ReferencePoints reference, RunoffConfig config, boolean preservePitExterior) {
         // The interior-offset radius must use a short heading window: over a long window an
         // S-transition averages opposite bends away and can hide a tight local radius where the
         // offset curve would cusp. Eighty units with a 3-sample smoothing tracks the local bend.
@@ -392,9 +400,10 @@ public final class RunoffPlanner {
                 float x = point.x() + leftX * sign * barrierLateral;
                 float y = point.y() + leftY * sign * barrierLateral;
                 points[i] = new GuardBarrier.Point(progress, x, y, -leftX * sign, -leftY * sign);
-                present[i] = widths[sideIndex][i] > 0f
+                boolean preserve=preservePitExterior && sideIndex==0 && pitInterval.contains(progress);
+                present[i] = (widths[sideIndex][i] > 0f || preserve)
                         && interiorRadiusAllows(smoothedLocalTurn[i], 80f, sign, barrierLateral, config)
-                        && !pitInterval.contains(progress)
+                        && (!pitInterval.contains(progress)||preserve)
                         && reference.distanceToOtherArms(x, y, progress) >= forbiddenOther
                         && distanceToGrandstands(x, y, grandstands)
                                 >= config.grandstandBarrierClearance();
@@ -418,7 +427,7 @@ public final class RunoffPlanner {
                 float chordY = points[next].y() - points[i].y();
                 float forward = chordX * midTangent.x() + chordY * midTangent.y();
                 segmentPresent[i] = forward > step * 0.25f
-                        && !pitInterval.contains(midProgress)
+                        && (!pitInterval.contains(midProgress)||preservePitExterior&&sideIndex==0)
                         && reference.distanceToOtherArms(midX, midY, midProgress) >= forbiddenOther
                         && distanceToGrandstands(midX, midY, grandstands)
                                 >= config.grandstandBarrierClearance() * 0.75f;
@@ -469,7 +478,7 @@ public final class RunoffPlanner {
         return radius - barrierLateral >= config.minInteriorBarrierRadius();
     }
 
-    private static ConvexPolygon segmentPiece(GuardBarrier.Point a, GuardBarrier.Point b,
+    static ConvexPolygon segmentPiece(GuardBarrier.Point a, GuardBarrier.Point b,
             float thickness) {
         float half = thickness / 2f;
         return new ConvexPolygon(List.of(

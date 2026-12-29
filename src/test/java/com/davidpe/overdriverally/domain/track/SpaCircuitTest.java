@@ -6,11 +6,11 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SpaCircuitTest {
-    @Test void raceCatalogHasTwoIndependentPlayableCircuits() {
+    @Test void raceCatalogRetainsMonzaAndSpaWithArteixo() {
         var entries=PlayableCircuit.simpleRaceProduction();
-        assertEquals(2,entries.size());
+        assertEquals(3,entries.size());
         assertSame(TrackDefinition.FIRST_CIRCUIT,entries.getFirst().definition());
-        var spa=entries.getLast().definition();
+        var spa=entries.get(1).definition();
         assertEquals(SpaCircuit.ID,spa.id());
         assertNotSame(entries.getFirst().definition().track(),spa.track());
         assertEquals(6,spa.startGrid().orElseThrow().slots().size());
@@ -20,7 +20,7 @@ class SpaCircuitTest {
         assertDoesNotThrow(()->new CheckpointLapTracker(spa));
     }
     @Test void spaTimingUsesOwnSectorBoundariesAndRejectsShortcuts() {
-        var spa=PlayableCircuit.simpleRaceProduction().getLast().definition();
+        var spa=PlayableCircuit.simpleRaceProduction().get(1).definition();
         var track=spa.track(); var tracker=new CheckpointLapTracker(spa);
         float len=track.centerlineLength();var previous=track.pointAt(-60);
         for(float p=-40;p<len+80;p+=20) {
@@ -42,7 +42,7 @@ class SpaCircuitTest {
     }
 
     @Test void spaHasIndependentSafeLandscapeAndAttendance() {
-        var spa=PlayableCircuit.simpleRaceProduction().getLast().definition();
+        var spa=PlayableCircuit.simpleRaceProduction().get(1).definition();
         var scene=spa.scenery();var land=spa.landscape();
         assertEquals(CircuitLandscape.GroundTheme.PAVED,land.theme());
         assertEquals(CircuitLandscape.GroundTheme.GRASS,TrackDefinition.FIRST_CIRCUIT.landscape().theme());

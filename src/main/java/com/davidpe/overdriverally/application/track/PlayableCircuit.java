@@ -13,7 +13,8 @@ public record PlayableCircuit(CircuitDescriptor descriptor, TrackDefinition defi
   private static final class Registry {
     static final java.util.List<PlayableCircuit> CIRCUITS = java.util.List.of(
         new PlayableCircuit(CircuitCatalog.monza(), TrackDefinition.FIRST_CIRCUIT),
-        new PlayableCircuit(CircuitCatalog.spa(), com.davidpe.overdriverally.domain.track.SpaCircuit.create()));
+        new PlayableCircuit(CircuitCatalog.spa(), com.davidpe.overdriverally.domain.track.SpaCircuit.create()),
+        new PlayableCircuit(CircuitCatalog.arteixo(), com.davidpe.overdriverally.domain.track.ArteixoCircuit.create()));
   }
   public PlayableCircuit {
     Objects.requireNonNull(descriptor);Objects.requireNonNull(definition);

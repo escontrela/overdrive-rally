@@ -79,7 +79,7 @@ class RaceBriefingTest {
   }
 
   @Test void productionVenuesAndOriginsArePublicFixedReferences() {
-    assertEquals(2,PlayableCircuit.production().size());
+    assertEquals(3,PlayableCircuit.production().size());
     assertTrue(PlayableCircuit.production().stream().allMatch(c->c.descriptor().venue().isPresent()));
     assertEquals(5,RaceRivalCatalog.production().stream().map(r->r.profile().origin().orElseThrow().country()).distinct().count());
     assertEquals(RaceRivalCatalog.production(),RaceRivalCatalog.production());

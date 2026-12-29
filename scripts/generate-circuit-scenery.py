@@ -161,6 +161,18 @@ def grandstand(v):
     a+=rect(5,85,90,3,'#e1e2d7')
     return a
 
+def industrial_hall(v):
+    roof=['#9caaa8','#b45b47','#bac0bb','#7895a5'][v]
+    a=shadow(3,6,92,86,1)+rect(3,6,92,86,'#5b6262',1)
+    a+=rect(6,9,86,80,roof,1,'#e1ded1',1)
+    for y in range(12,89,10):
+        a+=rect(7,y,84,1.3,'#454e5066')+rect(7,y+1.3,84,1,'#ffffff39')
+    a+=rect(9,43,82,10,'#4e646877')+rect(9,44,82,4,'#c7e0e1aa')
+    for x in (20,48,76):
+        a+=rect(x,16,10,19,'#63737a',1,'#e4e6d9',.6)+rect(x,65,10,12,'#8e9da1',1,'#e4e6d9',.5)
+        a+=rect(x,88,10,4,'#323c40')
+    return a
+
 artists=[parking, caravan, van, awning, car, lambda v:car(v,True), spectator, table,
          terrace, bar, parasol, patio_table, building, grandstand]
 body=['<svg xmlns="http://www.w3.org/2000/svg" width="3584" height="1024" viewBox="0 0 3584 1024">',
@@ -176,3 +188,13 @@ art=re.sub(r'(fill|stroke)="#([0-9a-fA-F]{6})([0-9a-fA-F]{2})"',
            lambda m: f'{m[1]}="#{m[2]}" {m[1]}-opacity="{int(m[3], 16)/255:.3f}"', art)
 svg.write_text(art)
 subprocess.run(['inkscape',str(svg),'--export-filename='+str(OUT/'circuit-scenery.png')],check=True)
+
+# A separate optional atlas preserves every existing cell and will only load in an urban scene.
+body=['<svg xmlns="http://www.w3.org/2000/svg" width="256" height="1024" viewBox="0 0 256 1024">']
+for v in range(4):
+    body.append(f'<g transform="translate(3 {v*256+3}) scale(2.5)">{industrial_hall(v)}</g>')
+body.append('</svg>')
+svg=OUT/'industrial-halls.svg'
+art=re.sub(r'(fill|stroke)="#([0-9a-fA-F]{6})([0-9a-fA-F]{2})"',lambda m: f'{m[1]}="#{m[2]}" {m[1]}-opacity="{int(m[3],16)/255:.3f}"', '\n'.join(body))
+svg.write_text(art)
+subprocess.run(['inkscape',str(svg),'--export-filename='+str(OUT/'industrial-halls.png')],check=True)

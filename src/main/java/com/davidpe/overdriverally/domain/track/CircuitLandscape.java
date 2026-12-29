@@ -8,14 +8,15 @@ import java.util.Random;
 
 /** Circuit-specific landscape art. All its elements are visual-only and excluded from physics. */
 public final class CircuitLandscape {
-    public enum GroundKind { WATER, ACCESS, PARK }
-    public enum GroundTheme { GRASS, PAVED }
+    public enum GroundKind { WATER, ACCESS, PARK, SPORTS_PITCH, PAVED_AREA, RIVER, CITY_STREET }
+    public enum GroundTheme { GRASS, PAVED, URBAN }
     public record Ground(GroundKind kind, List<TrackPoint> points, float width) {
         public Ground {
             Objects.requireNonNull(kind);
             points = List.copyOf(points);
-            if (points.size() < (kind == GroundKind.ACCESS ? 2 : 3)
-                    || !Float.isFinite(width) || width < 0 || (kind == GroundKind.ACCESS && width == 0))
+            if (points.size() < ((kind == GroundKind.ACCESS || kind == GroundKind.RIVER || kind == GroundKind.CITY_STREET) ? 2 : 3)
+                    || (kind == GroundKind.SPORTS_PITCH && points.size()!=4)
+                    || !Float.isFinite(width) || width < 0 || ((kind == GroundKind.ACCESS || kind==GroundKind.RIVER || kind==GroundKind.CITY_STREET) && width == 0))
                 throw new IllegalArgumentException("Invalid landscape ground");
         }
         public Aabb bounds() {
@@ -72,10 +73,15 @@ public final class CircuitLandscape {
             else for (var piece : obstacle.pieces()) blocked.add(piece.bounds());
         }
         for (var zone : zones) blocked.add(zone.bounds().expanded(20));
+        List<SceneryPlacement> accepted = new ArrayList<>();
         for (var item : config.furniture()) {
-            if (!clear(item.bounds(), surface, blocked)) throw new IllegalArgumentException("Landscape furniture overlaps track: " + item);
-            blocked.add(item.bounds());
+            boolean safe=config.theme()==GroundTheme.URBAN ? clearOriented(item,surface,blocked,accepted)
+                    : clear(item.bounds(),surface,blocked);
+            if (!safe) throw new IllegalArgumentException("Landscape furniture overlaps track: " + item);
+            accepted.add(item);
+            if(config.theme()!=GroundTheme.URBAN) blocked.add(item.bounds());
         }
+        if(config.theme()==GroundTheme.URBAN) for(var item:accepted) blocked.add(item.bounds());
         List<TreePlacement> trees = new ArrayList<>();
         for (var grove : config.groves()) {
             var b = new Ground(GroundKind.WATER, grove.boundary(), 0).bounds();
@@ -124,7 +130,7 @@ public final class CircuitLandscape {
 
     /** Sample the authored water polygon or complete path strip, including its rounded joins. */
     static boolean safeGround(Ground ground, TrackSurface surface) {
-        if (ground.kind() != GroundKind.ACCESS) {
+        if (ground.kind() != GroundKind.ACCESS && ground.kind()!=GroundKind.RIVER && ground.kind()!=GroundKind.CITY_STREET) {
             var b=ground.bounds();
             for(float x=b.minX(); x<=b.maxX(); x+=24)
                 for(float y=b.minY(); y<=b.maxY(); y+=24)
@@ -152,7 +158,7 @@ public final class CircuitLandscape {
         return !surface.isAsphaltLike(x,y)&&!surface.isSand(x,y)&&!surface.isPitLane(x,y);
     }
 
-    private static boolean clear(Aabb b, TrackSurface surface, List<Aabb> blocked) {
+    static boolean clear(Aabb b, TrackSurface surface, List<Aabb> blocked) {
         for (var obstacle : blocked) if (b.intersects(obstacle)) return false;
         int nx=Math.max(1,(int)Math.ceil(b.width()/32)), ny=Math.max(1,(int)Math.ceil(b.height()/32));
         for(int i=0;i<=nx;i++) for(int j=0;j<=ny;j++) {
@@ -160,6 +166,30 @@ public final class CircuitLandscape {
             if(!grass(surface,x,y)) return false;
         }
         return true;
+    }
+    /** Exact oriented roof footprint vs obstacle bounds and other roofs, followed by surface
+     * samples in its own local axes. Needed for close-packed real urban properties whose AABBs
+     * overlap even though the actual rotated buildings do not. */
+    static boolean clearOriented(SceneryPlacement item,TrackSurface surface,List<Aabb> blocked,
+            List<SceneryPlacement> accepted) {
+        for(var box:blocked) if(item.bounds().intersects(box) && overlaps(item.center().x(),item.center().y(),item.width(),item.height(),item.rotationDegrees(),box.centerX(),box.centerY(),box.width(),box.height(),0))return false;
+        for(var other:accepted) if(item.bounds().intersects(other.bounds()) && overlaps(item.center().x(),item.center().y(),item.width(),item.height(),item.rotationDegrees(),other.center().x(),other.center().y(),other.width(),other.height(),other.rotationDegrees()))return false;
+        double a=Math.toRadians(item.rotationDegrees());float ca=(float)Math.cos(a),sa=(float)Math.sin(a);
+        int nx=Math.max(1,(int)Math.ceil(item.width()/28)),ny=Math.max(1,(int)Math.ceil(item.height()/28));
+        for(int i=0;i<=nx;i++)for(int j=0;j<=ny;j++){
+            float x=item.width()*(i/(float)nx-.5f),y=item.height()*(j/(float)ny-.5f);
+            if(!grass(surface,item.center().x()+ca*x-sa*y,item.center().y()+sa*x+ca*y))return false;
+        }
+        return true;
+    }
+    private static boolean overlaps(float ax,float ay,float aw,float ah,float ar,float bx,float by,float bw,float bh,float br){
+        double a=Math.toRadians(ar),b=Math.toRadians(br);double axx=Math.cos(a),axy=Math.sin(a),bxx=Math.cos(b),bxy=Math.sin(b);
+        double dx=bx-ax,dy=by-ay;
+        for(double[] axis:new double[][]{{axx,axy},{-axy,axx},{bxx,bxy},{-bxy,bxx}}){
+            double x=axis[0],y=axis[1];double ra=(aw*Math.abs(x*axx+y*axy)+ah*Math.abs(-x*axy+y*axx))/2;
+            double rb=(bw*Math.abs(x*bxx+y*bxy)+bh*Math.abs(-x*bxy+y*bxx))/2;
+            if(Math.abs(x*dx+y*dy)>=ra+rb)return false;
+        }return true;
     }
     public GroundTheme theme() { return theme; }
     public List<Ground> ground() { return ground; }

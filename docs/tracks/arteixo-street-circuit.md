@@ -1,0 +1,29 @@
+# OVE-226 — Arteixo Street Circuit
+
+Original fictional, closed race layout set in Arteixo (Galicia, Spain). The route is based on the user's annotated aerial reference: northbound Avenida Arsenio Iglesias beside the football field, the northern roundabouts and Avenida da Deputación, southbound Avenida da Ponte, Avenida de Fisterra (AC-552) and the southern connection through Avenida de Caión. The street route measures approximately **2,359 metres** before spline smoothing. The shared `TrackDistanceScale` converts local metres into world units, north-up. This is not an official real-world racing event or GP circuit.
+
+## Data, original artwork and reproducibility
+
+Street centerlines, approximate building footprints, sports grounds, parking areas and river centerline: **© OpenStreetMap contributors**, Open Database License (ODbL): https://www.openstreetmap.org/copyright and https://opendatacommons.org/licenses/odbl/1-0/. The adapted geographic dataset `arteixo-geodata.json` is made available under ODbL; source way IDs and bounding box are stored beside the derived coordinates. Generated geographic constants embed that dataset under the same attribution; unrelated original game code and art retain their existing terms. Google Maps was used as a visual reference for the overall layout and roof appearance, not as the source of raster assets. All buildings, industrial roofs, fields, sidewalks and race graphics are drawn with the project's original artwork and renderers.
+
+To regenerate from a saved OpenStreetMap API XML snapshot (bounding box `-8.514,43.305,-8.501,43.316`):
+
+```sh
+python3 scripts/derive-arteixo-route.py area.osm /tmp/route.json
+python3 scripts/generate-arteixo-geodata.py area.osm /tmp/route.json
+python3 scripts/generate-circuit-scenery.py  # original SVG + PNG, requires Inkscape
+```
+
+This produces the local-meter route and source-linked geo dataset; the runtime makes no network requests. Future hand-tuning can adjust placement independently of the physical centerline.
+
+## Game integration
+
+- Practice Track and Simple Race share the third registered circuit; current One to One circuit availability remains unchanged. The briefing identifies a **mapped route** rather than a real GP length and credits OSM.
+- Six garage modules/stalls in the football-field parking (east of Arsenio Iglesias), start/finish beside them, shared pit timing/refuel/crew and road-apron geometry. The urban fence uses the existing collision and render rail geometry, including the exterior through the pit opening and the far side of the pit lane. No gravel runoff on paved street shoulders.
+- Mapped football grounds with original field markings, river, parking, secondary road and sidewalk artwork, generic pitched residential roofs, industrial roof variants inspired by Sabón. Oriented rectangle validation keeps the modeled buildings out of the racing surface and pit lane despite closely packed real footprints. Urban scenery is visual-only; shared track barriers provide the physical boundary. Day/night and crowd mode reuse the existing presentation systems. No extra fullscreen graphics passes.
+
+Visual environment is an initial interpretation, not a survey-perfect urban reconstruction. Additional iterations can refine each landmark with David's zoomed reference images.
+
+## Verification
+
+Geometry and six pit stalls, checkpoints, all barrier vertices off driving surfaces, sports pitches, river, secondary streets, independent venue metadata and audience are covered by `ArteixoCircuitTest`. The existing pan tool can render `scripts/capture-circuit-panorama.sh /tmp/arteixo.png 2600 COMPETITION DAY arteixo`. `scripts/ArteixoRaceEvidence.java` runs actual qualifying and a three-lap race with normal pilot input and shared physics, no teleportation or timing injection.

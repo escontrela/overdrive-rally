@@ -17,7 +17,7 @@ public final class CircuitSceneryRenderer implements Disposable {
     static final String ATLAS = "assets/images/scenery/circuit/circuit-scenery.png";
     private static final int CELL_SIZE = 256;
     private static final int VARIANTS = 4;
-    private final Texture texture;
+    private final Texture texture, industrialTexture;
     private final List<Drawable> drawables;
     private boolean disposed;
     private int visibleCount;
@@ -34,25 +34,34 @@ public final class CircuitSceneryRenderer implements Disposable {
 
     public CircuitSceneryRenderer(List<SceneryPlacement> placements) {
         if (placements.isEmpty()) {
-            texture = null; drawables = List.of(); return;
+            texture = null; industrialTexture=null; drawables = List.of(); return;
         }
         Texture created = new Texture(ATLAS);
+        Texture industrial = null;
         try {
-            int kinds = SceneryPlacement.Kind.values().length;
+            int kinds = SceneryPlacement.Kind.INDUSTRIAL_HALL.ordinal();
             if (created.getWidth() != CELL_SIZE * kinds || created.getHeight() != CELL_SIZE * VARIANTS) {
                 throw new IllegalStateException("Unexpected circuit scenery atlas dimensions");
             }
             created.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-            TextureRegion[][] regions = new TextureRegion[kinds][VARIANTS];
+            TextureRegion[][] regions = new TextureRegion[SceneryPlacement.Kind.values().length][VARIANTS];
             for (int k = 0; k < kinds; k++) for (int v = 0; v < VARIANTS; v++) {
                 regions[k][v] = new TextureRegion(created, k * CELL_SIZE, v * CELL_SIZE,
                         CELL_SIZE, CELL_SIZE);
             }
+            if(placements.stream().anyMatch(p->p.kind()==SceneryPlacement.Kind.INDUSTRIAL_HALL)) {
+                industrial=new Texture("assets/images/scenery/circuit/industrial-halls.png");
+                if(industrial.getWidth()!=CELL_SIZE||industrial.getHeight()!=CELL_SIZE*VARIANTS)throw new IllegalStateException("Unexpected industrial atlas dimensions");
+                industrial.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
+                for(int v=0;v<VARIANTS;v++)regions[kinds][v]=new TextureRegion(industrial,0,v*CELL_SIZE,CELL_SIZE,CELL_SIZE);
+            }
             drawables = placements.stream().map(p -> Drawable.of(p,
                     regions[p.kind().ordinal()][p.variant()])).toList();
             texture = created;
+            industrialTexture=industrial;
         } catch (RuntimeException | Error failure) {
             created.dispose();
+            if(industrial!=null)industrial.dispose();
             throw failure;
         }
     }
@@ -102,5 +111,6 @@ public final class CircuitSceneryRenderer implements Disposable {
         if (disposed) return;
         disposed = true;
         if (texture != null) texture.dispose();
+        if (industrialTexture != null) industrialTexture.dispose();
     }
 }
