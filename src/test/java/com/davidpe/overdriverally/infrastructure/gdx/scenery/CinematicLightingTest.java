@@ -66,6 +66,18 @@ class CinematicLightingTest {
         assertTrue(result.getFirst().x()>12 && result.getFirst().y()<21);
     }
 
+    @Test void bloomUsesHalfResolutionAndSoftStableSeed() {
+        assertArrayEquals(new int[]{400,300},SelectiveBloom.dimensions(800,600));
+        assertArrayEquals(new int[]{960,720},SelectiveBloom.dimensions(3840,2880));
+        assertArrayEquals(new int[]{960,240},SelectiveBloom.dimensions(4000,1000));
+        assertEquals(1f,SelectiveBloom.seedAlpha(0,0));
+        assertEquals(0f,SelectiveBloom.seedAlpha(1,0));
+        assertTrue(SelectiveBloom.seedAlpha(.4f,0)>SelectiveBloom.seedAlpha(.8f,0));
+        assertEquals(SelectiveBloom.seedAlpha(.6f,.2f),SelectiveBloom.seedAlpha(-.6f,-.2f));
+        assertTrue(VisualLightingProfile.forTime(TimeOfDay.NIGHT).bloomIntensity()>
+            VisualLightingProfile.forTime(TimeOfDay.DAY).bloomIntensity());
+    }
+
     @Test void framebufferResolutionIsBoundedWithoutUpscalingOrAspectDistortion() {
         assertEquals(1f,WorldColorGrade.targetScale(800,600));
         assertEquals(1f,WorldColorGrade.targetScale(1920,1440));

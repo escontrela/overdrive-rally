@@ -141,6 +141,14 @@ public final class StartGridRenderer {
     }
   }
 
+  /** Same authoritative lens count and palette as the physical signal; no HUD repeat. */
+  public void emitBloom(SelectiveBloom bloom,StartLightSignal signal) {
+    for(int i=0;i<signal.litCount() && i<lamps.size();i++) {
+      TrackPoint lens=lamps.get(i);
+      bloom.emitter(lens.x(),lens.y(),16f,StartSignalRenderer.litColor(signal),.9f);
+    }
+  }
+
   private int read(GL20 gl, int pname) {
     blendState.clear();
     gl.glGetIntegerv(pname, blendState);

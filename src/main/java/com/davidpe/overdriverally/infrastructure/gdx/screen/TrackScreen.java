@@ -61,6 +61,7 @@ import com.davidpe.overdriverally.domain.race.TimeOfDay;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.NightLightingRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.VisualLightingProfile;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.WorldColorGrade;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.SelectiveBloom;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.ContactOcclusionRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.CircuitLandscapeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCard;
@@ -147,6 +148,7 @@ public final class TrackScreen extends ScreenBase {
   private final NightLightingRenderer nightLighting;
   private final VisualLightingProfile visualLighting;
   private final WorldColorGrade worldGrade;
+  private final SelectiveBloom bloom;
   private final ContactOcclusionRenderer contactOcclusion;
   private final List<TreePlacement> treePlacements;
   private final ControlTowerRenderer controlTowers;
@@ -297,6 +299,7 @@ public final class TrackScreen extends ScreenBase {
     CircuitSceneryRenderer createdScenery = null;
     NightLightingRenderer createdNightLighting = null;
     WorldColorGrade createdWorldGrade = null;
+    SelectiveBloom createdBloom = null;
     ContactOcclusionRenderer createdContactOcclusion = null;
     this.visualLighting = VisualLightingProfile.forTime(session.timeOfDay());
     var sceneryPlan = circuit.scenery();
@@ -340,6 +343,7 @@ public final class TrackScreen extends ScreenBase {
       createdScenery = new CircuitSceneryRenderer(placements);
       createdContactOcclusion = new ContactOcclusionRenderer(placements, treePlacements, visualLighting, circuit);
       createdWorldGrade = new WorldColorGrade(visualLighting);
+      createdBloom = new SelectiveBloom();
       if (session.timeOfDay() == TimeOfDay.NIGHT) {
         createdNightLighting = new NightLightingRenderer(
             CircuitLighting.plan(circuit, sceneryPlan.zones(), landscapePlan.furniture()), 960, 720);
@@ -367,6 +371,9 @@ public final class TrackScreen extends ScreenBase {
       }
       if (createdMinimap != null) {
         try { createdMinimap.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
+      }
+      if (createdBloom != null) {
+        try { createdBloom.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
       }
       if (createdWorldGrade != null) {
         try { createdWorldGrade.dispose(); } catch (RuntimeException | Error ignored) { /* preserve */ }
@@ -445,6 +452,7 @@ public final class TrackScreen extends ScreenBase {
     this.scenery = createdScenery;
     this.nightLighting = createdNightLighting;
     this.worldGrade = createdWorldGrade;
+    this.bloom = createdBloom;
     this.contactOcclusion = createdContactOcclusion;
     this.controlTowers = createdControlTowers;
     this.controlTowerPlacements = circuit.controlTowers();
@@ -721,15 +729,15 @@ public final class TrackScreen extends ScreenBase {
       }
     }
     var fieldLights = new java.util.ArrayList<NightLightingRenderer.VehicleLights>();
-    NightLightingRenderer.VehicleLights playerLights = null, rivalLights = null;
-    if (nightLighting != null) {
-      playerLights = NightLightingRenderer.VehicleLights.from(snapshot, sprites.layout());
-      if (rival != null) rivalLights = NightLightingRenderer.VehicleLights.from(rival, rivalSprites.layout());
-      fieldLights.add(playerLights);
-      if (raceArt != null) fieldLights.addAll(raceArt.lights(fieldViews));
-      else if (rivalLights != null) fieldLights.add(rivalLights);
-      nightLighting.prepareField(worldCamera,fieldLights);
-    }
+    fieldLights.add(NightLightingRenderer.VehicleLights.from(snapshot, sprites.layout()));
+    if (raceArt != null) fieldLights.addAll(raceArt.lights(fieldViews));
+    else if (rival != null) fieldLights.add(NightLightingRenderer.VehicleLights.from(rival, rivalSprites.layout()));
+    if (nightLighting != null) nightLighting.prepareField(worldCamera,fieldLights);
+    bloom.prepare(worldViewport,worldCamera,mask -> {
+      if(nightLighting != null) nightLighting.emitBloom(mask,fieldLights);
+      else NightLightingRenderer.emitVehicleBloom(mask,fieldLights,false);
+      startGrid.emitBloom(mask,session.startLightSignal());
+    });
     ScreenUtils.clear(CLEAR_COLOR);
     // The world alone is captured in a color target (night map prepared outside it).
     worldViewport.apply();
@@ -813,6 +821,7 @@ public final class TrackScreen extends ScreenBase {
         nightLighting.drawEmittersField(smokeShapes,worldCamera,fieldLights);
         startGrid.drawNightEmitters(smokeShapes, worldCamera, session.startLightSignal());
       }
+      bloom.composite(worldCamera,visualLighting.bloomIntensity());
 
     } finally { worldGrade.end(); }
     worldViewport.apply(); // FBO ends on the backbuffer; restore letterbox viewport.
@@ -935,6 +944,9 @@ public final class TrackScreen extends ScreenBase {
           first = e;
         }
       }
+    }
+    if (bloom != null) {
+      try { bloom.dispose(); } catch (RuntimeException e) { if (first == null) first = e; }
     }
     if (worldGrade != null) {
       try { worldGrade.dispose(); } catch (RuntimeException e) { if (first == null) first = e; }
