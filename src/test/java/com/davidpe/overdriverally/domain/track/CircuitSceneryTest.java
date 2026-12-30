@@ -117,12 +117,20 @@ class CircuitSceneryTest {
         try (var stream = getClass().getResourceAsStream("/assets/images/scenery/circuit/circuit-scenery.png")) {
             assertNotNull(stream);
             var image = javax.imageio.ImageIO.read(stream);
-            assertEquals(SceneryPlacement.Kind.values().length*256, image.getWidth());
+            assertEquals(SceneryPlacement.Kind.INDUSTRIAL_HALL.ordinal()*256, image.getWidth());
             assertEquals(4*256, image.getHeight());
-            for (int k=0;k<SceneryPlacement.Kind.values().length;k++) for(int v=0;v<4;v++) {
+            for (int k=0;k<SceneryPlacement.Kind.INDUSTRIAL_HALL.ordinal();k++) for(int v=0;v<4;v++) {
                 assertEquals(0, image.getRGB(k*256,v*256) >>> 24);
                 assertTrue((image.getRGB(k*256+128,v*256+128) >>> 24) > 0);
             }
+        }
+    }
+
+    @Test void industrialAtlasIsSeparateAndHasFourOriginalRoofVariants() throws Exception {
+        try(var stream=getClass().getResourceAsStream("/assets/images/scenery/circuit/industrial-halls.png")){
+            assertNotNull(stream);var image=javax.imageio.ImageIO.read(stream);
+            assertEquals(256,image.getWidth());assertEquals(1024,image.getHeight());
+            for(int v=0;v<4;v++){assertEquals(0,image.getRGB(0,v*256)>>>24);assertTrue(image.getRGB(128,v*256+128)>>>24>0);}
         }
     }
 

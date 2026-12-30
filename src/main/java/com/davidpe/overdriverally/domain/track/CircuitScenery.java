@@ -170,7 +170,7 @@ public final class CircuitScenery {
         return Math.min(d, length - d);
     }
 
-    private static boolean clear(Zone zone, TrackSurface surface, List<Aabb> obstacles, List<Zone> zones) {
+    static boolean clear(Zone zone, TrackSurface surface, List<Aabb> obstacles, List<Zone> zones) {
         Aabb bounds = zone.bounds();
         for (Aabb obstacle : obstacles) {
             if (bounds.intersects(obstacle) &&

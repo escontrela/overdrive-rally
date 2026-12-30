@@ -101,9 +101,19 @@ public final class PitLaneRenderer implements Disposable {
         this(layout, material, playerLivery, rivalLivery, List.of(), List.of());
     }
 
+    public PitLaneRenderer(PitLaneLayout layout, TerrainMaterial material,RoadEdgePaint edgePaint) {
+        this(layout, material, TeamLivery.ASTRA, TeamLivery.SUBARU, List.of(), List.of(),edgePaint);
+    }
+
     /** Race bays and team trim share the exact stall ordering from TrackSession. */
     public PitLaneRenderer(PitLaneLayout layout, TerrainMaterial material, TeamLivery playerLivery,
             TeamLivery rivalLivery, List<PitStall> raceStalls, List<TeamLivery> raceLiveries) {
+        this(layout,material,playerLivery,rivalLivery,raceStalls,raceLiveries,RoadEdgePaint.CIRCUIT);
+    }
+
+    public PitLaneRenderer(PitLaneLayout layout, TerrainMaterial material, TeamLivery playerLivery,
+            TeamLivery rivalLivery, List<PitStall> raceStalls, List<TeamLivery> raceLiveries,RoadEdgePaint edgePaint) {
+        Objects.requireNonNull(edgePaint,"edgePaint");
         if (raceStalls.size() != raceLiveries.size()) throw new IllegalArgumentException("Race stall colours");
         Objects.requireNonNull(layout, "layout");
         Objects.requireNonNull(material, "material");
@@ -111,7 +121,7 @@ public final class PitLaneRenderer implements Disposable {
         this.laneBand = empty ? null : buildLaneBand(layout, material.tileSize());
         MeshChunks markingBuilder = new MeshChunks();
         if (!empty) {
-            appendApronAndLines(markingBuilder, layout);
+            appendApronAndLines(markingBuilder, layout,edgePaint.drawsBoundaries());
             if (raceStalls.isEmpty()) appendStalls(markingBuilder, layout, playerLivery, rivalLivery);
             else appendStalls(markingBuilder, layout, raceStalls, raceLiveries);
             appendFinishStripes(markingBuilder, layout);
@@ -400,7 +410,7 @@ public final class PitLaneRenderer implements Disposable {
     }
 
     /** Apron concrete tint plus continuous edge lines along both band boundaries. */
-    private static void appendApronAndLines(MeshChunks out, PitLaneLayout layout) {
+    private static void appendApronAndLines(MeshChunks out, PitLaneLayout layout,boolean drawBoundaries) {
         float side = layout.config().sideSign();
         int samples = layout.sampleCount();
         for (int i = 0; i + 1 < samples; i++) {
@@ -420,9 +430,11 @@ public final class PitLaneRenderer implements Disposable {
             // (inset toward the lane interior) and circulation/apron boundary (inset into
             // the apron). Inside-only insets keep both lines flush with the band at the
             // anchors, with no tick protruding past the main-track cross-section.
-            appendEdgeStrip(out, layout, i, layout.edgeLateralAtSample(i, true),
-                    layout.edgeLateralAtSample(i + 1, true), side * EDGE_LINE_WIDTH);
-            appendEdgeStrip(out, layout, i, circ0, circ1, side * EDGE_LINE_WIDTH);
+            if(drawBoundaries){
+                appendEdgeStrip(out, layout, i, layout.edgeLateralAtSample(i, true),
+                        layout.edgeLateralAtSample(i + 1, true), side * EDGE_LINE_WIDTH);
+                appendEdgeStrip(out, layout, i, circ0, circ1, side * EDGE_LINE_WIDTH);
+            }
         }
     }
 

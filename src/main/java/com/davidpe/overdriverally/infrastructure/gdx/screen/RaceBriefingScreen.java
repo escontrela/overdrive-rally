@@ -165,9 +165,10 @@ public final class RaceBriefingScreen extends DuelPanelScreen {
     duelLeft(false,manifest.circuit().displayName(),48,155,Color.WHITE);
     manifest.circuit().venue().ifPresentOrElse(v -> {
       duelSmallLeft(v.location().label(),83,133,Color.WHITE);
-      duelSmallLeft(String.format(Locale.ROOT,"REAL GP LENGTH  %.3f km",v.realLengthMetres()/1000d),
+      duelSmallLeft(String.format(Locale.ROOT,v.officialGrandPrix()?"REAL GP LENGTH  %.3f km":"MAPPED ROUTE  ~%.3f km",v.realLengthMetres()/1000d),
           48,106,MUTED);
       duelSmallLeft(v.character(),48,83,MUTED);
+      if(!v.attribution().isBlank())duelSmallLeft(v.attribution(),48,66,MUTED);
     },()->duelSmallLeft("Venue details unavailable",48,125,MUTED));
     duelSmallRight(manifest.laps() + (manifest.laps()==1 ? " LAP" : " LAPS")
         + "  /  " + manifest.timeOfDay().name(),445,87,Color.WHITE);

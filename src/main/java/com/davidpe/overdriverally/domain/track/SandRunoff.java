@@ -142,6 +142,8 @@ public final class SandRunoff {
         if (!Float.isFinite(x) || !Float.isFinite(y)) {
             throw new IllegalArgumentException("sand coordinates must be finite");
         }
+        // Street circuits have no loose runoff. Avoid the unnecessary route projection entirely.
+        if (maxOuterLateral <= innerLateral) return false;
         float lateral = track.lateralDistanceAt(x, y);
         float absolute = Math.abs(lateral);
         if (absolute <= innerLateral || absolute > maxOuterLateral) {

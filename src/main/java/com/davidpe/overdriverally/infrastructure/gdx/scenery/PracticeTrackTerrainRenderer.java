@@ -82,6 +82,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
     private final TerrainMaterial material;
 
     private final TerrainTextures textures;
+    private final TerrainCoverRenderer cover;
     private final SpriteBatch ground;
     private final PolygonSpriteBatch road;
     private final PolygonSpriteBatch solid;
@@ -118,18 +119,22 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
                 material.tileSize(), Color.WHITE_FLOAT_BITS);
         asphaltWear=TerrainMaterial.RALLY_FINE.asphaltPath().equals(material.asphaltPath())
                 ? AsphaltWearMesh.build(track,asphaltSegments) : List.of();
-        kerbs = List.copyOf(PracticeTrackGeometry.kerbStrips(track, KERB_WIDTH,
-                STRAIGHT_EDGE_WIDTH, KERB_BLOCK_SIZE));
+        kerbs = RoadEdgePaint.forCircuit(definition).drawsBoundaries()
+                ? List.copyOf(PracticeTrackGeometry.kerbStrips(track, KERB_WIDTH,
+                    STRAIGHT_EDGE_WIDTH, KERB_BLOCK_SIZE,definition.sceneryConfiguration().landscape().plainKerbSections()))
+                : List.of();
         finish = PracticeTrackGeometry.finishMesh(finishLine, FINISH_DEPTH, FINISH_COLUMNS, FINISH_ROWS);
 
         // GL resources: robust against partial construction failure.
         TerrainTextures createdTextures = null;
+        TerrainCoverRenderer createdCover = null;
         SpriteBatch createdGround = null;
         PolygonSpriteBatch createdRoad = null;
         PolygonSpriteBatch createdSolid = null;
         Texture createdPixel = null;
         try {
             createdTextures = new TerrainTextures(material);
+            createdCover = new TerrainCoverRenderer(definition.sceneryConfiguration().landscape().cover());
             createdGround = new SpriteBatch();
             createdRoad = new PolygonSpriteBatch(BATCH_VERTICES);
             createdPixel = createSolidPixel();
@@ -141,10 +146,12 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
             disposeQuietly(createdPixel);
             disposeQuietly(createdRoad);
             disposeQuietly(createdGround);
+            disposeQuietly(createdCover);
             disposeQuietly(createdTextures);
             throw failure;
         }
         this.textures = createdTextures;
+        this.cover = createdCover;
         this.ground = createdGround;
         this.road = createdRoad;
         this.solid = createdSolid;
@@ -203,6 +210,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
         road.setProjectionMatrix(camera.combined);
         road.begin();
         try {
+            cover.render(road,textures,solidPixel,camera,extent);
             for (TrackMesh chunk : sand) {
                 float[] sandVertices = chunk.rawVertices();   // cached; no per-frame allocation
                 short[] sandTriangles = chunk.rawTriangles();
@@ -224,6 +232,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
             for (TrackMesh wear:asphaltWear)
                 solid.draw(solidPixel,wear.rawVertices(),0,wear.rawVertices().length,
                         wear.rawTriangles(),0,wear.rawTriangles().length);
+            cover.renderMarkings(solid,solidPixel,camera,extent);
             for (KerbStrip kerb : kerbs) {
                 TrackMesh mesh = kerb.mesh();
                 float[] meshVertices = mesh.rawVertices();
@@ -274,6 +283,7 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
         }
         first = disposeCollecting(first, road);
         first = disposeCollecting(first, ground);
+        first = disposeCollecting(first, cover);
         try { textures.dispose(); } catch (RuntimeException e) { if (first == null) first = e; }
         if (first != null) throw first;
     }

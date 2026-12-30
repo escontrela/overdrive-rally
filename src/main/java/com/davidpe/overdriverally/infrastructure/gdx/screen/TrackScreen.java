@@ -51,12 +51,11 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.PitLaneRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PitServiceRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.PracticeTrackTerrainRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.TrackScenePlan;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.StartGridRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.StartSignalRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.TreeRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.CircuitSceneryRenderer;
-import com.davidpe.overdriverally.domain.track.CircuitLandscape;
-import com.davidpe.overdriverally.domain.track.CircuitLighting;
 import com.davidpe.overdriverally.domain.race.TimeOfDay;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.NightLightingRenderer;
 import com.davidpe.overdriverally.infrastructure.gdx.scenery.VisualLightingProfile;
@@ -159,6 +158,7 @@ public final class TrackScreen extends ScreenBase {
   private final AstraSandDustEffect sandDustEffect;
   private final AstraTireRubberEffect tireRubberEffect = new AstraTireRubberEffect();
   private final RivalSlideEffects rivalSlideEffects;
+  private final SurfaceTrailPolicy surfaceTrails;
   private final BrakingFeedback brakingFeedback = new BrakingFeedback();
   private float slipWarningSeconds;
   private boolean slipWarningLit;
@@ -252,6 +252,16 @@ public final class TrackScreen extends ScreenBase {
       TrackSession session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
       Consumer<CameraDistance> cameraDistanceSaver, NotificationCardState trainerState,
       TrainingNotificationCoordinator lapNotifications, CarDescriptor selectedCar, CarDescriptor rivalCar) {
+    this(input, transitions, cameraDistance, session, driving, sessionSuspended, cameraDistanceSaver,
+        trainerState, lapNotifications, selectedCar, rivalCar, null);
+  }
+
+  /** Render-thread construction from an optionally precomputed GL-free presentation plan. */
+  public TrackScreen(GameInput input, ScreenTransitionHandler transitions, CameraDistanceState cameraDistance,
+      TrackSession session, DoubleConsumer driving, BooleanSupplier sessionSuspended,
+      Consumer<CameraDistance> cameraDistanceSaver, NotificationCardState trainerState,
+      TrainingNotificationCoordinator lapNotifications, CarDescriptor selectedCar, CarDescriptor rivalCar,
+      TrackScenePlan preparedScene) {
     this.rivalCar = java.util.Objects.requireNonNull(rivalCar);
     this.selectedCar = selectedCar != null ? selectedCar : CarCatalog.production().defaultCar();
     this.input = input;
@@ -273,7 +283,8 @@ public final class TrackScreen extends ScreenBase {
     TrackDefinition circuit = session.definition();
     TerrainMaterial terrainMaterial = TerrainMaterial.forCircuit(circuit);
     this.sandDustEffect = new AstraSandDustEffect(terrainMaterial.runoffDust());
-    this.rivalSlideEffects = new RivalSlideEffects(terrainMaterial.runoffDust());
+    this.surfaceTrails = SurfaceTrailPolicy.forTheme(circuit.sceneryConfiguration().landscape().theme());
+    this.rivalSlideEffects = new RivalSlideEffects(terrainMaterial.runoffDust(), surfaceTrails);
     this.startGrid = new StartGridRenderer(circuit.startGrid());
     var spawn = session.astra().snapshot();
     this.followCamera = new FollowCamera(worldCamera, spawn.x(), spawn.y(),
@@ -299,11 +310,10 @@ public final class TrackScreen extends ScreenBase {
     WorldColorGrade createdWorldGrade = null;
     ContactOcclusionRenderer createdContactOcclusion = null;
     this.visualLighting = VisualLightingProfile.forTime(session.timeOfDay());
-    var sceneryPlan = circuit.scenery();
-    var landscapePlan = CircuitLandscape.plan(circuit, sceneryPlan.zones());
-    this.landscape = new CircuitLandscapeRenderer(landscapePlan);
-    this.treePlacements = java.util.stream.Stream.concat(circuit.trees().stream(),
-        landscapePlan.trees().stream()).toList();
+    var scene = preparedScene == null ? TrackScenePlan.prepare(session) : preparedScene;
+    scene.requireMatches(session);
+    this.landscape = new CircuitLandscapeRenderer(scene.landscape());
+    this.treePlacements = scene.trees();
     ControlTowerRenderer createdControlTowers = null;
     TrackMinimap createdMinimap = null;
     NotificationCard createdTrainerCard = null;
@@ -323,26 +333,27 @@ public final class TrackScreen extends ScreenBase {
       createdRenderer = new PracticeTrackTerrainRenderer(circuit, terrainMaterial);
       createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
-      createdGuardBarrier = new GuardBarrierRenderer(circuit.runoff().barrier());
+      createdGuardBarrier = new GuardBarrierRenderer(circuit);
       var raceLiveries = new java.util.ArrayList<com.davidpe.overdriverally.application.garage.TeamLivery>();
       if(session.isRace()) { raceLiveries.add(this.selectedCar.livery());
         session.raceDrivers().stream().filter(driver->!driver.player()).forEach(driver->raceLiveries.add(driver.car().livery()));
       }
       createdPitLane = new PitLaneRenderer(circuit.pitLane(), TerrainMaterial.RALLY_FINE,
-          this.selectedCar.livery(), rivalCar.livery(), session.raceStalls(), raceLiveries);
+          this.selectedCar.livery(), rivalCar.livery(), session.raceStalls(), raceLiveries,
+          com.davidpe.overdriverally.infrastructure.gdx.scenery.RoadEdgePaint.forCircuit(circuit));
       createdPitServiceRenderer = new PitServiceRenderer();
       createdCones = new ConeRenderer();
       createdCarShadow = new ProjectedShadowRenderer(new ProjectedShadowStyle(
           1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f));
       createdBirds = new BirdRenderer();
       createdTrees = new TreeRenderer(visualLighting.foliageScatter());
-      var placements = sceneryPlan.scene(circuit, landscapePlan, session.sceneryMode());
+      var placements = scene.placements();
       createdScenery = new CircuitSceneryRenderer(placements);
       createdContactOcclusion = new ContactOcclusionRenderer(placements, treePlacements, visualLighting, circuit);
       createdWorldGrade = new WorldColorGrade(visualLighting);
       if (session.timeOfDay() == TimeOfDay.NIGHT) {
         createdNightLighting = new NightLightingRenderer(
-            CircuitLighting.plan(circuit, sceneryPlan.zones(), landscapePlan.furniture()), 960, 720);
+            scene.lights(), 960, 720);
       }
       createdControlTowers = new ControlTowerRenderer();
       createdMinimap = new TrackMinimap(new PracticeTrackMinimapPath(circuit.track()),
@@ -652,7 +663,7 @@ public final class TrackScreen extends ScreenBase {
     followCamera.update(snapshot, delta);
 
     // OVE-28: actual wheel grass contacts create persistent motes and volatile particles.
-    grassEffect.update(delta, session.grassMask() & ~session.sandMask(), snapshot);
+    grassEffect.update(delta, surfaceTrails.grassContacts(session.grassMask(), session.sandMask()), snapshot);
 
     // OVE-141: moving sand-wheel contacts raise the persistent material-colored dust cloud; a stopped
     // car or a wheel off the sand lays nothing, and live puffs keep dissipating in the world.
@@ -685,9 +696,9 @@ public final class TrackScreen extends ScreenBase {
       // Require meaningful slip to avoid leaving rubber during ordinary cornering.
       boolean drifting = TireRubberTrail.isDrifting(snapshot.speed(), snapshot.lateralSpeed(),
           snapshot.slipAngle());
-      tireRubberEffect.update(delta, brakingFeedback.isActive() || drifting || tireSlipping
-              || tireSlipFeedback.isActive(),
-          session.grassMask(), snapshot);
+      tireRubberEffect.update(delta, surfaceTrails.rubberContacts(
+          brakingFeedback.isActive() || drifting || tireSlipping || tireSlipFeedback.isActive(),
+          session.grassMask(), session.sandMask()), snapshot);
     }
 
     boolean warnSlip = !input.stabilityControlEnabled() && !exitRequested

@@ -3,6 +3,12 @@ package com.davidpe.overdriverally.application;
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
+import com.davidpe.overdriverally.application.track.PlayableCircuit;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.TrackScenePlan;
+import com.davidpe.overdriverally.infrastructure.gdx.screen.LoadingScreen;
+import java.util.function.Supplier;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import com.davidpe.overdriverally.infrastructure.gdx.ScreenFactory;
 import com.davidpe.overdriverally.infrastructure.gdx.VideoDisplaySettings;
 import com.davidpe.overdriverally.infrastructure.gdx.input.GameInput;
@@ -30,6 +36,8 @@ public final class OverdriveRallyGame extends Game {
 
   private final GameInput input;
   private final ScreenFactory screenFactory;
+  private final boolean asyncLoading;
+  private boolean circuitsReady;
   private final AttractCycle attractCycle = new AttractCycle();
   private TrackSession session;
   private final SessionSuspension suspension;
@@ -50,6 +58,8 @@ public final class OverdriveRallyGame extends Game {
   /** Test seam with a supplied input source and screen factory. */
   public OverdriveRallyGame(GameInput input, ScreenFactory screenFactory) {
     this.input = input;
+    // Injected legacy headless factories deliberately retain their synchronous test seam.
+    this.asyncLoading = screenFactory == null;
     this.screenFactory = screenFactory != null ? screenFactory
         : new ScreenFactory(input, this::requestTransition, this::advanceDriving, this::isSuspended);
     this.suspension = new SessionSuspension(() -> {
@@ -161,6 +171,10 @@ public final class OverdriveRallyGame extends Game {
    * attraction loop. A player transition applied this frame suppresses the timeout for this frame.
    */
   void endFrame(float deltaSeconds) {
+    if(getScreen() instanceof LoadingScreen<?> loading){
+      loading.finishAtFrameEnd();
+      return;
+    }
     if (restPage != null && input.hasMenuInteraction()) {
       // OVE-117: navigating a rest page is interaction; never rotate under the player's hands.
       attractCycle.enter(restPage);
@@ -201,36 +215,38 @@ public final class OverdriveRallyGame extends Game {
     switch (request) {
       case OPEN_PRACTICE_SETUP -> {
         restPage = null;
-        showScreen(screenFactory.createPracticeSetupScreen());
+        showCircuitSelector(screenFactory::createPracticeSetupScreen);
       }
       case EXIT_PRACTICE_SETUP -> { screenFactory.cancelPracticeSetup(); showWelcomeScreen(); }
       case START_STAGE_ONE -> showStage1Screen();
       case OPEN_DUEL_SETUP -> {
         restPage = null;
-        showScreen(screenFactory.createDuelSetupScreen());
+        showCircuitSelector(screenFactory::createDuelSetupScreen);
       }
       case OPEN_DUEL_BRIEFING -> showScreen(screenFactory.createDuelBriefingScreen());
       case CANCEL_DUEL_BRIEFING -> showScreen(screenFactory.resumeDuelSetupScreen());
       case START_DUEL -> {
         restPage = null;
-        session = screenFactory.createDuelSession();
-        showScreen(screenFactory.createDuelTrackScreen(session));
+        if(asyncLoading) loadTrack("PREPARING DUEL",screenFactory.prepareDuelSession(),screenFactory::createDuelTrackScreen);
+        else {session = screenFactory.createDuelSession();showScreen(screenFactory.createDuelTrackScreen(session));}
       }
       case SHOW_DUEL_RESULT -> {
         restPage = null;
         showScreen(screenFactory.createDuelResultScreen(session));
       }
       case EXIT_DUEL -> showWelcomeScreen();
-      case OPEN_SIMPLE_RACE_SETUP -> { restPage = null; showScreen(screenFactory.createSimpleRaceSetupScreen()); }
+      case OPEN_SIMPLE_RACE_SETUP -> { restPage = null; showCircuitSelector(screenFactory::createSimpleRaceSetupScreen); }
       case OPEN_RACE_BRIEFING -> showScreen(screenFactory.createRaceBriefingScreen());
       case CANCEL_RACE_BRIEFING -> showScreen(screenFactory.resumeSimpleRaceSetupScreen());
       case START_QUALIFYING -> {
-        restPage = null; session = screenFactory.createQualifyingSession();
-        showScreen(screenFactory.createSimpleRaceTrackScreen(session));
+        restPage = null;
+        if(asyncLoading) loadTrack("PREPARING QUALIFYING",screenFactory.prepareQualifyingSession(),screenFactory::createSimpleRaceTrackScreen);
+        else {session = screenFactory.createQualifyingSession();showScreen(screenFactory.createSimpleRaceTrackScreen(session));}
       }
       case START_SIMPLE_RACE -> {
-        restPage = null; session = screenFactory.createSimpleRaceSession();
-        showScreen(screenFactory.createSimpleRaceTrackScreen(session));
+        restPage = null;
+        if(asyncLoading) loadTrack("PREPARING RACE",screenFactory.prepareSimpleRaceSession(),screenFactory::createSimpleRaceTrackScreen);
+        else {session = screenFactory.createSimpleRaceSession();showScreen(screenFactory.createSimpleRaceTrackScreen(session));}
       }
       case SHOW_SIMPLE_RACE_RESULT -> {
         restPage = null; showScreen(screenFactory.createSimpleRaceResultScreen(session));
@@ -291,8 +307,38 @@ public final class OverdriveRallyGame extends Game {
   /** Shows Stage 1 with a fresh session; the rest timer neither counts nor rotates until Esc. */
   private void showStage1Screen() {
     restPage = null;
-    session = screenFactory.createPracticeSession();
-    showScreen(screenFactory.createTrackScreen(session));
+    if(asyncLoading) loadTrack("PREPARING CIRCUIT",screenFactory.preparePracticeSession(),screenFactory::createTrackScreen);
+    else {session = screenFactory.createPracticeSession();showScreen(screenFactory.createTrackScreen(session));}
+  }
+
+  /** First selector entry also warms the immutable circuit registry away from the render thread. */
+  private void showCircuitSelector(Supplier<Screen> selector){
+    if(!asyncLoading||circuitsReady){showScreen(selector.get());return;}
+    load("PREPARING CIRCUITS",PlayableCircuit::production,ready->{
+      circuitsReady=true;showScreen(selector.get());
+    });
+  }
+
+  private record LoadedTrack(TrackSession session,TrackScenePlan scene){}
+
+  private void loadTrack(String detail,ScreenFactory.SessionPreparation preparation,
+      BiFunction<TrackSession,TrackScenePlan,Screen> screen){
+    session=null;
+    load(detail,()->{
+      var prepared=preparation.build().get();
+      return new LoadedTrack(prepared,TrackScenePlan.prepare(prepared));
+    },ready->{
+      preparation.activate().accept(ready.session());
+      Screen next=screen.apply(ready.session(),ready.scene());
+      session=ready.session();
+      showScreen(next);
+    });
+  }
+
+  /** Reusable async transition; only the completion callback may create native screen resources. */
+  private <T> void load(String detail,Supplier<T> preparation,Consumer<T> completion){
+    restPage=null;
+    showScreen(new LoadingScreen<>(input,detail,preparation,completion,this::showWelcomeScreen));
   }
 
   /** Shows the Workshop without entering a race and pauses the rest timer while it is open. */

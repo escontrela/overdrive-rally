@@ -14,7 +14,7 @@ import java.util.Set;
 
 /**
  * Injectable, ordered catalog of selectable circuits. It contains product metadata only and never
- * opens files, reads devices or draws. The production catalog registers the two circuits offered in free practice and Simple Race; playable definitions live in PlayableCircuit. Tests may inject independent product metadata.
+ * opens files, reads devices or draws. The production catalog registers the circuits offered in free practice and Simple Race; playable definitions live in PlayableCircuit. Tests may inject independent product metadata.
  *
  * <p>The first descriptor is the fallback for an unknown selection. Production constructs the
  * catalog with Monza first, so an unknown id always resolves back to the active Monza layout while
@@ -32,6 +32,12 @@ public final class CircuitCatalog {
             7004, "Fast sweeps and technical corners"));
   }
 
+  public static CircuitDescriptor arteixo() {
+    return new CircuitDescriptor("arteixo", "ARTEIXO STREET CIRCUIT",
+        com.davidpe.overdriverally.domain.track.ArteixoCircuit.ID,
+        new CircuitVenue(new GeoLocation(Country.SPAIN, "Arteixo, Galicia",43.3104,-8.5073),
+            com.davidpe.overdriverally.domain.track.ArteixoCircuit.MAPPED_ROUTE_METRES,"Urban streets and tight junctions",false,"© OpenStreetMap contributors"));
+  }
   private final List<CircuitDescriptor> circuits;
 
   public CircuitCatalog(Collection<CircuitDescriptor> circuits) {
@@ -51,9 +57,9 @@ public final class CircuitCatalog {
     this.circuits = List.copyOf(circuits);
   }
 
-  /** Both current circuits; stable track IDs isolate their records files. */
+  /** All current circuits; stable track IDs isolate their records files. */
   public static CircuitCatalog production() {
-    return new CircuitCatalog(List.of(monza(), spa()));
+    return new CircuitCatalog(List.of(monza(), spa(), arteixo()));
   }
 
   public static CircuitDescriptor monza() {

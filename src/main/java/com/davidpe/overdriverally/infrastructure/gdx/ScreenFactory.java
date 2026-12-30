@@ -44,6 +44,9 @@ import com.davidpe.overdriverally.infrastructure.gdx.ui.NotificationCardState;
 import com.davidpe.overdriverally.infrastructure.persistence.LocalTrainingHallOfFameRepository;
 import java.util.function.DoubleConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import java.util.function.Consumer;
+import com.davidpe.overdriverally.infrastructure.gdx.scenery.TrackScenePlan;
 
 /**
  * Creates application screens, wiring each to the shared input, transition handler and (for Stage 1)
@@ -252,21 +255,37 @@ public class ScreenFactory {
     return new DuelSetupScreen(input, transitions, java.util.Objects.requireNonNull(duelSetup));
   }
 
-  public TrackSession createDuelSession() {
+  /** Render-thread snapshot of settings/selection; only build() runs on the loading worker.
+   * Activation publishes the fully prepared session on the render thread. */
+  public record SessionPreparation(Supplier<TrackSession> build, Consumer<TrackSession> activate) {
+    public TrackSession createSynchronously() {
+      var session=build.get();activate.accept(session);return session;
+    }
+  }
+
+  public SessionPreparation prepareDuelSession() {
     if (pendingDuel == null) throw new IllegalStateException("Confirm duel briefing first");
     activeDuel = pendingDuel;
     pendingDuel = null;
-    var session = new TrackSession(activeDuel.circuit().definition(), restoreLapCoverageRequirement());
-    session.configureDuel(activeDuel.laps(), activeDuel.timeOfDay(), activeDuel.rivalDriver());
-    restoreFuelSettings();
-    session.configureFuel(activeDuel.player().fuelSpec(), activeDuel.rival().fuelSpec(), infiniteFuel);
-    return session;
+    var selection=activeDuel;
+    var coverage=restoreLapCoverageRequirement();
+    boolean infinite=restoreFuelSettings();
+    return new SessionPreparation(()->{
+      var session = new TrackSession(selection.circuit().definition(), coverage);
+      session.configureDuel(selection.laps(), selection.timeOfDay(), selection.rivalDriver());
+      session.configureFuel(selection.player().fuelSpec(), selection.rival().fuelSpec(), infinite);
+      return session;
+    },session->{});
   }
 
-  public Screen createDuelTrackScreen(TrackSession session) {
+  public TrackSession createDuelSession() { return prepareDuelSession().createSynchronously(); }
+
+  public Screen createDuelTrackScreen(TrackSession session) { return createDuelTrackScreen(session,null); }
+
+  public Screen createDuelTrackScreen(TrackSession session,TrackScenePlan scene) {
     prepareStage1CameraDistance();
     return new TrackScreen(input, transitions, cameraDistance, session, driving, sessionSuspended,
-        this::saveCameraDistanceDefault, new NotificationCardState(), null, activeDuel.player(), activeDuel.rival());
+        this::saveCameraDistanceDefault, new NotificationCardState(), null, activeDuel.player(), activeDuel.rival(),scene);
   }
 
   public Screen createDuelResultScreen(TrackSession session) {
@@ -301,15 +320,17 @@ public class ScreenFactory {
   public void cancelPracticeSetup() { practiceSetup=null; }
 
   /** Create the selected circuit and bind the chosen car to this specific entry. */
-  public TrackSession createPracticeSession() {
+  public SessionPreparation preparePracticeSession() {
     var selected=practiceSetup==null
         ? new PracticeSetup.Selection(selectedCar(),new PlayableCircuit(CircuitCatalog.monza(),TrackDefinition.FIRST_CIRCUIT))
         : practiceSetup.selection();
     practiceSetup=null;
-    var session=new TrackSession(selected.circuit().definition(),restoreLapCoverageRequirement());
-    noteRaceEntryCar(session,selected.player().id());
-    return session;
+    var coverage=restoreLapCoverageRequirement();
+    return new SessionPreparation(()->new TrackSession(selected.circuit().definition(),coverage),
+        session->noteRaceEntryCar(session,selected.player().id()));
   }
+
+  public TrackSession createPracticeSession() { return preparePracticeSession().createSynchronously(); }
 
   public SimpleRaceSetup newSimpleRaceSetup() {
     pendingRace = null;
@@ -335,28 +356,39 @@ public class ScreenFactory {
     return new SimpleRaceSetupScreen(input, transitions, java.util.Objects.requireNonNull(simpleRaceSetup));
   }
 
-  public TrackSession createQualifyingSession() {
+  public SessionPreparation prepareQualifyingSession() {
     if (pendingRace == null) throw new IllegalStateException("Confirm race briefing first");
     activeRace = pendingRace;
     pendingRace = null;
     qualifyingResult=null;
     raceEventId=java.util.UUID.randomUUID().toString();
-    return createRacePhase(RaceScore.Phase.QUALIFYING,activeRace.drivers().stream().map(RaceDriver::id).toList());
+    return prepareRacePhase(RaceScore.Phase.QUALIFYING,activeRace.drivers().stream().map(RaceDriver::id).toList());
   }
-  public TrackSession createSimpleRaceSession() {
+  public TrackSession createQualifyingSession() { return prepareQualifyingSession().createSynchronously(); }
+
+  public SessionPreparation prepareSimpleRaceSession() {
     if(qualifyingResult==null || qualifyingResult.abandoned())throw new IllegalStateException("Qualifying not completed");
-    return createRacePhase(RaceScore.Phase.RACE,qualifyingResult.standings().stream().map(RaceScore.Standing::id).toList());
+    return prepareRacePhase(RaceScore.Phase.RACE,qualifyingResult.standings().stream().map(RaceScore.Standing::id).toList());
   }
-  private TrackSession createRacePhase(RaceScore.Phase phase,List<String> grid) {
-    var session=new TrackSession(activeRace.circuit().definition(),restoreLapCoverageRequirement());
-    restoreFuelSettings();
-    session.configureRace(phase,activeRace.drivers(),grid,activeRace.laps(),activeRace.timeOfDay(),infiniteFuel);
-    return session;
+  public TrackSession createSimpleRaceSession() { return prepareSimpleRaceSession().createSynchronously(); }
+
+  private SessionPreparation prepareRacePhase(RaceScore.Phase phase,List<String> grid) {
+    var selection=activeRace;
+    var coverage=restoreLapCoverageRequirement();
+    boolean infinite=restoreFuelSettings();
+    return new SessionPreparation(()->{
+      var session=new TrackSession(selection.circuit().definition(),coverage);
+      session.configureRace(phase,selection.drivers(),grid,selection.laps(),selection.timeOfDay(),infinite);
+      return session;
+    },session->{});
   }
-  public Screen createSimpleRaceTrackScreen(TrackSession session) {
+  public Screen createSimpleRaceTrackScreen(TrackSession session) { return createSimpleRaceTrackScreen(session,null); }
+
+  public Screen createSimpleRaceTrackScreen(TrackSession session,TrackScenePlan scene) {
     prepareStage1CameraDistance();
     return new TrackScreen(input,transitions,cameraDistance,session,driving,sessionSuspended,
-        this::saveCameraDistanceDefault,new NotificationCardState(),null,activeRace.player());
+        this::saveCameraDistanceDefault,new NotificationCardState(),null,activeRace.player(),
+        CarCatalog.trainingRival(),scene);
   }
   public Screen createSimpleRaceResultScreen(TrackSession session) {
     var result=session.raceResult();
@@ -419,7 +451,9 @@ public class ScreenFactory {
   }
 
   /** Stage 1; injects the per-entry session plus the shared camera state and driving step. */
-  public Screen createTrackScreen(TrackSession session) {
+  public Screen createTrackScreen(TrackSession session) { return createTrackScreen(session,null); }
+
+  public Screen createTrackScreen(TrackSession session,TrackScenePlan scene) {
     CarDescriptor car=practiceEntryCar(session);
     prepareTrainingRival(session);
     prepareTrainingFuel(session);
@@ -439,7 +473,7 @@ public class ScreenFactory {
     TrainingNotificationCoordinator lapNotifications = new TrainingNotificationCoordinator(
         hallOfFame.bestDurationMillis(session.definition().id()), trainerNotifications::show);
     return new TrackScreen(input, transitions, cameraDistance, session, driving, sessionSuspended,
-        this::saveCameraDistanceDefault, trainerNotifications, lapNotifications, car);
+        this::saveCameraDistanceDefault, trainerNotifications, lapNotifications, car, CarCatalog.trainingRival(),scene);
   }
 
   void preparePracticeGhost(TrackSession session,PracticeGhost.Store store) {

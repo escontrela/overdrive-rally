@@ -12,6 +12,24 @@ import com.davidpe.overdriverally.infrastructure.gdx.scenery.TerrainMaterial;
 import org.junit.jupiter.api.Test;
 
 class RivalSlideEffectsTest {
+  @Test void urbanRivalsUseRubberInsteadOfGrassOnPavedShoulders() {
+    var urban=new RivalSlideEffects(TerrainMaterial.GRAVEL_DUST, SurfaceTrailPolicy.URBAN);
+    var natural=new RivalSlideEffects(TerrainMaterial.GRAVEL_DUST);
+    var moving=new Astra(0,0);moving.setVelocity(0,300);
+    var views=List.of(new TrackSession.RivalEffectView("off-track",moving.snapshot(),15,0),
+        new TrackSession.RivalEffectView("on-track",moving.snapshot(),0,0));
+    urban.update(.02f,views,id->AstraSpriteLayout.measured());
+    natural.update(.02f,views,id->AstraSpriteLayout.measured());
+    assertEquals(0,urban.grassMotes("off-track"));
+    assertEquals(0,urban.grassParticles("off-track"));
+    assertEquals(2,urban.groundMarkCount("off-track"));
+    assertEquals(GroundMarkPool.Kind.RUBBER,urban.groundMark("off-track",0).kind());
+    assertEquals(0,urban.groundMarkCount("on-track"));
+    assertTrue(natural.grassMotes("off-track")>0);
+    assertTrue(natural.grassParticles("off-track")>0);
+    assertEquals(0,natural.groundMarkCount("off-track"));
+  }
+
   @Test void rivalFragmentsUseTheirOwnLiveryAndExistingMarkPool() {
     var effects=new RivalSlideEffects();
     var first=new Astra(0,0);var second=new Astra(0,50);

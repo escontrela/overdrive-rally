@@ -159,8 +159,10 @@ public final class Ove148EvidenceCapture extends ApplicationAdapter {
             press(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_OUT, "PageUp MEDIA->LEJANA");
             press(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_OUT, "PageUp LEJANA->ULTRA");
             press(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_OUT, "PageUp ULTRA->EXTREMA");
-            press(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_OUT, "PageUp at EXTREMA stays");
+            press(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_OUT, "PageUp EXTREMA->ULTRA EXTREMA");
+            press(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_OUT, "PageUp at ULTRA EXTREMA stays");
             hold(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_OUT, 3, "held PageUp x3 no repeat");
+            press(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_IN, "PageDown ULTRA EXTREMA->EXTREMA");
             press(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_IN, "PageDown EXTREMA->ULTRA");
             pressBoth(screen, input, keys, "both PageUp+PageDown same frame cancels");
             press(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_IN, "PageDown ULTRA->LEJANA");
@@ -170,7 +172,7 @@ public final class Ove148EvidenceCapture extends ApplicationAdapter {
             press(screen, input, keys, GameInput.KEY_CAMERA_ZOOM_OUT, "PageUp ULTRA->EXTREMA final");
             List<CameraDistance> expected = List.of(
                     CameraDistance.MEDIA, CameraDistance.LEJANA, CameraDistance.ULTRA_LEJANA,
-                    CameraDistance.EXTREMA_LEJANA, CameraDistance.ULTRA_LEJANA, CameraDistance.LEJANA,
+                    CameraDistance.EXTREMA_LEJANA, CameraDistance.ULTRA_EXTREMA, CameraDistance.EXTREMA_LEJANA, CameraDistance.ULTRA_LEJANA, CameraDistance.LEJANA,
                     CameraDistance.MEDIA, CameraDistance.LEJANA, CameraDistance.ULTRA_LEJANA,
                     CameraDistance.EXTREMA_LEJANA);
             log.append(String.format(Locale.ROOT,

@@ -51,8 +51,8 @@ class VideoSettingsScreenKeyboardNavigationTest {
       assertEquals(afterRight, screen.menuState().selectedEntry(),
           "RIGHT again stays in the right column");
 
-      for (int i = 0; i < 6; i++) tap(input, keys, screen, GameInput.KEY_DOWN);
-      assertEquals(9, screen.menuState().selectedEntry(), "DOWN reaches the Windowed row");
+      for (int i = 0; i < screen.menuState().cameraEntryCount()+1; i++) tap(input, keys, screen, GameInput.KEY_DOWN);
+      assertEquals(screen.menuState().modes().size()+screen.menuState().cameraEntryCount()+1, screen.menuState().selectedEntry(), "DOWN reaches the Windowed row");
       tap(input, keys, screen, GameInput.KEY_CONFIRM);
       assertTrue(screen.feedback().contains("Windowed"),
           "ENTER on the Windowed row still selects it");
@@ -66,7 +66,7 @@ class VideoSettingsScreenKeyboardNavigationTest {
           "LEFT again stays in the resolution column");
 
       tap(input, keys, screen, GameInput.KEY_RIGHT);
-      assertEquals(9, screen.menuState().selectedEntry(),
+      assertEquals(screen.menuState().modes().size()+screen.menuState().cameraEntryCount()+1, screen.menuState().selectedEntry(),
           "RIGHT returns to the remembered control row, not the camera top");
 
       // ENTER on a camera row still saves the initial camera distance without leaving Settings.
@@ -104,8 +104,8 @@ class VideoSettingsScreenKeyboardNavigationTest {
           "ENTER still selects the focused resolution");
 
       // Flat traversal across the whole list still works, column jumps notwithstanding.
-      for (int i = 0; i < 16; i++) tap(input, keys, screen, GameInput.KEY_DOWN);
-      assertEquals(16, screen.menuState().selectedEntry(), "DOWN reaches the final Volver row");
+      for (int i = 0; i < screen.menuState().entryCount()-1; i++) tap(input, keys, screen, GameInput.KEY_DOWN);
+      assertEquals(screen.menuState().entryCount()-1, screen.menuState().selectedEntry(), "DOWN reaches the final Volver row");
 
       tap(input, keys, screen, GameInput.KEY_CONFIRM);
       assertEquals(List.of(ScreenTransitionRequest.EXIT_SETTINGS), requests,
@@ -131,8 +131,8 @@ class VideoSettingsScreenKeyboardNavigationTest {
       tap(input, keys, screen, GameInput.KEY_RIGHT);
       assertEquals(0, screen.menuState().selectedEntry(), "RIGHT stays in the right column");
 
-      for (int i = 0; i < 5; i++) tap(input, keys, screen, GameInput.KEY_DOWN);
-      assertEquals(5, screen.menuState().selectedEntry(), "DOWN still reaches the controls");
+      for (int i = 0; i < screen.menuState().cameraEntryCount(); i++) tap(input, keys, screen, GameInput.KEY_DOWN);
+      assertEquals(screen.menuState().cameraEntryCount(), screen.menuState().selectedEntry(), "DOWN still reaches the controls");
 
       tap(input, keys, screen, GameInput.KEY_EXIT);
       assertEquals(List.of(ScreenTransitionRequest.EXIT_SETTINGS), requests, "ESC still exits");
@@ -164,11 +164,11 @@ class VideoSettingsScreenKeyboardNavigationTest {
     try {
       screen.show();
       screen.resize(800, 600);
-      screen.menuState().move(Math.floorMod(10 - screen.menuState().selectedEntry(),
+      screen.menuState().move(Math.floorMod(screen.menuState().cameraEntryCount()+5 - screen.menuState().selectedEntry(),
           screen.menuState().entryCount()));
       tap(input, keys, screen, GameInput.KEY_CONFIRM);
       assertEquals(List.of(true), saves);
-      assertEquals("Rival de entrenamiento: ON", screen.menuState().entryLabel(10));
+      assertEquals("Rival de entrenamiento: ON", screen.menuState().entryLabel(screen.menuState().cameraEntryCount()+5));
       assertTrue(screen.feedback().contains("se aplica al iniciar Training"));
     } finally {
       screen.dispose();
@@ -187,11 +187,11 @@ class VideoSettingsScreenKeyboardNavigationTest {
       screen.setLapCoverageSettings(
           com.davidpe.overdriverally.domain.race.LapCoverageRequirement.TRAINING_DEFAULT,
           value -> saves.add(value.minimumPercent()));
-      screen.menuState().move(12 - screen.menuState().selectedEntry());
-      assertEquals("Pista valida minima: 85%", screen.menuState().entryLabel(12));
+      screen.menuState().move(screen.menuState().cameraEntryCount()+7 - screen.menuState().selectedEntry());
+      assertEquals("Pista valida minima: 85%", screen.menuState().entryLabel(screen.menuState().cameraEntryCount()+7));
       for (int i = 0; i < 7; i++) tap(input, keys, screen, GameInput.KEY_CONFIRM);
       assertEquals(List.of(90, 95, 100, 70, 75, 80, 85), saves);
-      assertEquals("Pista valida minima: 85%", screen.menuState().entryLabel(12));
+      assertEquals("Pista valida minima: 85%", screen.menuState().entryLabel(screen.menuState().cameraEntryCount()+7));
       assertTrue(requests.isEmpty());
       screen.setLapCoverageSettings(new com.davidpe.overdriverally.domain.race.LapCoverageRequirement(90),
           value -> { throw new IllegalStateException("store unavailable"); });

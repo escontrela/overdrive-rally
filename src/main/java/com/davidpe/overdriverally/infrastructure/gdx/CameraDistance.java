@@ -3,9 +3,9 @@ package com.davidpe.overdriverally.infrastructure.gdx;
 /**
  * OVE-12 in-memory world-camera zoom levels for Stage 1; OVE-148 adds {@link #EXTREMA_LEJANA}.
  *
- * <p>Five bounded levels ordered from closest to farthest: {@link #CERCANA} (1.0),
+ * <p>Six bounded levels ordered from closest to farthest: {@link #CERCANA} (1.0),
  * {@link #MEDIA} (1.125), {@link #LEJANA} (1.25), {@link #ULTRA_LEJANA} (1.375) and
- * {@link #EXTREMA_LEJANA} (1.5), each step the same 0.125 factor increment. The
+ * {@link #EXTREMA_LEJANA} (1.5), plus {@link #ULTRA_EXTREMA} (2.5) for a wider overview. The
  * {@link #zoomFactor()} multiplies the world camera's view; it never modifies the world, the car
  * position or any model.
  *
@@ -16,7 +16,7 @@ package com.davidpe.overdriverally.infrastructure.gdx;
  * name, through {@code CameraDistanceSettingsStore}) and kept in sync between Settings and
  * gameplay: a Page Up/Page Down change in Stage 1 saves through that same boundary (OVE-148).
  *
- * <p>{@link #zoomOut()} (Page Up) moves one level towards {@link #EXTREMA_LEJANA};
+ * <p>{@link #zoomOut()} (Page Up) moves one level towards {@link #ULTRA_EXTREMA};
  * {@link #zoomIn()} (Page Down) moves one level towards {@link #CERCANA}. Neither wraps around at
  * the bounds.
  */
@@ -35,7 +35,10 @@ public enum CameraDistance {
   ULTRA_LEJANA(1.375f),
 
   /** Extrema lejana (nivel 1.5, OVE-148): zoom factor exactly {@code 1.5}. */
-  EXTREMA_LEJANA(1.5f);
+  EXTREMA_LEJANA(1.5f),
+
+  /** Ultra extrema: panoramic driving view, 67% wider than Extrema lejana. */
+  ULTRA_EXTREMA(2.5f);
 
   /** Default level when nothing has been selected this session. */
   public static final CameraDistance DEFAULT = CERCANA;
@@ -56,7 +59,7 @@ public enum CameraDistance {
     return zoomFactor;
   }
 
-  /** Page Up: aleja un nivel (hacia {@link #EXTREMA_LEJANA}); sin wrap; returns {@code this} at the bound. */
+  /** Page Up: aleja un nivel (hacia {@link #ULTRA_EXTREMA}); sin wrap; returns {@code this} at the bound. */
   public CameraDistance zoomOut() {
     int next = Math.min(ordinal() + 1, values().length - 1);
     return values()[next];

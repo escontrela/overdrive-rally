@@ -17,7 +17,7 @@ class VideoSettingsMenuStateTest {
     VideoSettingsMenuState state = new VideoSettingsMenuState();
     state.replaceCatalog(List.of(), true, null);
     int cameras = state.cameraEntryCount();
-    assertEquals(5, cameras, "five camera levels including Extrema lejana (OVE-148)");
+    assertEquals(6, cameras, "six camera levels");
 
     assertEquals(cameras + 9, state.entryCount());
     state.move(cameras);
@@ -47,6 +47,10 @@ class VideoSettingsMenuStateTest {
     assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
     assertFalse(state.targetFullscreen());
     state.move(-2);
+    assertEquals(VideoSettingsMenuState.Action.SELECT_CAMERA, state.activate());
+    assertEquals(CameraDistance.ULTRA_EXTREMA, state.selectedCameraDistance());
+    assertEquals("ULTRA EXTREMA [ACTUAL]", state.entryLabel(state.selectedEntry()));
+    state.move(-1);
     assertEquals(VideoSettingsMenuState.Action.SELECT_CAMERA, state.activate());
     assertEquals(CameraDistance.EXTREMA_LEJANA, state.selectedCameraDistance());
     assertEquals("EXTREMA LEJANA [ACTUAL]", state.entryLabel(state.selectedEntry()));
@@ -135,17 +139,17 @@ class VideoSettingsMenuStateTest {
     state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.DOWN);
     assertEquals(3, state.selectedEntry());
 
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < state.cameraEntryCount() + 1; i++) {
       state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.DOWN);
     }
-    assertEquals(9, state.selectedEntry(), "DOWN reaches the Windowed control row");
+    assertEquals(modes.size() + state.cameraEntryCount() + 1, state.selectedEntry(), "DOWN reaches the Windowed control row");
 
     assertTrue(state.moveColumn(-1), "LEFT returns to the resolution column");
     assertEquals(2, state.selectedEntry(), "LEFT returns to the last resolution row focused");
     assertFalse(state.moveColumn(-1), "LEFT again stays in the resolution column");
 
     assertTrue(state.moveColumn(1), "RIGHT returns to the remembered right row");
-    assertEquals(9, state.selectedEntry(), "the remembered control row is restored, not the top");
+    assertEquals(modes.size() + state.cameraEntryCount() + 1, state.selectedEntry(), "the remembered control row is restored, not the top");
     assertEquals(VideoSettingsMenuState.Action.WINDOWED, state.activate());
   }
 
@@ -170,7 +174,7 @@ class VideoSettingsMenuStateTest {
         new VideoMode(1920, 1080, 144), new VideoMode(1280, 720, 60));
     state.replaceCatalog(modes, false, modes.get(1));
 
-    assertEquals(3 + 5 + 9, state.entryCount());
+    assertEquals(3 + state.cameraEntryCount() + 9, state.entryCount());
     var confirmed = state.navigate(com.davidpe.overdriverally.application.menu.MenuAction.CONFIRM);
     assertEquals("resolution:1920x1080@144", confirmed.selectedId());
 
@@ -184,7 +188,7 @@ class VideoSettingsMenuStateTest {
     VideoSettingsMenuState state = new VideoSettingsMenuState();
     state.replaceCatalog(List.of(), false, null);
     assertFalse(state.trainingRivalEnabled());
-    state.move(10); // 5 camera rows, then the toggle after controller/screen actions.
+    state.move(state.cameraEntryCount()+5); // toggle after controller/screen actions.
     assertEquals(VideoSettingsMenuState.Action.TOGGLE_TRAINING_RIVAL, state.activate());
     assertTrue(state.trainingRivalEnabled());
     assertEquals("Rival de entrenamiento: ON", state.entryLabel(state.selectedEntry()));
@@ -195,7 +199,7 @@ class VideoSettingsMenuStateTest {
     var state = new VideoSettingsMenuState();
     state.replaceCatalog(List.of(), false, null);
     assertFalse(state.infiniteFuel());
-    state.move(11);
+    state.move(state.cameraEntryCount()+6);
     assertEquals(VideoSettingsMenuState.Action.TOGGLE_INFINITE_FUEL, state.activate());
     assertTrue(state.infiniteFuel());
     assertFalse(state.trainingRivalEnabled());

@@ -22,7 +22,7 @@ public final class TerrainTextures implements Disposable {
         Texture createdAsphalt = null;
         Texture createdSand = null;
         try {
-            createdGrass = load(material.grassPath());
+            createdGrass = load(material.grassPath(), TerrainMaterial.URBAN.grassPath().equals(material.grassPath()));
             // The new power-of-two dry asphalt tile uses trilinear minification. Keep custom
             // and legacy textures on the previous filtering path.
             createdAsphalt = load(material.asphaltPath(),

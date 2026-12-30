@@ -13,12 +13,12 @@ final class AstraTireRubberEffect {
 
   private final TireRubberTrail trail = new TireRubberTrail();
 
-  void update(float deltaSeconds, boolean brakingActive, int grassMask, Astra.Snapshot snapshot) {
+  void update(float deltaSeconds, int rubberContacts, Astra.Snapshot snapshot) {
     if (snapshot == null) {
       trail.clear();
       return;
     }
-    trail.update(deltaSeconds, brakingActive, grassMask, snapshot.x(), snapshot.y(),
+    trail.update(deltaSeconds, rubberContacts != 0, ~rubberContacts, snapshot.x(), snapshot.y(),
         snapshot.headingDegrees(), snapshot.speed());
   }
 
