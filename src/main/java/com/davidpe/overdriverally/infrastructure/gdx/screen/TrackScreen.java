@@ -333,7 +333,7 @@ public final class TrackScreen extends ScreenBase {
       createdRenderer = new PracticeTrackTerrainRenderer(circuit, terrainMaterial);
       createdBrakingPanels = new BrakingPanelRenderer(circuit.planBrakingPanels().panels());
       createdGrandstands = new GrandstandRenderer(circuit.grandstands());
-      createdGuardBarrier = new GuardBarrierRenderer(circuit.runoff().barrier());
+      createdGuardBarrier = new GuardBarrierRenderer(circuit);
       var raceLiveries = new java.util.ArrayList<com.davidpe.overdriverally.application.garage.TeamLivery>();
       if(session.isRace()) { raceLiveries.add(this.selectedCar.livery());
         session.raceDrivers().stream().filter(driver->!driver.player()).forEach(driver->raceLiveries.add(driver.car().livery()));

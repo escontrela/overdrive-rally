@@ -86,7 +86,7 @@ public final class CircuitPanoramaCapture {
                 com.davidpe.overdriverally.infrastructure.gdx.scenery.RoadEdgePaint.forCircuit(definition)));
             var panels = own(resources,new BrakingPanelRenderer(definition.planBrakingPanels().panels()));
             var stands = own(resources,new GrandstandRenderer(definition.grandstands()));
-            var guard = own(resources,new GuardBarrierRenderer(definition.runoff().barrier()));
+            var guard = own(resources,new GuardBarrierRenderer(definition));
             var scenery = own(resources,new CircuitSceneryRenderer(placements));
             var towers = own(resources,new ControlTowerRenderer());
             var cones = own(resources,new ConeRenderer());

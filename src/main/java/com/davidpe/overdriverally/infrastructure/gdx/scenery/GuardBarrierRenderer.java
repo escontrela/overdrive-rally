@@ -10,6 +10,7 @@ import com.badlogic.gdx.utils.BufferUtils;
 import com.badlogic.gdx.utils.Disposable;
 import com.davidpe.overdriverally.domain.collision.Aabb;
 import com.davidpe.overdriverally.domain.track.GuardBarrier;
+import com.davidpe.overdriverally.domain.track.TrackDefinition;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +24,9 @@ import java.util.Objects;
  * and short posts behind the rail at the configured spacing. The rail is light metal: the
  * track-side edge is a mid steel tone and the outer edge near-white, read as a bright band from
  * the top-down camera without any bitmap.
+ *
+ * Street circuits may visually replace curved rails with spaced direction panels, preserving
+ * the authoritative collision boundary.
  *
  * <p><b>Caching and lifecycle.</b> Meshes are built once into bounded chunks with per-chunk
  * bounds for culling; {@code render} creates nothing and restores the previous GL blending
@@ -46,6 +50,11 @@ public final class GuardBarrierRenderer implements Disposable {
     private static final float RAIL_OUTER_EDGE = Color.toFloatBits(0.88f, 0.90f, 0.92f, 1f);
     private static final float POST = Color.toFloatBits(0.34f, 0.38f, 0.42f, 1f);
 
+    private static final float PANEL_RED = Color.toFloatBits(.83f,.10f,.12f,1f);
+    private static final float PANEL_RIM = Color.toFloatBits(.37f,.04f,.05f,1f);
+    private static final float PANEL_ARROW = Color.toFloatBits(.99f,.94f,.87f,1f);
+    private static final float PANEL_HALF_DEPTH = 10f;
+
     private final List<BarrierChunk> chunks;
     private final PolygonSpriteBatch batch;
     private final Texture solidPixel;
@@ -55,8 +64,16 @@ public final class GuardBarrierRenderer implements Disposable {
     private boolean disposed;
 
     public GuardBarrierRenderer(GuardBarrier barrier) {
+        this(barrier, null);
+    }
+
+    public GuardBarrierRenderer(TrackDefinition circuit) {
+        this(circuit.runoff().barrier(), StreetCurvePanels.forCircuit(circuit));
+    }
+
+    private GuardBarrierRenderer(GuardBarrier barrier, StreetCurvePanels streetPanels) {
         Objects.requireNonNull(barrier, "barrier");
-        this.chunks = List.copyOf(buildChunks(barrier));
+        this.chunks = List.copyOf(buildChunks(barrier, streetPanels));
 
         PolygonSpriteBatch createdBatch = null;
         Texture createdPixel = null;
@@ -191,15 +208,28 @@ public final class GuardBarrierRenderer implements Disposable {
     private record BarrierChunk(TrackMesh mesh, Aabb bounds) {
     }
 
-    private static List<BarrierChunk> buildChunks(GuardBarrier barrier) {
+    private static List<BarrierChunk> buildChunks(GuardBarrier barrier, StreetCurvePanels streetPanels) {
         List<BarrierChunk> result = new ArrayList<>();
         ChunkBuilder builder = new ChunkBuilder(result);
         float halfThickness = barrier.thickness() / 2f;
         for (GuardBarrier.Run run : barrier.runs()) {
             List<GuardBarrier.Point> points = run.points();
+            boolean[] curveSegments = streetPanels == null ? null : streetPanels.curvedSegments(run);
+            boolean lastSegmentWasRail = false;
             for (int i = 0; i < run.segmentCount(); i++) {
                 GuardBarrier.Point a = points.get(i);
                 GuardBarrier.Point b = points.get(i + 1);
+                if (curveSegments != null && curveSegments[i]) {
+                    int start = i;
+                    while (i+1 < run.segmentCount()
+                            && curveSegments[i+1]) i++;
+                    for (StreetCurvePanels.Panel panel : streetPanels.panels(points,start,i+1)) {
+                        addCurvePanel(builder,panel);
+                    }
+                    lastSegmentWasRail = false;
+                    continue;
+                }
+                lastSegmentWasRail = true;
                 // Shadow first, then the segment-start post, then the rail over both.
                 builder.ensureRoom(12);
                 addBand(builder, a, b, halfThickness + SHADOW_EXTRA_HALF,
@@ -211,7 +241,7 @@ public final class GuardBarrierRenderer implements Disposable {
             }
             // A post at the final point closes the run, mirroring GuardBarrier.postPoints().
             GuardBarrier.Point last = points.get(points.size() - 1);
-            if ((points.size() - 1) % barrier.postSpacingSamples() != 0) {
+            if (lastSegmentWasRail && (points.size() - 1) % barrier.postSpacingSamples() != 0) {
                 builder.ensureRoom(4);
                 addPost(builder, last);
             }
@@ -219,6 +249,31 @@ public final class GuardBarrierRenderer implements Disposable {
         }
         builder.flush();
         return result;
+    }
+
+    /** A red temporary barricade with two high-contrast arrows seen from the overhead camera.
+     * Each sign is one cached mesh group; there is no animation, texture or draw pass. */
+    private static void addCurvePanel(ChunkBuilder builder, StreetCurvePanels.Panel panel) {
+        builder.ensureRoom(28);
+        float h=panel.halfLength(), w=PANEL_HALF_DEPTH;
+        panelQuad(builder,panel,-h,-w,h,-w,h,w,-h,w,SHADOW,4f,-5f);
+        panelQuad(builder,panel,-h,-w,h,-w,h,w,-h,w,PANEL_RIM,0,0);
+        panelQuad(builder,panel,-h+1.5f,-w+1.5f,h-1.5f,-w+1.5f,
+                h-1.5f,w-1.5f,-h+1.5f,w-1.5f,PANEL_RED,0,0);
+        float arrowHalfWidth=Math.min(5.8f,h*.24f);
+        float arrowDepth=6.6f;
+        for(float c : new float[]{-h*.43f,h*.43f}) {
+            float tip=c+arrowHalfWidth, back=c-arrowHalfWidth, stroke=Math.min(3.2f,arrowHalfWidth*.65f);
+            panelQuad(builder,panel,back,-arrowDepth,back+stroke,-arrowDepth,tip+stroke,0,tip,0,PANEL_ARROW,0,0);
+            panelQuad(builder,panel,tip,0,tip+stroke,0,back+stroke,arrowDepth,back,arrowDepth,PANEL_ARROW,0,0);
+        }
+    }
+
+    private static void panelQuad(ChunkBuilder builder, StreetCurvePanels.Panel p,
+            float a,float b,float c,float d,float e,float f,float g,float h,float color,float ox,float oy) {
+        float x=p.x()+ox,y=p.y()+oy,tx=p.towardX(),ty=p.towardY();
+        builder.addQuad(x+tx*a-ty*b,y+ty*a+tx*b,color,x+tx*c-ty*d,y+ty*c+tx*d,color,
+                x+tx*e-ty*f,y+ty*e+tx*f,color,x+tx*g-ty*h,y+ty*g+tx*h,color);
     }
 
     private static void addBand(ChunkBuilder builder, GuardBarrier.Point a,
