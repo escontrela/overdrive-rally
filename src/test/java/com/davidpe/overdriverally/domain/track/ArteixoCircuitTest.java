@@ -175,6 +175,45 @@ class ArteixoCircuitTest {
             .anyMatch(p->CircuitLandscape.inside(p.points(),lawn.x(),lawn.y())));
     }
 
+    @Test void urbanLanePaintCoversTheLoopAndGadisCrossingWithoutHidingTheGrid(){
+        var track=C.track();var config=C.sceneryConfiguration().landscape();
+        var markings=config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.TRACK_MARKING).toList();
+        assertTrue(markings.size()>400,"one set of loop-wide marks");
+        var centres=markings.stream().map(m->{
+            float x=0,y=0;for(var v:m.points()){x+=v.x();y+=v.y();}
+            return track.projectionAt(x/m.points().size(),y/m.points().size()).progress();
+        }).toList();
+        for(float p=150;p<track.centerlineLength()-740;p+=300){
+            final float progress=p;
+            assertTrue(centres.stream().anyMatch(q->Math.abs(q-progress)<110),"lane paint at "+p);
+        }
+        var gadis=ArteixoCircuit.point(-110.31f,353.43f);float crossing=track.projectionAt(gadis.x(),gadis.y()).progress();
+        assertTrue(centres.stream().filter(p->Math.abs(p-crossing)<35).count()>=10,"Gadis zebra");
+        for(var slot:C.startGrid().orElseThrow().slots()){
+            var c=slot.frame().centre();float p=track.projectionAt(c.x(),c.y()).progress();
+            assertTrue(centres.stream().noneMatch(q->Math.min(Math.abs(q-p),track.centerlineLength()-Math.abs(q-p))<65));
+        }
+        assertTrue(TrackDefinition.FIRST_CIRCUIT.sceneryConfiguration().landscape().cover().stream()
+            .noneMatch(m->m.kind()==CircuitLandscape.CoverKind.TRACK_MARKING));
+        assertTrue(SpaCircuit.create().sceneryConfiguration().landscape().cover().stream()
+            .noneMatch(m->m.kind()==CircuitLandscape.CoverKind.TRACK_MARKING));
+    }
+
+    @Test void cupolaAccessConnectsToTheMainAvenueVisually(){
+        var track=C.track();var config=C.sceneryConfiguration().landscape();
+        var ramp=ArteixoCircuit.point(81,430);var mouth=ArteixoCircuit.point(87.66f,441.46f);
+        assertTrue(config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.STREET)
+            .anyMatch(p->CircuitLandscape.inside(p.points(),ramp.x(),ramp.y())));
+        assertTrue(config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.STREET)
+            .anyMatch(p->CircuitLandscape.inside(p.points(),mouth.x(),mouth.y())));
+        assertFalse(new TrackSurface(track,C.runoff().sand(),C.pitLane()).isDrivableAsphalt(ramp.x(),ramp.y()));
+        float projection=track.projectionAt(mouth.x(),mouth.y()).progress();
+        for(var side:TrackSide.values())for(float q=projection-100;q<projection+100;q+=5){
+            final float progress=q;assertTrue(C.runoff().barrier().runs().stream().filter(r->r.side()==side)
+                .anyMatch(r->covers(r,progress,track.centerlineLength())));
+        }
+    }
+
     private static boolean covers(GuardBarrier.Run run,float q,float length){
         var points=run.points();
         for(int i=1;i<points.size();i++){

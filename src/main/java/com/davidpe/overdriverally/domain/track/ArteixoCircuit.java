@@ -42,7 +42,7 @@ public final class ArteixoCircuit {
             RunoffPlanner.plan(track,List.of(),List.of(),List.of(),reserved,tuning,true),pit),pit);
         var obstacles=new ArrayList<TrackObstacle>(runoff.barrier().obstacles());
         obstacles.addAll(pit.buildings());obstacles.addAll(pit.separationBlocks());
-        var scenery=ArteixoScenery.configuration(track,runoff,pit,obstacles);
+        var scenery=ArteixoScenery.configuration(track,finish,runoff,pit,obstacles);
         return new TrackDefinition(ID,track,spawn,finish,List.of(),obstacles,List.of(),runoff,pit,
             scenery,new CircuitLighting.Profile(255,230,245,150,true));
     }

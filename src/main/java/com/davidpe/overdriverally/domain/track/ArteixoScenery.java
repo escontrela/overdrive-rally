@@ -21,7 +21,7 @@ final class ArteixoScenery {
     private static CircuitLandscape.Ground ground(CircuitLandscape.GroundKind kind,float[] r,float scale){
         return new CircuitLandscape.Ground(kind,rect(r,scale),0);
     }
-    static CircuitScenery.Configuration configuration(PracticeTrack track,RunoffLayout runoff,
+    static CircuitScenery.Configuration configuration(PracticeTrack track,FinishLine finish,RunoffLayout runoff,
             PitLaneLayout pit,List<TrackObstacle> obstacles){
         var surface=new TrackSurface(track,runoff.sand(),pit);
         var blocked=new ArrayList<Aabb>();for(var o:obstacles)for(var piece:o.pieces())blocked.add(piece.bounds());
@@ -76,6 +76,10 @@ final class ArteixoScenery {
         ArteixoFigueiroaJunction.decorate(track,surface,blocked,furniture,zones,cover,groves);
         ArteixoFisterraSouthJunction.decorate(track,surface,blocked,furniture,zones,cover);
         ArteixoPonteJunction.addSurfaces(cover);
+        var crossings=new ArrayList<TrackPoint>();
+        for(var xy:ArteixoFisterraSouthGeography.CROSSINGS)crossings.add(ArteixoCircuit.point(xy[0],xy[1]));
+        for(var xy:ArteixoArsenioGeography.CROSSINGS)crossings.add(ArteixoCircuit.point(xy[0],xy[1]));
+        cover.addAll(UrbanRoadMarkings.plan(track,finish,crossings));
         // Original road art on secondary OSM street segments. Keep the raced avenues strictly
         // authoritative: clip at their shoulders, not a second overlapping drivable network.
         for(var r:ArteixoGeography.STREETS){
