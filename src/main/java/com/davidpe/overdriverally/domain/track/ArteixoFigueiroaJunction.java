@@ -57,7 +57,6 @@ final class ArteixoFigueiroaJunction {
         cover.add(circle(STREET,-207.2f,-292.2f,13.4f));
         // Shift the island slightly west to clear the widened racing lane.
         cover.add(circle(SIDEWALK,CX,CY,4.4f));cover.add(circle(PAVING,CX,CY,3.8f));cover.add(circle(GREEN,CX,CY,2.7f));
-        dashes(cover,-215,-323,-239,-405);dashes(cover,-236,-264,-266,-182);
         // White directional arrows on the actual public approaches (behind racing fence).
         laneArrows(cover,-215.2f,-323.2f,-238.7f,-405.9f);
         laneArrows(cover,-236.1f,-264.4f,-249.1f,-235.4f);

@@ -76,6 +76,11 @@ final class ArteixoScenery {
         ArteixoFigueiroaJunction.decorate(track,surface,blocked,furniture,zones,cover,groves);
         ArteixoFisterraSouthJunction.decorate(track,surface,blocked,furniture,zones,cover);
         ArteixoPonteJunction.addSurfaces(cover);
+        // All local public streets share the same line geometry after their underlay is complete.
+        UrbanStreetArtwork.paintRoads(cover,ArteixoPonteGeography.ROADS);
+        UrbanStreetArtwork.paintRoads(cover,ArteixoDeputacionGeography.ROADS);
+        UrbanStreetArtwork.paintRoads(cover,ArteixoArsenioGeography.ROADS);
+        UrbanStreetArtwork.paintRoads(cover,ArteixoFigueiroaGeography.ROADS);
         var crossings=new ArrayList<TrackPoint>();
         for(var xy:ArteixoFisterraSouthGeography.CROSSINGS)crossings.add(ArteixoCircuit.point(xy[0],xy[1]));
         for(var xy:ArteixoArsenioGeography.CROSSINGS)crossings.add(ArteixoCircuit.point(xy[0],xy[1]));

@@ -7,6 +7,7 @@ import com.badlogic.gdx.math.EarClippingTriangulator;
 import com.davidpe.overdriverally.domain.collision.Aabb;
 import com.davidpe.overdriverally.domain.track.CircuitLandscape;
 import com.davidpe.overdriverally.domain.track.TrackPoint;
+import com.davidpe.overdriverally.domain.track.UrbanRoadMarkings;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,7 +24,8 @@ public final class CircuitLandscapeRenderer {
     private static final Color CITY_STREET = Color.valueOf("50545a");
     private record Layer(Color color, float[] vertices, short[] triangles, Aabb bounds) {}
     private record Ripple(float x,float y,float length) {}
-    private record Road(float[] points, float width, Aabb bounds, CircuitLandscape.GroundKind kind) {}
+    private record Road(float[] points, float width, Aabb bounds, CircuitLandscape.GroundKind kind,
+            List<UrbanRoadMarkings.StreetDash> paint) {}
     private final List<Layer> water = new ArrayList<>();
     private final List<Road> roads = new ArrayList<>();
     private final List<Ripple> ripples = new ArrayList<>();
@@ -68,7 +70,9 @@ public final class CircuitLandscapeRenderer {
                     vertices[i*2]=ground.points().get(i).x();
                     vertices[i*2+1]=ground.points().get(i).y();
                 }
-                roads.add(new Road(vertices,ground.width(),ground.bounds(),ground.kind()));
+                var paint=urban&&ground.kind()==CircuitLandscape.GroundKind.CITY_STREET
+                        ? UrbanRoadMarkings.secondaryDashes(ground.points(),ground.width()) : List.<UrbanRoadMarkings.StreetDash>of();
+                roads.add(new Road(vertices,ground.width(),ground.bounds(),ground.kind(),paint));
             }
         }
     }
@@ -146,6 +150,13 @@ public final class CircuitLandscapeRenderer {
                     if(!urban)drawRoad(shapes,road,road.width(),paved ? PAVED_PATH_EDGE : TRACK_EDGE);
                     drawRoad(shapes,road,road.width()*.8f,paved ? PAVED_PATH_FILL : TRACK_FILL);
                 }
+            }
+            // Paint after every street interior, so joined segments never erase a dash.
+            // Reuse the already-open shape batch; other circuit themes have no paint list.
+            if(urban){
+                shapes.setColor(.88f,.88f,.83f,1);
+                for(var road:roads)if(visible(road.bounds(),camera))
+                    for(var dash:road.paint())shapes.rectLine(dash.x1(),dash.y1(),dash.x2(),dash.y2(),dash.width());
             }
         } finally { shapes.end(); }
     }

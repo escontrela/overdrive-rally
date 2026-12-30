@@ -62,9 +62,6 @@ final class ArteixoPonteJunction {
         cover.add(circle(CircuitLandscape.CoverKind.PAVING,ISLAND_X,ISLAND_Y,3.25f));
         cover.add(circle(CircuitLandscape.CoverKind.YARD,ISLAND_X,ISLAND_Y,1.15f));
         // Paint on the open public roadway, never on top of the racing asphalt.
-        dashes(cover,269,272,282,252);dashes(cover,286,246,314,210);dashes(cover,322,198,395,110);
-        dashes(cover,257,300,265,285);
-        dashes(cover,305,238,394,294);dashes(cover,325,209,420,261);
         // Triangular splitter beside the northbound turn, with short painted hatch lines.
         cover.add(polygon(CircuitLandscape.CoverKind.SIDEWALK,257.7f,247.8f,276,243.3f,263.2f,260.5f));
         for(int i=0;i<5;i++) {

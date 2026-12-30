@@ -5,7 +5,7 @@ import java.util.List;
 
 /** Reusable street paint derived from the authoritative closed road rather than an alternate
  * racing surface. Creates static, world-space polygons for the normal terrain batch. */
-final class UrbanRoadMarkings {
+public final class UrbanRoadMarkings {
     private static final float DASH_LENGTH=42, DASH_PITCH=100, DASH_WIDTH=2.4f;
     private static final float ZEBRA_LENGTH=45,ZEBRA_PITCH=15,ZEBRA_WIDTH=8;
     private UrbanRoadMarkings(){}
@@ -41,6 +41,49 @@ final class UrbanRoadMarkings {
         }
         return List.copyOf(result);
     }
+    /** One world-space painted segment on a public street, never a racing-road command. */
+    public record StreetDash(float x1,float y1,float x2,float y2,float width) {
+        CircuitLandscape.Cover cover(){
+            float dx=x2-x1,dy=y2-y1,length=(float)Math.hypot(dx,dy);
+            float nx=-dy/length*width/2,ny=dx/length*width/2;
+            return new CircuitLandscape.Cover(CircuitLandscape.CoverKind.ROAD_MARKING,List.of(
+                    new TrackPoint(x1+nx,y1+ny),new TrackPoint(x2+nx,y2+ny),
+                    new TrackPoint(x2-nx,y2-ny),new TrackPoint(x1-nx,y1-ny)));
+        }
+    }
+
+    /** Dashed urban centre line, phase carried through source vertices instead of restarting
+     * on every bend. End margins leave the actual intersection and narrow lanes clear. */
+    public static List<StreetDash> secondaryDashes(List<TrackPoint> line,float roadWidth){
+        float minWidth=TrackDistanceScale.metresToWorldUnits(4.5f);
+        if(roadWidth<minWidth||line.size()<2)return List.of();
+        float total=0;
+        for(int i=1;i<line.size();i++)total+=distance(line.get(i-1),line.get(i));
+        float unit=TrackDistanceScale.WORLD_UNITS_PER_METRE;
+        float endMargin=1.0f*unit,dash=2.5f*unit,pitch=5.5f*unit,width=.15f*unit;
+        if(total<2*endMargin+unit)return List.of();
+        var out=new ArrayList<StreetDash>();
+        float along=0;
+        for(int i=1;i<line.size();i++){
+            var a=line.get(i-1);var b=line.get(i);float segment=distance(a,b);
+            if(segment<.01f)continue;
+            float dx=(b.x()-a.x())/segment,dy=(b.y()-a.y())/segment;
+            // Clip each phase-aligned dash to this straight portion of the source polyline.
+            int first=Math.max(0,(int)Math.floor((along-endMargin-dash)/pitch));
+            for(int j=first;;j++){
+                float start=endMargin+j*pitch;
+                if(start>=along+segment||start>=total-endMargin)break;
+                float lo=Math.max(start,along),hi=Math.min(Math.min(start+dash,along+segment),total-endMargin);
+                if(hi-lo<.25f*unit)continue;
+                lo-=along;hi-=along;
+                out.add(new StreetDash(a.x()+dx*lo,a.y()+dy*lo,a.x()+dx*hi,a.y()+dy*hi,width));
+            }
+            along+=segment;
+        }
+        return List.copyOf(out);
+    }
+    private static float distance(TrackPoint a,TrackPoint b){return (float)Math.hypot(b.x()-a.x(),b.y()-a.y());}
+
     private static boolean near(float p,List<Float> centres,float length,float clearance){
         for(float centre:centres){
             float delta=Math.abs(p-centre);

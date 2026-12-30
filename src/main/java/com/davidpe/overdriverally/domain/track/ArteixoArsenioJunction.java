@@ -50,9 +50,6 @@ final class ArteixoArsenioJunction {
         for(var r:ArteixoArsenioGeography.PARKING)cover.add(polygon(YARD,Arrays.copyOfRange(r,5,r.length)));
         for(var r:ArteixoArsenioGeography.ROADS)stroke(cover,SIDEWALK,r[0]+2.5f,path(r));
         for(var r:ArteixoArsenioGeography.ROADS)stroke(cover,STREET,r[0],path(r));
-        dashes(cover,-285,402,-218,454);
-        dashes(cover,-115,568,-182,611);
-        dashes(cover,-50,528,47,466);
         // White striped bays and civilian cars in the supermarket lots, kept out of service lanes.
         for(var r:ArteixoArsenioGeography.PARKING)parking(r,surface,blocked,furniture,zones,cover);
     }

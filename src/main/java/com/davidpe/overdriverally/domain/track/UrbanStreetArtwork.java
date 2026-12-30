@@ -27,9 +27,13 @@ final class UrbanStreetArtwork {
         if(kind!=CircuitLandscape.CoverKind.ROAD_MARKING)
             for(int i=0;i<points.length;i+=2)out.add(circle(kind,points[i],points[i+1],r));
     }
-    static void dashes(List<CircuitLandscape.Cover> out,float ax,float ay,float bx,float by){
-        float d=(float)Math.hypot(bx-ax,by-ay),dx=(bx-ax)/d,dy=(by-ay)/d;
-        for(float t=1;t+2<d;t+=5)stroke(out,CircuitLandscape.CoverKind.ROAD_MARKING,.20f,
-                ax+dx*t,ay+dy*t,ax+dx*(t+2),ay+dy*(t+2));
+    /** The shared urban paint generator applied to the mapped local-metres road polylines. */
+    static void paintRoads(List<CircuitLandscape.Cover> out,float[][] roads){
+        for(var r:roads){
+            var points=new ArrayList<TrackPoint>();
+            for(int i=1;i<r.length;i+=2)points.add(ArteixoCircuit.point(r[i],r[i+1]));
+            for(var dash:UrbanRoadMarkings.secondaryDashes(points,TrackDistanceScale.metresToWorldUnits(r[0])))
+                out.add(dash.cover());
+        }
     }
 }

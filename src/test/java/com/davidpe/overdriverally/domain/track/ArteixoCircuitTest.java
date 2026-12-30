@@ -214,6 +214,19 @@ class ArteixoCircuitTest {
         }
     }
 
+    @Test void secondaryStreetsAtTheCupolaHaveTheirOwnLanePaint(){
+        var config=C.sceneryConfiguration().landscape();
+        var local=ArteixoCircuit.point(81,430);
+        var paint=config.cover().stream().filter(p->p.kind()==CircuitLandscape.CoverKind.ROAD_MARKING)
+            .filter(p->p.points().size()==4)
+            .filter(p->p.points().stream().anyMatch(v->Math.hypot(v.x()-local.x(),v.y()-local.y())<210))
+            .toList();
+        assertTrue(paint.size()>=2,"secondary street paint");
+        // Generic CITY_STREET segments use the same generator, not the racing surface.
+        assertTrue(C.landscape().ground().stream().filter(g->g.kind()==CircuitLandscape.GroundKind.CITY_STREET)
+            .anyMatch(g->!UrbanRoadMarkings.secondaryDashes(g.points(),g.width()).isEmpty()));
+    }
+
     private static boolean covers(GuardBarrier.Run run,float q,float length){
         var points=run.points();
         for(int i=1;i<points.size();i++){

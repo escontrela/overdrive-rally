@@ -70,8 +70,6 @@ final class ArteixoDeputacionJunction {
         cover.add(circle(STREET,-6.7f,-402.7f,13.2f));
         cover.add(circle(SIDEWALK,-6.7f,-404.3f,4.8f));
         cover.add(circle(EARTH,-6.7f,-404.3f,4.05f));
-        dashes(cover,5,-410,34,-419);dashes(cover,35,-420,105,-457);
-        dashes(cover,-10,-417,-24,-451);dashes(cover,-24,-451,-39,-501);
         addParkingEntrance(cover);
     }
     /** Mapped service entrance into the white complex. The curb cut and ramp are underlay
