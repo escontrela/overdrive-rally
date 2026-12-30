@@ -339,7 +339,8 @@ public final class TrackScreen extends ScreenBase {
         session.raceDrivers().stream().filter(driver->!driver.player()).forEach(driver->raceLiveries.add(driver.car().livery()));
       }
       createdPitLane = new PitLaneRenderer(circuit.pitLane(), TerrainMaterial.RALLY_FINE,
-          this.selectedCar.livery(), rivalCar.livery(), session.raceStalls(), raceLiveries);
+          this.selectedCar.livery(), rivalCar.livery(), session.raceStalls(), raceLiveries,
+          com.davidpe.overdriverally.infrastructure.gdx.scenery.RoadEdgePaint.forCircuit(circuit));
       createdPitServiceRenderer = new PitServiceRenderer();
       createdCones = new ConeRenderer();
       createdCarShadow = new ProjectedShadowRenderer(new ProjectedShadowStyle(

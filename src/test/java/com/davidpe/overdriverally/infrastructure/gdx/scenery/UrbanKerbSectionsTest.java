@@ -1,31 +1,37 @@
 package com.davidpe.overdriverally.infrastructure.gdx.scenery;
+
 import com.davidpe.overdriverally.application.track.PlayableCircuit;
-import com.davidpe.overdriverally.domain.track.TrackSurface;
+import com.davidpe.overdriverally.infrastructure.gdx.HeadlessGdx;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class UrbanKerbSectionsTest {
-    @Test void raceLaneAtPonteUsesOnlyThinWhiteEdgesAndOtherCornersKeepPianos(){
-        var c=PlayableCircuit.production().stream().filter(x->x.descriptor().id().equals("arteixo")).findFirst().orElseThrow().definition();
-        var t=c.track();var sections=c.sceneryConfiguration().landscape().plainKerbSections();
-        var strips=PracticeTrackGeometry.kerbStrips(t,TrackSurface.KERB_WIDTH,3,32,sections);
-        for(var strip:strips){
-            float step=t.centerlineLength()/strip.blocks();int inside=0,red=0;
-            for(int k=0;k<strip.blocks();k++){
-                float s=(k+.5f)*step;boolean plain=sections.stream().anyMatch(x->x.contains(s));
-                float packed=strip.mesh().packedColor(k*4);
-                if(plain){
-                    inside++;
-                    assertEquals(Float.floatToIntBits(PracticeTrackGeometry.KERB_WHITE_PACKED),Float.floatToIntBits(packed));
-                    // Distance between the inner and outer vertices is the thin edge line,
-                    // allowing a tapered transition at either interval boundary.
-                    float width=(float)Math.hypot(strip.mesh().vertexX(k*4)-strip.mesh().vertexX(k*4+1),
-                            strip.mesh().vertexY(k*4)-strip.mesh().vertexY(k*4+1));
-                    if(sections.stream().anyMatch(x->x.contains(s-step)))
-                        assertEquals(3,width,.05);
-                }else if(Float.floatToIntBits(packed)==Float.floatToIntBits(PracticeTrackGeometry.KERB_RED_PACKED))red++;
-            }
-            assertTrue(inside>30);assertTrue(red>0);
+    @BeforeAll static void install(){HeadlessGdx.install();}
+    @AfterAll static void restore(){HeadlessGdx.restore();}
+
+    @Test void urbanCircuitAndPitRoadHaveNoRacingPerimeterPaint(){
+        var circuits=PlayableCircuit.production();
+        var c=circuits.stream().filter(x->x.descriptor().id().equals("arteixo")).findFirst().orElseThrow().definition();
+        assertSame(RoadEdgePaint.STREET,RoadEdgePaint.forCircuit(c));
+        var terrain=new PracticeTrackTerrainRenderer(c);
+        var street=new PitLaneRenderer(c.pitLane(),TerrainMaterial.RALLY_FINE,RoadEdgePaint.forCircuit(c));
+        var race=new PitLaneRenderer(c.pitLane(),TerrainMaterial.RALLY_FINE,RoadEdgePaint.CIRCUIT);
+        try{
+            assertTrue(terrain.kerbStrips().isEmpty(),"no white or red track perimeter mesh");
+            assertEquals(race.laneBandVertexCount(),street.laneBandVertexCount());
+            assertEquals(race.buildingCount(),street.buildingCount());
+            // Only the two continuous edge strips are gone: two quads of four vertices each.
+            assertEquals(8*(c.pitLane().sampleCount()-1),race.cachedVertexCount()-street.cachedVertexCount());
+            assertTrue(street.cachedMarkingMeshes().stream().mapToInt(TrackMesh::vertexCount).sum()>100,"stalls, apron and signs remain");
+            assertTrue(c.runoff().barrier().segmentCount()>2800);
+            assertEquals(6,c.startGrid().orElseThrow().slots().size());
+        }finally{terrain.dispose();street.dispose();race.dispose();}
+        for(var playable:circuits)if(!playable.descriptor().id().equals("arteixo")){
+            var circuit=playable.definition();assertSame(RoadEdgePaint.CIRCUIT,RoadEdgePaint.forCircuit(circuit));
+            var standard=new PracticeTrackTerrainRenderer(circuit);
+            try{assertFalse(standard.kerbStrips().isEmpty());}finally{standard.dispose();}
         }
     }
 }

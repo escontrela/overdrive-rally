@@ -82,7 +82,8 @@ public final class CircuitPanoramaCapture {
         List<Disposable> resources = new ArrayList<>();
         try {
             var terrain = own(resources,new PracticeTrackTerrainRenderer(definition,TerrainMaterial.forCircuit(definition)));
-            var pit = own(resources,new PitLaneRenderer(definition.pitLane(),TerrainMaterial.RALLY_FINE));
+            var pit = own(resources,new PitLaneRenderer(definition.pitLane(),TerrainMaterial.RALLY_FINE,
+                com.davidpe.overdriverally.infrastructure.gdx.scenery.RoadEdgePaint.forCircuit(definition)));
             var panels = own(resources,new BrakingPanelRenderer(definition.planBrakingPanels().panels()));
             var stands = own(resources,new GrandstandRenderer(definition.grandstands()));
             var guard = own(resources,new GuardBarrierRenderer(definition.runoff().barrier()));

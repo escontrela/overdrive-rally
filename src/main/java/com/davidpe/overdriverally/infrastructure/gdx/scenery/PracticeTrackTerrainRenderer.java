@@ -119,8 +119,10 @@ public final class PracticeTrackTerrainRenderer implements Disposable {
                 material.tileSize(), Color.WHITE_FLOAT_BITS);
         asphaltWear=TerrainMaterial.RALLY_FINE.asphaltPath().equals(material.asphaltPath())
                 ? AsphaltWearMesh.build(track,asphaltSegments) : List.of();
-        kerbs = List.copyOf(PracticeTrackGeometry.kerbStrips(track, KERB_WIDTH,
-                STRAIGHT_EDGE_WIDTH, KERB_BLOCK_SIZE,definition.sceneryConfiguration().landscape().plainKerbSections()));
+        kerbs = RoadEdgePaint.forCircuit(definition).drawsBoundaries()
+                ? List.copyOf(PracticeTrackGeometry.kerbStrips(track, KERB_WIDTH,
+                    STRAIGHT_EDGE_WIDTH, KERB_BLOCK_SIZE,definition.sceneryConfiguration().landscape().plainKerbSections()))
+                : List.of();
         finish = PracticeTrackGeometry.finishMesh(finishLine, FINISH_DEPTH, FINISH_COLUMNS, FINISH_ROWS);
 
         // GL resources: robust against partial construction failure.
